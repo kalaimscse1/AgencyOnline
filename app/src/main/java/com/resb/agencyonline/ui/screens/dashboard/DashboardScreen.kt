@@ -43,7 +43,6 @@ import kotlin.text.equals
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
-    viewModel: AgencyViewModel,
     drawerState: DrawerState,
     sessionManager: SessionManager,
     onNavigate: (String) -> Unit

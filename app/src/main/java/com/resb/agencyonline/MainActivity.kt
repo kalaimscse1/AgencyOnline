@@ -59,7 +59,6 @@ import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.not
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -94,7 +93,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import coil.compose.rememberAsyncImagePainter
 import com.resb.agencyonline.network.SessionManager
+import com.resb.agencyonline.ui.screens.dashboard.DashboardScreen
 import com.resb.agencyonline.ui.theme.AgencyOnlineTheme
+import com.resb.agencyonline.ui.theme.ErrorRed
+import com.resb.agencyonline.ui.theme.PrimaryGreen
+import com.resb.agencyonline.ui.theme.SurfaceLight
+import com.resb.agencyonline.ui.theme.lightGrey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.collections.contains
@@ -102,12 +106,15 @@ import kotlin.collections.contains
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        val sessionManager = SessionManager(this)
         enableEdgeToEdge()
         setContent {
             AgencyOnlineTheme {
-                val viewModel: AgencyViewModel = hiltViewModel()
-                val isLoggedIn by viewModel.isLoggedIn.collectAsState()
-                val isLoading by viewModel.isLoading.collectAsState()
+//                val viewModel: AgencyViewModel = hiltViewModel()
+//                val isLoggedIn by viewModel.isLoggedIn.collectAsState()
+//                val isLoading by viewModel.isLoading.collectAsState()
+                val isLoggedIn = true
                 val navController = rememberNavController()
                 val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
                 val scope = rememberCoroutineScope()
@@ -122,24 +129,24 @@ class MainActivity : ComponentActivity() {
                     label = "drawer_width"
                 )
 
-                LaunchedEffect(isLoggedIn) {
-                    if (isLoggedIn) {
-                        if (navController.currentDestination?.route == "login") {
-                            navController.navigate("dashboard") {
-                                popUpTo("login") { inclusive = true }
-                            }
-                        }
-                    } else {
-                        if (navController.currentDestination?.route != "login" && navController.currentDestination?.route != "registration") {
-                            navController.navigate("login") { popUpTo(0) }
-                        }
-                    }
-                }
+//                LaunchedEffect(isLoggedIn) {
+//                    if (isLoggedIn) {
+//                        if (navController.currentDestination?.route == "login") {
+//                            navController.navigate("dashboard") {
+//                                popUpTo("login") { inclusive = true }
+//                            }
+//                        }
+//                    } else {
+//                        if (navController.currentDestination?.route != "login" && navController.currentDestination?.route != "registration") {
+//                            navController.navigate("login") { popUpTo(0) }
+//                        }
+//                    }
+//                }
 
                 ModalNavigationDrawer(
                     drawerState = drawerState,
                     // Disable swipe gesture specifically on the GPS Tracking screen to avoid conflict with Map
-                    gesturesEnabled = isLoggedIn && currentRoute != "gps_tracking",
+                    gesturesEnabled =  currentRoute != "gps_tracking",
                     drawerContent = {
                         DrawerContent(
                             isCollapsed = isCollapsed,
@@ -169,11 +176,10 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             navController = navController,
-                            viewModel = viewModel,
                             scope = scope,
                             drawerState = drawerState,
                             isLoggedIn = isLoggedIn,
-                            sessionManager = viewModel.sessionManager
+                            sessionManager = sessionManager
                         )
                     }
                 ) {
@@ -188,21 +194,21 @@ class MainActivity : ComponentActivity() {
                             AppNavigation(
                                 drawerState = drawerState,
                                 navController = navController,
-                                viewModel = viewModel,
+                                sessionManager = sessionManager,
                                 startDestination = if (isLoggedIn) "dashboard" else "login"
                             )
                         }
                     }
                 }
 
-                if (isLoading) {
-                    Box(
-                        modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(color = PrimaryGreen)
-                    }
-                }
+//                if (isLoading) {
+//                    Box(
+//                        modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)),
+//                        contentAlignment = Alignment.Center
+//                    ) {
+//                        CircularProgressIndicator(color = PrimaryGreen)
+//                    }
+//                }
             }
         }
     }
@@ -399,7 +405,6 @@ fun DrawerContent(
     onCollapseToggle: () -> Unit,
     onDestinationClicked: (String) -> Unit,
     navController: NavHostController,
-    viewModel: AgencyViewModel,
     scope: CoroutineScope,
     drawerState: DrawerState,
     sessionManager: SessionManager,
@@ -408,7 +413,7 @@ fun DrawerContent(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     var expandedMenu by remember { mutableStateOf(ExpandedMenu.NONE) }
-    val profileImageUri by sessionManager.profileImageUri.collectAsState(initial = sessionManager.getProfileImage())
+//    val profileImageUri by sessionManager.profileImageUri.collectAsState(initial = sessionManager.getProfileImage())
 
     val drawerItemColors = NavigationDrawerItemDefaults.colors(
         selectedContainerColor = PrimaryGreen.copy(alpha = 0.15f),
@@ -450,24 +455,24 @@ fun DrawerContent(
                             modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (!profileImageUri.isNullOrEmpty()) {
-                                Image(
-                                    painter = rememberAsyncImagePainter(profileImageUri),
-                                    contentDescription = "Profile Logo",
-                                    modifier = Modifier
-                                        .size(if (isCollapsed) 40.dp else 48.dp)
-                                        .clip(CircleShape)
-                                        .border(1.dp, PrimaryGreen, CircleShape),
-                                    contentScale = ContentScale.Crop
-                                )
-                            } else {
-                                Icon(
-                                    Icons.Default.AccountCircle,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(if (isCollapsed) 40.dp else 48.dp),
-                                    tint = PrimaryGreen
-                                )
-                            }
+//                            if (!profileImageUri.isNullOrEmpty()) {
+//                                Image(
+//                                    painter = rememberAsyncImagePainter(profileImageUri),
+//                                    contentDescription = "Profile Logo",
+//                                    modifier = Modifier
+//                                        .size(if (isCollapsed) 40.dp else 48.dp)
+//                                        .clip(CircleShape)
+//                                        .border(1.dp, PrimaryGreen, CircleShape),
+//                                    contentScale = ContentScale.Crop
+//                                )
+//                            } else {
+//                                Icon(
+//                                    Icons.Default.AccountCircle,
+//                                    contentDescription = null,
+//                                    modifier = Modifier.size(if (isCollapsed) 40.dp else 48.dp),
+//                                    tint = PrimaryGreen
+//                                )
+//                            }
 
                             if (!isCollapsed) {
                                 Spacer(modifier = Modifier.width(12.dp))
@@ -509,7 +514,7 @@ fun DrawerContent(
                     )
                     AnimatedVisibility(expandedMenu == ExpandedMenu.SETTINGS) {
                         Column(modifier = Modifier.padding(start = if (!isCollapsed) 32.dp else 0.dp)) {
-                            ifsessionManager.getUser()?.role=="Admin"){
+                            if (sessionManager.getUser()?.role=="Admin"){
                                 NavigationDrawerItem(
                                     label = { Text("Add Staff") },
                                     icon = { DrawerIcon(Icons.Default.PersonAdd, null, isCollapsed) },
@@ -576,7 +581,7 @@ fun DrawerContent(
                         selected = false,
                         onClick = {
                             scope.launch { drawerState.close() }
-                            viewModel.logout()
+
                         },
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                     )
@@ -633,7 +638,7 @@ fun ModernDivider(
 fun AppNavigation(
     drawerState: DrawerState,
     navController: NavHostController,
-    viewModel: AgencyViewModel,
+    sessionManager: SessionManager,
     startDestination: String = "dashboard"
 ) {
     NavHost(
@@ -641,57 +646,50 @@ fun AppNavigation(
         startDestination = startDestination
     ) {
         composable("login") {
-            LoginScreen(
-                viewModel = viewModel,
-                onNavigateToRegister = { navController.navigate("registration") },
-                navController = navController
-            )
+
         }
         composable("registration") {
-            RegistrationScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
+
         }
         composable("dashboard") {
             DashboardScreen(
-                viewModel = viewModel,
                 drawerState = drawerState,
-                sessionManager = viewModel.sessionManager,
+                sessionManager = sessionManager,
             ) { route ->
                 navController.navigate(route)
             }
         }
-        composable("profile") { ProfileScreen(drawerState = drawerState) }
-        composable("reports") { ReportsScreen(drawerState = drawerState) }
-        composable("gps_tracking") { GpsTrackingScreen(drawerState = drawerState) }
+        composable("profile") {  }
+        composable("reports") {  }
+        composable("gps_tracking") {  }
         composable("upload_menu") {
-            UploadScreen(type = "Menu", drawerState = drawerState) { navController.popBackStack() }
+
         }
         composable("upload_ledger") {
-            UploadScreen(type = "Ledger", drawerState = drawerState) { navController.popBackStack() }
+
         }
         composable("create_receipt") {
-            CreateReceiptScreen(drawerState = drawerState) { navController.popBackStack() }
+
         }
         composable("customer_payment") {
-            CustomerPaymentScreen(drawerState = drawerState) { navController.popBackStack() }
+
         }
         composable("upload_drive") {
-            UploadDriveScreen(drawerState = drawerState) { navController.popBackStack() }
+
         }
-        composable("receipt_settings") { PrintSettingsScreen(drawerState = drawerState) { navController.popBackStack() } }
-        composable("printer_settings") { PrinterSettingsScreen(drawerState = drawerState) { navController.popBackStack() } }
+        composable("receipt_settings") {  }
+        composable("printer_settings") {  }
         composable("purchase"){
-            PurchaseScreen(drawerState = drawerState) { navController.popBackStack() }
+
         }
         composable("general_setting"){
-            GeneralSettingsScreen(drawerState = drawerState)
+
         }
         composable("voucher_settings") {
-            VoucherSettingsScreen(viewModel = viewModel, drawerState = drawerState)
+
         }
         composable("staff"){
-            AddStaffScreen(drawerState = drawerState){
-                navController.popBackStack()
-            }
+
         }
     }
 }
