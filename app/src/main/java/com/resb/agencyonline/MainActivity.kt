@@ -94,6 +94,7 @@ import androidx.navigation.compose.rememberNavController
 import coil.compose.rememberAsyncImagePainter
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.screens.dashboard.DashboardScreen
+import com.resb.agencyonline.ui.screens.order.CreateReceiptScreen
 import com.resb.agencyonline.ui.theme.AgencyOnlineTheme
 import com.resb.agencyonline.ui.theme.ErrorRed
 import com.resb.agencyonline.ui.theme.PrimaryGreen
@@ -669,7 +670,12 @@ fun AppNavigation(
 
         }
         composable("create_receipt") {
-
+            CreateReceiptScreen(
+                drawerState = drawerState,
+                onBack = {
+                    navController.popBackStack()
+                }
+            )
         }
         composable("customer_payment") {
 

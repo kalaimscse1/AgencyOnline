@@ -1369,4 +1369,14 @@ interface ApiService {
         @Path("upi_type_name") name: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<ApiResponse<Boolean>>
+
+    @GET("menu/menuItem/getActiveSchemesByItem")
+    suspend fun getActiveSchemesByItem(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<InvItemMaster>>
+
+    @GET("master/ledger/findAllLedgerWithScheme")
+    suspend fun findAllLedgerWithScheme(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<InvLedgerMaster>>
 }

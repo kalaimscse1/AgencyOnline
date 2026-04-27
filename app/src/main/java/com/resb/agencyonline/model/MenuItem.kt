@@ -195,3 +195,41 @@ data class KitchenCategory(
     val kitchen_cat_name: String,
     val is_active: Long
 )
+
+data class InvLedgerMaster(
+    val ledgerId: Int?,
+    val ledgerCode: String?,
+    val ledgerName: String?,
+    val address1: String?,
+    val address2: String?,
+    val place: String?,
+    val phone: String?,
+    val gstNo: String?,
+    val outstanding: String?,
+    val rateType: String?,
+    val area: String?
+)
+
+
+data class InvItemMaster(
+    val itemId: Int?,
+    val itemCode: String?,
+    val itemName: String?,
+    val pkg: String?,
+    val category: String?,
+    val mrp: Double?,
+    val batchMrp: Double?,
+    val saleRate: Double?,
+    val schemeRates: List<SchemRate>?,
+    val stock: Double?,
+    val offer: String?,
+    val unitConversion: String?,
+    val stockLock: String?,
+    val rateLock: String?
+)
+
+data class SchemRate(
+    val schemeId: Int,
+    val schemeName: String,
+    val rate: Double
+)

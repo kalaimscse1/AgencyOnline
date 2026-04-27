@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.resb.agencyonline.network.SessionManager
+import com.resb.agencyonline.ui.theme.*
 import kotlinx.coroutines.launch
 import kotlin.collections.all
 import kotlin.jvm.java
@@ -54,19 +55,19 @@ fun DashboardScreen(
     var showLogoutConfirmation by remember { mutableStateOf(false) }
     var showExitConfirmation by remember { mutableStateOf(false) }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        val isGranted = permissions.values.all { it }
-        if (isGranted) {
-            val intent = Intent(context, LocationForegroundService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
-            }
-        }
-    }
+//    val permissionLauncher = rememberLauncherForActivityResult(
+//        ActivityResultContracts.RequestMultiplePermissions()
+//    ) { permissions ->
+//        val isGranted = permissions.values.all { it }
+//        if (isGranted) {
+//            val intent = Intent(context, LocationForegroundService::class.java)
+//            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+//                context.startForegroundService(intent)
+//            } else {
+//                context.startService(intent)
+//            }
+//        }
+//    }
 
     // Start Foreground Service if user is Staff
     LaunchedEffect(Unit) {
@@ -75,22 +76,22 @@ fun DashboardScreen(
             val hasFineLocation = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             val hasCoarseLocation = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
             
-            if (hasFineLocation || hasCoarseLocation) {
-                val intent = Intent(context, LocationForegroundService::class.java)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    context.startForegroundService(intent)
-                } else {
-                    context.startService(intent)
-                }
-            } else {
-                // Request permissions if not granted
-                permissionLauncher.launch(
-                    arrayOf(
-                        Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION
-                    )
-                )
-            }
+//            if (hasFineLocation || hasCoarseLocation) {
+//                val intent = Intent(context, LocationForegroundService::class.java)
+//                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+//                    context.startForegroundService(intent)
+//                } else {
+//                    context.startService(intent)
+//                }
+//            } else {
+//                // Request permissions if not granted
+//                permissionLauncher.launch(
+//                    arrayOf(
+//                        Manifest.permission.ACCESS_FINE_LOCATION,
+//                        Manifest.permission.ACCESS_COARSE_LOCATION
+//                    )
+//                )
+//            }
         }
     }
 
@@ -159,7 +160,7 @@ fun DashboardScreen(
                 Button(
                     onClick = {
                         showLogoutConfirmation = false
-                        viewModel.logout()
+
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
                 ) {
