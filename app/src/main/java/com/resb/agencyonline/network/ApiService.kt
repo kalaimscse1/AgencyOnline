@@ -199,6 +199,13 @@ interface ApiService {
     @GET("menu/menuItem/getItemByIsInventory")
     suspend fun getMenuItemByIsInventory(@Header("X-Tenant-ID") tenantId: String): Response<List<TblMenuItemResponse>>
 
+    @GET("menu/menuItem/getMenuItem/{menu_item_id}")
+    suspend fun getMenuItemById(
+        @Path("menu_item_id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblMenuItemResponse>
+
+
     /**
      * Order Management
      */
@@ -1168,6 +1175,13 @@ interface ApiService {
         @Body customerInfoRequest: TblCustomerInfoRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
+
+    @GET("customer/searchByMobile")
+    suspend fun searchByMobile(
+        @Query("mobile_no") mobile: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblCustomer>
+
 
     /**
      * Inventory Management

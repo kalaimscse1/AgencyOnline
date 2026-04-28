@@ -34,7 +34,7 @@ class SessionManager @Inject constructor(
         private const val PRINTER_TYPE = "printer_type" // BLUETOOTH, USB, TCP
         private const val KEY_PAPER_WIDTH = "paper_width" // 58 or 80
         private const val KEY_BASE_URL = "base_url"
-        private const val DEFAULT_BASE_URL = "http://72.61.172.248:5050/api/"
+        private const val DEFAULT_BASE_URL = "http://72.61.172.248:5060/api/"
     }
 
     private lateinit var prefs: SharedPreferences

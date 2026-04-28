@@ -11,6 +11,8 @@ val PurpleGrey40 = Color(0xFF625b71)
 val Pink40 = Color(0xFF7D5260)
 
 val PrimaryGreen = Color(0xFF084473)
+val SecondaryGreen = Color(0xFF1E81CE)
+
 val SurfaceLight = Color(0xFFE8E8DA)
 val ghostWhite = Color(0xFFF8F8FF)
 

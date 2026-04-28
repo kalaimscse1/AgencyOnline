@@ -7,25 +7,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
@@ -34,40 +19,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Assessment
-import androidx.compose.material.icons.filled.ConfirmationNumber
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.Print
-import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.ShoppingBag
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DrawerState
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.NavigationDrawerItemDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDrawerState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,11 +33,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -91,19 +43,24 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import coil.compose.rememberAsyncImagePainter
+import coil.compose.AsyncImage
+import com.resb.agencyonline.network.RetrofitClient
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.screens.dashboard.DashboardScreen
+import com.resb.agencyonline.ui.screens.login.LoginScreen
+import com.resb.agencyonline.ui.screens.login.RegistrationScreen
 import com.resb.agencyonline.ui.screens.order.CreateReceiptScreen
+import com.resb.agencyonline.ui.screens.splash.SplashScreen
 import com.resb.agencyonline.ui.theme.AgencyOnlineTheme
 import com.resb.agencyonline.ui.theme.ErrorRed
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.theme.lightGrey
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlin.collections.contains
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -112,15 +69,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             AgencyOnlineTheme {
-//                val viewModel: AgencyViewModel = hiltViewModel()
-//                val isLoggedIn by viewModel.isLoggedIn.collectAsState()
-//                val isLoading by viewModel.isLoading.collectAsState()
-                val isLoggedIn = true
                 val navController = rememberNavController()
                 val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
                 val scope = rememberCoroutineScope()
 
-                // Get the current route to conditionally disable drawer gestures
+                // Dynamic login status
+                var isLoggedIn by remember { mutableStateOf(sessionManager.getUserLogin()) }
+
+                // Get the current route to conditionally disable drawer gestures and show/hide bottom bar
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
 
@@ -130,24 +86,16 @@ class MainActivity : ComponentActivity() {
                     label = "drawer_width"
                 )
 
-//                LaunchedEffect(isLoggedIn) {
-//                    if (isLoggedIn) {
-//                        if (navController.currentDestination?.route == "login") {
-//                            navController.navigate("dashboard") {
-//                                popUpTo("login") { inclusive = true }
-//                            }
-//                        }
-//                    } else {
-//                        if (navController.currentDestination?.route != "login" && navController.currentDestination?.route != "registration") {
-//                            navController.navigate("login") { popUpTo(0) }
-//                        }
-//                    }
-//                }
+                // Re-check login status whenever we are on relevant screens or session changes
+                LaunchedEffect(currentRoute) {
+                    isLoggedIn = sessionManager.getUserLogin()
+                }
+
+                val showBottomBar = isLoggedIn && currentRoute !in listOf("splash", "login", "registration")
 
                 ModalNavigationDrawer(
                     drawerState = drawerState,
-                    // Disable swipe gesture specifically on the GPS Tracking screen to avoid conflict with Map
-                    gesturesEnabled =  currentRoute != "gps_tracking",
+                    gesturesEnabled = currentRoute != "gps_tracking" && currentRoute != "splash" && currentRoute != "login",
                     drawerContent = {
                         DrawerContent(
                             isCollapsed = isCollapsed,
@@ -155,10 +103,8 @@ class MainActivity : ComponentActivity() {
                             onCollapseToggle = { isCollapsed = !isCollapsed },
                             onDestinationClicked = { route ->
                                 scope.launch { drawerState.close() }
-                                // Added check to prevent redundant navigation
                                 if (navController.currentDestination?.route != route) {
                                     if (route == "dashboard") {
-                                        // Simplified navigation for Dashboard to ensure it clears backstack correctly
                                         navController.navigate("dashboard") {
                                             popUpTo(navController.graph.findStartDestination().id) {
                                                 inclusive = false
@@ -180,13 +126,21 @@ class MainActivity : ComponentActivity() {
                             scope = scope,
                             drawerState = drawerState,
                             isLoggedIn = isLoggedIn,
-                            sessionManager = sessionManager
+                            sessionManager = sessionManager,
+                            onLogout = {
+                                sessionManager.saveUserLogin(false)
+                                sessionManager.clearSession()
+                                isLoggedIn = false
+                                navController.navigate("login") {
+                                    popUpTo(0) { inclusive = true }
+                                }
+                            }
                         )
                     }
                 ) {
                     Scaffold(
                         bottomBar = {
-                            if (isLoggedIn) {
+                            if (showBottomBar) {
                                 CustomBottomNavigationBar(navController)
                             }
                         }
@@ -196,20 +150,11 @@ class MainActivity : ComponentActivity() {
                                 drawerState = drawerState,
                                 navController = navController,
                                 sessionManager = sessionManager,
-                                startDestination = if (isLoggedIn) "dashboard" else "login"
+                                startDestination = "splash"
                             )
                         }
                     }
                 }
-
-//                if (isLoading) {
-//                    Box(
-//                        modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)),
-//                        contentAlignment = Alignment.Center
-//                    ) {
-//                        CircularProgressIndicator(color = PrimaryGreen)
-//                    }
-//                }
             }
         }
     }
@@ -221,18 +166,14 @@ fun CustomBottomNavigationBar(navController: NavHostController) {
     val currentDestination = navBackStackEntry?.destination
 
     val density = LocalDensity.current
-
-    // Standardized dimensions for all screen sizes
     val barHeight = 62.dp
     val fabSize = 60.dp
     val circleRadiusPx = with(density) { (fabSize / 2 + 6.dp).toPx() }
     val curveShape = remember(circleRadiusPx) { CurvedBottomBarShape(circleRadiusPx) }
 
     val navigateTo = { route: String ->
-        // Added check to prevent redundant navigation
         if (navController.currentDestination?.route != route) {
             if (route == "dashboard") {
-                // Simplified navigation for Dashboard
                 navController.navigate("dashboard") {
                     popUpTo(navController.graph.findStartDestination().id) {
                         inclusive = false
@@ -254,11 +195,10 @@ fun CustomBottomNavigationBar(navController: NavHostController) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding() // Adapts to gesture/button navigation bar height
-            .height(barHeight + 30.dp), // Height to accommodate FAB protrusion
+            .navigationBarsPadding()
+            .height(barHeight + 30.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
-        // Curved Background Surface
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -268,7 +208,6 @@ fun CustomBottomNavigationBar(navController: NavHostController) {
             shape = curveShape
         ) {}
 
-        // Navigation Items Row with Balanced Distribution
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -276,7 +215,6 @@ fun CustomBottomNavigationBar(navController: NavHostController) {
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left Side Items
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 BottomNavItemUI(
                     label = "Reports",
@@ -294,10 +232,8 @@ fun CustomBottomNavigationBar(navController: NavHostController) {
                 )
             }
 
-            // Central Gap to clear the FAB
             Spacer(modifier = Modifier.width(fabSize + 16.dp))
 
-            // Right Side Items
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 BottomNavItemUI(
                     label = "GPS",
@@ -316,11 +252,10 @@ fun CustomBottomNavigationBar(navController: NavHostController) {
             }
         }
 
-        // Floating Action Button (Home)
         Box(
             modifier = Modifier
                 .size(fabSize)
-                .offset(y = (-(barHeight / 2 - 4.dp))) // Positioned relative to bar center
+                .offset(y = (-(barHeight / 2 - 4.dp)))
                 .shadow(12.dp, CircleShape)
                 .background(lightGrey, CircleShape)
                 .clip(CircleShape)
@@ -409,13 +344,13 @@ fun DrawerContent(
     scope: CoroutineScope,
     drawerState: DrawerState,
     sessionManager: SessionManager,
-    isLoggedIn: Boolean
+    isLoggedIn: Boolean,
+    onLogout: () -> Unit
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     var expandedMenu by remember { mutableStateOf(ExpandedMenu.NONE) }
-//    val profileImageUri by sessionManager.profileImageUri.collectAsState(initial = sessionManager.getProfileImage())
-
+    val imageUrl = "${RetrofitClient.currentBaseUrl}logo/getLogo/${sessionManager.getCompanyCode()}"
     val drawerItemColors = NavigationDrawerItemDefaults.colors(
         selectedContainerColor = PrimaryGreen.copy(alpha = 0.15f),
         selectedIconColor = PrimaryGreen,
@@ -456,38 +391,21 @@ fun DrawerContent(
                             modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-//                            if (!profileImageUri.isNullOrEmpty()) {
-//                                Image(
-//                                    painter = rememberAsyncImagePainter(profileImageUri),
-//                                    contentDescription = "Profile Logo",
-//                                    modifier = Modifier
-//                                        .size(if (isCollapsed) 40.dp else 48.dp)
-//                                        .clip(CircleShape)
-//                                        .border(1.dp, PrimaryGreen, CircleShape),
-//                                    contentScale = ContentScale.Crop
-//                                )
-//                            } else {
-//                                Icon(
-//                                    Icons.Default.AccountCircle,
-//                                    contentDescription = null,
-//                                    modifier = Modifier.size(if (isCollapsed) 40.dp else 48.dp),
-//                                    tint = PrimaryGreen
-//                                )
-//                            }
-
+                            AsyncImage(
+                                model = imageUrl,
+                                contentDescription = "Company Logo",
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surface),
+                                contentScale = ContentScale.Crop
+                            )
                             if (!isCollapsed) {
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Column {
                                     Text(
-                                        text = sessionManager.getUser()?.staff_name ?: "Agency",
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = sessionManager.getUser()?.role ?: "",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color.Gray
+                                        "${sessionManager.getUser()?.staff_name ?: ""}-${sessionManager.getUser()?.role ?: ""}",
+                                        style = MaterialTheme.typography.bodySmall
                                     )
                                 }
                             }
@@ -580,16 +498,12 @@ fun DrawerContent(
                         label = { Text("Logout", color = ErrorRed) },
                         icon = { DrawerIcon(Icons.AutoMirrored.Filled.Logout, null, isCollapsed) },
                         selected = false,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-
-                        },
+                        onClick = onLogout,
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                 }
 
-                // Copyright section at the bottom
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -640,17 +554,40 @@ fun AppNavigation(
     drawerState: DrawerState,
     navController: NavHostController,
     sessionManager: SessionManager,
-    startDestination: String = "dashboard"
+    startDestination: String = "splash"
 ) {
     NavHost(
         navController = navController,
         startDestination = startDestination
     ) {
+        composable("splash") {
+            SplashScreen(
+                onSplashFinished = {
+                    val nextRoute = if (sessionManager.getUserLogin()) "dashboard" else "login"
+                    navController.navigate(nextRoute) {
+                        popUpTo("splash") { inclusive = true }
+                    }
+                }
+            )
+        }
         composable("login") {
-
+            LoginScreen(
+                onLoginSuccess = {
+                    navController.navigate("dashboard") {
+                        popUpTo("login") { inclusive = true }
+                    }
+                },
+                onRegisterClick = {
+                    navController.navigate("registration")
+                },
+                sessionManager = sessionManager
+            )
         }
         composable("registration") {
-
+            RegistrationScreen(
+                navController = navController,
+                sessionManager = sessionManager
+            )
         }
         composable("dashboard") {
             DashboardScreen(
@@ -663,12 +600,8 @@ fun AppNavigation(
         composable("profile") {  }
         composable("reports") {  }
         composable("gps_tracking") {  }
-        composable("upload_menu") {
-
-        }
-        composable("upload_ledger") {
-
-        }
+        composable("upload_menu") { }
+        composable("upload_ledger") { }
         composable("create_receipt") {
             CreateReceiptScreen(
                 drawerState = drawerState,
@@ -677,26 +610,14 @@ fun AppNavigation(
                 }
             )
         }
-        composable("customer_payment") {
-
-        }
-        composable("upload_drive") {
-
-        }
+        composable("customer_payment") { }
+        composable("upload_drive") { }
         composable("receipt_settings") {  }
         composable("printer_settings") {  }
-        composable("purchase"){
-
-        }
-        composable("general_setting"){
-
-        }
-        composable("voucher_settings") {
-
-        }
-        composable("staff"){
-
-        }
+        composable("purchase"){ }
+        composable("general_setting"){ }
+        composable("voucher_settings") { }
+        composable("staff"){ }
     }
 }
 
