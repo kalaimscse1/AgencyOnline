@@ -871,7 +871,8 @@ fun CreateReceiptScreen(
                                 val bQ = it.boxQty.text.toIntOrNull() ?: 0
                                 val uQ = it.qty.text.toIntOrNull() ?: 0
                                 val conv = it.item.unitConversion?.toIntOrNull() ?: 1
-                                val totalQty = bQ + (if (conv > 0) uQ / conv else 0)
+                                val totalQty = bQ * conv + uQ
+
                                 SalesOrderItem(
                                     item = it.item,
                                     boxQty = bQ,

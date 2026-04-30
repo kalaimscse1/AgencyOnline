@@ -7,8 +7,9 @@ import com.resb.agencyonline.model.*
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.repository.bill.BillRepository
-import com.resb.agencyonline.ui.repository.bill.PaymentMethod
 import com.resb.agencyonline.ui.repository.order.OrderRepository
+import com.resb.agencyonline.util.getCurrentDateModern
+import com.resb.agencyonline.util.getCurrentTimeModern
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.*
@@ -82,43 +83,195 @@ class SaleOrderViewModel @Inject constructor(
     fun saveNewSalesReceipt(ledger: InvLedgerMaster, items: List<SalesOrderItem>) {
         viewModelScope.launch {
             try {
-                // 1. Map InvLedgerMaster to TblCustomer for the BillRepository
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val staffId = sessionManager.getUser()?.staff_id ?: 0L
+                val counterId = sessionManager.getUser()?.counter_id ?: 0L
+                val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
 
-                val customer = billRepository.getCustomerByNo(ledger.phone?:"")
-                // 2. Determine Order/Bill parameters
-                val totalAmount = items.sumOf { it.amount }
-                
-                // 3. Place the Order first
-                orderRepository.placeOrUpdateOrder(
-                    tableId = 1L, // Using a default/dummy table ID for direct sales
-                    itemsToPlace = items,
-                    tableStatus = "TAKEAWAY"
-                ).collect { orderResult ->
-                    orderResult.onSuccess { orderResponse ->
-                        // 4. Create the Bill once order is successful
-                        val paymentMethod = PaymentMethod("1", "CASH")
+                val voucher = apiService.getVoucherByCounterId(
+                    sessionManager.getUser()?.counter_id!!,
+                    tenant,
+                    "BILL"
+                ).body()
+                // 1. Get a unique Sales Master ID
+                val orderNoMap = apiService.getOrderNo(tenant, counterId, "BILL")
+                val salesMasterId = orderNoMap["order_master_id"] ?: "S-${System.currentTimeMillis()}"
 
-                        billRepository.bill(
-                            orderMasterId = orderResponse.order_master_id,
-                            paymentMethod = paymentMethod,
-                            receivedAmt = totalAmount,
-                            customer = customer,
-                            billNo = "--",
-                            voucherType = "BILL",
-                            total = totalAmount
-                        ).collect { billResult ->
-                            billResult.onSuccess {
-                                // Successfully saved order and bill
-                            }.onFailure { e ->
-                                // Handle billing failure
-                            }
+                var totalTaxAmount = 0.0
+                var totalAmount = 0.0
+                var totalBox = 0.0
+                var totalQtyCount = 0.0
+                val detailsToSave = mutableListOf<SalesDetailsRequest>()
+
+                // 2. Prepare detail requests with all fields
+                for (salesItem in items) {
+                    val batches = apiService.getAllBatches(salesItem.item.itemId?.toLong()?:0,sessionManager.getCompanyCode()?:"").body()!!
+                    val menuRes = apiService.getMenuItemById(salesItem.item.itemId?.toLong() ?: 0L, tenant)
+                    if (menuRes.isSuccessful) {
+                        val menu = menuRes.body()!!
+                        
+                        // Fetch tax split for CGST/SGST breakdown
+                        val taxSplits = apiService.getTaxSplit(menu.tax_id, tenant)
+                        val cgstPer = taxSplits.getOrNull(0)?.tax_split_percentage?.toDouble() ?: 0.0
+                        val sgstPer = taxSplits.getOrNull(1)?.tax_split_percentage?.toDouble() ?: 0.0
+                        val totalTaxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
+                        
+                        val baseAmount = salesItem.amount
+                        val taxAmount: Double
+                        val finalAmount: Double
+                        
+                        if (isTaxIncluded) {
+                            taxAmount = baseAmount - (baseAmount / (1 + totalTaxPer / 100))
+                            finalAmount = baseAmount
+                        } else {
+                            taxAmount = baseAmount * (totalTaxPer / 100)
+                            finalAmount = baseAmount + taxAmount
                         }
-                    }.onFailure { e ->
-                        // Handle order placement failure
+                        
+                        val cgstAmt = if (totalTaxPer > 0) taxAmount * (cgstPer / totalTaxPer) else 0.0
+                        val sgstAmt = if (totalTaxPer > 0) taxAmount * (sgstPer / totalTaxPer) else 0.0
+
+                        detailsToSave.add(SalesDetailsRequest(
+                            sales_master_id = salesMasterId,
+                            menu_item_id = salesItem.item.itemId?.toLong() ?: 0L,
+                            unit_id = menu.unit_id,
+                            qty = salesItem.totalQty.toDouble(),
+                            box = salesItem.boxQty,
+                            rate = salesItem.rate,
+                            amount = baseAmount,
+                            discount = 0.0,
+                            batch_id = batches.getOrNull(0)?.batch_number ?: "",
+                            tax_id = menu.tax_id,
+                            tax_amount = taxAmount,
+                            cgst_per = cgstPer,
+                            cgst_amt = cgstAmt,
+                            sgst_per = sgstPer,
+                            sgst_amt = sgstAmt,
+                            igst_per = totalTaxPer,
+                            igst_amt = taxAmount,
+                            profit_per = 0.0,
+                            profit_amt = 0.0,
+                            total = finalAmount,
+                            is_active = true
+                        ))
+                        
+                        totalTaxAmount += taxAmount
+                        totalAmount += baseAmount
+                        totalBox += salesItem.boxQty.toDouble()
+                        totalQtyCount += salesItem.totalQty.toDouble()
                     }
                 }
+
+                // 3. Create Sales Master Request with all fields
+                val masterRequest = SalesMasterRequest(
+                    sales_master_id = salesMasterId,
+                    sales_date = getCurrentDateModern(),
+                    sales_time = getCurrentTimeModern(),
+                    ledger_id = ledger.ledgerId?.toLong() ?: 0L,
+                    total_box = totalBox,
+                    total_qty = totalQtyCount,
+                    total_amount = totalAmount,
+                    total_tax = totalTaxAmount,
+                    discount = 0.0,
+                    net_amount = totalAmount + (if (isTaxIncluded) 0.0 else totalTaxAmount),
+                    remarks = "",
+                    godown_id = 1L,
+                    is_active = true
+                )
+
+                // 4. Save to API
+                val masterResponse = apiService.createSalesMaster(masterRequest, tenant)
+                if (masterResponse.isSuccessful) {
+                    detailsToSave.forEach { detail ->
+                        val unit = apiService.getUnitById(detail.unit_id.toInt(), tenant).body()!!
+                        apiService.createSalesDetails(detail, tenant)
+                        apiService.updateStockMinus(detail.menu_item_id,
+                            detail.qty, tenant)
+                        val batch  = apiService.getBatchByBatchNumber(detail.batch_id,tenant).body()!!
+                        val qty = batch.stock_qty - (detail.qty + (unit.conversion * detail.box))
+                        apiService.updateStockQtyByBatchNumber(detail.batch_id,qty,tenant)
+                    }
+                    val itemDetails = detailsToSave.map {
+                        val unit = apiService.getUnitById(it.unit_id.toInt(), tenant).body()!!
+
+                        TblItemDetailsRequest(
+                            item_id = it.menu_item_id,
+                            godown_id = 1, // Default godown
+                            party_member = "${voucher?.voucher_id ?: 0L}",
+                            party_id = "5",
+                            bill_no = salesMasterId,
+                            date = getCurrentDateModern(),
+                            member =ledger.ledgerId.toString(),
+                            member_id = salesMasterId,
+                            bag_per_amt = 0.0,
+                            bag_in = 0.0,
+                            bag_out = (it.qty + (unit.conversion * it.box)),
+                            weight_in = 0.0,
+                            weight_out = 0.0,
+                            amount_in = 0.0,
+                            amount_out = it.total
+                        )
+                    }
+                    apiService.createBulkItemDetails(itemDetails, tenant)
+                    // 5. Update Ledger Opening Balance
+                    val balance = ledger.outstanding?.toDouble() ?: (0.0 + masterRequest.net_amount)
+                    apiService.updateOpeningBalance(
+                        ledgerId = ledger.ledgerId?.toLong() ?: 0L,
+                        openingBalance = balance,
+                        tenantId = tenant
+                    )
+
+                    val ledgerDetails = listOf(
+                        TblLedgerDetailIdRequest(
+                            id = 5,
+                            bill_no = salesMasterId,
+                            date = getCurrentDateModern(),
+                            time = getCurrentTimeModern(),
+                            party_member = voucher?.voucher_name ?: "",
+                            member = voucher?.voucher_id.toString(),
+                            member_id = salesMasterId,
+                            purpose = "",
+                            amount_in = totalAmount + (if (isTaxIncluded) 0.0 else totalTaxAmount),
+                            amount_out = 0.0,
+                            party_id = ledger.ledgerId?.toLong() ?: 0L
+                        ),
+                        TblLedgerDetailIdRequest(
+                            id = ledger.ledgerId?.toLong() ?: 0L,
+                            bill_no = salesMasterId,
+                            date = getCurrentDateModern(),
+                            time = getCurrentTimeModern(),
+                            party_member = voucher?.voucher_name ?: "",
+                            member = voucher?.voucher_id.toString(),
+                            member_id = salesMasterId,
+                            purpose = "",
+                            amount_in = 0.0,
+                            amount_out = totalAmount + (if (isTaxIncluded) 0.0 else totalTaxAmount),
+                            party_id = 5
+                        )
+                    )
+                    apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
+                    apiService.createAuditing(
+                        TblAuditingRequest(
+                            id = 5,
+                            modify_date = getCurrentDateModern(),
+                            modify_time = getCurrentTimeModern(),
+                            groups = "NEW",
+                            counter_id = sessionManager.getUser()?.counter_id ?: 0,
+                            user_id = sessionManager.getUser()?.staff_id ?: 0,
+                            created_date = getCurrentDateModern(),
+                            member = "${voucher?.voucher_id ?: 0L}",
+                            member_id = salesMasterId,
+                            narration = "BILL-${salesMasterId}",
+                            credit = totalAmount + (if (isTaxIncluded) 0.0 else totalTaxAmount),
+                            debit = 0.0
+                        ),
+                        sessionManager.getCompanyCode() ?: ""
+                    )
+
+
+                }
             } catch (e: Exception) {
-                // Handle generic execution error
+                // Log error
             }
         }
     }

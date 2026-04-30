@@ -188,6 +188,9 @@ data class TblMenuItemResponse(
 data class TblUnit(
     var unit_id: Long,
     var unit_name: String,
+    var first_unit: Long =0,
+    var second_unit: Long =0,
+    var conversion: Long =1,
     var is_active: Long
 )
 data class KitchenCategory(
@@ -220,7 +223,7 @@ data class InvItemMaster(
     val mrp: Double?,
     val batchMrp: Double?,
     val saleRate: Double?,
-    val schemeRates: List<SchemRate>?,
+    val schemeRates: List<SchemeRate>?,
     val stock: Double?,
     val offer: String?,
     val unitConversion: String?,
@@ -228,7 +231,7 @@ data class InvItemMaster(
     val rateLock: String?
 )
 
-data class SchemRate(
+data class SchemeRate(
     val schemeId: Int,
     val schemeName: String,
     val rate: Double

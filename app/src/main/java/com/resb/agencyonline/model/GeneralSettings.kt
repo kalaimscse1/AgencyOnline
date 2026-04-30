@@ -38,5 +38,8 @@ data class GeneralSettings(
     var is_otp:Boolean,
     var secret_key:String,
     var account_key: String,
-    var recipient_no:String
+    var recipient_no:String,
+    var staff_incentive_production:Boolean,
+
+    var is_resb: Boolean
 )

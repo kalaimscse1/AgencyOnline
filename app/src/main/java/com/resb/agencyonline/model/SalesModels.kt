@@ -1,0 +1,82 @@
+package com.resb.agencyonline.model
+
+data class SalesMasterRequest(
+    val sales_master_id: String,
+    val sales_date: String,
+    val sales_time: String,
+    val ledger_id: Long,
+    val total_box: Double,
+    val total_qty: Double,
+    val total_amount: Double,
+    val total_tax: Double,
+    val discount: Double,
+    val net_amount: Double,
+    val remarks: String,
+    val godown_id: Long,
+    val is_active: Boolean
+)
+
+data class SalesMasterResponse(
+    val sales_master_id: String,
+    val sales_date: String,
+    val sales_time: String,
+    val ledger: TblLedgerDetails,
+    val total_box: Double,
+    val total_qty: Double,
+    val total_amount: Double,
+    val total_tax: Double,
+    val discount: Double,
+    val net_amount: Double,
+    val remarks: String,
+    val godown_id: Long,
+    val is_active: Boolean
+)
+
+data class SalesDetailsRequest(
+    val sales_master_id: String,
+    val menu_item_id: Long,
+    val unit_id: Long,
+    val qty: Double,
+    val box: Int,
+    val rate: Double,
+    val amount: Double,
+    val discount: Double,
+    val batch_id: String,
+    val tax_id: Long,
+    val tax_amount: Double,
+    val cgst_per: Double,
+    val cgst_amt: Double,
+    val sgst_per: Double,
+    val sgst_amt: Double,
+    val igst_per: Double,
+    val igst_amt: Double,
+    val profit_per: Double,
+    val profit_amt: Double,
+    val total: Double,
+    val is_active: Boolean
+)
+
+data class SalesDetailsResponse(
+    val sales_details_id: Long,
+    val sales_master: SalesMasterResponse,
+    val menu_item: TblMenuItemResponse,
+    val unit: TblUnit,
+    val qty: Double,
+    val box: Int,
+    val rate: Double,
+    val amount: Double,
+    val discount: Double,
+    val batch_id: String,
+    val tax: Tax,
+    val tax_amount: Double,
+    val cgst_per: Double,
+    val cgst_amt: Double,
+    val sgst_per: Double,
+    val sgst_amt: Double,
+    val igst_per: Double,
+    val igst_amt: Double,
+    val profit_per: Double,
+    val profit_amt: Double,
+    val total: Double,
+    val is_active: Boolean
+)

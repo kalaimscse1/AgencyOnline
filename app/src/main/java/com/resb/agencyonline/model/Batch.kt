@@ -1,0 +1,36 @@
+package com.resb.agencyonline.model
+
+
+data class TblBatchResponse(
+    var batch_id: Long=0,
+    var item:MenuItem,
+    var batch_number:String,
+    var expiry_date:String,
+    var mrp_rate:Double,
+    var purchase_rate:Double,
+    var cost_rate:Double,
+    var sales_rate:Double,
+    var purchase_tax:Double,
+    var complement:String,
+    var design:Double,
+    var ledger:TblLedgerDetailsResponse,
+    var stock_qty:Double,
+    var is_active:Boolean
+)
+
+data class TblBatchRequest(
+    var batch_id: Long=0,
+    var item_id: Long,
+    var batch_number:String,
+    var expiry_date:String,
+    var mrp_rate:Double,
+    var purchase_rate:Double,
+    var cost_rate:Double,
+    var sales_rate:Double,
+    var purchase_tax:Double,
+    var complement:String,
+    var design:Double,
+    var ledger_id:Long,
+    var stock_qty:Double,
+    var is_active:Boolean=true
+)

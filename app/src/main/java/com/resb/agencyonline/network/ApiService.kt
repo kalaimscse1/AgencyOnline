@@ -1393,4 +1393,53 @@ interface ApiService {
     suspend fun findAllLedgerWithScheme(
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<InvLedgerMaster>>
+
+    @GET("master/ledger/updateOpeningBalance/{ledgerId}")
+    suspend fun updateOpeningBalance(
+        @Path("ledgerId") ledgerId: Long,
+        @Query("openingBalance") openingBalance: Double,
+        @Header("X-Tenant-ID") tenantId: String
+    ): ApiResponse<Boolean>
+
+    /**
+     * Sales Management
+     */
+
+    @POST("sales-masters/add")
+    suspend fun createSalesMaster(
+        @Body request: SalesMasterRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<SalesMasterResponse>
+
+    @POST("sales-details/add")
+    suspend fun createSalesDetails(
+        @Body request: SalesDetailsRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<SalesDetailsResponse>
+
+    /**
+     * Batch Management
+     */
+
+    @GET("batches/getBatchByItemId/{item_id}")
+    suspend fun getAllBatches(
+        @Path("item_id") itemId: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TblBatchResponse>>
+
+    @GET("batches/updateStockQtyByBatchNumber/{batch_number}")
+    suspend fun updateStockQtyByBatchNumber(
+        @Path("batch_number") batchNumber: String,
+        @Query("stockQty") stockQty: Double,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    @GET("batches/getBatchByBatchNumber/{batch_number}")
+    suspend fun getBatchByBatchNumber(
+        @Path("batch_number") batchNumber: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblBatchResponse>
+
+
+
 }
