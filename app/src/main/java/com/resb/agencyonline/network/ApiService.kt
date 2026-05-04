@@ -1441,5 +1441,37 @@ interface ApiService {
     ): Response<TblBatchResponse>
 
 
+    /**
+     * Scheme Management
+     */
+
+    @GET("schemes/getByIsActive")
+    suspend fun getAllSchemes(@Header("X-Tenant-ID") tenantId: String): Response<List<Scheme>>
+
+    @GET("schemes/getById/{id}")
+    suspend fun getSchemeById(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Scheme>
+
+    @POST("schemes/add")
+    suspend fun addScheme(
+        @Body scheme: Scheme,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Scheme>
+
+    @PUT("schemes/update/{id}")
+    suspend fun updateScheme(
+        @Path("id") id: Long,
+        @Body scheme: Scheme,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    @DELETE("schemes/delete/{id}")
+    suspend fun deleteScheme(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
 
 }

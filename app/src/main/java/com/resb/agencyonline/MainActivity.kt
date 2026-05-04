@@ -44,12 +44,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import coil.compose.AsyncImage
+import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.RetrofitClient
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.screens.dashboard.DashboardScreen
 import com.resb.agencyonline.ui.screens.login.LoginScreen
 import com.resb.agencyonline.ui.screens.login.RegistrationScreen
 import com.resb.agencyonline.ui.screens.order.CreateReceiptScreen
+import com.resb.agencyonline.ui.screens.settings.inventory.SchemeScreen
 import com.resb.agencyonline.ui.screens.splash.SplashScreen
 import com.resb.agencyonline.ui.theme.AgencyOnlineTheme
 import com.resb.agencyonline.ui.theme.ErrorRed
@@ -59,9 +61,14 @@ import com.resb.agencyonline.ui.theme.lightGrey
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    
+    @Inject
+    lateinit var apiService: ApiService
+    
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -150,6 +157,7 @@ class MainActivity : ComponentActivity() {
                                 drawerState = drawerState,
                                 navController = navController,
                                 sessionManager = sessionManager,
+                                apiService = apiService,
                                 startDestination = "splash"
                             )
                         }
@@ -331,7 +339,7 @@ fun CurvedBottomBarShape(circleRadius: Float): GenericShape {
 }
 
 enum class ExpandedMenu {
-    NONE, SETTINGS
+    NONE, SETTINGS, INVENTORY
 }
 
 @Composable
@@ -421,6 +429,30 @@ fun DrawerContent(
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                         colors = drawerItemColors
                     )
+
+                    NavigationDrawerItem(
+                        label = { Text("Inventory Settings") },
+                        icon = { DrawerIcon(Icons.Filled.Inventory, null, isCollapsed) },
+                        selected = currentDestination?.route in listOf("scheme"),
+                        onClick = {
+                            expandedMenu = if (expandedMenu == ExpandedMenu.INVENTORY) ExpandedMenu.NONE else ExpandedMenu.INVENTORY
+                        },
+                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                        colors = drawerItemColors
+                    )
+                    AnimatedVisibility(expandedMenu == ExpandedMenu.INVENTORY) {
+                        Column(modifier = Modifier.padding(start = if (!isCollapsed) 32.dp else 0.dp)) {
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Scheme") },
+                                icon = { DrawerIcon(Icons.Default.LocalOffer, null, isCollapsed) },
+                                selected = currentDestination?.route == "scheme",
+                                onClick = { onDestinationClicked("scheme") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                        }
+                    }
+
                     NavigationDrawerItem(
                         label = { Text("Settings") },
                         icon = { DrawerIcon(Icons.Filled.Settings, null, isCollapsed) },
@@ -554,6 +586,7 @@ fun AppNavigation(
     drawerState: DrawerState,
     navController: NavHostController,
     sessionManager: SessionManager,
+    apiService: ApiService,
     startDestination: String = "splash"
 ) {
     NavHost(
@@ -618,6 +651,13 @@ fun AppNavigation(
         composable("general_setting"){ }
         composable("voucher_settings") { }
         composable("staff"){ }
+        composable("scheme") {
+            SchemeScreen(
+                onBack = { navController.popBackStack() },
+                apiService = apiService,
+                sessionManager = sessionManager
+            )
+        }
     }
 }
 

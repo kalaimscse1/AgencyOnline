@@ -80,7 +80,7 @@ class SaleOrderViewModel @Inject constructor(
         }
     }
 
-    fun saveNewSalesReceipt(ledger: InvLedgerMaster, items: List<SalesOrderItem>) {
+    fun saveNewSalesReceipt(ledger: InvLedgerMaster, items: List<SalesOrderItem>, overDiscount: Double) {
         viewModelScope.launch {
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
@@ -172,7 +172,7 @@ class SaleOrderViewModel @Inject constructor(
                     total_qty = totalQtyCount,
                     total_amount = totalAmount,
                     total_tax = totalTaxAmount,
-                    discount = 0.0,
+                    discount = overDiscount,
                     net_amount = totalAmount + (if (isTaxIncluded) 0.0 else totalTaxAmount),
                     remarks = "",
                     godown_id = 1L,
@@ -284,5 +284,6 @@ data class SalesOrderItem(
     val rate: Double,
     val totalQty: Int,
     val mrp: Double,
-    val amount: Double
+    val amount: Double,
+    val discount: Double = 0.0
 )

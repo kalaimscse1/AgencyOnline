@@ -42,12 +42,14 @@ class ReceiptItemState(
     initialBoxQty: Int,
     initialQty: Int,
     initialRate: Double,
-    initialMrp: Double = 0.0
+    initialMrp: Double = 0.0,
+    initialDiscount: Double = 0.0
 ) {
     var boxQty by mutableStateOf(TextFieldValue(initialBoxQty.toString()))
     var qty by mutableStateOf(TextFieldValue(initialQty.toString()))
     var rate by mutableStateOf(TextFieldValue(initialRate.toString()))
     var mrp by mutableStateOf(TextFieldValue(initialMrp.toString()))
+    var itemDiscount by mutableStateOf(TextFieldValue(initialDiscount.toString()))
 }
 
 fun getEffectiveRate(item: InvItemMaster, ledger: InvLedgerMaster?): Double {
@@ -68,22 +70,23 @@ fun getEffectiveRate(item: InvItemMaster, ledger: InvLedgerMaster?): Double {
         if (schemeRateById != null) return schemeRateById
     }
     
-    // 3. Final fallback to the default saleRate
-    return  0.0
+    return item.saleRate ?: 0.0
 }
 
 fun calculateRowAmount(
     boxQty: String,
     unitQty: String,
     rate: String,
-    unitConversion: String?
+    unitConversion: String?,
+    discount: String = "0"
 ): Double {
     val bQ = boxQty.toDoubleOrNull() ?: 0.0
     val uQ = unitQty.toDoubleOrNull() ?: 0.0
     val r = rate.toDoubleOrNull() ?: 0.0
+    val d = discount.toDoubleOrNull() ?: 0.0
     val conv = unitConversion?.toDoubleOrNull() ?: 1.0
     val unitRate = if (conv > 0) r / conv else r
-    return (bQ * r) + (uQ * unitRate)
+    return ((bQ * r) + (uQ * unitRate)) - d
 }
 
 @SuppressLint("DefaultLocale")
@@ -125,6 +128,8 @@ fun CreateReceiptScreen(
     var selectedItem by remember { mutableStateOf<InvItemMaster?>(null) }
     var boxQuantity by remember { mutableStateOf(TextFieldValue("")) }
     var quantity by remember { mutableStateOf(TextFieldValue("")) }
+    var itemDiscountInput by remember { mutableStateOf(TextFieldValue("")) }
+    var overallDiscount by remember { mutableStateOf(TextFieldValue("")) }
 
     val receiptItems = remember { mutableStateListOf<ReceiptItemState>() }
     val listState = rememberLazyListState()
@@ -350,6 +355,26 @@ fun CreateReceiptScreen(
                                         )
                                         Spacer(modifier = Modifier.width(2.dp))
                                     }
+                                    
+                                    OutlinedTextField(
+                                        value = itemDiscountInput,
+                                        onValueChange = { itemDiscountInput = it },
+                                        label = { Text("Disc") },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        modifier = Modifier
+                                            .width(65.dp)
+                                            .onFocusChanged { focusState ->
+                                                if (focusState.isFocused) {
+                                                    scope.launch {
+                                                        delay(50)
+                                                        itemDiscountInput = itemDiscountInput.copy(selection = TextRange(0, itemDiscountInput.text.length))
+                                                    }
+                                                }
+                                            },
+                                        singleLine = true
+                                    )
+                                    Spacer(modifier = Modifier.width(2.dp))
+
                                     IconButton(
                                         onClick = {
                                             if (selectedLedger == null) {
@@ -358,6 +383,7 @@ fun CreateReceiptScreen(
                                             }
                                             val bQ = if (isBoxEnabled) (boxQuantity.text.toIntOrNull() ?: 0) else 0
                                             val q = if (isQtyEnabled) (quantity.text.toIntOrNull() ?: 0) else (if (!isBoxEnabled) 1 else 0)
+                                            val disc = itemDiscountInput.text.toDoubleOrNull() ?: 0.0
 
                                             if (boxQuantity.text == "" && quantity.text == "") {
                                                 showEmptyQtyDialog = true
@@ -374,10 +400,11 @@ fun CreateReceiptScreen(
                                             } else {
                                                 selectedItem?.let { item ->
                                                     val effectiveRate = getEffectiveRate(item, selectedLedger)
-                                                    receiptItems.add(ReceiptItemState(item, bQ, q, effectiveRate, item.batchMrp ?: 0.0))
+                                                    receiptItems.add(ReceiptItemState(item, bQ, q, effectiveRate, item.batchMrp ?: 0.0, disc))
                                                     selectedItem = null
                                                     boxQuantity = TextFieldValue("")
                                                     quantity = TextFieldValue("")
+                                                    itemDiscountInput = TextFieldValue("")
                                                     scope.launch {
                                                         if (receiptItems.isNotEmpty()) {
                                                             itemsVerticalScrollState.animateScrollTo(itemsVerticalScrollState.maxValue)
@@ -416,6 +443,7 @@ fun CreateReceiptScreen(
                                         Text("Qty", modifier = Modifier.width(60.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White, textAlign = TextAlign.Center)
                                     }
                                     Text("Rate", modifier = Modifier.width(80.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White, textAlign = TextAlign.Center)
+                                    Text("Disc", modifier = Modifier.width(60.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White, textAlign = TextAlign.Center)
                                     Text("Amount", modifier = Modifier.width(90.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White, textAlign = TextAlign.End)
                                     Spacer(modifier = Modifier.width(48.dp))
                                 }
@@ -435,7 +463,8 @@ fun CreateReceiptScreen(
                                             if (isBoxEnabled) entry.boxQty.text else "0",
                                             if (isQtyEnabled) entry.qty.text else (if (!isBoxEnabled) entry.qty.text else "0"),
                                             entry.rate.text,
-                                            item.unitConversion
+                                            item.unitConversion,
+                                            entry.itemDiscount.text
                                         )
 
                                         Column {
@@ -535,6 +564,31 @@ fun CreateReceiptScreen(
                                                     )
                                                 )
 
+                                                TextField(
+                                                    value = entry.itemDiscount,
+                                                    onValueChange = { entry.itemDiscount = it },
+                                                    modifier = Modifier
+                                                        .width(60.dp)
+                                                        .padding(horizontal = 1.dp)
+                                                        .onFocusChanged { focusState ->
+                                                            if (focusState.isFocused) {
+                                                                scope.launch {
+                                                                    delay(50)
+                                                                    entry.itemDiscount = entry.itemDiscount.copy(selection = TextRange(0, entry.itemDiscount.text.length))
+                                                                }
+                                                            }
+                                                        },
+                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                                    textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.Center),
+                                                    singleLine = true,
+                                                    colors = TextFieldDefaults.colors(
+                                                        unfocusedContainerColor = Color.Transparent,
+                                                        focusedContainerColor = Color.Transparent,
+                                                        unfocusedIndicatorColor = Color.Transparent,
+                                                        focusedIndicatorColor = Color.Transparent
+                                                    )
+                                                )
+
                                                 Text(
                                                     String.format(Locale.getDefault(), "%.2f", amount),
                                                     modifier = Modifier.width(90.dp),
@@ -569,11 +623,13 @@ fun CreateReceiptScreen(
                                     if (isBoxEnabled) it.boxQty.text else "0",
                                     if (isQtyEnabled) it.qty.text else (if (!isBoxEnabled) it.qty.text else "0"),
                                     it.rate.text,
-                                    it.item.unitConversion
+                                    it.item.unitConversion,
+                                    it.itemDiscount.text
                                 )
                             }
+                            val overallDiscVal = overallDiscount.text.toDoubleOrNull() ?: 0.0
                             val outstandingAmt = selectedLedger?.outstanding?.toDoubleOrNull() ?: 0.0
-                            val grandTotal = totalAmount + outstandingAmt
+                            val grandTotal = totalAmount + outstandingAmt - overallDiscVal
 
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Card(
@@ -583,11 +639,29 @@ fun CreateReceiptScreen(
                                     Column(modifier = Modifier.padding(12.dp)) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Text("Total Amount:", style = MaterialTheme.typography.titleSmall)
+                                            Text("Sub Total:", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                             Text("₹ " + String.format(Locale.getDefault(), "%.2f", totalAmount), style = MaterialTheme.typography.titleSmall)
                                         }
+                                        
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text("Total Discount:", style = MaterialTheme.typography.titleSmall)
+                                            OutlinedTextField(
+                                                value = overallDiscount,
+                                                onValueChange = { overallDiscount = it },
+                                                modifier = Modifier.width(100.dp).height(50.dp),
+                                                textStyle = TextStyle(fontSize = 14.sp, textAlign = TextAlign.End),
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                                singleLine = true
+                                            )
+                                        }
+
                                         if (outstandingAmt != 0.0) {
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
@@ -602,7 +676,7 @@ fun CreateReceiptScreen(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
-                                            Text("Grand Total:", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                            Text("Grand Total:", style = MaterialTheme.typography.titleSmall )
                                             Text("₹ " + String.format(Locale.getDefault(), "%.2f", grandTotal), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                         }
                                     }
@@ -638,18 +712,22 @@ fun CreateReceiptScreen(
                 Button(onClick = {
                     val bQToAdd = if (isBoxEnabled) (boxQuantity.text.toIntOrNull() ?: 0) else 0
                     val qToAdd = if (isQtyEnabled) (quantity.text.toIntOrNull() ?: 0) else (if (!isBoxEnabled) 1 else 0)
+                    val discToAdd = itemDiscountInput.text.toDoubleOrNull() ?: 0.0
                     
                     val existingEntry = receiptItems.find { it.item.itemId == selectedItem?.itemId }
                     existingEntry?.let { entry ->
                         val currentBox = entry.boxQty.text.toIntOrNull() ?: 0
                         val currentQty = entry.qty.text.toIntOrNull() ?: 0
+                        val currentDisc = entry.itemDiscount.text.toDoubleOrNull() ?: 0.0
                         entry.boxQty = TextFieldValue((currentBox + bQToAdd).toString())
                         entry.qty = TextFieldValue((currentQty + qToAdd).toString())
+                        entry.itemDiscount = TextFieldValue((currentDisc + discToAdd).toString())
                     }
                     
                     selectedItem = null
                     boxQuantity = TextFieldValue("")
                     quantity = TextFieldValue("")
+                    itemDiscountInput = TextFieldValue("")
                     showDuplicateItemDialog = false
                     Toast.makeText(context, "Quantity Updated", Toast.LENGTH_SHORT).show()
                     showItemDialog = true
@@ -663,6 +741,7 @@ fun CreateReceiptScreen(
                     selectedItem = null
                     boxQuantity = TextFieldValue("")
                     quantity = TextFieldValue("")
+                    itemDiscountInput = TextFieldValue("")
                 }) {
                     Text("CANCEL")
                 }
@@ -694,6 +773,7 @@ fun CreateReceiptScreen(
         val totalCount = receiptItems.size
         val totalBoxQty = receiptItems.sumOf { it.boxQty.text.toIntOrNull() ?: 0 }
         val totalUnitQty = receiptItems.sumOf { it.qty.text.toIntOrNull() ?: 0 }
+        val overallDiscVal = overallDiscount.text.toDoubleOrNull() ?: 0.0
         val dialogScrollState = rememberScrollState()
 
         AlertDialog(
@@ -721,6 +801,7 @@ fun CreateReceiptScreen(
                                         Text("Qty", modifier = Modifier.width(55.dp), color = Color.White, fontSize = 11.sp, textAlign = TextAlign.Center)
                                     }
                                     Text("Rate", modifier = Modifier.width(70.dp), color = Color.White, fontSize = 11.sp, textAlign = TextAlign.Center)
+                                    Text("Disc", modifier = Modifier.width(55.dp), color = Color.White, fontSize = 11.sp, textAlign = TextAlign.Center)
                                     Text("Amount", modifier = Modifier.width(80.dp), color = Color.White, fontSize = 11.sp, textAlign = TextAlign.End)
                                     Spacer(modifier = Modifier.width(40.dp))
                                 }
@@ -730,7 +811,8 @@ fun CreateReceiptScreen(
                                     if (isBoxEnabled) entry.boxQty.text else "0",
                                     if (isQtyEnabled) entry.qty.text else (if (!isBoxEnabled) entry.qty.text else "0"),
                                     entry.rate.text,
-                                    entry.item.unitConversion
+                                    entry.item.unitConversion,
+                                    entry.itemDiscount.text
                                 )
                                 Row(
                                     modifier = Modifier
@@ -821,6 +903,29 @@ fun CreateReceiptScreen(
                                         )
                                     )
 
+                                    TextField(
+                                        value = entry.itemDiscount,
+                                        onValueChange = { entry.itemDiscount = it },
+                                        modifier = Modifier
+                                            .width(55.dp)
+                                            .onFocusChanged { focusState ->
+                                                if (focusState.isFocused) {
+                                                    scope.launch {
+                                                        delay(50)
+                                                        entry.itemDiscount = entry.itemDiscount.copy(selection = TextRange(0, entry.itemDiscount.text.length))
+                                                    }
+                                                }
+                                            },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        textStyle = TextStyle(fontSize = 11.sp, textAlign = TextAlign.Center),
+                                        colors = TextFieldDefaults.colors(
+                                            unfocusedContainerColor = Color.Transparent,
+                                            focusedContainerColor = Color.Transparent,
+                                            unfocusedIndicatorColor = Color.Transparent,
+                                            focusedIndicatorColor = Color.Transparent
+                                        )
+                                    )
+
                                     Text(
                                         String.format(Locale.getDefault(), "%.2f", rowAmount),
                                         modifier = Modifier.width(80.dp),
@@ -872,6 +977,7 @@ fun CreateReceiptScreen(
                                 val uQ = it.qty.text.toIntOrNull() ?: 0
                                 val conv = it.item.unitConversion?.toIntOrNull() ?: 1
                                 val totalQty = bQ * conv + uQ
+                                val disc = it.itemDiscount.text.toDoubleOrNull() ?: 0.0
 
                                 SalesOrderItem(
                                     item = it.item,
@@ -880,16 +986,18 @@ fun CreateReceiptScreen(
                                     rate = it.rate.text.toDoubleOrNull() ?: 0.0,
                                     totalQty = totalQty,
                                     mrp = it.mrp.text.toDoubleOrNull() ?: 0.0,
-                                    amount = calculateRowAmount(it.boxQty.text, it.qty.text, it.rate.text, it.item.unitConversion ?: "1")
+                                    amount = calculateRowAmount(it.boxQty.text, it.qty.text, it.rate.text, it.item.unitConversion ?: "1", it.itemDiscount.text),
+                                    discount = disc
                                 )
                             }
-                            viewModel.saveNewSalesReceipt(ledger, itemsToSave)
+                            viewModel.saveNewSalesReceipt(ledger, itemsToSave, overallDiscVal)
                             
                             receiptItems.clear()
                             selectedItem = null
                             selectedLedger = null
                             boxQuantity = TextFieldValue("")
                             quantity = TextFieldValue("")
+                            overallDiscount = TextFieldValue("")
                             
                             showConfirmDialog = false
                             Toast.makeText(context, "Order Saved Successfully", Toast.LENGTH_SHORT).show()
