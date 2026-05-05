@@ -9,3 +9,31 @@ data class Scheme(
     val display_order: Int,
     val is_active: Boolean = true
 )
+
+data class SchemeDetailsRequest(
+    val id: Long? = null,
+    val schemeId: Long,
+    val itemId: Long,
+    val boxRate: Double,
+    val itemRate: Double,
+    val discount: Double,
+    val freeQty: Double,
+    val freeId: Long,
+    val costPercent: Double,
+    val mrpPercent: Double,
+    val isActive: Boolean = true
+)
+
+data class SchemeDetailsResponse(
+    val id: Long,
+    val scheme: Scheme?,
+    val item: MenuItem?,
+    val boxRate: Double,
+    val itemRate: Double,
+    val discount: Double,
+    val freeQty: Double,
+    val freeId: Long,
+    val costPercent: Double,
+    val mrpPercent: Double,
+    val isActive: Boolean
+)

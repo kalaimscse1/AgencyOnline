@@ -285,10 +285,10 @@ fun DashboardCard(item: DashboardItem, onClick: () -> Unit) {
 data class DashboardItem(val title: String, val icon: ImageVector, val route: String)
 
 val dashboardItems = listOf(
-    DashboardItem("Import Master", Icons.Default.Upload, "upload_menu"),
+//    DashboardItem("Import Master", Icons.Default.Upload, "upload_menu"),
     DashboardItem("Sales Order", Icons.Default.Receipt, "create_receipt"),
     DashboardItem("Payment Receipt", Icons.Default.Payments, "customer_payment"),
-    DashboardItem("Upload Google Drive", Icons.Default.AddToDrive, "upload_drive"),
-    DashboardItem("Open Drive", Icons.AutoMirrored.Filled.OpenInNew, "open_drive"),
-    DashboardItem("Clear Data", Icons.Default.DeleteSweep, "clear_sales_receipt")
+//    DashboardItem("Upload Google Drive", Icons.Default.AddToDrive, "upload_drive"),
+//    DashboardItem("Open Drive", Icons.AutoMirrored.Filled.OpenInNew, "open_drive"),
+//    DashboardItem("Clear Data", Icons.Default.DeleteSweep, "clear_sales_receipt")
 )

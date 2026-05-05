@@ -67,13 +67,14 @@ fun SchemeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Scheme Management", color = SurfaceLight) },
+                title = { Text("Scheme", color = SurfaceLight) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = SurfaceLight)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen),
+                windowInsets = WindowInsets(0.dp)
             )
         },
         floatingActionButton = {

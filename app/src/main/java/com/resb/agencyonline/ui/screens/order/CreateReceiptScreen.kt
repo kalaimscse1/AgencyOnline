@@ -991,6 +991,7 @@ fun CreateReceiptScreen(
                                 )
                             }
                             viewModel.saveNewSalesReceipt(ledger, itemsToSave, overallDiscVal)
+
                             
                             receiptItems.clear()
                             selectedItem = null
@@ -998,7 +999,7 @@ fun CreateReceiptScreen(
                             boxQuantity = TextFieldValue("")
                             quantity = TextFieldValue("")
                             overallDiscount = TextFieldValue("")
-                            
+                            viewModel.loadDetails()
                             showConfirmDialog = false
                             Toast.makeText(context, "Order Saved Successfully", Toast.LENGTH_SHORT).show()
                         }

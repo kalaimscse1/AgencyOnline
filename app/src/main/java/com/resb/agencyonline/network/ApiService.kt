@@ -507,6 +507,80 @@ interface ApiService {
     ): Int
 
     /**
+     * InventorySettings Management
+     */
+
+    @GET("settings/inventorySetting/getAllInventorySetting")
+    suspend fun getInventorySettings(@Header("X-Tenant-ID") tenantId: String): Response<List<InventorySettings>>
+
+    @PUT("settings/inventorySetting/updateInventorySetting/{id}")
+    suspend fun updateInventorySettings(
+        @Path("id") id: Long,
+        @Body settings: InventorySettings,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    /**
+     * InvTransaction Management
+     */
+
+    @GET("inv-transactions/getAll")
+    suspend fun getAllInvTransactions(@Header("X-Tenant-ID") tenantId: String): List<InvTransactionResponse>
+
+    @POST("inv-transactions/add")
+    suspend fun addInvTransaction(
+        @Body request: InvTransactionRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<InvTransactionResponse>
+
+    @PUT("inv-transactions/update/{id}")
+    suspend fun updateInvTransaction(
+        @Path("id") id: Long,
+        @Body request: InvTransactionRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<InvTransactionResponse>
+
+    @DELETE("inv-transactions/delete/{id}")
+    suspend fun deleteInvTransaction(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Void>
+
+
+    /**
+     * InvTransactionSettings Management
+     */
+
+    @GET("inv-transaction-settings/getAll")
+    suspend fun getAllInvTransactionSettings(@Header("X-Tenant-ID") tenantId: String): List<InvTransactionSettingsResponse>
+
+    @POST("inv-transaction-settings/add")
+    suspend fun addInvTransactionSetting(
+        @Body request: InvTransactionSettingsRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<InvTransactionSettingsResponse>
+
+    @PUT("inv-transaction-settings/update/{id}")
+    suspend fun updateInvTransactionSetting(
+        @Path("id") id: Long,
+        @Body request: InvTransactionSettingsRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<InvTransactionSettingsResponse>
+
+    @DELETE("inv-transaction-settings/delete/{id}")
+    suspend fun deleteInvTransactionSetting(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Void>
+
+    @GET("inv-transaction-settings/getByTransactionId/{transactionId}")
+    suspend fun getInvTransactionSettingsByTransactionId(
+        @Path("transactionId") transactionId: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): List<InvTransactionSettingsResponse>
+
+
+    /**
      * VoucherSettings Management
      */
 
@@ -540,7 +614,7 @@ interface ApiService {
 
     @GET("settings/voucher/getVoucherByCounterId/{counter_id}")
     suspend fun getVoucherByCounterId(
-        @Path("counter_id") counterId: Long,
+        @Path("counterId") counterId: Long,
         @Header("X-Tenant-ID") tenantId: String,
         @Query("type") type: String
     ): Response<TblVoucherResponse>
@@ -728,6 +802,41 @@ interface ApiService {
         @Query("month") month: String,
         @Query("year") year: String
     ): Response<List<TblBillingResponse>>
+
+    /**
+     * Kitchen Category Management
+     */
+
+    @GET("settings/kitchenCategory/getKitchenCategoryByIsActive")
+    suspend fun getAllKitchenCategories(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<KitchenCategory>>
+
+    @GET("settings/kitchenCategory/getKitchenCategory/{kitchen_cat_id}")
+    suspend fun getKitchenCategoryById(
+        @Path("kitchen_cat_id") id: Int,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<KitchenCategory>
+
+    @POST("settings/kitchenCategory/addKitchenCategory")
+    suspend fun createKitchenCategory(
+        @Body kitchenCategory: KitchenCategory,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<KitchenCategory>
+
+    @PUT("settings/kitchenCategory/updateKitchenCategory/{kitchen_cat_id}")
+    suspend fun updateKitchenCategory(
+        @Path("kitchen_cat_id") id: Long,
+        @Body kitchenCategory: KitchenCategory,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    @DELETE("settings/kitchenCategory/deleteKitchenCategoryById/{kitchen_cat_id}")
+    suspend fun deleteKitchenCategory(
+        @Path("kitchen_cat_id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
 
 
 
@@ -1417,6 +1526,23 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<SalesDetailsResponse>
 
+    @GET("sales-details/getAll")
+    suspend fun getAllSalesDetails(@Header("X-Tenant-ID") tenantId: String): Response<List<SalesDetailsResponse>>
+
+    @DELETE("sales-details/delete/{id}")
+    suspend fun deleteSalesDetails(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Boolean>
+
+    @PUT("sales-details/update/{id}")
+    suspend fun updateSalesDetails(
+        @Path("id") id: Long,
+        @Body request: SalesDetailsRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Boolean>
+
+
     /**
      * Batch Management
      */
@@ -1472,6 +1598,39 @@ interface ApiService {
         @Path("id") id: Long,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
+
+
+    /**
+     * Scheme Details Management
+     */
+
+    @GET("scheme-details/getAll")
+    suspend fun getAllSchemeDetails(@Header("X-Tenant-ID") tenantId: String): List<SchemeDetailsResponse>
+
+    @GET("scheme-details/getById/{id}")
+    suspend fun getSchemeDetailsById(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<SchemeDetailsResponse>
+
+    @POST("scheme-details/add")
+    suspend fun addSchemeDetails(
+        @Body schemeDetails: SchemeDetailsRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<SchemeDetailsResponse>
+
+    @PUT("scheme-details/update/{id}")
+    suspend fun updateSchemeDetails(
+        @Path("id") id: Long,
+        @Body schemeDetails: SchemeDetailsRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Boolean
+
+    @DELETE("scheme-details/delete/{id}")
+    suspend fun deleteSchemeDetails(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Boolean
 
 
 }

@@ -50,8 +50,11 @@ import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.screens.dashboard.DashboardScreen
 import com.resb.agencyonline.ui.screens.login.LoginScreen
 import com.resb.agencyonline.ui.screens.login.RegistrationScreen
+import com.resb.agencyonline.ui.screens.masters.*
 import com.resb.agencyonline.ui.screens.order.CreateReceiptScreen
-import com.resb.agencyonline.ui.screens.settings.inventory.SchemeScreen
+import com.resb.agencyonline.ui.screens.payment.CustomerPaymentScreen
+import com.resb.agencyonline.ui.screens.profile.ProfileScreen
+import com.resb.agencyonline.ui.screens.settings.inventory.*
 import com.resb.agencyonline.ui.screens.splash.SplashScreen
 import com.resb.agencyonline.ui.theme.AgencyOnlineTheme
 import com.resb.agencyonline.ui.theme.ErrorRed
@@ -98,6 +101,15 @@ class MainActivity : ComponentActivity() {
                     isLoggedIn = sessionManager.getUserLogin()
                 }
 
+                val logoutAction = {
+                    sessionManager.saveUserLogin(false)
+                    sessionManager.clearSession()
+                    isLoggedIn = false
+                    navController.navigate("login") {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+
                 val showBottomBar = isLoggedIn && currentRoute !in listOf("splash", "login", "registration")
 
                 ModalNavigationDrawer(
@@ -134,14 +146,7 @@ class MainActivity : ComponentActivity() {
                             drawerState = drawerState,
                             isLoggedIn = isLoggedIn,
                             sessionManager = sessionManager,
-                            onLogout = {
-                                sessionManager.saveUserLogin(false)
-                                sessionManager.clearSession()
-                                isLoggedIn = false
-                                navController.navigate("login") {
-                                    popUpTo(0) { inclusive = true }
-                                }
-                            }
+                            onLogout = logoutAction
                         )
                     }
                 ) {
@@ -158,7 +163,8 @@ class MainActivity : ComponentActivity() {
                                 navController = navController,
                                 sessionManager = sessionManager,
                                 apiService = apiService,
-                                startDestination = "splash"
+                                startDestination = "splash",
+                                onLogout = logoutAction
                             )
                         }
                     }
@@ -282,6 +288,7 @@ fun CustomBottomNavigationBar(navController: NavHostController) {
 
 @Composable
 fun BottomNavItemUI(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+    @Suppress("UNUSED_EXPRESSION")
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -339,7 +346,7 @@ fun CurvedBottomBarShape(circleRadius: Float): GenericShape {
 }
 
 enum class ExpandedMenu {
-    NONE, SETTINGS, INVENTORY
+    NONE, SETTINGS, INVENTORY, MASTER
 }
 
 @Composable
@@ -431,9 +438,64 @@ fun DrawerContent(
                     )
 
                     NavigationDrawerItem(
+                        label = { Text("Masters") },
+                        icon = { DrawerIcon(Icons.Filled.Storage, null, isCollapsed) },
+                        selected = currentDestination?.route in listOf("ledger", "group", "menu_settings", "menu_category_settings", "menu_item_settings"),
+                        onClick = {
+                            expandedMenu = if (expandedMenu == ExpandedMenu.MASTER) ExpandedMenu.NONE else ExpandedMenu.MASTER
+                        },
+                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                        colors = drawerItemColors
+                    )
+                    AnimatedVisibility(expandedMenu == ExpandedMenu.MASTER) {
+                        Column(modifier = Modifier.padding(start = if (!isCollapsed) 32.dp else 0.dp)) {
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Ledger") },
+                                icon = { DrawerIcon(Icons.Default.AccountBalanceWallet, null, isCollapsed) },
+                                selected = currentDestination?.route == "ledger",
+                                onClick = { onDestinationClicked("ledger") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Group") },
+                                icon = { DrawerIcon(Icons.Default.GroupWork, null, isCollapsed) },
+                                selected = currentDestination?.route == "group",
+                                onClick = { onDestinationClicked("group") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Menu Settings") },
+                                icon = { DrawerIcon(Icons.Default.RestaurantMenu, null, isCollapsed) },
+                                selected = currentDestination?.route == "menu_settings",
+                                onClick = { onDestinationClicked("menu_settings") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Menu Category") },
+                                icon = { DrawerIcon(Icons.Default.Category, null, isCollapsed) },
+                                selected = currentDestination?.route == "menu_category_settings",
+                                onClick = { onDestinationClicked("menu_category_settings") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Menu Item") },
+                                icon = { DrawerIcon(Icons.Default.Fastfood, null, isCollapsed) },
+                                selected = currentDestination?.route == "menu_item_settings",
+                                onClick = { onDestinationClicked("menu_item_settings") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                        }
+                    }
+
+                    NavigationDrawerItem(
                         label = { Text("Inventory Settings") },
                         icon = { DrawerIcon(Icons.Filled.Inventory, null, isCollapsed) },
-                        selected = currentDestination?.route in listOf("scheme"),
+                        selected = currentDestination?.route in listOf("scheme", "scheme_details", "inventory_setting", "inv_transaction", "inv_transaction_setting"),
                         onClick = {
                             expandedMenu = if (expandedMenu == ExpandedMenu.INVENTORY) ExpandedMenu.NONE else ExpandedMenu.INVENTORY
                         },
@@ -443,10 +505,42 @@ fun DrawerContent(
                     AnimatedVisibility(expandedMenu == ExpandedMenu.INVENTORY) {
                         Column(modifier = Modifier.padding(start = if (!isCollapsed) 32.dp else 0.dp)) {
                             NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Inventory Setting") },
+                                icon = { DrawerIcon(Icons.Default.Settings, null, isCollapsed) },
+                                selected = currentDestination?.route == "inventory_setting",
+                                onClick = { onDestinationClicked("inventory_setting") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Transactions") },
+                                icon = { DrawerIcon(Icons.Default.SwapHoriz, null, isCollapsed) },
+                                selected = currentDestination?.route == "inv_transaction",
+                                onClick = { onDestinationClicked("inv_transaction") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Transaction Settings") },
+                                icon = { DrawerIcon(Icons.Default.Tune, null, isCollapsed) },
+                                selected = currentDestination?.route == "inv_transaction_setting",
+                                onClick = { onDestinationClicked("inv_transaction_setting") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                            NavigationDrawerItem(
                                 label = { if (!isCollapsed) Text("Scheme") },
                                 icon = { DrawerIcon(Icons.Default.LocalOffer, null, isCollapsed) },
                                 selected = currentDestination?.route == "scheme",
                                 onClick = { onDestinationClicked("scheme") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Scheme Details") },
+                                icon = { DrawerIcon(Icons.Default.List, null, isCollapsed) },
+                                selected = currentDestination?.route == "scheme_details",
+                                onClick = { onDestinationClicked("scheme_details") },
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                                 colors = subMenuColors
                             )
@@ -587,7 +681,8 @@ fun AppNavigation(
     navController: NavHostController,
     sessionManager: SessionManager,
     apiService: ApiService,
-    startDestination: String = "splash"
+    startDestination: String = "splash",
+    onLogout: () -> Unit
 ) {
     NavHost(
         navController = navController,
@@ -630,7 +725,13 @@ fun AppNavigation(
                 navController.navigate(route)
             }
         }
-        composable("profile") {  }
+        composable("profile") {
+            ProfileScreen(
+                sessionManager = sessionManager,
+                apiService = apiService,
+                onLogout = onLogout
+            )
+        }
         composable("reports") {  }
         composable("gps_tracking") {  }
         composable("upload_menu") { }
@@ -643,7 +744,14 @@ fun AppNavigation(
                 }
             )
         }
-        composable("customer_payment") { }
+        composable("customer_payment") {
+            CustomerPaymentScreen(
+                drawerState = drawerState,
+                onBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
         composable("upload_drive") { }
         composable("receipt_settings") {  }
         composable("printer_settings") {  }
@@ -651,8 +759,64 @@ fun AppNavigation(
         composable("general_setting"){ }
         composable("voucher_settings") { }
         composable("staff"){ }
+        composable("ledger") {
+            LedgerScreen(drawerState = drawerState)
+        }
+        composable("group") {
+            GroupScreen(drawerState = drawerState)
+        }
+        composable("menu_settings") {
+            MenuSettingsScreen(
+                onBackPressed = { navController.popBackStack() },
+                drawerState = drawerState,
+                navController = navController
+            )
+        }
+        composable("menu_category_settings") {
+            MenuCategorySettingsScreen(
+                onBackPressed = { navController.popBackStack() },
+                drawerState = drawerState,
+                navController = navController
+            )
+        }
+        composable("menu_item_settings") {
+            MenuItemSettingsScreen(
+                onBackPressed = { navController.popBackStack() },
+                sessionManager = sessionManager,
+                drawerState = drawerState,
+                navController = navController
+            )
+        }
+        composable("inventory_setting") {
+            InventorySettingScreen(
+                onBack = { navController.popBackStack() },
+                apiService = apiService,
+                sessionManager = sessionManager
+            )
+        }
+        composable("inv_transaction") {
+            InvTransactionScreen(
+                onBack = { navController.popBackStack() },
+                apiService = apiService,
+                sessionManager = sessionManager
+            )
+        }
+        composable("inv_transaction_setting") {
+            InvTransactionSettingsScreen(
+                onBack = { navController.popBackStack() },
+                apiService = apiService,
+                sessionManager = sessionManager
+            )
+        }
         composable("scheme") {
             SchemeScreen(
+                onBack = { navController.popBackStack() },
+                apiService = apiService,
+                sessionManager = sessionManager
+            )
+        }
+        composable("scheme_details") {
+            SchemeDetailsScreen(
                 onBack = { navController.popBackStack() },
                 apiService = apiService,
                 sessionManager = sessionManager
