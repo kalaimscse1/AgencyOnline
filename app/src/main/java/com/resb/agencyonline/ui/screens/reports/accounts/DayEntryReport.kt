@@ -1,4 +1,4 @@
-package com.resb.agencyonline.ui.screens.accounts.reports
+package com.resb.agencyonline.ui.screens.reports.accounts
 
 
 import androidx.compose.foundation.background
@@ -67,6 +67,7 @@ import java.time.format.DateTimeFormatter
 fun DayEntryReportScreen(
     viewModel: DayEntryReportViewmodel = hiltViewModel(),
     drawerState: DrawerState,
+    showTopBar: Boolean = true
 ) {
     val ledgerDetailsState by viewModel.ledgerDetailsState.collectAsStateWithLifecycle()
     val openingBalance by viewModel.openingBalance.collectAsStateWithLifecycle()
@@ -85,26 +86,28 @@ fun DayEntryReportScreen(
     }
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    androidx.compose.material.Text(
-                        "Ledger Reports",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = SurfaceLight
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                        Icon(
-                            Icons.Default.Menu, contentDescription = "Menu",
-                            tint = SurfaceLight
+            if (showTopBar) {
+                TopAppBar(
+                    title = {
+                        androidx.compose.material.Text(
+                            "Ledger Reports",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = SurfaceLight
                         )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = PrimaryGreen
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                            Icon(
+                                Icons.Default.Menu, contentDescription = "Menu",
+                                tint = SurfaceLight
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = PrimaryGreen
+                    )
                 )
-            )
+            }
         }
     ) { paddingValues ->
         Column(

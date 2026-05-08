@@ -116,39 +116,38 @@ class SaleOrderViewModel @Inject constructor(
                         val sgstPer = taxSplits.getOrNull(1)?.tax_split_percentage?.toDouble() ?: 0.0
                         val totalTaxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
                         
-                        val baseAmount = salesItem.amount
-                        val taxAmount: Double
-                        val finalAmount: Double
-                        
-                        if (isTaxIncluded) {
-                            taxAmount = baseAmount - (baseAmount / (1 + totalTaxPer / 100))
-                            finalAmount = baseAmount
-                        } else {
-                            taxAmount = baseAmount * (totalTaxPer / 100)
-                            finalAmount = baseAmount + taxAmount
-                        }
-                        
-                        val cgstAmt = if (totalTaxPer > 0) taxAmount * (cgstPer / totalTaxPer) else 0.0
-                        val sgstAmt = if (totalTaxPer > 0) taxAmount * (sgstPer / totalTaxPer) else 0.0
+                        val gstResult = calculateGst(
+                            amount = salesItem.amount,
+                            gstRate = totalTaxPer,
+                            isInclusive = isTaxIncluded,
+                            sgst = sgstPer,
+                            cgst = cgstPer
+                        )
+
+                        val baseAmount = gstResult.basePrice
+                        val taxAmount = gstResult.gstAmount
+                        val finalAmount = gstResult.totalPrice
+                        val cgstAmt = gstResult.cgst
+                        val sgstAmt = gstResult.sgst
 
                         detailsToSave.add(SalesDetailsRequest(
                             sales_master_id = salesMasterId,
                             menu_item_id = salesItem.item.itemId?.toLong() ?: 0L,
                             unit_id = menu.unit_id,
-                            qty = salesItem.totalQty.toDouble(),
+                            qty = salesItem.unitQty.toDouble(),
                             box = salesItem.boxQty,
                             rate = salesItem.rate,
                             amount = baseAmount,
-                            discount = 0.0,
+                            discount = salesItem.discount,
                             batch_id = batches.getOrNull(0)?.batch_number ?: "",
                             tax_id = menu.tax_id,
                             tax_amount = taxAmount,
-                            cgst_per = cgstPer,
-                            cgst_amt = cgstAmt,
-                            sgst_per = sgstPer,
-                            sgst_amt = sgstAmt,
-                            igst_per = totalTaxPer,
-                            igst_amt = taxAmount,
+                            cgst_per = if(ledger.igstStatus == "YES")0.00 else cgstPer,
+                            cgst_amt = if(ledger.igstStatus == "YES")0.00 else cgstAmt,
+                            sgst_per = if(ledger.igstStatus == "YES")0.00 else sgstPer,
+                            sgst_amt = if(ledger.igstStatus == "YES")0.00 else sgstAmt,
+                            igst_per = if(ledger.igstStatus == "YES")totalTaxPer else 0.00,
+                            igst_amt = if(ledger.igstStatus == "YES") taxAmount else 0.00,
                             profit_per = 0.0,
                             profit_amt = 0.0,
                             total = finalAmount,
@@ -158,7 +157,7 @@ class SaleOrderViewModel @Inject constructor(
                         totalTaxAmount += taxAmount
                         totalAmount += baseAmount
                         totalBox += salesItem.boxQty.toDouble()
-                        totalQtyCount += salesItem.totalQty.toDouble()
+                        totalQtyCount += salesItem.unitQty.toDouble()
                     }
                 }
 
@@ -173,7 +172,7 @@ class SaleOrderViewModel @Inject constructor(
                     total_amount = totalAmount,
                     total_tax = totalTaxAmount,
                     discount = overDiscount,
-                    net_amount = totalAmount + (if (isTaxIncluded) 0.0 else totalTaxAmount),
+                    net_amount = totalAmount + totalTaxAmount,
                     remarks = "",
                     godown_id = 1L,
                     is_active = true
@@ -231,7 +230,7 @@ class SaleOrderViewModel @Inject constructor(
                             member = voucher?.voucher_id.toString(),
                             member_id = salesMasterId,
                             purpose = "",
-                            amount_in = totalAmount + (if (isTaxIncluded) 0.0 else totalTaxAmount),
+                            amount_in = totalAmount + totalTaxAmount,
                             amount_out = 0.0,
                             party_id = ledger.ledgerId?.toLong() ?: 0L
                         ),
@@ -245,7 +244,7 @@ class SaleOrderViewModel @Inject constructor(
                             member_id = salesMasterId,
                             purpose = "",
                             amount_in = 0.0,
-                            amount_out = totalAmount + (if (isTaxIncluded) 0.0 else totalTaxAmount),
+                            amount_out = totalAmount +totalTaxAmount,
                             party_id = 5
                         )
                     )
@@ -262,7 +261,7 @@ class SaleOrderViewModel @Inject constructor(
                             member = "${voucher?.voucher_id ?: 0L}",
                             member_id = salesMasterId,
                             narration = "BILL-${salesMasterId}",
-                            credit = totalAmount + (if (isTaxIncluded) 0.0 else totalTaxAmount),
+                            credit = totalAmount + totalTaxAmount,
                             debit = 0.0
                         ),
                         sessionManager.getCompanyCode() ?: ""
@@ -287,3 +286,34 @@ data class SalesOrderItem(
     val amount: Double,
     val discount: Double = 0.0
 )
+
+data class GstResult(
+    val basePrice: Double,
+    val gstAmount: Double,
+    val totalPrice: Double,
+    val cgst: Double,
+    val sgst: Double
+)
+
+fun calculateGst(
+    amount: Double,
+    gstRate: Double,
+    isInclusive: Boolean,
+    sgst: Double,
+    cgst: Double
+): GstResult {
+    return if (isInclusive) {
+        val basePrice = amount / (1 + gstRate / 100)
+        val gstAmount = basePrice * gstRate / 100
+        val cgstAmount = basePrice * cgst / 100
+        val sgstAmount = basePrice * sgst / 100
+        val totalPrice = basePrice + gstAmount
+        GstResult(basePrice, gstAmount, totalPrice, cgstAmount, sgstAmount)
+    } else {
+        val gstAmount = amount * gstRate / 100
+        val cgstAmount = amount * cgst / 100
+        val sgstAmount = amount * sgst / 100
+        val totalPrice = amount + gstAmount
+        GstResult(amount, gstAmount, totalPrice, cgstAmount, sgstAmount)
+    }
+}

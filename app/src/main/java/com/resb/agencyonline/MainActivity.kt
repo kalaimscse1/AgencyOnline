@@ -32,7 +32,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,6 +46,7 @@ import coil.compose.AsyncImage
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.RetrofitClient
 import com.resb.agencyonline.network.SessionManager
+import com.resb.agencyonline.ui.screens.reports.accounts.ReportsScreen
 import com.resb.agencyonline.ui.screens.dashboard.DashboardScreen
 import com.resb.agencyonline.ui.screens.login.LoginScreen
 import com.resb.agencyonline.ui.screens.login.RegistrationScreen
@@ -732,7 +732,9 @@ fun AppNavigation(
                 onLogout = onLogout
             )
         }
-        composable("reports") {  }
+        composable("reports") {
+            ReportsScreen(drawerState = drawerState)
+        }
         composable("gps_tracking") {  }
         composable("upload_menu") { }
         composable("upload_ledger") { }

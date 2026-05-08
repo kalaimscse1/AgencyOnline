@@ -210,6 +210,7 @@ data class InvLedgerMaster(
     val gstNo: String?,
     val outstanding: String?,
     val rateType: String?,
+    val igstStatus: String?,
     val area: String?
 )
 

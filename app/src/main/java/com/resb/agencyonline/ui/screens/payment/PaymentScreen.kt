@@ -46,7 +46,7 @@ fun CustomerPaymentScreen(viewModel: PaymentViewModel = hiltViewModel(), drawerS
 
     val filteredLedgers = remember(ledgerMasters, selectedArea) {
         val customers = ledgerMasters
-        if (selectedArea == null) customers else customers.filter { it.place == selectedArea }
+        if (selectedArea == null) customers else customers.filter { it.area == selectedArea }
     }
     val scrollState = rememberScrollState()
 

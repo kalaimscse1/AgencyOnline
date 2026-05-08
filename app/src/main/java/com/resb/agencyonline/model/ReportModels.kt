@@ -127,3 +127,59 @@ data class BillingSummary(
     val total: Double?,
     val billCount: Long?
 )
+
+data class InvItemReport(
+    val menu_item_id: Long,
+    val menu_item_name: String,
+    val item_cat_name: String,
+    val rate: Double,
+    val tax_id: Long,
+    val tax_amount: Double,
+    val boxQty: Int,
+    val unitQty: Int,
+    val total: Double,
+    val grand_total: Double,
+    val is_inventory: Long
+)
+
+data class InvCategoryReport(
+    val item_cat_name: String,
+    val unitQty: Int,
+    val boxQty: Int,
+    val grand_total: Double
+)
+
+data class InvReportGSTResponse(
+    val menu_item_id: Long,
+    val menu_item_name: String,
+    val unitQty: Int,
+    val boxQty: Int,
+    val total: Double,
+    val tax_percentage: Double,
+    val tax_amount: Double,
+    val sgst: Double,
+    val cgst: Double,
+    val igst: Double,
+    val grand_total: Double,
+)
+
+data class InvReportGstB2CResponse(
+    val tax_percentage: Double,
+    val tax_amount: Double,
+    var type: String? = "B2C"
+)
+
+
+data class InvHsnReport(
+    val hsn_code: String,
+    val item_cat_name: String,
+    val unit_name: String,
+    val unitQty: Int,
+    val boxQty: Int,
+    val total: Double,
+    val tax_percentage: Double,
+    val taxable_value: Double,
+    val igst: Double,
+    val cgst: Double,
+    val sgst: Double
+)

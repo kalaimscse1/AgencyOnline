@@ -105,7 +105,8 @@ fun GroupScreen(
                             tint = SurfaceLight
                         )
                     }
-                }
+                },
+                windowInsets = WindowInsets(0.dp)
             )
         },
 //        floatingActionButton = {

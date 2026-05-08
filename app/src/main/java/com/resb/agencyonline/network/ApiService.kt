@@ -614,7 +614,7 @@ interface ApiService {
 
     @GET("settings/voucher/getVoucherByCounterId/{counter_id}")
     suspend fun getVoucherByCounterId(
-        @Path("counterId") counterId: Long,
+        @Path("counter_id") counterId: Long,
         @Header("X-Tenant-ID") tenantId: String,
         @Query("type") type: String
     ): Response<TblVoucherResponse>
@@ -1520,6 +1520,9 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<SalesMasterResponse>
 
+    @GET("sales-masters/getAll")
+    suspend fun getAllSalesMasters(@Header("X-Tenant-ID") tenantId: String): Response<List<SalesMasterResponse>>
+
     @POST("sales-details/add")
     suspend fun createSalesDetails(
         @Body request: SalesDetailsRequest,
@@ -1632,5 +1635,20 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Boolean
 
+
+    @GET("inventory-report/getSalesDetailsByMenuItemId")
+    suspend fun getInvItemWiseReport(
+        @Query("fromDate") fromDate: String,
+        @Query("toDate") toDate: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ) : Response<List<InvItemReport>>
+
+
+    @GET("inventory-report/getSalesDetailsByCategory")
+    suspend fun getInvCategoryWiseReport(
+        @Query("fromDate") fromDate: String,
+        @Query("toDate") toDate: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ) : Response<List<InvCategoryReport>>
 
 }

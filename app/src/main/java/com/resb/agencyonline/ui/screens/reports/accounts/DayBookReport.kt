@@ -1,4 +1,4 @@
-package com.resb.agencyonline.ui.screens.accounts.reports
+package com.resb.agencyonline.ui.screens.reports.accounts
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -59,13 +59,13 @@ import com.resb.agencyonline.util.CurrencySettings
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import kotlin.text.get
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DayBookReportScreen(
     viewModel: DayBookReportViewmodel = hiltViewModel(),
     drawerState: DrawerState,
+    showTopBar: Boolean = true
 ) {
     val ledgerDetailsState by viewModel.ledgerDetailsState.collectAsStateWithLifecycle()
     val openingBalance by viewModel.openingBalance.collectAsStateWithLifecycle()
@@ -85,26 +85,28 @@ fun DayBookReportScreen(
     }
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    androidx.compose.material.Text(
-                        "Day Book Report",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = SurfaceLight
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                        Icon(
-                            Icons.Default.Menu, contentDescription = "Menu",
-                            tint = SurfaceLight
+            if (showTopBar) {
+                TopAppBar(
+                    title = {
+                        androidx.compose.material.Text(
+                            "Day Book Report",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = SurfaceLight
                         )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = PrimaryGreen
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                            Icon(
+                                Icons.Default.Menu, contentDescription = "Menu",
+                                tint = SurfaceLight
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = PrimaryGreen
+                    )
                 )
-            )
+            }
         }
     ) { paddingValues ->
         Column(
