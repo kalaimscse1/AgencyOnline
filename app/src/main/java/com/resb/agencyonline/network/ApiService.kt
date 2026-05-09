@@ -1651,4 +1651,32 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ) : Response<List<InvCategoryReport>>
 
+    @GET("inventory-report/getGSTReport")
+    suspend fun getInvGSTReport(
+        @Query("fromDate") fromDate: String,
+        @Query("toDate") toDate: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ) : Response<List<InvReportGSTResponse>>
+
+    @GET("inventory-report/getGstB2CReport")
+    suspend fun getInvGstB2CReport(
+        @Query("fromDate") fromDate: String,
+        @Query("toDate") toDate: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ) : Response<List<InvReportGstB2CResponse>>
+
+    @GET("inventory-report/getHsnReport")
+    suspend fun getInvHsnReport(
+        @Query("fromDate") fromDate: String,
+        @Query("toDate") toDate: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ) : Response<List<InvHsnReport>>
+
+    @GET("inventory-report/getGstB2BReport")
+    suspend fun getInvGstB2BReport(
+        @Query("fromDate") fromDate: String,
+        @Query("toDate") toDate: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ) : Response<List<InvGstB2BResponse>>
+
 }

@@ -1,9 +1,6 @@
 package com.resb.agencyonline.ui.repository.order
 
-import com.resb.agencyonline.model.InvCategoryReport
-import com.resb.agencyonline.model.InvItemReport
-import com.resb.agencyonline.model.SalesDetailsResponse
-import com.resb.agencyonline.model.SalesMasterResponse
+import com.resb.agencyonline.model.*
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
 import retrofit2.Response
@@ -33,5 +30,25 @@ class SalesReportRepository @Inject constructor(
     suspend fun getInvCategoryWiseReport(fromDate: String, toDate: String): Response<List<InvCategoryReport>> {
         val tenantId = sessionManager.getCompanyCode() ?: ""
         return apiService.getInvCategoryWiseReport(fromDate, toDate, tenantId)
+    }
+
+    suspend fun getInvGSTReport(fromDate: String, toDate: String): Response<List<InvReportGSTResponse>> {
+        val tenantId = sessionManager.getCompanyCode() ?: ""
+        return apiService.getInvGSTReport(fromDate, toDate, tenantId)
+    }
+
+    suspend fun getInvGstB2CReport(fromDate: String, toDate: String): Response<List<InvReportGstB2CResponse>> {
+        val tenantId = sessionManager.getCompanyCode() ?: ""
+        return apiService.getInvGstB2CReport(fromDate, toDate, tenantId)
+    }
+
+    suspend fun getInvHsnReport(fromDate: String, toDate: String): Response<List<InvHsnReport>> {
+        val tenantId = sessionManager.getCompanyCode() ?: ""
+        return apiService.getInvHsnReport(fromDate, toDate, tenantId)
+    }
+
+    suspend fun getInvGstB2BReport(fromDate: String, toDate: String): Response<List<InvGstB2BResponse>> {
+        val tenantId = sessionManager.getCompanyCode() ?: ""
+        return apiService.getInvGstB2BReport(fromDate, toDate, tenantId)
     }
 }

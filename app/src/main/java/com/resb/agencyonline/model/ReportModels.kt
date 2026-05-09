@@ -183,3 +183,15 @@ data class InvHsnReport(
     val cgst: Double,
     val sgst: Double
 )
+
+data class InvGstB2BResponse(
+    val customer_name: String,
+    val gst_no: String,
+    val invoice_number: String,
+    val invoice_date: String,
+    val invoice_value: Double,
+    val taxable_value: Double,
+    val sgst: Double,
+    val cgst: Double,
+    val igst: Double,
+)
