@@ -22,3 +22,10 @@ val lightGrey = Color(0xFF918F8F)
 
 val ErrorRed = Color(0xFFB00020)
 val SuccessGreen = Color(0xFF006400)
+
+val DarkGreen = Color(0xFF003300)
+val MediumGreen = Color(0xFF006600)
+val GradientStart = Color(0xFF667eea)
+val GradientEnd = Color(0xFF764ba2)
+val GradientSecondaryStart = Color(0xFFf093fb)
+val GradientSecondaryEnd = Color(0xFFf5576c)

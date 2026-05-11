@@ -18,6 +18,62 @@ import kotlin.collections.forEach
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+fun AreaDropdown(
+    areas: List<Area>,
+    selectedArea: Area?,
+    onAreaSelected: (Area) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "Select Area"
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = !expanded },
+        modifier = modifier
+    ) {
+        OutlinedTextField( // Or TextField if you prefer a different style
+            value = selectedArea?.area_name ?: "", // Display selected area name or empty
+            onValueChange = {}, // Not directly editable, selection happens via dropdown
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = {
+                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+            },
+            modifier = Modifier
+                .menuAnchor() // Important: This anchors the dropdown menu
+                .fillMaxWidth()
+        )
+
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            if (areas.isEmpty()) {
+                DropdownMenuItem(
+                    text = { Text("No areas available") },
+                    onClick = {
+                        expanded = false
+                    },
+                    enabled = false // Disable if no areas
+                )
+            } else {
+                areas.forEach { area ->
+                    DropdownMenuItem(
+                        text = { Text(area.area_name) },
+                        onClick = {
+                            onAreaSelected(area)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun TaxDropdown(
     taxes: List<Tax>,
     selectedTax: Tax?,

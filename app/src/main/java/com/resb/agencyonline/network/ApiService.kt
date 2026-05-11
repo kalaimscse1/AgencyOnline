@@ -1679,4 +1679,104 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ) : Response<List<InvGstB2BResponse>>
 
+    /**
+     * Area Management
+     */
+
+    @GET("table/area/getAreasByIsActive")
+    suspend fun getAllAreas(@Header("X-Tenant-ID") tenantId: String): Response<List<Area>>
+
+    @POST("table/area/addArea")
+    suspend fun createArea(
+        @Body area: Area,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Area>
+
+    @PUT("table/area/updateAreas/{area_id}")
+    suspend fun updateArea(
+        @Path("area_id") lng: Long,
+        @Body area: Area,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    @DELETE("table/area/deleteAreaById/{area_id}")
+    suspend fun deleteArea(
+        @Path("area_id") lng: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ResponseBody>
+
+    /**
+     * Table Management
+     */
+
+    @GET("table/table/getTablesByIsActive")
+    suspend fun getAllTables(@Header("X-Tenant-ID") tenantId: String): Response<List<Table>>
+
+    @GET("table/table/getTablesByActive")
+    suspend fun getActiveTables(@Header("X-Tenant-ID") tenantId: String): Response<List<TableStatusResponse>>
+
+    @GET("table/table/getTableByAreaId/{area_id}")
+    suspend fun getTablesBySection(
+        @Path("area_id") section: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TableStatusResponse>>
+
+    @GET("table/table/getTable/{table_id}")
+    suspend fun getTablesByStatus(
+        @Path("table_id") tableId: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Table
+
+    @PUT("tables/{id}/status")
+    suspend fun updateTableStatus(
+        @Path("id") tableId: Long,
+        @Query("status") status: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Void>
+
+    @POST("table/table/addTable")
+    suspend fun createTable(
+        @Body table: TblTable,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Table>
+
+    @PUT("table/table/updateTables/{table_id}")
+    suspend fun updateTable(
+        @Path("table_id") lng: Long,
+        @Body table: TblTable,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    @DELETE("table/table/deleteTableById/{table_id}")
+    suspend fun deleteTable(
+        @Path("table_id") lng: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    @GET("table/table/updateTableAvailabilityByTableId/{table_id}")
+    suspend fun updateTableAvailability(
+        @Path("table_id") tableId: Long,
+        @Query("table_availability") status: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Int
+
+    @DELETE("table/table/deleteTableById/{table_id}")
+    suspend fun deleteTable(
+        @Path("table_id") id: Int,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ResponseBody>
+
+    @GET("table/table/updateTableOpenStatusByTableId/{table_id}")
+    suspend fun updateTableOpenStatus(
+        @Path("table_id") tableId: Long,
+        @Query("is_open") status: Boolean,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    @GET("table/table/resetAllTableOpenStatus")
+    suspend fun resetAllTableOpenStatus(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+
 }

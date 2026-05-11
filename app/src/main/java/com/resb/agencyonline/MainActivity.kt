@@ -54,6 +54,23 @@ import com.resb.agencyonline.ui.screens.masters.*
 import com.resb.agencyonline.ui.screens.order.CreateReceiptScreen
 import com.resb.agencyonline.ui.screens.payment.CustomerPaymentScreen
 import com.resb.agencyonline.ui.screens.profile.ProfileScreen
+import com.resb.agencyonline.ui.screens.settings.SettingsScreen
+import com.resb.agencyonline.ui.screens.settings.common.ChangePasswordScreen
+import com.resb.agencyonline.ui.screens.settings.common.CounterSettingsScreen
+import com.resb.agencyonline.ui.screens.settings.common.CustomerSettingsScreen
+import com.resb.agencyonline.ui.screens.settings.common.GeneralSettingsScreen
+import com.resb.agencyonline.ui.screens.settings.common.PrinterSettingsScreen
+import com.resb.agencyonline.ui.screens.settings.common.ResetScreen
+import com.resb.agencyonline.ui.screens.settings.common.RestaurantProfileScreen
+import com.resb.agencyonline.ui.screens.settings.common.RoleSettingsScreen
+import com.resb.agencyonline.ui.screens.settings.common.StaffSettingsScreen
+import com.resb.agencyonline.ui.screens.settings.common.TaxSettingsScreen
+import com.resb.agencyonline.ui.screens.settings.common.TaxSplitSettingsScreen
+import com.resb.agencyonline.ui.screens.settings.common.UnitConversionSettingsScreen
+import com.resb.agencyonline.ui.screens.settings.common.UnitSettingsScreen
+import com.resb.agencyonline.ui.screens.settings.common.UpiTypeSettingScreen
+import com.resb.agencyonline.ui.screens.settings.common.VoucherSettingsScreen
+import com.resb.agencyonline.ui.screens.settings.common.VoucherTypeSettingsScreen
 import com.resb.agencyonline.ui.screens.settings.inventory.*
 import com.resb.agencyonline.ui.screens.splash.SplashScreen
 import com.resb.agencyonline.ui.theme.AgencyOnlineTheme
@@ -61,6 +78,7 @@ import com.resb.agencyonline.ui.theme.ErrorRed
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.theme.lightGrey
+import com.warriortech.resb.screens.settings.ChangeCompanyScreen
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -114,7 +132,7 @@ class MainActivity : ComponentActivity() {
 
                 ModalNavigationDrawer(
                     drawerState = drawerState,
-                    gesturesEnabled = currentRoute != "gps_tracking" && currentRoute != "splash" && currentRoute != "login",
+                    gesturesEnabled = currentRoute != "settings" && currentRoute != "splash" && currentRoute != "login",
                     drawerContent = {
                         DrawerContent(
                             isCollapsed = isCollapsed,
@@ -250,10 +268,10 @@ fun CustomBottomNavigationBar(navController: NavHostController) {
 
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 BottomNavItemUI(
-                    label = "GPS",
-                    icon = Icons.Default.LocationOn,
-                    selected = currentDestination?.hierarchy?.any { it.route == "gps_tracking" } == true,
-                    onClick = { navigateTo("gps_tracking") }
+                    label = "Settings",
+                    icon = Icons.Default.Settings,
+                    selected = currentDestination?.hierarchy?.any { it.route == "settings" } == true,
+                    onClick = { navigateTo("settings") }
                 )
             }
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -735,9 +753,135 @@ fun AppNavigation(
         composable("reports") {
             ReportsScreen(drawerState = drawerState)
         }
-        composable("gps_tracking") {  }
-        composable("upload_menu") { }
-        composable("upload_ledger") { }
+        composable("settings") {
+            SettingsScreen(
+                onBackPressed = { navController.popBackStack() },
+                drawerState = drawerState,
+                navController = navController,
+                sessionManager = sessionManager
+            )
+        }
+
+        composable("customer_setting"){
+            CustomerSettingsScreen(
+                onBackPressed = { navController.popBackStack() },
+                navController = navController
+            )
+        }
+        composable("staff_setting"){
+            StaffSettingsScreen(
+                onBackPressed = { navController.popBackStack() },
+                navController = navController
+            )
+        }
+        composable("role_setting"){
+            RoleSettingsScreen(
+                onBackPressed = { navController.popBackStack() },
+                navController = navController
+            )
+        }
+
+        composable("printer_setting"){
+            PrinterSettingsScreen(
+                onBackPressed = { navController.popBackStack() },
+                navController = navController
+            )
+        }
+
+        composable("tax_setting"){
+            TaxSettingsScreen(
+                onBackPressed = { navController.popBackStack() },
+                navController = navController
+            )
+        }
+
+        composable("tax_split_setting"){
+            TaxSplitSettingsScreen(
+                onBackPressed = { navController.popBackStack() },
+                navController = navController
+            )
+        }
+
+        composable("restaurant_profile_setting"){
+            RestaurantProfileScreen(
+                onBackPressed = { navController.popBackStack() },
+                navController = navController,
+                apiService = apiService,
+                sessionManager = sessionManager
+            )
+        }
+
+        composable("general_settings"){
+            GeneralSettingsScreen(
+                onBackPressed = { navController.popBackStack() },
+                navController = navController
+            )
+        }
+
+        composable("voucher_setting"){
+            VoucherSettingsScreen(
+                onBackPressed = { navController.popBackStack() },
+                navController = navController
+            )
+        }
+
+        composable("counter_setting"){
+            CounterSettingsScreen(
+                onBackPressed = { navController.popBackStack() },
+                navController = navController
+            )
+        }
+
+        composable("unit_setting"){
+            UnitSettingsScreen(
+                onBackPressed = { navController.popBackStack() },
+                navController = navController
+            )
+        }
+
+        composable("unit_conversion_setting"){
+            UnitConversionSettingsScreen(
+                onBackPressed = { navController.popBackStack() },
+                navController = navController
+            )
+        }
+
+        composable("upi_type_setting"){
+            UpiTypeSettingScreen(
+                onBackPressed = { navController.popBackStack() },
+                navController = navController
+            )
+        }
+
+        composable("voucher_type_setting"){
+            VoucherTypeSettingsScreen(
+                onBackPressed = { navController.popBackStack() },
+                navController = navController
+            )
+        }
+
+        composable("change_password"){
+            ChangePasswordScreen(
+                onBackPressed = { navController.popBackStack() },
+                navController = navController
+            )
+        }
+
+        composable("change_company"){
+            ChangeCompanyScreen(
+                onBackPressed = { navController.popBackStack() },
+                navController = navController,
+                sessionManager = sessionManager
+            )
+        }
+
+        composable("reset_data"){
+            ResetScreen(
+                onBackPressed = { navController.popBackStack() },
+                navController = navController,
+                sessionManager = sessionManager
+            )
+        }
         composable("create_receipt") {
             CreateReceiptScreen(
                 drawerState = drawerState,
@@ -754,13 +898,7 @@ fun AppNavigation(
                 }
             )
         }
-        composable("upload_drive") { }
-        composable("receipt_settings") {  }
-        composable("printer_settings") {  }
-        composable("purchase"){ }
-        composable("general_setting"){ }
-        composable("voucher_settings") { }
-        composable("staff"){ }
+
         composable("ledger") {
             LedgerScreen(drawerState = drawerState)
         }
