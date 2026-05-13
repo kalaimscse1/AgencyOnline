@@ -2,6 +2,7 @@ package com.resb.agencyonline
 
 import android.annotation.SuppressLint
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -46,6 +47,8 @@ import coil.compose.AsyncImage
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.RetrofitClient
 import com.resb.agencyonline.network.SessionManager
+import com.resb.agencyonline.ui.screens.accounts.DayEntryModifyScreen
+import com.resb.agencyonline.ui.screens.accounts.DayEntryScreen
 import com.resb.agencyonline.ui.screens.reports.accounts.ReportsScreen
 import com.resb.agencyonline.ui.screens.dashboard.DashboardScreen
 import com.resb.agencyonline.ui.screens.login.LoginScreen
@@ -73,6 +76,7 @@ import com.resb.agencyonline.ui.screens.settings.common.VoucherSettingsScreen
 import com.resb.agencyonline.ui.screens.settings.common.VoucherTypeSettingsScreen
 import com.resb.agencyonline.ui.screens.settings.inventory.*
 import com.resb.agencyonline.ui.screens.splash.SplashScreen
+import com.resb.agencyonline.ui.screens.support.SupportScreen
 import com.resb.agencyonline.ui.theme.AgencyOnlineTheme
 import com.resb.agencyonline.ui.theme.ErrorRed
 import com.resb.agencyonline.ui.theme.PrimaryGreen
@@ -86,10 +90,22 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    
+
     @Inject
     lateinit var apiService: ApiService
-    
+
+    var onVolumeUpPressed: (() -> Unit)? = null
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+            onVolumeUpPressed?.let {
+                it()
+                return true
+            }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -128,7 +144,8 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                val showBottomBar = isLoggedIn && currentRoute !in listOf("splash", "login", "registration")
+                val showBottomBar =
+                    isLoggedIn && currentRoute !in listOf("splash", "login", "registration")
 
                 ModalNavigationDrawer(
                     drawerState = drawerState,
@@ -364,7 +381,7 @@ fun CurvedBottomBarShape(circleRadius: Float): GenericShape {
 }
 
 enum class ExpandedMenu {
-    NONE, SETTINGS, INVENTORY, MASTER
+    NONE, SETTINGS, INVENTORY, MASTER, ACCOUNTSENTRY
 }
 
 @Composable
@@ -458,9 +475,16 @@ fun DrawerContent(
                     NavigationDrawerItem(
                         label = { Text("Masters") },
                         icon = { DrawerIcon(Icons.Filled.Storage, null, isCollapsed) },
-                        selected = currentDestination?.route in listOf("ledger", "group", "menu_settings", "menu_category_settings", "menu_item_settings"),
+                        selected = currentDestination?.route in listOf(
+                            "ledger",
+                            "group",
+                            "menu_settings",
+                            "menu_category_settings",
+                            "menu_item_settings"
+                        ),
                         onClick = {
-                            expandedMenu = if (expandedMenu == ExpandedMenu.MASTER) ExpandedMenu.NONE else ExpandedMenu.MASTER
+                            expandedMenu =
+                                if (expandedMenu == ExpandedMenu.MASTER) ExpandedMenu.NONE else ExpandedMenu.MASTER
                         },
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                         colors = drawerItemColors
@@ -468,10 +492,32 @@ fun DrawerContent(
                     AnimatedVisibility(expandedMenu == ExpandedMenu.MASTER) {
                         Column(modifier = Modifier.padding(start = if (!isCollapsed) 32.dp else 0.dp)) {
                             NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Ledger") },
-                                icon = { DrawerIcon(Icons.Default.AccountBalanceWallet, null, isCollapsed) },
-                                selected = currentDestination?.route == "ledger",
-                                onClick = { onDestinationClicked("ledger") },
+                                label = { if (!isCollapsed) Text("Item") },
+                                icon = { DrawerIcon(Icons.Default.Fastfood, null, isCollapsed) },
+                                selected = currentDestination?.route == "menu_item_settings",
+                                onClick = { onDestinationClicked("menu_item_settings") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Item Category") },
+                                icon = { DrawerIcon(Icons.Default.Category, null, isCollapsed) },
+                                selected = currentDestination?.route == "menu_category_settings",
+                                onClick = { onDestinationClicked("menu_category_settings") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Menu ") },
+                                icon = {
+                                    DrawerIcon(
+                                        Icons.Default.RestaurantMenu,
+                                        null,
+                                        isCollapsed
+                                    )
+                                },
+                                selected = currentDestination?.route == "menu_settings",
+                                onClick = { onDestinationClicked("menu_settings") },
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                                 colors = subMenuColors
                             )
@@ -484,38 +530,37 @@ fun DrawerContent(
                                 colors = subMenuColors
                             )
                             NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Menu Settings") },
-                                icon = { DrawerIcon(Icons.Default.RestaurantMenu, null, isCollapsed) },
-                                selected = currentDestination?.route == "menu_settings",
-                                onClick = { onDestinationClicked("menu_settings") },
+                                label = { if (!isCollapsed) Text("Ledger") },
+                                icon = {
+                                    DrawerIcon(
+                                        Icons.Default.AccountBalanceWallet,
+                                        null,
+                                        isCollapsed
+                                    )
+                                },
+                                selected = currentDestination?.route == "ledger",
+                                onClick = { onDestinationClicked("ledger") },
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                                 colors = subMenuColors
                             )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Menu Category") },
-                                icon = { DrawerIcon(Icons.Default.Category, null, isCollapsed) },
-                                selected = currentDestination?.route == "menu_category_settings",
-                                onClick = { onDestinationClicked("menu_category_settings") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Menu Item") },
-                                icon = { DrawerIcon(Icons.Default.Fastfood, null, isCollapsed) },
-                                selected = currentDestination?.route == "menu_item_settings",
-                                onClick = { onDestinationClicked("menu_item_settings") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
+
                         }
                     }
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     NavigationDrawerItem(
                         label = { Text("Inventory Settings") },
                         icon = { DrawerIcon(Icons.Filled.Inventory, null, isCollapsed) },
-                        selected = currentDestination?.route in listOf("scheme", "scheme_details", "inventory_setting", "inv_transaction", "inv_transaction_setting"),
+                        selected = currentDestination?.route in listOf(
+                            "scheme",
+                            "scheme_details",
+                            "inventory_setting",
+                            "inv_transaction",
+                            "inv_transaction_setting"
+                        ),
                         onClick = {
-                            expandedMenu = if (expandedMenu == ExpandedMenu.INVENTORY) ExpandedMenu.NONE else ExpandedMenu.INVENTORY
+                            expandedMenu =
+                                if (expandedMenu == ExpandedMenu.INVENTORY) ExpandedMenu.NONE else ExpandedMenu.INVENTORY
                         },
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                         colors = drawerItemColors
@@ -564,64 +609,53 @@ fun DrawerContent(
                             )
                         }
                     }
-
+                    Spacer(modifier = Modifier.height(6.dp))
                     NavigationDrawerItem(
-                        label = { Text("Settings") },
-                        icon = { DrawerIcon(Icons.Filled.Settings, null, isCollapsed) },
-                        selected = currentDestination?.route in listOf("printer_settings", "receipt_settings","general_setting", "voucher_settings","staff"),
+                        label = { if (!isCollapsed) Text("Accounts Entry") },
+                        icon = {
+                            DrawerIcon(
+                                Icons.Default.AccountBox,
+                                null,
+                                isCollapsed
+                            )
+                        },
+                        selected = currentDestination?.route == "day_entry",
                         onClick = {
-                            expandedMenu = if (expandedMenu == ExpandedMenu.SETTINGS) ExpandedMenu.NONE else ExpandedMenu.SETTINGS
+                            expandedMenu =
+                                if (expandedMenu == ExpandedMenu.ACCOUNTSENTRY) ExpandedMenu.NONE else ExpandedMenu.ACCOUNTSENTRY
                         },
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                         colors = drawerItemColors
                     )
-                    AnimatedVisibility(expandedMenu == ExpandedMenu.SETTINGS) {
+                    AnimatedVisibility(expandedMenu == ExpandedMenu.ACCOUNTSENTRY) {
                         Column(modifier = Modifier.padding(start = if (!isCollapsed) 32.dp else 0.dp)) {
-                            if (sessionManager.getUser()?.role=="Admin"){
-                                NavigationDrawerItem(
-                                    label = { Text("Add Staff") },
-                                    icon = { DrawerIcon(Icons.Default.PersonAdd, null, isCollapsed) },
-                                    selected = currentDestination?.route == "staff",
-                                    onClick = { onDestinationClicked("staff") },
-                                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                    colors = drawerItemColors
-                                )
-                            }
                             NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Printer Settings") },
-                                icon = { DrawerIcon(Icons.Default.Print, null, isCollapsed) },
-                                selected = currentDestination?.route == "printer_settings",
-                                onClick = { onDestinationClicked("printer_settings") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Receipt Settings") },
-                                icon = { DrawerIcon(Icons.Default.Receipt, null, isCollapsed) },
-                                selected = currentDestination?.route == "receipt_settings",
-                                onClick = { onDestinationClicked("receipt_settings") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("General Settings") },
-                                icon = { DrawerIcon(Icons.Default.Settings, null, isCollapsed) },
-                                selected = currentDestination?.route == "general_setting",
-                                onClick = { onDestinationClicked("general_setting") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Voucher Settings") },
-                                icon = { DrawerIcon(Icons.Default.ConfirmationNumber, null, isCollapsed) },
-                                selected = currentDestination?.route == "voucher_settings",
-                                onClick = { onDestinationClicked("voucher_settings") },
+                                label = { if (!isCollapsed) Text("Day Entry") },
+                                icon = {
+                                    DrawerIcon(
+                                        Icons.Default.AccountCircle,
+                                        null,
+                                        isCollapsed
+                                    )
+                                },
+                                selected = currentDestination?.route == "day_entry",
+                                onClick = { onDestinationClicked("day_entry") },
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                                 colors = subMenuColors
                             )
                         }
                     }
+
                     Spacer(modifier = Modifier.height(8.dp))
+
+                    NavigationDrawerItem(
+                        label = { Text("Support") },
+                        icon = { DrawerIcon(Icons.Default.Help, null, isCollapsed) },
+                        selected = currentDestination?.route == "support",
+                        onClick = { onDestinationClicked("support") },
+                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                        colors = drawerItemColors
+                    )
 
                     NavigationDrawerItem(
                         label = { if (!isCollapsed) Text("Collapse Drawer") },
@@ -762,47 +796,47 @@ fun AppNavigation(
             )
         }
 
-        composable("customer_setting"){
+        composable("customer_setting") {
             CustomerSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController
             )
         }
-        composable("staff_setting"){
+        composable("staff_setting") {
             StaffSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController
             )
         }
-        composable("role_setting"){
+        composable("role_setting") {
             RoleSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController
             )
         }
 
-        composable("printer_setting"){
+        composable("printer_setting") {
             PrinterSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController
             )
         }
 
-        composable("tax_setting"){
+        composable("tax_setting") {
             TaxSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController
             )
         }
 
-        composable("tax_split_setting"){
+        composable("tax_split_setting") {
             TaxSplitSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController
             )
         }
 
-        composable("restaurant_profile_setting"){
+        composable("restaurant_profile_setting") {
             RestaurantProfileScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController,
@@ -811,63 +845,79 @@ fun AppNavigation(
             )
         }
 
-        composable("general_settings"){
+        composable("general_settings") {
             GeneralSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController
             )
         }
 
-        composable("voucher_setting"){
+        composable("voucher_setting") {
             VoucherSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController
             )
         }
 
-        composable("counter_setting"){
+        composable("counter_setting") {
             CounterSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController
             )
         }
 
-        composable("unit_setting"){
+        composable("unit_setting") {
             UnitSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController
             )
         }
 
-        composable("unit_conversion_setting"){
+        composable("day_entry") {
+            DayEntryScreen(
+                drawerState = drawerState,
+                navController = navController
+            )
+        }
+
+        composable("modify_day_entry/{entry_no}") { backStackEntry ->
+            val entryNo = backStackEntry.arguments?.getString("entry_no") ?: ""
+            DayEntryModifyScreen(
+                drawerState = drawerState,
+                navController = navController,
+                entryNo = entryNo.trim().replace(Regex("[^a-zA-Z0-9_-]"), "")
+            )
+        }
+
+        composable("unit_conversion_setting") {
             UnitConversionSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController
             )
         }
 
-        composable("upi_type_setting"){
+        composable("upi_type_setting") {
             UpiTypeSettingScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController
             )
         }
 
-        composable("voucher_type_setting"){
+        composable("voucher_type_setting") {
             VoucherTypeSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController
             )
         }
 
-        composable("change_password"){
+        composable("change_password") {
             ChangePasswordScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController
             )
         }
 
-        composable("change_company"){
+        composable("change_company") {
             ChangeCompanyScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController,
@@ -875,7 +925,7 @@ fun AppNavigation(
             )
         }
 
-        composable("reset_data"){
+        composable("reset_data") {
             ResetScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController,
@@ -931,35 +981,46 @@ fun AppNavigation(
             InventorySettingScreen(
                 onBack = { navController.popBackStack() },
                 apiService = apiService,
-                sessionManager = sessionManager
+                sessionManager = sessionManager,
+                drawerState = drawerState
             )
         }
         composable("inv_transaction") {
             InvTransactionScreen(
                 onBack = { navController.popBackStack() },
                 apiService = apiService,
-                sessionManager = sessionManager
+                sessionManager = sessionManager,
+                drawerState = drawerState
             )
         }
         composable("inv_transaction_setting") {
             InvTransactionSettingsScreen(
                 onBack = { navController.popBackStack() },
                 apiService = apiService,
-                sessionManager = sessionManager
+                sessionManager = sessionManager,
+                drawerState = drawerState
             )
         }
         composable("scheme") {
             SchemeScreen(
                 onBack = { navController.popBackStack() },
                 apiService = apiService,
-                sessionManager = sessionManager
+                sessionManager = sessionManager,
+                drawerState = drawerState
             )
         }
         composable("scheme_details") {
             SchemeDetailsScreen(
                 onBack = { navController.popBackStack() },
                 apiService = apiService,
-                sessionManager = sessionManager
+                sessionManager = sessionManager,
+                drawerState = drawerState
+            )
+        }
+        composable("support"){
+            SupportScreen(
+                drawerState = drawerState,
+                onBackPressed = { navController.popBackStack() },
             )
         }
     }

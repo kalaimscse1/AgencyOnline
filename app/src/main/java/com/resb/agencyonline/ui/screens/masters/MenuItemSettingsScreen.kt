@@ -116,7 +116,7 @@ fun MenuItemSettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Menu Item", color = SurfaceLight) },
+                title = { Text("Item", color = SurfaceLight) },
                 navigationIcon = {
                     IconButton(
                         onClick = {
@@ -157,7 +157,8 @@ fun MenuItemSettingsScreen(
                             tint = SurfaceLight
                         )
                     }
-                }
+                },
+                windowInsets = WindowInsets(0.dp)
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },

@@ -79,7 +79,8 @@ fun TaxSplitSettingsScreen(
                             tint = SurfaceLight
                         )
                     }
-                }
+                },
+                windowInsets = WindowInsets(0.dp)
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }

@@ -82,7 +82,8 @@ fun ChangePasswordScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = PrimaryGreen
-                )
+                ),
+                windowInsets = WindowInsets(0.dp)
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }

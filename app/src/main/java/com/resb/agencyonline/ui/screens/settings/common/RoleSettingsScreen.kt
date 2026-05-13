@@ -69,7 +69,8 @@ fun RoleSettingsScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = PrimaryGreen
-                )
+                ),
+                windowInsets = WindowInsets(0.dp)
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }

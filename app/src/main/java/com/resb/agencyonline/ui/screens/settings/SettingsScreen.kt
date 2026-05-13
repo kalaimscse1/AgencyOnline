@@ -65,7 +65,8 @@ fun SettingsScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = PrimaryGreen
-                )
+                ),
+                windowInsets = WindowInsets(0.dp)
             )
         }
     ) { paddingValues ->
@@ -98,47 +99,31 @@ fun SettingsMainScreen(
     val settingsModules = remember {
         if (role == "RESBADMIN")
             listOf(
-//            SettingsModule.Area,
-//            SettingsModule.Table,
-//            SettingsModule.Menu,
-//            SettingsModule.MenuCategory,
-//            SettingsModule.MenuItem,
                 SettingsModule.Customer,
                 SettingsModule.Staff,
                 SettingsModule.Role,
                 SettingsModule.Printer,
-//                SettingsModule.Print,
                 SettingsModule.Tax,
                 SettingsModule.TaxSplit,
                 SettingsModule.Unit,
                 SettingsModule.UnitConversion,
                 SettingsModule.UpiType,
-//                SettingsModule.OnlineOrder,
                 SettingsModule.KitchenCategory,
                 SettingsModule.VoucherType,
                 SettingsModule.RestaurantProfile,
                 SettingsModule.GeneralSettings,
                 SettingsModule.CreateVoucher,
                 SettingsModule.Counter,
-//                SettingsModule.Language,
                 SettingsModule.PrinterSetting,
-//                SettingsModule.AddOn,
                 SettingsModule.ChangePassword,
-//            SettingsModule.Support,
+                SettingsModule.Support,
                 SettingsModule.ResetData
             )
         else
             listOf(
-//                SettingsModule.Area,
-//                SettingsModule.Table,
-//                SettingsModule.Menu,
-//                SettingsModule.MenuCategory,
-//                SettingsModule.MenuItem,
-//                SettingsModule.AddOn,
                 SettingsModule.Staff,
                 SettingsModule.Role,
                 SettingsModule.Printer,
-//                SettingsModule.Print,
                 SettingsModule.Tax,
                 SettingsModule.TaxSplit,
                 SettingsModule.RestaurantProfile,
@@ -149,12 +134,10 @@ fun SettingsMainScreen(
                 SettingsModule.Unit,
                 SettingsModule.UnitConversion,
                 SettingsModule.UpiType,
-//                SettingsModule.OnlineOrder,
                 SettingsModule.KitchenCategory,
                 SettingsModule.VoucherType,
-//                SettingsModule.Language,
                 SettingsModule.ChangePassword,
-//                SettingsModule.Support,
+                SettingsModule.Support,
                 SettingsModule.ResetData,
                 SettingsModule.ChangeCompany
             )
@@ -203,7 +186,7 @@ fun SettingsModuleCard(
             Icon(
                 imageVector = module.icon,
                 contentDescription = module.title,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = PrimaryGreen,
                 modifier = Modifier.size(32.dp)
             )
 
@@ -348,7 +331,7 @@ fun SettingsModuleScreen(
         }
 
         is SettingsModule.Support -> {
-            navController.navigate("support_screen")
+            navController.navigate("support")
         }
 
         is SettingsModule.ResetData -> {

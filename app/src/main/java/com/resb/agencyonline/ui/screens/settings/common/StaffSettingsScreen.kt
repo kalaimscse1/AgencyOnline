@@ -79,12 +79,14 @@ fun StaffSettingsScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = PrimaryGreen
-                )
+                ),
+                windowInsets = WindowInsets(0.dp)
             )
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { showAddDialog = true }
+                onClick = { showAddDialog = true },
+                containerColor = PrimaryGreen,
             ) {
                 Icon(
                     Icons.Default.Add, contentDescription = "Add Staff",

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -30,7 +31,8 @@ import kotlinx.coroutines.launch
 fun SchemeDetailsScreen(
     onBack: () -> Unit,
     apiService: ApiService,
-    sessionManager: SessionManager
+    sessionManager: SessionManager,
+    drawerState: DrawerState
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -76,8 +78,13 @@ fun SchemeDetailsScreen(
             TopAppBar(
                 title = { Text("Scheme Details", color = SurfaceLight) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = SurfaceLight)
+                    IconButton(onClick = {
+                        scope.launch { drawerState.open() }
+                    }) {
+                        Icon(
+                            Icons.Default.Menu, contentDescription = "Menu",
+                            tint = SurfaceLight
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen),

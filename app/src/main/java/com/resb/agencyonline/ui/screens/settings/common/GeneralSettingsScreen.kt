@@ -60,6 +60,7 @@ fun GeneralSettingsScreen(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = PrimaryGreen
                 ),
+                windowInsets = WindowInsets(0.dp)
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -594,11 +595,12 @@ fun GeneralSettingDialog(
                     is_resb = false
                 )
                 onSave(newSetting)
-            }
+            }, colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
         ) {
             Text(
                 text = if (setting == null) "Add Setting" else "Update ",
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = SurfaceLight
             )
         }
     }

@@ -4,8 +4,10 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,7 +28,8 @@ import kotlinx.coroutines.launch
 fun InventorySettingScreen(
     onBack: () -> Unit,
     apiService: ApiService,
-    sessionManager: SessionManager
+    sessionManager: SessionManager,
+    drawerState: DrawerState
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -59,11 +62,17 @@ fun InventorySettingScreen(
             TopAppBar(
                 title = { Text("Inventory Settings", color = SurfaceLight) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = SurfaceLight)
+                    IconButton(onClick = {
+                        scope.launch { drawerState.open() }
+                    }) {
+                        Icon(
+                            Icons.Default.Menu, contentDescription = "Menu",
+                            tint = SurfaceLight
+                        )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen),
+                windowInsets = WindowInsets(0.dp)
             )
         }
     ) { padding ->

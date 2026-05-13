@@ -69,7 +69,8 @@ fun VoucherSettingsScreen(
                             tint = SurfaceLight
                         )
                     }
-                }
+                },
+                windowInsets = WindowInsets(0.dp)
 
             )
         }

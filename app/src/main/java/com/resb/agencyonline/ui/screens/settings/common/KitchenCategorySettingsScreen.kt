@@ -73,7 +73,8 @@ fun KitchenCategorySettingsScreen(
                             tint = SurfaceLight
                         )
                     }
-                }
+                },
+                windowInsets = WindowInsets(0.dp)
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }

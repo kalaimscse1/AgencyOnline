@@ -60,7 +60,8 @@ fun UpiTypeSettingScreen(
                         Icon(Icons.Default.Add, contentDescription = "Add UPI Type", tint = Color.White)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen),
+                windowInsets = WindowInsets(0.dp)
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }

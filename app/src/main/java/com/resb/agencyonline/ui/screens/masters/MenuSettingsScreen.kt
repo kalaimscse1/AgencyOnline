@@ -80,7 +80,7 @@ fun MenuSettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Menu Chart", color = SurfaceLight) },
+                title = { Text("Menu ", color = SurfaceLight) },
                 navigationIcon = {
                     IconButton(
                         onClick = {
@@ -108,7 +108,8 @@ fun MenuSettingsScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = PrimaryGreen
-                )
+                ),
+                windowInsets = WindowInsets(0.dp)
             )
         },
 
@@ -130,7 +131,8 @@ fun MenuSettingsScreen(
                 )
                 Spacer(modifier = Modifier.weight(1f))
             }
-        }
+        },
+
     ) { paddingValues ->
         when (val state = uiState) {
             is MenuSettingsViewModel.UiState.Loading -> {

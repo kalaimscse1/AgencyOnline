@@ -79,7 +79,7 @@ fun MenuCategorySettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Menu Category", color = SurfaceLight) },
+                title = { Text("Item Category", color = SurfaceLight) },
                 navigationIcon = {
                     IconButton(
                         onClick = {
@@ -105,7 +105,8 @@ fun MenuCategorySettingsScreen(
                             tint = SurfaceLight
                         )
                     }
-                }
+                },
+                windowInsets = WindowInsets(0.dp)
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },

@@ -77,37 +77,37 @@ fun IconTextRow(
     }
 }
 
-//@Composable
-//fun GradientFloatingActionButton(
-//    onClick: () -> Unit,
-//    icon: ImageVector,
-//    modifier: Modifier = Modifier,
-//    contentDescription: String? = null
-//) {
-//    FloatingActionButton(
-//        onClick = onClick,
-//        modifier = modifier
-//            .shadow(12.dp, CircleShape)
-//            .background(
-//                brush = Brush.linearGradient(
-//                    colors = listOf(GradientStart, GradientEnd)
-//                ),
-//                shape = CircleShape
-//            ),
-//        containerColor = Color.Transparent,
-//        elevation = FloatingActionButtonDefaults.elevation(
-//            defaultElevation = 0.dp,
-//            pressedElevation = 0.dp
-//        )
-//    ) {
-//        Icon(
-//            imageVector = icon,
-//            contentDescription = contentDescription,
-//            tint = Color.White,
-//            modifier = Modifier.size(24.dp)
-//        )
-//    }
-//}
+@Composable
+fun GradientFloatingActionButton(
+    onClick: () -> Unit,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null
+) {
+    FloatingActionButton(
+        onClick = onClick,
+        modifier = modifier
+            .shadow(12.dp, CircleShape)
+            .background(
+                brush = Brush.linearGradient(
+                    colors = listOf(GradientStart, GradientEnd)
+                ),
+                shape = CircleShape
+            ),
+        containerColor = Color.Transparent,
+        elevation = FloatingActionButtonDefaults.elevation(
+            defaultElevation = 0.dp,
+            pressedElevation = 0.dp
+        )
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = Color.White,
+            modifier = Modifier.size(24.dp)
+        )
+    }
+}
 //
 //@Composable
 //fun SectionHeader(

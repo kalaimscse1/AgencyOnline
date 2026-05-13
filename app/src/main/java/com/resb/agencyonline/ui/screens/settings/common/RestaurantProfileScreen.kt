@@ -82,7 +82,8 @@ fun RestaurantProfileScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = PrimaryGreen
-                )
+                ),
+                windowInsets = WindowInsets(0.dp)
             )
         }
     ) { paddingValues ->
@@ -390,8 +391,8 @@ fun CompanySettingDialog(
         }
 
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Button(onClick = { launcher.launch("*/*") }) {
-                Text("Choose Logo")
+            Button(onClick = { launcher.launch("*/*") }, colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)) {
+                Text("Choose Logo", color = SurfaceLight)
             }
             Spacer(Modifier.width(8.dp))
             logoUri.value?.let {
@@ -480,11 +481,12 @@ fun CompanySettingDialog(
                     upi_name = upiName
                 )
                 onSave(newSetting)
-            }
+            }, colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
         ) {
             Text(
                 text = if (setting == null) "Add" else "Update",
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = SurfaceLight
             )
         }
     }

@@ -37,7 +37,8 @@ fun ProfileScreen(
         topBar = {
             TopAppBar(
                 title = { Text("My Profile", color = SurfaceLight) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen),
+                windowInsets = WindowInsets(0.dp)
             )
         }
     ) { paddingValues ->

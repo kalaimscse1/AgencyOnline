@@ -103,7 +103,8 @@ fun CustomerSettingsScreen(
                         Icon(Icons.Default.Add, contentDescription = "Add Customer", tint = Color.White)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen),
+                windowInsets = WindowInsets(0.dp)
             )
         }
     ) { paddingValues ->
