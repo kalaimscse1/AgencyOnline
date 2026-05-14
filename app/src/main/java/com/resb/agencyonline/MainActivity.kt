@@ -556,7 +556,10 @@ fun DrawerContent(
                             "scheme_details",
                             "inventory_setting",
                             "inv_transaction",
-                            "inv_transaction_setting"
+                            "inv_transaction_setting",
+                            "debtor_setting",
+                            "inv_area_group",
+                            "inv_area"
                         ),
                         onClick = {
                             expandedMenu =
@@ -604,6 +607,30 @@ fun DrawerContent(
                                 icon = { DrawerIcon(Icons.Default.List, null, isCollapsed) },
                                 selected = currentDestination?.route == "scheme_details",
                                 onClick = { onDestinationClicked("scheme_details") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Debtor Settings") },
+                                icon = { DrawerIcon(Icons.Default.Person, null, isCollapsed) },
+                                selected = currentDestination?.route == "debtor_setting",
+                                onClick = { onDestinationClicked("debtor_setting") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Area Group") },
+                                icon = { DrawerIcon(Icons.Default.Layers, null, isCollapsed) },
+                                selected = currentDestination?.route == "inv_area_group",
+                                onClick = { onDestinationClicked("inv_area_group") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Area") },
+                                icon = { DrawerIcon(Icons.Default.Place, null, isCollapsed) },
+                                selected = currentDestination?.route == "inv_area",
+                                onClick = { onDestinationClicked("inv_area") },
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                                 colors = subMenuColors
                             )
@@ -1011,6 +1038,30 @@ fun AppNavigation(
         }
         composable("scheme_details") {
             SchemeDetailsScreen(
+                onBack = { navController.popBackStack() },
+                apiService = apiService,
+                sessionManager = sessionManager,
+                drawerState = drawerState
+            )
+        }
+        composable("debtor_setting") {
+            DebtorScreen(
+                onBack = { navController.popBackStack() },
+                apiService = apiService,
+                sessionManager = sessionManager,
+                drawerState = drawerState
+            )
+        }
+        composable("inv_area_group") {
+            InvAreaGroupScreen(
+                onBack = { navController.popBackStack() },
+                apiService = apiService,
+                sessionManager = sessionManager,
+                drawerState = drawerState
+            )
+        }
+        composable("inv_area") {
+            InvAreaScreen(
                 onBack = { navController.popBackStack() },
                 apiService = apiService,
                 sessionManager = sessionManager,

@@ -34,6 +34,7 @@ firebaseFunctionsKtx = "22.0.0"
 firebaseMlModeldownloaderKtx = "26.0.0"
 foundation = "1.9.2"
 playServicesCodeScanner = "16.1.0"
+generativeai = "0.9.0"
 
 [libraries]
 hilt-android-core = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
@@ -82,6 +83,7 @@ firebase-functions-ktx = { group = "com.google.firebase", name = "firebase-funct
 firebase-ml-modeldownloader-ktx = { group = "com.google.firebase", name = "firebase-ml-modeldownloader-ktx", version.ref = "firebaseMlModeldownloaderKtx" }
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation", version.ref = "foundation" }
 play-services-code-scanner = { group = "com.google.android.gms", name = "play-services-code-scanner", version.ref = "playServicesCodeScanner" }
+generativeai = { group = "com.google.ai.client.generativeai", name = "generativeai", version.ref = "generativeai" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

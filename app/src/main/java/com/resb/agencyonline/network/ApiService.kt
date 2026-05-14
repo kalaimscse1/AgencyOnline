@@ -1779,4 +1779,101 @@ interface ApiService {
     ): Response<Int>
 
 
+    /**
+     * Debtor Management
+     */
+
+    @GET("debtor/getAllDebtors")
+    suspend fun getAllDebtors(@Header("X-Tenant-ID") tenantId: String): List<DebtorResponse>
+
+    @GET("debtor/getDebtorById/{id}")
+    suspend fun getDebtorById(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<DebtorResponse>
+
+    @POST("debtor/createDebtor")
+    suspend fun createDebtor(
+        @Body debtorRequest: DebtorRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): DebtorResponse
+
+    @PUT("debtor/updateDebtor/{id}")
+    suspend fun updateDebtor(
+        @Path("id") id: Long,
+        @Body debtorRequest: DebtorRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<String>
+
+    @DELETE("debtor/deleteDebtor/{id}")
+    suspend fun deleteDebtor(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<String>
+
+    /**
+     * InvAreaGroup Management
+     */
+
+    @GET("master/invAreaGroup/getAllInvAreaGroup")
+    suspend fun getAllInvAreaGroup(@Header("X-Tenant-ID") tenantId: String): List<TblInvAreaGroup>
+
+    @GET("master/invAreaGroup/getInvAreaGroupById/{id}")
+    suspend fun getInvAreaGroupById(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblInvAreaGroup>
+
+    @POST("master/invAreaGroup/createInvAreaGroup")
+    suspend fun createInvAreaGroup(
+        @Body tblInvAreaGroup: TblInvAreaGroup,
+        @Header("X-Tenant-ID") tenantId: String
+    ): TblInvAreaGroup
+
+    @PUT("master/invAreaGroup/updateInvAreaGroup/{id}")
+    suspend fun updateInvAreaGroup(
+        @Path("id") id: Long,
+        @Body tblInvAreaGroup: TblInvAreaGroup,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    @DELETE("master/invAreaGroup/deleteInvAreaGroup/{id}")
+    suspend fun deleteInvAreaGroup(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    /**
+     * InvArea Management
+     */
+
+    @GET("master/invArea/getAllInvArea")
+    suspend fun getAllInvArea(@Header("X-Tenant-ID") tenantId: String): List<TblInvAreaResponse>
+
+    @GET("master/invArea/getInvAreaById/{id}")
+    suspend fun getInvAreaById(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblInvAreaResponse>
+
+    @POST("master/invArea/createInvArea")
+    suspend fun createInvArea(
+        @Body tblInvAreaRequest: TblInvAreaRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): TblInvAreaResponse
+
+    @PUT("master/invArea/updateInvArea/{id}")
+    suspend fun updateInvArea(
+        @Path("id") id: Long,
+        @Body tblInvAreaRequest: TblInvAreaRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<String>
+
+    @DELETE("master/invArea/deleteInvArea/{id}")
+    suspend fun deleteInvArea(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<String>
+
+
 }
