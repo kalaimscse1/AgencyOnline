@@ -13,7 +13,9 @@ data class SalesMasterRequest(
     val net_amount: Double,
     val remarks: String,
     val godown_id: Long,
-    val is_active: Boolean
+    val is_active: Boolean,
+    val voucher_id: Long,
+    val transaction_id: Long,
 )
 
 data class SalesMasterResponse(
@@ -29,7 +31,9 @@ data class SalesMasterResponse(
     val net_amount: Double,
     val remarks: String,
     val godown_id: Long,
-    val is_active: Boolean
+    val is_active: Boolean,
+    val voucher: TblVoucherResponse,
+    val transaction: InvTransactionResponse
 )
 
 data class SalesDetailsRequest(
@@ -53,7 +57,9 @@ data class SalesDetailsRequest(
     val profit_per: Double,
     val profit_amt: Double,
     val total: Double,
-    val is_active: Boolean
+    val is_active: Boolean,
+    val sales_details_id: Long=0,
+    val free_qty: Double
 )
 
 data class SalesDetailsResponse(
@@ -68,6 +74,7 @@ data class SalesDetailsResponse(
     val discount: Double,
     val batch_id: String,
     val tax: Tax,
+    val free_qty: Double,
     val tax_amount: Double,
     val cgst_per: Double,
     val cgst_amt: Double,

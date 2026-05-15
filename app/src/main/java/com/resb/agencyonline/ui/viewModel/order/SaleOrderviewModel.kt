@@ -151,7 +151,8 @@ class SaleOrderViewModel @Inject constructor(
                             profit_per = 0.0,
                             profit_amt = 0.0,
                             total = finalAmount,
-                            is_active = true
+                            is_active = true,
+                            free_qty = 0.0
                         ))
                         
                         totalTaxAmount += taxAmount
@@ -175,7 +176,9 @@ class SaleOrderViewModel @Inject constructor(
                     net_amount = totalAmount + totalTaxAmount,
                     remarks = "",
                     godown_id = 1L,
-                    is_active = true
+                    is_active = true,
+                    voucher_id = voucher?.voucher_id ?: 0L,
+                    transaction_id = 25L
                 )
 
                 // 4. Save to API
@@ -207,8 +210,8 @@ class SaleOrderViewModel @Inject constructor(
                             bag_out = (it.qty + (unit.conversion * it.box)),
                             weight_in = 0.0,
                             weight_out = 0.0,
-                            amount_in = 0.0,
-                            amount_out = it.total
+                            amount_in = it.total,
+                            amount_out = 0.0
                         )
                     }
                     apiService.createBulkItemDetails(itemDetails, tenant)
