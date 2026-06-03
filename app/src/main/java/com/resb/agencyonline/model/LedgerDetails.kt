@@ -58,3 +58,10 @@ data class TblLedgerDetailIdRequest(
     var amount_out:Double,
     var is_active:Boolean=true
 )
+
+data class TblInvLedgerBalance(
+    val id: Long = 0,
+    val ledger_id: Long,
+    val balance: Double,
+    var is_active:Boolean=true
+)

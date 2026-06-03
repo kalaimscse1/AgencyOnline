@@ -1510,6 +1510,20 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): ApiResponse<Boolean>
 
+    @PUT("inv-ledger-balance/updateLedgerBalance/{id}")
+    suspend fun updateLedgerBalance(
+        @Path("id") id: Long,
+        @Body request: TblInvLedgerBalance,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    @POST("inv-ledger-balance/createLedgerBalance")
+    suspend fun createLedgerBalance(
+        @Body request: TblInvLedgerBalance,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblInvLedgerBalance>
+
+
     /**
      * Sales Management
      */

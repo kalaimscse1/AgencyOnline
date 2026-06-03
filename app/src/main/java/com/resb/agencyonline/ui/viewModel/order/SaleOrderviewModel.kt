@@ -217,9 +217,12 @@ class SaleOrderViewModel @Inject constructor(
                     apiService.createBulkItemDetails(itemDetails, tenant)
                     // 5. Update Ledger Opening Balance
                     val balance = ledger.outstanding?.toDouble() ?: (0.0 + masterRequest.net_amount)
-                    apiService.updateOpeningBalance(
-                        ledgerId = ledger.ledgerId?.toLong() ?: 0L,
-                        openingBalance = balance,
+                    apiService.updateLedgerBalance(
+                        id = ledger.ledgerId?.toLong() ?: 0L,
+                        request = TblInvLedgerBalance(
+                            ledger_id = ledger.ledgerId?.toLong() ?: 0L,
+                            balance = balance
+                        ),
                         tenantId = tenant
                     )
 
@@ -269,8 +272,6 @@ class SaleOrderViewModel @Inject constructor(
                         ),
                         sessionManager.getCompanyCode() ?: ""
                     )
-
-
                 }
             } catch (e: Exception) {
                 // Log error

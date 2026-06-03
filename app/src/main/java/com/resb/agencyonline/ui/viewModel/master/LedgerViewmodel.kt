@@ -51,8 +51,15 @@ class LedgerViewModel @Inject constructor(
             val res = ledgerRepository.checkexists(ledger.ledger_name)
             if (res.data==true){
                 val newLedger = ledgerRepository.createLedger(ledger)
-                if (newLedger != null)
+                if (newLedger != null) {
+                    val ledgerBalance = ledgerRepository.createLedgerBalance(
+                        com.resb.agencyonline.model.TblInvLedgerBalance(
+                            ledger_id = newLedger.ledger_id.toLong(),
+                            balance = ("-"+newLedger.opening_balance).toDouble(),
+                    ))
+
                     _msg.value = "Ledger added successfully"
+                }
             }
             else{
                 val msg = res.message
@@ -67,8 +74,15 @@ class LedgerViewModel @Inject constructor(
     fun updateLedger(ledgerId: Int, ledger: TblLedgerRequest) {
         viewModelScope.launch {
            val res =  ledgerRepository.updateLedger(ledgerId, ledger)
-            if (res!=null)
+            if (res!=null) {
+                ledgerRepository.updateLedgerBalance(
+                    com.resb.agencyonline.model.TblInvLedgerBalance(
+                        ledger_id = ledgerId.toLong(),
+                        balance = ("-"+ledger.opening_balance).toDouble(),
+                    )
+                )
                 _msg.value = "Ledger updated successfully"
+            }
         }
     }
 

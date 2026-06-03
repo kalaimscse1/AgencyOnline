@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.resb.agencyonline.model.InvLedgerMaster
+import com.resb.agencyonline.model.TblInvLedgerBalance
 import com.resb.agencyonline.model.TblLedgerDetailIdRequest
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
@@ -106,9 +107,12 @@ class PaymentViewModel @Inject constructor(
 
 
                 val balance = ledger.outstanding?.toDouble() ?: (0.0 - amount)
-                apiService.updateOpeningBalance(
-                    ledgerId = ledger.ledgerId?.toLong() ?: 0L,
-                    openingBalance = balance,
+                apiService.updateLedgerBalance(
+                    id = ledger.ledgerId?.toLong() ?: 0L,
+                    request = TblInvLedgerBalance(
+                        ledger_id = ledger.ledgerId?.toLong() ?: 0L,
+                        balance = balance
+                    ),
                     tenantId = sessionManager.getCompanyCode()?:""
                 )
             }

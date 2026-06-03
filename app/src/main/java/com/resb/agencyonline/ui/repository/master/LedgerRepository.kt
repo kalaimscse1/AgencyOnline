@@ -2,6 +2,7 @@ package com.resb.agencyonline.ui.repository.master
 
 import com.resb.agencyonline.model.ApiResponse
 import com.resb.agencyonline.model.TblBankDetails
+import com.resb.agencyonline.model.TblInvLedgerBalance
 import com.resb.agencyonline.model.TblLedgerDetails
 import com.resb.agencyonline.model.TblLedgerRequest
 import com.resb.agencyonline.network.ApiService
@@ -33,6 +34,22 @@ class LedgerRepository @Inject constructor(
     suspend fun createLedger(ledger: TblLedgerRequest): TblLedgerDetails? {
         return try {
             apiService.createLedger(ledger, sessionManager.getCompanyCode()?:"").body()
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    suspend fun createLedgerBalance(ledgerBalance: TblInvLedgerBalance) :TblInvLedgerBalance?{
+        return try {
+            apiService.createLedgerBalance(ledgerBalance, sessionManager.getCompanyCode()?:"").body()
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    suspend fun updateLedgerBalance(ledgerBalance: TblInvLedgerBalance) : Int?{
+        return try {
+            apiService.updateLedgerBalance(ledgerBalance.ledger_id,ledgerBalance, sessionManager.getCompanyCode()?:"").body()
         } catch (e: Exception) {
             null
         }
