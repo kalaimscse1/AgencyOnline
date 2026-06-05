@@ -1889,5 +1889,21 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<String>
 
+    /**
+     * InvTransactionDetails Management
+     */
+
+    @POST("inv-transaction-details/add")
+    suspend fun addInvTransactionDetails(
+        @Body request: InvTransactionDetailsRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<InvTransactionDetailsResponse>
+
+    @POST("inv-transaction-details/addAll")
+    suspend fun addAllInvTransactionDetails(
+        @Body request: List<InvTransactionDetailsRequest>,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Boolean>
+
 
 }

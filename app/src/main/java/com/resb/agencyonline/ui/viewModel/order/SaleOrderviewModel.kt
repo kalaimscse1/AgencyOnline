@@ -1,28 +1,22 @@
 package com.resb.agencyonline.ui.viewModel.order
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
-import com.resb.agencyonline.ui.repository.bill.BillRepository
-import com.resb.agencyonline.ui.repository.order.OrderRepository
 import com.resb.agencyonline.util.getCurrentDateModern
 import com.resb.agencyonline.util.getCurrentTimeModern
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
 import javax.inject.Inject
 
 @HiltViewModel
 class SaleOrderViewModel @Inject constructor(
     private val apiService: ApiService,
-    val sessionManager: SessionManager,
-    private val orderRepository: OrderRepository,
-    private val billRepository: BillRepository,
-    @ApplicationContext private val context: Context
+    val sessionManager: SessionManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
@@ -87,13 +81,14 @@ class SaleOrderViewModel @Inject constructor(
                 val staffId = sessionManager.getUser()?.staff_id ?: 0L
                 val counterId = sessionManager.getUser()?.counter_id ?: 0L
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
+                val transactionId = 34L // Standard transaction ID for Sales/Bill
 
                 val voucher = apiService.getVoucherByCounterId(
-                    sessionManager.getUser()?.counter_id!!,
+                    counterId,
                     tenant,
                     "BILL"
                 ).body()
-                // 1. Get a unique Sales Master ID
+                
                 val orderNoMap = apiService.getOrderNo(tenant, counterId, "BILL")
                 val salesMasterId = orderNoMap["order_master_id"] ?: "S-${System.currentTimeMillis()}"
 
@@ -103,14 +98,12 @@ class SaleOrderViewModel @Inject constructor(
                 var totalQtyCount = 0.0
                 val detailsToSave = mutableListOf<SalesDetailsRequest>()
 
-                // 2. Prepare detail requests with all fields
                 for (salesItem in items) {
-                    val batches = apiService.getAllBatches(salesItem.item.itemId?.toLong()?:0,sessionManager.getCompanyCode()?:"").body()!!
+                    val batches = apiService.getAllBatches(salesItem.item.itemId?.toLong() ?: 0L, tenant).body() ?: emptyList()
                     val menuRes = apiService.getMenuItemById(salesItem.item.itemId?.toLong() ?: 0L, tenant)
                     if (menuRes.isSuccessful) {
                         val menu = menuRes.body()!!
                         
-                        // Fetch tax split for CGST/SGST breakdown
                         val taxSplits = apiService.getTaxSplit(menu.tax_id, tenant)
                         val cgstPer = taxSplits.getOrNull(0)?.tax_split_percentage?.toDouble() ?: 0.0
                         val sgstPer = taxSplits.getOrNull(1)?.tax_split_percentage?.toDouble() ?: 0.0
@@ -124,12 +117,6 @@ class SaleOrderViewModel @Inject constructor(
                             cgst = cgstPer
                         )
 
-                        val baseAmount = gstResult.basePrice
-                        val taxAmount = gstResult.gstAmount
-                        val finalAmount = gstResult.totalPrice
-                        val cgstAmt = gstResult.cgst
-                        val sgstAmt = gstResult.sgst
-
                         detailsToSave.add(SalesDetailsRequest(
                             sales_master_id = salesMasterId,
                             menu_item_id = salesItem.item.itemId?.toLong() ?: 0L,
@@ -137,32 +124,32 @@ class SaleOrderViewModel @Inject constructor(
                             qty = salesItem.unitQty.toDouble(),
                             box = salesItem.boxQty,
                             rate = salesItem.rate,
-                            amount = baseAmount,
+                            amount = gstResult.basePrice,
                             discount = salesItem.discount,
                             batch_id = batches.getOrNull(0)?.batch_number ?: "",
                             tax_id = menu.tax_id,
-                            tax_amount = taxAmount,
-                            cgst_per = if(ledger.igstStatus == "YES")0.00 else cgstPer,
-                            cgst_amt = if(ledger.igstStatus == "YES")0.00 else cgstAmt,
-                            sgst_per = if(ledger.igstStatus == "YES")0.00 else sgstPer,
-                            sgst_amt = if(ledger.igstStatus == "YES")0.00 else sgstAmt,
-                            igst_per = if(ledger.igstStatus == "YES")totalTaxPer else 0.00,
-                            igst_amt = if(ledger.igstStatus == "YES") taxAmount else 0.00,
+                            tax_amount = gstResult.gstAmount,
+                            cgst_per = if(ledger.igstStatus == "YES") 0.00 else cgstPer,
+                            cgst_amt = if(ledger.igstStatus == "YES") 0.00 else gstResult.cgst,
+                            sgst_per = if(ledger.igstStatus == "YES") 0.00 else sgstPer,
+                            sgst_amt = if(ledger.igstStatus == "YES") 0.00 else gstResult.sgst,
+                            igst_per = if(ledger.igstStatus == "YES") totalTaxPer else 0.00,
+                            igst_amt = if(ledger.igstStatus == "YES") gstResult.gstAmount else 0.00,
                             profit_per = 0.0,
                             profit_amt = 0.0,
-                            total = finalAmount,
+                            total = gstResult.totalPrice,
                             is_active = true,
                             free_qty = 0.0
                         ))
                         
-                        totalTaxAmount += taxAmount
-                        totalAmount += baseAmount
+                        totalTaxAmount += gstResult.gstAmount
+                        totalAmount += gstResult.basePrice
                         totalBox += salesItem.boxQty.toDouble()
                         totalQtyCount += salesItem.unitQty.toDouble()
                     }
                 }
 
-                // 3. Create Sales Master Request with all fields
+                val totalNetAmount = (totalAmount + totalTaxAmount - overDiscount)
                 val masterRequest = SalesMasterRequest(
                     sales_master_id = salesMasterId,
                     sales_date = getCurrentDateModern(),
@@ -173,37 +160,36 @@ class SaleOrderViewModel @Inject constructor(
                     total_amount = totalAmount,
                     total_tax = totalTaxAmount,
                     discount = overDiscount,
-                    net_amount = totalAmount + totalTaxAmount,
+                    net_amount = totalNetAmount,
                     remarks = "",
                     godown_id = 1L,
                     is_active = true,
                     voucher_id = voucher?.voucher_id ?: 0L,
-                    transaction_id = 25L
+                    transaction_id = transactionId,
+                    vehicle_id = 1L
                 )
 
-                // 4. Save to API
                 val masterResponse = apiService.createSalesMaster(masterRequest, tenant)
                 if (masterResponse.isSuccessful) {
                     detailsToSave.forEach { detail ->
                         val unit = apiService.getUnitById(detail.unit_id.toInt(), tenant).body()!!
                         apiService.createSalesDetails(detail, tenant)
-                        apiService.updateStockMinus(detail.menu_item_id,
-                            detail.qty, tenant)
-                        val batch  = apiService.getBatchByBatchNumber(detail.batch_id,tenant).body()!!
+                        apiService.updateStockMinus(detail.menu_item_id, detail.qty, tenant)
+                        val batch  = apiService.getBatchByBatchNumber(detail.batch_id, tenant).body()!!
                         val qty = batch.stock_qty - (detail.qty + (unit.conversion * detail.box))
-                        apiService.updateStockQtyByBatchNumber(detail.batch_id,qty,tenant)
+                        apiService.updateStockQtyByBatchNumber(detail.batch_id, qty, tenant)
                     }
                     val itemDetails = detailsToSave.map {
                         val unit = apiService.getUnitById(it.unit_id.toInt(), tenant).body()!!
 
                         TblItemDetailsRequest(
                             item_id = it.menu_item_id,
-                            godown_id = 1, // Default godown
+                            godown_id = 1,
                             party_member = "${voucher?.voucher_id ?: 0L}",
                             party_id = "5",
                             bill_no = salesMasterId,
                             date = getCurrentDateModern(),
-                            member =ledger.ledgerId.toString(),
+                            member = ledger.ledgerId.toString(),
                             member_id = salesMasterId,
                             bag_per_amt = 0.0,
                             bag_in = 0.0,
@@ -215,13 +201,172 @@ class SaleOrderViewModel @Inject constructor(
                         )
                     }
                     apiService.createBulkItemDetails(itemDetails, tenant)
-                    // 5. Update Ledger Opening Balance
-                    val balance = ledger.outstanding?.toDouble() ?: (0.0 + masterRequest.net_amount)
+                    
+                    try {
+                        val transSettings = apiService.getInvTransactionSettingsByTransactionId(transactionId, tenant)
+                        val transDetailsRequests = transSettings.map { setting ->
+                            val detailAmount = 0.0
+                            when(setting.name){
+                                "SALES"->{
+                                    InvTransactionDetailsRequest(
+                                        transactionId = transactionId,
+                                        transactionDate = getCurrentDateModern(),
+                                        member = ledger.ledgerId.toString(),
+                                        memberId = salesMasterId,
+                                        billNo = salesMasterId,
+                                        name = setting.name,
+                                        percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
+                                        amount = totalAmount.toString(),
+                                        dataType = setting.dataType,
+                                        locked = setting.locked,
+                                        tableName = setting.tableName,
+                                        accounts = setting.accounts,
+                                        col_name = setting.col_name,
+                                        isActive = true
+                                    )
+                                }
+                                "CGST"->{
+                                    InvTransactionDetailsRequest(
+                                        transactionId = transactionId,
+                                        transactionDate = getCurrentDateModern(),
+                                        member = ledger.ledgerId.toString(),
+                                        memberId = salesMasterId,
+                                        billNo = salesMasterId,
+                                        name = setting.name,
+                                        percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
+                                        amount = (totalTaxAmount/2).toString(),
+                                        dataType = setting.dataType,
+                                        locked = setting.locked,
+                                        tableName = setting.tableName,
+                                        accounts = setting.accounts,
+                                        col_name = setting.col_name,
+                                        isActive = true
+                                    )
+                                }
+                                "SGST"->{
+                                    InvTransactionDetailsRequest(
+                                        transactionId = transactionId,
+                                        transactionDate = getCurrentDateModern(),
+                                        member = ledger.ledgerId.toString(),
+                                        memberId = salesMasterId,
+                                        billNo = salesMasterId,
+                                        name = setting.name,
+                                        percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
+                                        amount = (totalTaxAmount/2).toString(),
+                                        dataType = setting.dataType,
+                                        locked = setting.locked,
+                                        tableName = setting.tableName,
+                                        accounts = setting.accounts,
+                                        col_name = setting.col_name,
+                                        isActive = true
+                                    )
+                                }
+                                "IGST"->{
+                                    InvTransactionDetailsRequest(
+                                        transactionId = transactionId,
+                                        transactionDate = getCurrentDateModern(),
+                                        member = ledger.ledgerId.toString(),
+                                        memberId = salesMasterId,
+                                        billNo = salesMasterId,
+                                        name = setting.name,
+                                        percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
+                                        amount = totalTaxAmount.toString(),
+                                        dataType = setting.dataType,
+                                        locked = setting.locked,
+                                        tableName = setting.tableName,
+                                        accounts = setting.accounts,
+                                        col_name = setting.col_name,
+                                        isActive = true
+                                    )
+                                }
+                                "TAX"->{
+                                    InvTransactionDetailsRequest(
+                                        transactionId = transactionId,
+                                        transactionDate = getCurrentDateModern(),
+                                        member = ledger.ledgerId.toString(),
+                                        memberId = salesMasterId,
+                                        billNo = salesMasterId,
+                                        name = setting.name,
+                                        percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
+                                        amount = totalTaxAmount.toString(),
+                                        dataType = setting.dataType,
+                                        locked = setting.locked,
+                                        tableName = setting.tableName,
+                                        accounts = setting.accounts,
+                                        col_name = setting.col_name,
+                                        isActive = true
+                                    )
+                                }
+                                "DISCOUNT PAID"->{
+                                    InvTransactionDetailsRequest(
+                                        transactionId = transactionId,
+                                        transactionDate = getCurrentDateModern(),
+                                        member = ledger.ledgerId.toString(),
+                                        memberId = salesMasterId,
+                                        billNo = salesMasterId,
+                                        name = setting.name,
+                                        percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
+                                        amount = overDiscount.toString(),
+                                        dataType = setting.dataType,
+                                        locked = setting.locked,
+                                        tableName = setting.tableName,
+                                        accounts = setting.accounts,
+                                        col_name = setting.col_name,
+                                        isActive = true
+                                    )
+                                }
+                                "SALES MAN","SALES PERSON"->{
+                                    InvTransactionDetailsRequest(
+                                        transactionId = transactionId,
+                                        transactionDate = getCurrentDateModern(),
+                                        member = ledger.ledgerId.toString(),
+                                        memberId = salesMasterId,
+                                        billNo = salesMasterId,
+                                        name = setting.name,
+                                        percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
+                                        amount = sessionManager.getUser()?.staff_name?:"",
+                                        dataType = setting.dataType,
+                                        locked = setting.locked,
+                                        tableName = setting.tableName,
+                                        accounts = setting.accounts,
+                                        col_name = setting.col_name,
+                                        isActive = true
+                                    )
+                                }
+                                else->{
+                                    InvTransactionDetailsRequest(
+                                        transactionId = transactionId,
+                                        transactionDate = getCurrentDateModern(),
+                                        member = ledger.ledgerId.toString(),
+                                        memberId = salesMasterId,
+                                        billNo = salesMasterId,
+                                        name = setting.name,
+                                        percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
+                                        amount = detailAmount.toString(),
+                                        dataType = setting.dataType,
+                                        locked = setting.locked,
+                                        tableName = setting.tableName,
+                                        accounts = setting.accounts,
+                                        col_name = setting.col_name,
+                                        isActive = true
+                                    )
+                                }
+
+                            }
+
+                        }
+                        if (transDetailsRequests.isNotEmpty()) {
+                            apiService.addAllInvTransactionDetails(transDetailsRequests, tenant)
+                        }
+                    } catch (_: Exception) { }
+
+                    val currentOutstanding = ledger.outstanding?.toDoubleOrNull() ?: 0.0
+                    val newBalance = currentOutstanding + totalNetAmount
                     apiService.updateLedgerBalance(
                         id = ledger.ledgerId?.toLong() ?: 0L,
                         request = TblInvLedgerBalance(
                             ledger_id = ledger.ledgerId?.toLong() ?: 0L,
-                            balance = balance
+                            balance = newBalance
                         ),
                         tenantId = tenant
                     )
@@ -236,7 +381,7 @@ class SaleOrderViewModel @Inject constructor(
                             member = voucher?.voucher_id.toString(),
                             member_id = salesMasterId,
                             purpose = "",
-                            amount_in = totalAmount + totalTaxAmount,
+                            amount_in = totalNetAmount,
                             amount_out = 0.0,
                             party_id = ledger.ledgerId?.toLong() ?: 0L
                         ),
@@ -250,32 +395,31 @@ class SaleOrderViewModel @Inject constructor(
                             member_id = salesMasterId,
                             purpose = "",
                             amount_in = 0.0,
-                            amount_out = totalAmount +totalTaxAmount,
+                            amount_out = totalNetAmount,
                             party_id = 5
                         )
                     )
                     apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
+
                     apiService.createAuditing(
                         TblAuditingRequest(
                             id = 5,
                             modify_date = getCurrentDateModern(),
                             modify_time = getCurrentTimeModern(),
                             groups = "NEW",
-                            counter_id = sessionManager.getUser()?.counter_id ?: 0,
-                            user_id = sessionManager.getUser()?.staff_id ?: 0,
+                            counter_id = counterId,
+                            user_id = staffId,
                             created_date = getCurrentDateModern(),
                             member = "${voucher?.voucher_id ?: 0L}",
                             member_id = salesMasterId,
                             narration = "BILL-${salesMasterId}",
-                            credit = totalAmount + totalTaxAmount,
+                            credit = totalNetAmount,
                             debit = 0.0
                         ),
-                        sessionManager.getCompanyCode() ?: ""
+                        tenant
                     )
                 }
-            } catch (e: Exception) {
-                // Log error
-            }
+            } catch (_: Exception) { }
         }
     }
 }

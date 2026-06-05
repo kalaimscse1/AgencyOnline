@@ -46,7 +46,7 @@ fun InvTransactionSettingsScreen(
     var percentage by remember { mutableStateOf("") }
     var dataType by remember { mutableStateOf("") }
     var accounts by remember { mutableStateOf("") }
-    var locked by remember { mutableStateOf(false) }
+    var locked by remember { mutableStateOf("") }
     var row by remember { mutableStateOf("") }
     var isActive by remember { mutableStateOf(true) }
 
@@ -96,7 +96,7 @@ fun InvTransactionSettingsScreen(
                     percentage = ""
                     dataType = ""
                     accounts = ""
-                    locked = false
+                    locked = ""
                     row = ""
                     isActive = true
                     showAddDialog = true
@@ -135,7 +135,7 @@ fun InvTransactionSettingsScreen(
                                     percentage = setting.percentage?.toString() ?: ""
                                     dataType = setting.dataType ?: ""
                                     accounts = setting.accounts ?: ""
-                                    locked = setting.locked ?: false
+                                    locked = setting.locked ?: ""
                                     row = setting.row ?: ""
                                     isActive = setting.isActive ?: true
                                     showAddDialog = true
@@ -205,11 +205,8 @@ fun InvTransactionSettingsScreen(
                         OutlinedTextField(value = dataType, onValueChange = { dataType = it }, label = { Text("Data Type") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = accounts, onValueChange = { accounts = it }, label = { Text("Accounts") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = row, onValueChange = { row = it }, label = { Text("Row") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = locked, onValueChange = { locked = it }, label = { Text("Locked") }, modifier = Modifier.fillMaxWidth())
 
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = locked, onCheckedChange = { locked = it })
-                            Text("Locked")
-                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = isActive, onCheckedChange = { isActive = it })
                             Text("Active")

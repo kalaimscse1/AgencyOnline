@@ -1,5 +1,7 @@
 package com.resb.agencyonline.model
 
+import java.math.BigDecimal
+
 data class Menu(
     val menu_id: Long,
     val menu_name: String,
@@ -90,7 +92,7 @@ data class InvTransactionSettingsRequest(
     val percentage: Double?,
     val dataType: String?,
     val accounts: String?,
-    val locked: Boolean?,
+    val locked: String?,
     val row: String?,
     val isActive: Boolean? = true
 )
@@ -100,10 +102,48 @@ data class InvTransactionSettingsResponse(
     val transactionId: InvTransactionResponse,
     val name: String?,
     val tableName: String?,
+    val col_name: String?,
     val percentage: Double?,
     val dataType: String?,
+    val displayName: String?,
+    val defaultValue: String?,
     val accounts: String?,
-    val locked: Boolean?,
+    val locked: String?,
     val row: String?,
+    val isActive: Boolean?
+)
+
+data class InvTransactionDetailsRequest(
+    val id: Long? = 0,
+    val transactionId: Long?,
+    val transactionDate: String?,
+    val member: String?,
+    val memberId: String?,
+    val billNo: String?,
+    val name: String?,
+    val percentage: BigDecimal?,
+    val amount: String?,
+    val dataType: String?,
+    val locked: String?,
+    val tableName: String?,
+    val accounts: String?,
+    val col_name:String?,
+    val isActive: Boolean? = true
+)
+data class InvTransactionDetailsResponse(
+    val id: Long?,
+    val transactionId: InvTransactionResponse,
+    val transactionDate: String?,
+    val member: String?,
+    val memberId: String?,
+    val billNo: String?,
+    val name: String?,
+    val percentage: BigDecimal?,
+    val amount: String?,
+    val dataType: String?,
+    val locked: String?,
+    val tableName: String?,
+    val accounts: String?,
+    val col_name:String?,
     val isActive: Boolean?
 )
