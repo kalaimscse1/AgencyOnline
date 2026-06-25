@@ -428,10 +428,10 @@ class SaleOrderViewModel @Inject constructor(
 
 data class SalesOrderItem(
     val item: InvItemMaster,
-    val boxQty: Int,
-    val unitQty: Int,
+    val boxQty: Double,
+    val unitQty: Double,
     val rate: Double,
-    val totalQty: Int,
+    val totalQty: Double,
     val mrp: Double,
     val amount: Double,
     val discount: Double = 0.0

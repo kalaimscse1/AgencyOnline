@@ -973,10 +973,10 @@ fun CreateReceiptScreen(
                     onClick = {
                         selectedLedger?.let { ledger ->
                             val itemsToSave = receiptItems.map {
-                                val bQ = it.boxQty.text.toIntOrNull() ?: 0
-                                val uQ = it.qty.text.toIntOrNull() ?: 0
+                                val bQ = it.boxQty.text.toDoubleOrNull() ?: 0.00
+                                val uQ = it.qty.text.toDoubleOrNull() ?: 0.00
                                 val conv = it.item.unitConversion?.toIntOrNull() ?: 1
-                                val totalQty = bQ * conv + uQ
+                                val totalQty = (bQ * conv) + uQ
                                 val disc = it.itemDiscount.text.toDoubleOrNull() ?: 0.0
 
                                 SalesOrderItem(
