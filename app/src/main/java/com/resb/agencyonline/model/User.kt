@@ -90,3 +90,21 @@ data class TblCompanyMaster(
     var is_block:Boolean=false,
     var is_active:Boolean=true
 )
+data class TblStaffResponse(
+    val staff_id:Long,
+    val staff_name:String,
+    val contact_no:String,
+    val address:String,
+    val user_name:String,
+    val password:String,
+    val role_id:Long,
+    val role:String,
+    val last_login:String?,
+    val is_block:Boolean,
+    val commission:Double,
+    val counter_id:Long,
+    val counter_name:String,
+    val area_id:Long,
+    val area_name:String,
+    val is_active:Long
+)

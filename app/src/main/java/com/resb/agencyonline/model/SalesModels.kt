@@ -14,9 +14,11 @@ data class SalesMasterRequest(
     val remarks: String,
     val godown_id: Long,
     val is_active: Boolean,
-    val voucher_id: Long,
     val transaction_id: Long,
-    val vehicle_id: Long
+    val voucher_id: Long,
+    val vehicle_id: Long,
+    val customer_id: Long,
+    val sales_man_id: Long
 )
 
 data class SalesMasterResponse(
@@ -35,7 +37,9 @@ data class SalesMasterResponse(
     val transaction: InvTransactionResponse,
     val is_active: Boolean,
     val voucher: TblVoucherResponse,
-    val vehicle: Vehicle
+    val vehicle: Vehicle,
+    val customer: TblCustomer,
+    val sales_man: TblStaffResponse
 )
 
 data class Vehicle(

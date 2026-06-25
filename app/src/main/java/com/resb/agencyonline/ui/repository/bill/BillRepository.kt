@@ -313,7 +313,8 @@ class BillRepository @Inject constructor(
                         bank_details = "NO",
                         tamil_text = "",
                         distance = 0.0,
-                        is_default = false
+                        is_default = false,
+                        transaction_type = "NIL"
                     )
                     if (ledgerDetail?.contact_no != customer.contact_no)
                         apiService.createLedger(req, tenant).body()

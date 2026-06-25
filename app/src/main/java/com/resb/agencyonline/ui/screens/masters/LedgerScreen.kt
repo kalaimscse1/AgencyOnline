@@ -1,18 +1,10 @@
 package com.resb.agencyonline.ui.screens.masters
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 //noinspection UsingMaterialAndMaterial3Libraries
 import androidx.compose.material.IconButton
@@ -23,31 +15,12 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DrawerState
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -123,7 +96,10 @@ fun LedgerScreen(
                     containerColor = PrimaryGreen
                 ),
                 actions = {
-                    IconButton(onClick = { showDialog = true }) {
+                    IconButton(onClick = { 
+                        editingGroup = null
+                        showDialog = true 
+                    }) {
                         Icon(
                             Icons.Default.Add, contentDescription = "Add Ledger",
                             tint = SurfaceLight
@@ -133,27 +109,15 @@ fun LedgerScreen(
                 windowInsets = WindowInsets(0.dp)
             )
         },
-//        floatingActionButton = {
-//            FloatingActionButton(onClick = {
-//                editingGroup = null
-//                showDialog = true
-//            }) {
-//                Icon(Icons.Default.Add, contentDescription = "Add")
-//            }
-//        }
     ) { paddingValues ->
         when (val state = ledgerState) {
             is LedgerViewModel.LedgerUiState.Loading -> {
-                // Show loading indicator)
-                Text(
-                    "Loading...", modifier = Modifier
-                        .padding(paddingValues)
-                        .padding(16.dp)
-                )
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = PrimaryGreen)
+                }
             }
 
             is LedgerViewModel.LedgerUiState.Error -> {
-                // Show error message
                 Text(
                     "Error: ${state.message}",
                     modifier = Modifier
@@ -199,7 +163,7 @@ fun LedgerScreen(
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(group.group.group_name)
-                                        Text(if (group.is_active) "Yes" else "No")
+                                        Text(if (group.is_active) "Active" else "Inactive")
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         IconButton(onClick = {
@@ -298,9 +262,9 @@ fun LedgerDialog(
     order: Int
 ) {
     val options = listOf("YES", "NO")
-    val opening = listOf("0DR", "0CR")
+    val openingOptions = listOf("0DR", "0CR")
 
-    // Ledger Expense fields
+    // Ledger Basic fields
     var ledgerName by remember { mutableStateOf(ledger?.ledger_name ?: "") }
     var ledgerFullName by remember { mutableStateOf(ledger?.ledger_fullname ?: "") }
     var orderBy by remember { mutableStateOf(ledger?.order_by ?: order) }
@@ -322,45 +286,46 @@ fun LedgerDialog(
     var panNo by remember { mutableStateOf(ledger?.pan_no ?: "") }
     var gstNo by remember { mutableStateOf(ledger?.gst_no ?: "") }
     var igst_status by remember { mutableStateOf(ledger?.igst_status ?: options.first()) }
-    var openingBalance by remember { mutableStateOf(ledger?.opening_balance ?: opening.first()) }
+    var openingBalance by remember { mutableStateOf(ledger?.opening_balance ?: openingOptions.first()) }
     var tamilText by remember { mutableStateOf(ledger?.tamil_text ?: "") }
     var dueDate by remember { mutableStateOf(ledger?.due_date ?: getCurrentDateModern()) }
     var isDefault by remember { mutableStateOf(ledger?.is_default ?: false) }
     var isActive by remember { mutableStateOf(ledger?.is_active ?: true) }
-
+    var transactionType by remember { mutableStateOf(ledger?.transaction_type ?: "") }
 
     ReusableBottomSheet(
         onDismiss = onDismiss,
         title = if (ledger != null) "Edit Ledger" else "Add Ledger",
         onSave = {
-            val ledger = TblLedgerRequest(
+            val request = TblLedgerRequest(
                 ledger_id = ledger?.ledger_id ?: 0,
-                ledger_name = ledger?.ledger_name ?: ledgerName,
-                ledger_fullname = ledger?.ledger_fullname ?: ledgerName,
-                order_by = ledger?.order_by ?: orderBy,
-                group_id = ledger?.group?.group_id ?: groupId,
-                address = ledger?.address ?: address,
-                address1 = ledger?.address1 ?: address1,
-                place = ledger?.place ?: place,
-                distance = ledger?.distance ?: distance,
-                pincode = ledger?.pincode ?: pincode,
-                country = ledger?.country ?: country,
-                contact_no = ledger?.contact_no ?: contact_no,
-                email = ledger?.email ?: email,
-                gst_no = ledger?.gst_no ?: gstNo,
-                pan_no = ledger?.pan_no ?: panNo,
-                state_code = ledger?.state_code ?: stateCode,
-                state_name = ledger?.state_name ?: stateName,
-                sac_code = ledger?.sac_code ?: sacCode,
-                igst_status = ledger?.igst_status ?: igst_status,
-                opening_balance = ledger?.opening_balance ?: openingBalance,
-                due_date = ledger?.due_date ?: dueDate,
-                bank_details = ledger?.bank_details ?: bankDetails,
-                tamil_text = ledger?.tamil_text ?: tamilText,
-                is_active = ledger?.is_active ?: isActive,
-                is_default = ledger?.is_default ?: isDefault
+                ledger_name = ledgerName,
+                ledger_fullname = ledgerFullName,
+                order_by = orderBy,
+                group_id = groupId,
+                address = address,
+                address1 = address1,
+                place = place,
+                pincode = pincode,
+                country = country,
+                contact_no = contact_no,
+                email = email,
+                gst_no = gstNo,
+                pan_no = panNo,
+                state_code = stateCode,
+                state_name = stateName,
+                sac_code = sacCode,
+                igst_status = igst_status,
+                opening_balance = openingBalance,
+                due_date = dueDate,
+                bank_details = bankDetails,
+                tamil_text = tamilText,
+                distance = distance,
+                is_active = isActive,
+                is_default = isDefault,
+                transaction_type = transactionType
             )
-            onSave(ledger)
+            onSave(request)
         },
         isSaveEnabled = ledgerName.isNotBlank(),
         buttonText = if (ledger != null) "Update" else "Add"
@@ -368,32 +333,47 @@ fun LedgerDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 400.dp) // limit dialog height
+                .heightIn(max = 600.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Common Ledger Fields
+            Text("Basic Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            
             OutlinedTextField(
                 value = ledgerName,
                 onValueChange = { ledgerName = it },
                 label = { Text("Ledger Name") },
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
-                value = ledgerName,
+                value = ledgerFullName,
                 onValueChange = { ledgerFullName = it },
-                label = { Text("Ledger Description") },
+                label = { Text("Ledger Full Name") },
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
-                value = orderBy.toString(),
-                onValueChange = { orderBy = it.toInt() },
-                label = { androidx.compose.material3.Text("Order") },
+                value = tamilText,
+                onValueChange = { tamilText = it },
+                label = { Text("Tamil Text") },
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = if (orderBy == 0) "" else orderBy.toString(),
+                    onValueChange = { orderBy = it.toIntOrNull() ?: 0 },
+                    label = { Text("Order") },
+                    modifier = Modifier.weight(1f),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+                OutlinedTextField(
+                    value = transactionType,
+                    onValueChange = { transactionType = it },
+                    label = { Text("Trans. Type") },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
             GroupDropdown(
                 groups = group,
                 selectedGroup = group.find { it.group_id == groupId },
@@ -401,12 +381,163 @@ fun LedgerDialog(
                 modifier = Modifier.fillMaxWidth(),
                 label = "Select Group"
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = isDefault, onCheckedChange = { isDefault = it })
-                Text("Is Default")
+
+            Text("Address & Location", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+            OutlinedTextField(
+                value = address,
+                onValueChange = { address = it },
+                label = { Text("Address Line 1") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = address1,
+                onValueChange = { address1 = it },
+                label = { Text("Address Line 2") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = place,
+                onValueChange = { place = it },
+                label = { Text("Place") },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = if (pincode == 0) "" else pincode.toString(),
+                    onValueChange = { pincode = it.toIntOrNull() ?: 0 },
+                    label = { Text("Pincode") },
+                    modifier = Modifier.weight(1f),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+                OutlinedTextField(
+                    value = distance.toString(),
+                    onValueChange = { distance = it.toDoubleOrNull() ?: 0.0 },
+                    label = { Text("Distance") },
+                    modifier = Modifier.weight(1f),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
             }
 
-        }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = stateName,
+                    onValueChange = { stateName = it },
+                    label = { Text("State Name") },
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = stateCode,
+                    onValueChange = { stateCode = it },
+                    label = { Text("State Code") },
+                    modifier = Modifier.weight(1f)
+                )
+            }
 
+            OutlinedTextField(
+                value = country,
+                onValueChange = { country = it },
+                label = { Text("Country") },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Text("Contact Information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+            OutlinedTextField(
+                value = contact_no,
+                onValueChange = { contact_no = it },
+                label = { Text("Contact No") },
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+            )
+            OutlinedTextField(
+                value = email,
+                onValueChange = { email = it },
+                label = { Text("Email") },
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+            )
+
+            Text("Tax & Identification", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+            OutlinedTextField(
+                value = gstNo,
+                onValueChange = { gstNo = it },
+                label = { Text("GST No") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = panNo,
+                onValueChange = { panNo = it },
+                label = { Text("PAN No") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = sacCode,
+                onValueChange = { sacCode = it },
+                label = { Text("SAC Code") },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Text("Financials", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+            OutlinedTextField(
+                value = openingBalance,
+                onValueChange = { openingBalance = it },
+                label = { Text("Opening Balance") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            
+//            OutlinedTextField(
+//                value = dueDate,
+//                onValueChange = { dueDate = it },
+//                label = { Text("Due Date") },
+//                modifier = Modifier.fillMaxWidth()
+//            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("IGST Status", style = MaterialTheme.typography.labelMedium)
+                    options.forEach { option ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.RadioButton(
+                                selected = igst_status == option,
+                                onClick = { igst_status = option }
+                            )
+                            Text(option)
+                        }
+                    }
+                }
+//                Column(Modifier.weight(1f)) {
+//                    Text("Bank Details", style = MaterialTheme.typography.labelMedium)
+//                    options.forEach { option ->
+//                        Row(verticalAlignment = Alignment.CenterVertically) {
+//                            androidx.compose.material3.RadioButton(
+//                                selected = bankDetails == option,
+//                                onClick = { bankDetails = option }
+//                            )
+//                            Text(option)
+//                        }
+//                    }
+//                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = isDefault, onCheckedChange = { isDefault = it })
+                    Text("Is Default")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = isActive, onCheckedChange = { isActive = it })
+                    Text("Is Active")
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
     }
 }

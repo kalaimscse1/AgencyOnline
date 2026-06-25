@@ -166,7 +166,9 @@ class SaleOrderViewModel @Inject constructor(
                     is_active = true,
                     voucher_id = voucher?.voucher_id ?: 0L,
                     transaction_id = transactionId,
-                    vehicle_id = 1L
+                    vehicle_id = 1L,
+                    customer_id = 1L,
+                    sales_man_id = staffId
                 )
 
                 val masterResponse = apiService.createSalesMaster(masterRequest, tenant)
@@ -315,24 +317,24 @@ class SaleOrderViewModel @Inject constructor(
                                         isActive = true
                                     )
                                 }
-                                "SALES MAN","SALES PERSON"->{
-                                    InvTransactionDetailsRequest(
-                                        transactionId = transactionId,
-                                        transactionDate = getCurrentDateModern(),
-                                        member = ledger.ledgerId.toString(),
-                                        memberId = salesMasterId,
-                                        billNo = salesMasterId,
-                                        name = setting.name,
-                                        percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
-                                        amount = sessionManager.getUser()?.staff_name?:"",
-                                        dataType = setting.dataType,
-                                        locked = setting.locked,
-                                        tableName = setting.tableName,
-                                        accounts = setting.accounts,
-                                        col_name = setting.col_name,
-                                        isActive = true
-                                    )
-                                }
+//                                "SALES MAN","SALES PERSON"->{
+//                                    InvTransactionDetailsRequest(
+//                                        transactionId = transactionId,
+//                                        transactionDate = getCurrentDateModern(),
+//                                        member = ledger.ledgerId.toString(),
+//                                        memberId = salesMasterId,
+//                                        billNo = salesMasterId,
+//                                        name = setting.name,
+//                                        percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
+//                                        amount = sessionManager.getUser()?.staff_name?:"",
+//                                        dataType = setting.dataType,
+//                                        locked = setting.locked,
+//                                        tableName = setting.tableName,
+//                                        accounts = setting.accounts,
+//                                        col_name = setting.col_name,
+//                                        isActive = true
+//                                    )
+//                                }
                                 else->{
                                     InvTransactionDetailsRequest(
                                         transactionId = transactionId,
@@ -342,7 +344,7 @@ class SaleOrderViewModel @Inject constructor(
                                         billNo = salesMasterId,
                                         name = setting.name,
                                         percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
-                                        amount = detailAmount.toString(),
+                                        amount = "",
                                         dataType = setting.dataType,
                                         locked = setting.locked,
                                         tableName = setting.tableName,

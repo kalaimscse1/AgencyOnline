@@ -39,11 +39,12 @@ data class TblLedgerDetails(
     val tamil_text: String,
     val distance: Double,
     val is_default: Boolean,
-    val is_active: Boolean
+    val is_active: Boolean,
+    val transaction_type: String
 )
 
 data class TblLedgerRequest(
-    val ledger_id:Int =0,
+    val ledger_id: Int=0,
     val ledger_name: String,
     val ledger_fullname: String,
     val order_by: Int,
@@ -67,7 +68,8 @@ data class TblLedgerRequest(
     val tamil_text: String,
     val distance: Double,
     val is_default: Boolean,
-    val is_active: Boolean = true
+    val is_active: Boolean=true,
+    val transaction_type: String
 )
 
 data class TblGroupDetails(
