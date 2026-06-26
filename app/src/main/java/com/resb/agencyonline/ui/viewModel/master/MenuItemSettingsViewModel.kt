@@ -11,7 +11,6 @@ import com.resb.agencyonline.model.TblMenuItemRequest
 import com.resb.agencyonline.model.TblUnit
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.repository.master.*
-import com.resb.agencyonline.ui.repository.order.OrderRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +31,6 @@ class MenuItemSettingsViewModel @Inject constructor(
     private val taxRepository: TaxRepository,
     private val sessionManager: SessionManager,
 //    private val printerHelper: PrinterHelper,
-    private val orderRepository: OrderRepository
 ) : ViewModel() {
 
     // UI state
