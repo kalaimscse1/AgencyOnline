@@ -88,7 +88,7 @@ class PurchaseReturnViewModel @Inject constructor(
                     apiService.getPurchaseMastersByLedgerId(ledgerId, tenant).body() ?: emptyList()
                 } catch (_: Exception) {
                     apiService.getAllPurchaseMasters(tenant).body()
-                        ?.filter { it.ledger.id == ledgerId } ?: emptyList()
+                        ?.filter { it.ledger.ledger_id.toLong() == ledgerId } ?: emptyList()
                 }
                 _purchaseMasters.value = result
             } catch (_: Exception) {

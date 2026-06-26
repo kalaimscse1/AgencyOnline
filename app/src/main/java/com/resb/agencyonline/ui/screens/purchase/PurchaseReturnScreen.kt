@@ -365,7 +365,7 @@ fun PurchaseReturnScreen(
                                     cartItems.forEachIndexed { index, ci ->
                                         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Text("${index + 1}", fontSize = 11.sp, modifier = Modifier.width(22.dp))
-                                            Text(ci.detail.menu_item.item_name, fontSize = 11.sp, modifier = Modifier.weight(2f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            Text(ci.detail.menu_item.menu_item_name, fontSize = 11.sp, modifier = Modifier.weight(2f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                                             Text(String.format("%.1f", ci.returnQty), fontSize = 11.sp, modifier = Modifier.weight(0.9f), textAlign = TextAlign.End)
                                             Text("₹${String.format("%.2f", ci.returnAmount)}", fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
                                             IconButton(onClick = { cartItems = cartItems.toMutableList().also { it.removeAt(index) } }, modifier = Modifier.size(28.dp)) {
@@ -465,7 +465,7 @@ private fun ReturnItemRow(
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(detail.menu_item.item_name, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(detail.menu_item.menu_item_name, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     "Batch: ${detail.batch_id} | Purch Qty: ${detail.qty} | Rate: ₹${detail.rate}",
                     fontSize = 10.sp,
