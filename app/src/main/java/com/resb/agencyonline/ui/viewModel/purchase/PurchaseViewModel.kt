@@ -1,0 +1,415 @@
+package com.resb.agencyonline.ui.viewModel.purchase
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.resb.agencyonline.model.*
+import com.resb.agencyonline.network.ApiService
+import com.resb.agencyonline.network.SessionManager
+import com.resb.agencyonline.ui.viewModel.order.calculateGst
+import com.resb.agencyonline.util.getCurrentDateModern
+import com.resb.agencyonline.util.getCurrentTimeModern
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import javax.inject.Inject
+
+@HiltViewModel
+class PurchaseViewModel @Inject constructor(
+    private val apiService: ApiService,
+    val sessionManager: SessionManager
+) : ViewModel() {
+
+    sealed class UiState {
+        object Loading : UiState()
+        data class Success(
+            val items: List<InvItemMaster>,
+            val ledgers: List<InvLedgerMaster>,
+            val vehicles: List<Vehicle>,
+            val staff: List<TblStaff>
+        ) : UiState()
+        data class Error(val message: String) : UiState()
+    }
+
+    sealed class SaveState {
+        object Idle : SaveState()
+        object Saving : SaveState()
+        data class Success(val purchaseMasterId: String) : SaveState()
+        data class Error(val message: String) : SaveState()
+    }
+
+    private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
+    val uiState: StateFlow<UiState> = _uiState.asStateFlow()
+
+    private val _saveState = MutableStateFlow<SaveState>(SaveState.Idle)
+    val saveState: StateFlow<SaveState> = _saveState.asStateFlow()
+
+    private val _batches = MutableStateFlow<List<TblBatchResponse>>(emptyList())
+    val batches: StateFlow<List<TblBatchResponse>> = _batches.asStateFlow()
+
+    private val _generalSettings = MutableStateFlow<GeneralSettings?>(null)
+    val generalSettings = _generalSettings.asStateFlow()
+
+    val itemMasters = _uiState.map { state ->
+        if (state is UiState.Success) state.items else emptyList()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val ledgerMasters = _uiState.map { state ->
+        if (state is UiState.Success) state.ledgers else emptyList()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val vehicles = _uiState.map { state ->
+        if (state is UiState.Success) state.vehicles else emptyList()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val staffList = _uiState.map { state ->
+        if (state is UiState.Success) state.staff else emptyList()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    init {
+        loadDetails()
+    }
+
+    fun loadDetails() {
+        viewModelScope.launch {
+            _uiState.value = UiState.Loading
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+
+                val items = apiService.getActiveSchemesByItem(tenant).body() ?: emptyList()
+                val ledgers = apiService.findAllLedgerWithScheme(tenant).body() ?: emptyList()
+
+                val vehicleList = try {
+                    apiService.getVehicleByIsActive(tenant).body() ?: emptyList()
+                } catch (_: Exception) { emptyList() }
+
+                val staffResponse = try {
+                    apiService.getAllStaff(tenant).body() ?: emptyList()
+                } catch (_: Exception) { emptyList() }
+
+                val settingsResponse = apiService.getGeneralSettings(tenant)
+                if (settingsResponse.isSuccessful) {
+                    _generalSettings.value = settingsResponse.body()?.firstOrNull()
+                }
+
+                _uiState.value = UiState.Success(items, ledgers, vehicleList, staffResponse)
+            } catch (e: Exception) {
+                _uiState.value = UiState.Error(e.message ?: "Failed to load data")
+            }
+        }
+    }
+
+    fun loadBatchesForItem(itemId: Long) {
+        viewModelScope.launch {
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val result = apiService.getAllBatches(itemId, tenant).body() ?: emptyList()
+                _batches.value = result
+            } catch (_: Exception) {
+                _batches.value = emptyList()
+            }
+        }
+    }
+
+    fun resetSaveState() {
+        _saveState.value = SaveState.Idle
+    }
+
+    fun savePurchase(
+        supplier: InvLedgerMaster,
+        cartItems: List<PurchaseCartItem>,
+        selectedVehicle: Vehicle?,
+        selectedSalesman: TblStaff?,
+        overDiscount: Double,
+        remarks: String
+    ) {
+        viewModelScope.launch {
+            _saveState.value = SaveState.Saving
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val staffId = sessionManager.getUser()?.staff_id ?: 0L
+                val counterId = sessionManager.getUser()?.counter_id ?: 0L
+                val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
+
+                val voucher = try {
+                    apiService.getVoucherByCounterId(counterId, tenant, "PURCHASE").body()
+                } catch (_: Exception) { null }
+
+                val orderNoMap = try {
+                    apiService.getOrderNo(tenant, counterId, "PURCHASE")
+                } catch (_: Exception) { emptyMap() }
+                val purchaseMasterId = orderNoMap["order_master_id"]
+                    ?: "P-${System.currentTimeMillis()}"
+
+                var totalTaxAmount = 0.0
+                var totalAmount = 0.0
+                var totalBox = 0.0
+                var totalQtyCount = 0.0
+
+                val detailsToSave = mutableListOf<PurchaseDetailsRequest>()
+
+                for (cartItem in cartItems) {
+                    val menu = cartItem.menuItemResponse
+                    val taxSplits = try {
+                        apiService.getTaxSplit(menu.tax_id, tenant)
+                    } catch (_: Exception) { emptyList() }
+
+                    val cgstPer = taxSplits.getOrNull(0)?.tax_split_percentage?.toDouble() ?: 0.0
+                    val sgstPer = taxSplits.getOrNull(1)?.tax_split_percentage?.toDouble() ?: 0.0
+                    val totalTaxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
+
+                    val gstResult = calculateGst(
+                        amount = cartItem.amount,
+                        gstRate = totalTaxPer,
+                        isInclusive = isTaxIncluded,
+                        sgst = sgstPer,
+                        cgst = cgstPer
+                    )
+
+                    val isIgst = supplier.igstStatus == "YES"
+
+                    detailsToSave.add(
+                        PurchaseDetailsRequest(
+                            purchase_master_id = purchaseMasterId,
+                            menu_item_id = menu.menu_item_id,
+                            unit_id = menu.unit_id,
+                            qty = cartItem.unitQty,
+                            box = cartItem.boxQty,
+                            rate = cartItem.rate,
+                            amount = gstResult.basePrice,
+                            discount = cartItem.discount,
+                            batch_id = cartItem.batchNumber,
+                            tax_id = menu.tax_id,
+                            tax_amount = gstResult.gstAmount,
+                            cgst_per = if (isIgst) 0.0 else cgstPer,
+                            cgst_amt = if (isIgst) 0.0 else gstResult.cgst,
+                            sgst_per = if (isIgst) 0.0 else sgstPer,
+                            sgst_amt = if (isIgst) 0.0 else gstResult.sgst,
+                            igst_per = if (isIgst) totalTaxPer else 0.0,
+                            igst_amt = if (isIgst) gstResult.gstAmount else 0.0,
+                            profit_per = 0.0,
+                            profit_amt = 0.0,
+                            total = gstResult.totalPrice,
+                            is_active = true,
+                            free_qty = 0.0
+                        )
+                    )
+
+                    totalTaxAmount += gstResult.gstAmount
+                    totalAmount += gstResult.basePrice
+                    totalBox += cartItem.boxQty
+                    totalQtyCount += cartItem.unitQty
+                }
+
+                val totalNetAmount = totalAmount + totalTaxAmount - overDiscount
+
+                val transactionId = try {
+                    val allTransactions = apiService.getAllInvTransactions(tenant)
+                    allTransactions.find { it.transactionName?.contains("PURCHASE", ignoreCase = true) == true }
+                        ?.transactionId ?: 33L
+                } catch (_: Exception) { 33L }
+
+                val masterRequest = PurchaseMasterRequest(
+                    purchase_master_id = purchaseMasterId,
+                    purchase_date = getCurrentDateModern(),
+                    purchase_time = getCurrentTimeModern(),
+                    ledger_id = supplier.ledgerId?.toLong() ?: 0L,
+                    total_box = totalBox,
+                    total_qty = totalQtyCount,
+                    total_amount = totalAmount,
+                    total_tax = totalTaxAmount,
+                    discount = overDiscount,
+                    net_amount = totalNetAmount,
+                    remarks = remarks,
+                    godown_id = 1L,
+                    is_active = true,
+                    transaction_id = transactionId,
+                    voucher_id = voucher?.voucher_id ?: 0L,
+                    vehicle_id = selectedVehicle?.vehicle_id ?: 1L,
+                    supplier_id = supplier.ledgerId?.toLong() ?: 0L,
+                    sales_man_id = selectedSalesman?.staff_id ?: staffId
+                )
+
+                val masterResponse = apiService.createPurchaseMaster(masterRequest, tenant)
+                if (masterResponse.isSuccessful) {
+
+                    for (i in detailsToSave.indices) {
+                        val detail = detailsToSave[i]
+                        val cartItem = cartItems[i]
+                        val menu = cartItem.menuItemResponse
+
+                        apiService.createPurchaseDetails(detail, tenant)
+
+                        apiService.updateStockPlus(detail.menu_item_id, detail.qty, tenant)
+
+                        val unitConversion = try {
+                            apiService.getUnitById(menu.unit_id.toInt(), tenant).body()?.conversion ?: 1L
+                        } catch (_: Exception) { 1L }
+                        val totalPurchasedQty = detail.qty + (unitConversion * detail.box)
+
+                        val existingBatches = apiService.getAllBatches(detail.menu_item_id, tenant).body() ?: emptyList()
+                        val existingBatch = existingBatches.find { it.batch_number == detail.batch_id }
+
+                        if (existingBatch != null && !cartItem.isNewBatch) {
+                            val newStockQty = existingBatch.stock_qty + totalPurchasedQty
+                            apiService.updateStockQtyByBatchNumber(detail.batch_id, newStockQty, tenant)
+                        } else {
+                            try {
+                                apiService.createBatch(
+                                    TblBatchRequest(
+                                        batch_id = 0,
+                                        item_id = detail.menu_item_id,
+                                        batch_number = detail.batch_id,
+                                        expiry_date = cartItem.expiryDate,
+                                        mrp_rate = cartItem.mrpRate,
+                                        purchase_rate = cartItem.rate,
+                                        cost_rate = cartItem.rate,
+                                        sales_rate = cartItem.salesRate,
+                                        purchase_tax = detail.tax_amount,
+                                        complement = "",
+                                        design = 0.0,
+                                        ledger_id = supplier.ledgerId?.toLong() ?: 0L,
+                                        stock_qty = totalPurchasedQty,
+                                        is_active = true
+                                    ),
+                                    tenant
+                                )
+                            } catch (_: Exception) { }
+                        }
+                    }
+
+                    val itemDetailsList = detailsToSave.mapIndexed { i, detail ->
+                        val cartItem = cartItems[i]
+                        val unitConversion = try {
+                            apiService.getUnitById(cartItem.menuItemResponse.unit_id.toInt(), tenant).body()?.conversion ?: 1L
+                        } catch (_: Exception) { 1L }
+                        TblItemDetailsRequest(
+                            item_id = detail.menu_item_id,
+                            godown_id = 1,
+                            party_member = "${voucher?.voucher_id ?: 0L}",
+                            party_id = "${supplier.ledgerId ?: 0}",
+                            bill_no = purchaseMasterId,
+                            date = getCurrentDateModern(),
+                            member = supplier.ledgerId.toString(),
+                            member_id = purchaseMasterId,
+                            bag_per_amt = 0.0,
+                            bag_in = detail.qty + (unitConversion * detail.box),
+                            bag_out = 0.0,
+                            weight_in = detail.qty + (unitConversion * detail.box),
+                            weight_out = 0.0,
+                            amount_in = detail.total,
+                            amount_out = 0.0
+                        )
+                    }
+                    try {
+                        apiService.createBulkItemDetails(itemDetailsList, tenant)
+                    } catch (_: Exception) { }
+
+                    try {
+                        val transSettings = apiService.getInvTransactionSettingsByTransactionId(transactionId, tenant)
+                        val transDetailsRequests = transSettings.map { setting ->
+                            InvTransactionDetailsRequest(
+                                transactionId = transactionId,
+                                transactionDate = getCurrentDateModern(),
+                                member = supplier.ledgerId.toString(),
+                                memberId = purchaseMasterId,
+                                billNo = purchaseMasterId,
+                                name = setting.name,
+                                percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
+                                amount = when (setting.name?.uppercase()) {
+                                    "PURCHASE" -> totalAmount.toString()
+                                    "CGST" -> if (supplier.igstStatus == "YES") "0.0" else (totalTaxAmount / 2).toString()
+                                    "SGST" -> if (supplier.igstStatus == "YES") "0.0" else (totalTaxAmount / 2).toString()
+                                    "IGST" -> if (supplier.igstStatus == "YES") totalTaxAmount.toString() else "0.0"
+                                    "TAX" -> totalTaxAmount.toString()
+                                    "DISCOUNT RECEIVED" -> overDiscount.toString()
+                                    else -> ""
+                                },
+                                dataType = setting.dataType,
+                                locked = setting.locked,
+                                tableName = setting.tableName,
+                                accounts = setting.accounts,
+                                col_name = setting.col_name,
+                                isActive = true
+                            )
+                        }
+                        if (transDetailsRequests.isNotEmpty()) {
+                            apiService.addAllInvTransactionDetails(transDetailsRequests, tenant)
+                        }
+                    } catch (_: Exception) { }
+
+                    try {
+                        val currentOutstanding = supplier.outstanding?.toDoubleOrNull() ?: 0.0
+                        val newBalance = currentOutstanding + totalNetAmount
+                        apiService.updateLedgerBalance(
+                            id = supplier.ledgerId?.toLong() ?: 0L,
+                            request = TblInvLedgerBalance(
+                                ledger_id = supplier.ledgerId?.toLong() ?: 0L,
+                                balance = newBalance
+                            ),
+                            tenantId = tenant
+                        )
+                    } catch (_: Exception) { }
+
+                    try {
+                        val ledgerDetails = listOf(
+                            TblLedgerDetailIdRequest(
+                                id = 4L,
+                                bill_no = purchaseMasterId,
+                                date = getCurrentDateModern(),
+                                time = getCurrentTimeModern(),
+                                party_member = voucher?.voucher_name ?: "",
+                                member = voucher?.voucher_id.toString(),
+                                member_id = purchaseMasterId,
+                                purpose = "",
+                                amount_in = 0.0,
+                                amount_out = totalNetAmount,
+                                party_id = supplier.ledgerId?.toLong() ?: 0L
+                            ),
+                            TblLedgerDetailIdRequest(
+                                id = supplier.ledgerId?.toLong() ?: 0L,
+                                bill_no = purchaseMasterId,
+                                date = getCurrentDateModern(),
+                                time = getCurrentTimeModern(),
+                                party_member = voucher?.voucher_name ?: "",
+                                member = voucher?.voucher_id.toString(),
+                                member_id = purchaseMasterId,
+                                purpose = "",
+                                amount_in = totalNetAmount,
+                                amount_out = 0.0,
+                                party_id = 4L
+                            )
+                        )
+                        apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
+                    } catch (_: Exception) { }
+
+                    try {
+                        apiService.createAuditing(
+                            TblAuditingRequest(
+                                id = 4L,
+                                modify_date = getCurrentDateModern(),
+                                modify_time = getCurrentTimeModern(),
+                                groups = "NEW",
+                                counter_id = counterId,
+                                user_id = staffId,
+                                created_date = getCurrentDateModern(),
+                                member = "${voucher?.voucher_id ?: 0L}",
+                                member_id = purchaseMasterId,
+                                narration = "PURCHASE-$purchaseMasterId",
+                                credit = 0.0,
+                                debit = totalNetAmount
+                            ),
+                            tenant
+                        )
+                    } catch (_: Exception) { }
+
+                    _saveState.value = SaveState.Success(purchaseMasterId)
+                } else {
+                    _saveState.value = SaveState.Error("Failed to save purchase master")
+                }
+            } catch (e: Exception) {
+                _saveState.value = SaveState.Error(e.message ?: "Unknown error occurred")
+            }
+        }
+    }
+}

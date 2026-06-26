@@ -1,0 +1,112 @@
+package com.resb.agencyonline.model
+
+data class PurchaseMasterRequest(
+    val purchase_master_id: String,
+    val purchase_date: String,
+    val purchase_time: String,
+    val ledger_id: Long,
+    val total_box: Double,
+    val total_qty: Double,
+    val total_amount: Double,
+    val total_tax: Double,
+    val discount: Double,
+    val net_amount: Double,
+    val remarks: String,
+    val godown_id: Long,
+    val is_active: Boolean,
+    val transaction_id: Long,
+    val voucher_id: Long,
+    val vehicle_id: Long,
+    val supplier_id: Long,
+    val sales_man_id: Long
+)
+
+data class PurchaseMasterResponse(
+    val purchase_master_id: String,
+    val purchase_date: String,
+    val purchase_time: String,
+    val ledger: TblLedgerDetails,
+    val total_box: Double,
+    val total_qty: Double,
+    val total_amount: Double,
+    val total_tax: Double,
+    val discount: Double,
+    val net_amount: Double,
+    val remarks: String,
+    val godown_id: Long,
+    val transaction: InvTransactionResponse,
+    val is_active: Boolean,
+    val voucher: TblVoucherResponse,
+    val vehicle: Vehicle,
+    val supplier: TblLedgerDetails,
+    val sales_man: TblStaffResponse
+)
+
+data class PurchaseDetailsRequest(
+    val purchase_master_id: String,
+    val menu_item_id: Long,
+    val unit_id: Long,
+    val qty: Double,
+    val box: Double,
+    val rate: Double,
+    val amount: Double,
+    val discount: Double,
+    val batch_id: String,
+    val tax_id: Long,
+    val tax_amount: Double,
+    val cgst_per: Double,
+    val cgst_amt: Double,
+    val sgst_per: Double,
+    val sgst_amt: Double,
+    val igst_per: Double,
+    val igst_amt: Double,
+    val profit_per: Double,
+    val profit_amt: Double,
+    val total: Double,
+    val is_active: Boolean,
+    val purchase_details_id: Long = 0,
+    val free_qty: Double
+)
+
+data class PurchaseDetailsResponse(
+    val purchase_details_id: Long,
+    val purchase_master: PurchaseMasterResponse,
+    val menu_item: TblMenuItemResponse,
+    val unit: TblUnit,
+    val qty: Double,
+    val box: Double,
+    val rate: Double,
+    val amount: Double,
+    val discount: Double,
+    val batch_id: String,
+    val tax: Tax,
+    val free_qty: Double,
+    val tax_amount: Double,
+    val cgst_per: Double,
+    val cgst_amt: Double,
+    val sgst_per: Double,
+    val sgst_amt: Double,
+    val igst_per: Double,
+    val igst_amt: Double,
+    val profit_per: Double,
+    val profit_amt: Double,
+    val total: Double,
+    val is_active: Boolean
+)
+
+data class PurchaseCartItem(
+    val item: InvItemMaster,
+    val menuItemResponse: TblMenuItemResponse,
+    val batchNumber: String,
+    val expiryDate: String,
+    val boxQty: Double,
+    val unitQty: Double,
+    val rate: Double,
+    val mrpRate: Double,
+    val salesRate: Double,
+    val amount: Double,
+    val discount: Double = 0.0,
+    val taxAmount: Double = 0.0,
+    val total: Double = 0.0,
+    val isNewBatch: Boolean = false
+)

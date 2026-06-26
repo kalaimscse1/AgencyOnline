@@ -55,6 +55,7 @@ import com.resb.agencyonline.ui.screens.login.LoginScreen
 import com.resb.agencyonline.ui.screens.login.RegistrationScreen
 import com.resb.agencyonline.ui.screens.masters.*
 import com.resb.agencyonline.ui.screens.order.CreateReceiptScreen
+import com.resb.agencyonline.ui.screens.purchase.PurchaseScreen
 import com.resb.agencyonline.ui.screens.payment.CustomerPaymentScreen
 import com.resb.agencyonline.ui.screens.profile.ProfileScreen
 import com.resb.agencyonline.ui.screens.settings.SettingsScreen
@@ -1072,6 +1073,12 @@ fun AppNavigation(
             SupportScreen(
                 drawerState = drawerState,
                 onBackPressed = { navController.popBackStack() },
+            )
+        }
+        composable("purchase") {
+            PurchaseScreen(
+                drawerState = drawerState,
+                onBack = { navController.popBackStack() }
             )
         }
     }

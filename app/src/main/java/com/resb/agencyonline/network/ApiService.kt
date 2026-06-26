@@ -1906,4 +1906,70 @@ interface ApiService {
     ): Response<Boolean>
 
 
+    /**
+     * Vehicle Management
+     */
+
+    @GET("vehicle/getVehicleByIsActive")
+    suspend fun getVehicleByIsActive(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<Vehicle>>
+
+
+    /**
+     * Purchase Management
+     */
+
+    @POST("purchase-masters/add")
+    suspend fun createPurchaseMaster(
+        @Body request: PurchaseMasterRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<PurchaseMasterResponse>
+
+    @GET("purchase-masters/getAll")
+    suspend fun getAllPurchaseMasters(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<PurchaseMasterResponse>>
+
+    @POST("purchase-details/add")
+    suspend fun createPurchaseDetails(
+        @Body request: PurchaseDetailsRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<PurchaseDetailsResponse>
+
+    @GET("purchase-details/getAll")
+    suspend fun getAllPurchaseDetails(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<PurchaseDetailsResponse>>
+
+
+    /**
+     * Stock Plus (Purchase stock increase)
+     */
+
+    @PUT("itemMaster/updateStockPlus/{id}/{qty}")
+    suspend fun updateStockPlus(
+        @Path("id") id: Long,
+        @Path("qty") qty: Double,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+
+    /**
+     * Batch Create/Update for Purchase
+     */
+
+    @POST("batches/add")
+    suspend fun createBatch(
+        @Body request: TblBatchRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblBatchResponse>
+
+    @PUT("batches/update/{batch_id}")
+    suspend fun updateBatch(
+        @Path("batch_id") batchId: Long,
+        @Body request: TblBatchRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblBatchResponse>
+
 }
