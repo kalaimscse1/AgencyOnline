@@ -1,0 +1,516 @@
+package com.resb.agencyonline.ui.screens.purchase
+
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.resb.agencyonline.model.*
+import com.resb.agencyonline.ui.theme.PrimaryGreen
+import com.resb.agencyonline.ui.viewModel.purchase.PurchaseReturnCartItem
+import com.resb.agencyonline.ui.viewModel.purchase.PurchaseReturnViewModel
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PurchaseReturnScreen(
+    viewModel: PurchaseReturnViewModel = hiltViewModel(),
+    drawerState: DrawerState,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val uiState by viewModel.uiState.collectAsState()
+    val saveState by viewModel.saveState.collectAsState()
+    val purchaseMasters by viewModel.purchaseMasters.collectAsState()
+    val purchaseDetails by viewModel.purchaseDetails.collectAsState()
+    val ledgers by viewModel.ledgers.collectAsState()
+
+    var selectedSupplier by remember { mutableStateOf<InvLedgerMaster?>(null) }
+    var selectedMaster by remember { mutableStateOf<PurchaseMasterResponse?>(null) }
+    var invoiceNo by remember { mutableStateOf("") }
+    var invoiceDate by remember { mutableStateOf("") }
+    var overDiscount by remember { mutableStateOf(TextFieldValue("0")) }
+    var remarks by remember { mutableStateOf("") }
+
+    var cartItems by remember { mutableStateOf<List<PurchaseReturnCartItem>>(emptyList()) }
+
+    // Per-item return qty/box input state (detail id → qty string)
+    var returnQtyMap by remember { mutableStateOf<Map<Long, TextFieldValue>>(emptyMap()) }
+    var returnBoxMap by remember { mutableStateOf<Map<Long, TextFieldValue>>(emptyMap()) }
+
+    var showSupplierDialog by remember { mutableStateOf(false) }
+    var showMasterDialog by remember { mutableStateOf(false) }
+    var showSuccessDialog by remember { mutableStateOf(false) }
+    var successBillNo by remember { mutableStateOf("") }
+
+    var supplierSearch by remember { mutableStateOf("") }
+    var masterSearch by remember { mutableStateOf("") }
+
+    val totalReturnAmount = cartItems.sumOf { it.returnAmount }
+    val totalReturnTax = cartItems.sumOf { it.returnTaxAmount }
+    val discountVal = overDiscount.text.toDoubleOrNull() ?: 0.0
+    val netReturnAmount = totalReturnAmount + totalReturnTax - discountVal
+
+    LaunchedEffect(purchaseDetails) {
+        val newQtyMap = mutableMapOf<Long, TextFieldValue>()
+        val newBoxMap = mutableMapOf<Long, TextFieldValue>()
+        purchaseDetails.forEach { d ->
+            newQtyMap[d.purchase_details_id] = TextFieldValue("0")
+            newBoxMap[d.purchase_details_id] = TextFieldValue("0")
+        }
+        returnQtyMap = newQtyMap
+        returnBoxMap = newBoxMap
+        cartItems = emptyList()
+    }
+
+    LaunchedEffect(saveState) {
+        when (val s = saveState) {
+            is PurchaseReturnViewModel.SaveState.Success -> {
+                successBillNo = s.returnMasterId
+                showSuccessDialog = true
+                viewModel.resetSaveState()
+            }
+            is PurchaseReturnViewModel.SaveState.Error -> {
+                Toast.makeText(context, s.message, Toast.LENGTH_LONG).show()
+                viewModel.resetSaveState()
+            }
+            else -> {}
+        }
+    }
+
+    fun addToCart(detail: PurchaseDetailsResponse) {
+        val retQty = returnQtyMap[detail.purchase_details_id]?.text?.toDoubleOrNull() ?: 0.0
+        val retBox = returnBoxMap[detail.purchase_details_id]?.text?.toDoubleOrNull() ?: 0.0
+        if (retQty <= 0.0 && retBox <= 0.0) {
+            Toast.makeText(context, "Enter return qty or box", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (retQty > detail.qty) {
+            Toast.makeText(context, "Return qty cannot exceed purchased qty (${detail.qty})", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val retAmount = (retQty * detail.rate) + (retBox * detail.rate)
+        val retTax = retAmount * ((detail.tax_amount / (detail.amount.coerceAtLeast(0.01))))
+        val retTotal = retAmount + retTax
+
+        val existingIndex = cartItems.indexOfFirst { it.detail.purchase_details_id == detail.purchase_details_id }
+        val newItem = PurchaseReturnCartItem(
+            detail = detail,
+            returnQty = retQty,
+            returnBox = retBox,
+            returnAmount = retAmount,
+            returnTotal = retTotal,
+            returnTaxAmount = retTax
+        )
+        cartItems = if (existingIndex >= 0) {
+            cartItems.toMutableList().also { it[existingIndex] = newItem }
+        } else {
+            cartItems + newItem
+        }
+    }
+
+    if (showSuccessDialog) {
+        AlertDialog(
+            onDismissRequest = {},
+            icon = { Icon(Icons.Default.CheckCircle, contentDescription = null, tint = PrimaryGreen, modifier = Modifier.size(48.dp)) },
+            title = { Text("Return Saved!", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) },
+            text = { Text("Return No: $successBillNo", textAlign = TextAlign.Center) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showSuccessDialog = false
+                        cartItems = emptyList()
+                        selectedSupplier = null
+                        selectedMaster = null
+                        invoiceNo = ""
+                        invoiceDate = ""
+                        overDiscount = TextFieldValue("0")
+                        remarks = ""
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
+                ) { Text("New Return") }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showSuccessDialog = false; onBack() }) { Text("Close") }
+            }
+        )
+    }
+
+    if (showSupplierDialog) {
+        PurchaseSelectionDialog(
+            title = "Select Supplier",
+            searchHint = "Search supplier...",
+            searchValue = supplierSearch,
+            onSearchChange = { supplierSearch = it },
+            onDismiss = { showSupplierDialog = false }
+        ) {
+            ledgers.filter {
+                it.ledgerName?.contains(supplierSearch, ignoreCase = true) == true ||
+                it.place?.contains(supplierSearch, ignoreCase = true) == true
+            }.forEach { ledger ->
+                ListItem(
+                    headlineContent = { Text(ledger.ledgerName ?: "") },
+                    supportingContent = { Text(ledger.place ?: "", style = MaterialTheme.typography.bodySmall) },
+                    modifier = Modifier.clickable {
+                        selectedSupplier = ledger
+                        selectedMaster = null
+                        cartItems = emptyList()
+                        viewModel.loadPurchasesBySupplier(ledger.ledgerId?.toLong() ?: 0L)
+                        showSupplierDialog = false
+                        supplierSearch = ""
+                    }
+                )
+                HorizontalDivider()
+            }
+        }
+    }
+
+    if (showMasterDialog) {
+        PurchaseSelectionDialog(
+            title = "Select Purchase Invoice",
+            searchHint = "Search invoice...",
+            searchValue = masterSearch,
+            onSearchChange = { masterSearch = it },
+            onDismiss = { showMasterDialog = false }
+        ) {
+            purchaseMasters.filter {
+                it.purchase_master_id.contains(masterSearch, ignoreCase = true) ||
+                it.invoice_no.contains(masterSearch, ignoreCase = true)
+            }.forEach { master ->
+                ListItem(
+                    headlineContent = { Text(master.purchase_master_id) },
+                    supportingContent = {
+                        Text("Invoice: ${master.invoice_no} | Date: ${master.purchase_date} | ₹${master.net_amount}",
+                            style = MaterialTheme.typography.bodySmall)
+                    },
+                    modifier = Modifier.clickable {
+                        selectedMaster = master
+                        invoiceNo = master.invoice_no
+                        viewModel.loadPurchaseDetails(master.purchase_master_id)
+                        showMasterDialog = false
+                        masterSearch = ""
+                    }
+                )
+                HorizontalDivider()
+            }
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Purchase Return", fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                },
+                actions = {
+                    IconButton(onClick = { scope.launch { drawerState.open() } }) { Icon(Icons.Default.Menu, contentDescription = "Menu") }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = PrimaryGreen,
+                    titleContentColor = Color.White,
+                    navigationIconContentColor = Color.White,
+                    actionIconContentColor = Color.White
+                )
+            )
+        }
+    ) { paddingValues ->
+        when (val state = uiState) {
+            is PurchaseReturnViewModel.UiState.Loading -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = PrimaryGreen)
+                }
+            }
+            is PurchaseReturnViewModel.UiState.Error -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(state.message, color = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = { viewModel.loadLedgers() }, colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)) { Text("Retry") }
+                    }
+                }
+            }
+            else -> {
+                Column(Modifier.fillMaxSize().padding(paddingValues)) {
+                    Column(
+                        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        // Header card
+                        Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(2.dp), shape = RoundedCornerShape(10.dp)) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Return Details", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
+
+                                PurchaseDropdownField(
+                                    label = "Supplier *",
+                                    value = selectedSupplier?.ledgerName ?: "",
+                                    placeholder = "Select Supplier",
+                                    onClick = { showSupplierDialog = true },
+                                    icon = Icons.Default.Business
+                                )
+
+                                PurchaseDropdownField(
+                                    label = "Purchase Invoice *",
+                                    value = selectedMaster?.let { "${it.purchase_master_id} (${it.invoice_no})" } ?: "",
+                                    placeholder = if (selectedSupplier == null) "Select supplier first" else "Select Purchase Invoice",
+                                    onClick = { if (selectedSupplier != null) showMasterDialog = true else Toast.makeText(context, "Select supplier first", Toast.LENGTH_SHORT).show() },
+                                    icon = Icons.Default.Receipt
+                                )
+
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = invoiceNo,
+                                        onValueChange = { invoiceNo = it },
+                                        label = { Text("Return Invoice No", fontSize = 11.sp) },
+                                        modifier = Modifier.weight(1f),
+                                        singleLine = true,
+                                        textStyle = TextStyle(fontSize = 13.sp),
+                                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+                                    )
+                                    OutlinedTextField(
+                                        value = invoiceDate,
+                                        onValueChange = { invoiceDate = it },
+                                        label = { Text("Return Date", fontSize = 11.sp) },
+                                        modifier = Modifier.weight(1f),
+                                        placeholder = { Text("yyyy-MM-dd", fontSize = 11.sp) },
+                                        singleLine = true,
+                                        textStyle = TextStyle(fontSize = 13.sp),
+                                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+                                    )
+                                }
+
+                                OutlinedTextField(
+                                    value = remarks,
+                                    onValueChange = { remarks = it },
+                                    label = { Text("Remarks", fontSize = 12.sp) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    textStyle = TextStyle(fontSize = 13.sp),
+                                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+                                )
+                            }
+                        }
+
+                        // Purchase items to return
+                        if (purchaseDetails.isNotEmpty()) {
+                            Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(2.dp), shape = RoundedCornerShape(10.dp)) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text("Select Items to Return", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
+                                    Text("Enter return qty for each item", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Spacer(Modifier.height(8.dp))
+
+                                    purchaseDetails.forEach { detail ->
+                                        val isAdded = cartItems.any { it.detail.purchase_details_id == detail.purchase_details_id }
+                                        ReturnItemRow(
+                                            detail = detail,
+                                            returnQty = returnQtyMap[detail.purchase_details_id] ?: TextFieldValue("0"),
+                                            returnBox = returnBoxMap[detail.purchase_details_id] ?: TextFieldValue("0"),
+                                            isAdded = isAdded,
+                                            onReturnQtyChange = { new ->
+                                                returnQtyMap = returnQtyMap.toMutableMap().also { it[detail.purchase_details_id] = new }
+                                            },
+                                            onReturnBoxChange = { new ->
+                                                returnBoxMap = returnBoxMap.toMutableMap().also { it[detail.purchase_details_id] = new }
+                                            },
+                                            onAdd = { addToCart(detail) },
+                                            onRemove = {
+                                                cartItems = cartItems.filter { it.detail.purchase_details_id != detail.purchase_details_id }
+                                            }
+                                        )
+                                        HorizontalDivider(thickness = 0.5.dp, modifier = Modifier.padding(vertical = 4.dp))
+                                    }
+                                }
+                            }
+                        }
+
+                        // Return cart summary
+                        if (cartItems.isNotEmpty()) {
+                            Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(2.dp), shape = RoundedCornerShape(10.dp)) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text("Return Items (${cartItems.size})", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(modifier = Modifier.fillMaxWidth().background(PrimaryGreen.copy(alpha = 0.1f)).padding(horizontal = 8.dp, vertical = 6.dp)) {
+                                        Text("#", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.width(22.dp))
+                                        Text("Item", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(2f))
+                                        Text("Ret.Qty", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(0.9f), textAlign = TextAlign.End)
+                                        Text("Amount", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+                                        Spacer(Modifier.width(28.dp))
+                                    }
+                                    cartItems.forEachIndexed { index, ci ->
+                                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Text("${index + 1}", fontSize = 11.sp, modifier = Modifier.width(22.dp))
+                                            Text(ci.detail.menu_item.item_name, fontSize = 11.sp, modifier = Modifier.weight(2f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            Text(String.format("%.1f", ci.returnQty), fontSize = 11.sp, modifier = Modifier.weight(0.9f), textAlign = TextAlign.End)
+                                            Text("₹${String.format("%.2f", ci.returnAmount)}", fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+                                            IconButton(onClick = { cartItems = cartItems.toMutableList().also { it.removeAt(index) } }, modifier = Modifier.size(28.dp)) {
+                                                Icon(Icons.Default.DeleteOutline, contentDescription = "Remove", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+                                            }
+                                        }
+                                        if (index < cartItems.size - 1) HorizontalDivider(thickness = 0.5.dp)
+                                    }
+                                }
+                            }
+                        }
+
+                        // Totals
+                        if (cartItems.isNotEmpty()) {
+                            Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(2.dp), shape = RoundedCornerShape(10.dp)) {
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("Return Summary", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
+                                    HorizontalDivider()
+                                    PurchaseTotalRow("Taxable Amount", "₹${String.format("%.2f", totalReturnAmount)}")
+                                    PurchaseTotalRow("Tax", "₹${String.format("%.2f", totalReturnTax)}")
+                                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("Discount", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                        OutlinedTextField(
+                                            value = overDiscount,
+                                            onValueChange = { new -> if (new.text.isEmpty() || new.text.matches(Regex("^\\d*\\.?\\d*$"))) overDiscount = new },
+                                            modifier = Modifier.width(120.dp),
+                                            singleLine = true,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                            textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.End),
+                                            prefix = { Text("₹", fontSize = 13.sp) },
+                                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+                                        )
+                                    }
+                                    HorizontalDivider()
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().background(PrimaryGreen.copy(alpha = 0.08f)).padding(vertical = 8.dp, horizontal = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text("Net Return Amount", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                        Text("₹${String.format("%.2f", netReturnAmount)}", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = PrimaryGreen)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    val isSaving = saveState is PurchaseReturnViewModel.SaveState.Saving
+                    Button(
+                        onClick = {
+                            when {
+                                selectedSupplier == null -> Toast.makeText(context, "Please select a supplier", Toast.LENGTH_SHORT).show()
+                                selectedMaster == null -> Toast.makeText(context, "Please select a purchase invoice", Toast.LENGTH_SHORT).show()
+                                cartItems.isEmpty() -> Toast.makeText(context, "Please add at least one item to return", Toast.LENGTH_SHORT).show()
+                                else -> viewModel.savePurchaseReturn(
+                                    supplier = selectedSupplier!!,
+                                    selectedMaster = selectedMaster!!,
+                                    cartItems = cartItems,
+                                    invoiceNo = invoiceNo,
+                                    invoiceDate = invoiceDate,
+                                    overDiscount = discountVal,
+                                    remarks = remarks
+                                )
+                            }
+                        },
+                        enabled = !isSaving,
+                        modifier = Modifier.fillMaxWidth().padding(12.dp).height(52.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        if (isSaving) {
+                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Saving...", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        } else {
+                            Icon(Icons.Default.AssignmentReturn, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Save Return  ₹${String.format("%.2f", netReturnAmount)}", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReturnItemRow(
+    detail: PurchaseDetailsResponse,
+    returnQty: TextFieldValue,
+    returnBox: TextFieldValue,
+    isAdded: Boolean,
+    onReturnQtyChange: (TextFieldValue) -> Unit,
+    onReturnBoxChange: (TextFieldValue) -> Unit,
+    onAdd: () -> Unit,
+    onRemove: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(detail.menu_item.item_name, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "Batch: ${detail.batch_id} | Purch Qty: ${detail.qty} | Rate: ₹${detail.rate}",
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (isAdded) {
+                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = PrimaryGreen, modifier = Modifier.size(20.dp))
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = returnQty,
+                onValueChange = { new -> if (new.text.isEmpty() || new.text.matches(Regex("^\\d*\\.?\\d*$"))) onReturnQtyChange(new) },
+                label = { Text("Ret. Qty", fontSize = 10.sp) },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.End),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+            )
+            OutlinedTextField(
+                value = returnBox,
+                onValueChange = { new -> if (new.text.isEmpty() || new.text.matches(Regex("^\\d*\\.?\\d*$"))) onReturnBoxChange(new) },
+                label = { Text("Ret. Box", fontSize = 10.sp) },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.End),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+            )
+            val qty = returnQty.text.toDoubleOrNull() ?: 0.0
+            val box = returnBox.text.toDoubleOrNull() ?: 0.0
+            val lineAmt = (qty + box) * detail.rate
+            Text("₹${String.format("%.2f", lineAmt)}", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = PrimaryGreen, modifier = Modifier.width(60.dp), textAlign = TextAlign.End)
+            if (isAdded) {
+                TextButton(onClick = onRemove, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                    Text("Remove", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                }
+            } else {
+                TextButton(onClick = onAdd, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                    Text("Add", fontSize = 11.sp, color = PrimaryGreen)
+                }
+            }
+        }
+    }
+}

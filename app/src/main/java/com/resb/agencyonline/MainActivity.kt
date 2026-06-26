@@ -56,6 +56,7 @@ import com.resb.agencyonline.ui.screens.login.RegistrationScreen
 import com.resb.agencyonline.ui.screens.masters.*
 import com.resb.agencyonline.ui.screens.order.CreateReceiptScreen
 import com.resb.agencyonline.ui.screens.purchase.PurchaseScreen
+import com.resb.agencyonline.ui.screens.purchase.PurchaseReturnScreen
 import com.resb.agencyonline.ui.screens.payment.CustomerPaymentScreen
 import com.resb.agencyonline.ui.screens.profile.ProfileScreen
 import com.resb.agencyonline.ui.screens.settings.SettingsScreen
@@ -382,7 +383,7 @@ fun CurvedBottomBarShape(circleRadius: Float): GenericShape {
 }
 
 enum class ExpandedMenu {
-    NONE, SETTINGS, INVENTORY, MASTER, ACCOUNTSENTRY
+    NONE, SETTINGS, INVENTORY, MASTER, ACCOUNTSENTRY, INVENTORY_TRANSACTION
 }
 
 @Composable
@@ -668,6 +669,40 @@ fun DrawerContent(
                                 },
                                 selected = currentDestination?.route == "day_entry",
                                 onClick = { onDestinationClicked("day_entry") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    NavigationDrawerItem(
+                        label = { Text("Inventory Transaction") },
+                        icon = { DrawerIcon(Icons.Filled.SwapHorizontalCircle, null, isCollapsed) },
+                        selected = currentDestination?.route in listOf("purchase", "purchase_return"),
+                        onClick = {
+                            expandedMenu =
+                                if (expandedMenu == ExpandedMenu.INVENTORY_TRANSACTION) ExpandedMenu.NONE else ExpandedMenu.INVENTORY_TRANSACTION
+                        },
+                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                        colors = drawerItemColors
+                    )
+                    AnimatedVisibility(expandedMenu == ExpandedMenu.INVENTORY_TRANSACTION) {
+                        Column(modifier = Modifier.padding(start = if (!isCollapsed) 32.dp else 0.dp)) {
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Purchase") },
+                                icon = { DrawerIcon(Icons.Default.ShoppingCart, null, isCollapsed) },
+                                selected = currentDestination?.route == "purchase",
+                                onClick = { onDestinationClicked("purchase") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Purchase Return") },
+                                icon = { DrawerIcon(Icons.Default.AssignmentReturn, null, isCollapsed) },
+                                selected = currentDestination?.route == "purchase_return",
+                                onClick = { onDestinationClicked("purchase_return") },
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                                 colors = subMenuColors
                             )
@@ -1077,6 +1112,12 @@ fun AppNavigation(
         }
         composable("purchase") {
             PurchaseScreen(
+                drawerState = drawerState,
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable("purchase_return") {
+            PurchaseReturnScreen(
                 drawerState = drawerState,
                 onBack = { navController.popBackStack() }
             )

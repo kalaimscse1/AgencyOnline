@@ -1972,4 +1972,43 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<TblBatchResponse>
 
+
+    /**
+     * Purchase Return Management
+     */
+
+    @POST("purchase-return-masters/add")
+    suspend fun createPurchaseReturnMaster(
+        @Body request: TblPurchaseReturnMasterRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblPurchaseReturnMasterResponse>
+
+    @GET("purchase-return-masters/getAll")
+    suspend fun getAllPurchaseReturnMasters(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TblPurchaseReturnMasterResponse>>
+
+    @POST("purchase-return-details/add")
+    suspend fun createPurchaseReturnDetails(
+        @Body request: TblPurchaseReturnDetailsRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblPurchaseReturnDetailsResponse>
+
+    @GET("purchase-return-details/getAll")
+    suspend fun getAllPurchaseReturnDetails(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TblPurchaseReturnDetailsResponse>>
+
+    @GET("purchase-masters/getByLedgerId/{ledger_id}")
+    suspend fun getPurchaseMastersByLedgerId(
+        @Path("ledger_id") ledgerId: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<PurchaseMasterResponse>>
+
+    @GET("purchase-details/getByMasterId/{master_id}")
+    suspend fun getPurchaseDetailsByMasterId(
+        @Path("master_id") masterId: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<PurchaseDetailsResponse>>
+
 }
