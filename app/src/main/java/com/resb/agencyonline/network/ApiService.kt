@@ -1920,24 +1920,24 @@ interface ApiService {
      * Purchase Management
      */
 
-    @POST("purchase-masters/add")
+    @POST("purchase/add")
     suspend fun createPurchaseMaster(
         @Body request: PurchaseMasterRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<PurchaseMasterResponse>
 
-    @GET("purchase-masters/getAll")
+    @GET("purchase/getAll")
     suspend fun getAllPurchaseMasters(
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<PurchaseMasterResponse>>
 
-    @POST("purchase-details/add")
+    @POST("purchaseDetails/add")
     suspend fun createPurchaseDetails(
         @Body request: PurchaseDetailsRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<PurchaseDetailsResponse>
 
-    @GET("purchase-details/getAll")
+    @GET("purchaseDetails/getAll")
     suspend fun getAllPurchaseDetails(
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<PurchaseDetailsResponse>>
