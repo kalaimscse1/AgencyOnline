@@ -45,6 +45,9 @@ class PurchaseViewModel @Inject constructor(
     private val _batches = MutableStateFlow<List<TblBatchResponse>>(emptyList())
     val batches: StateFlow<List<TblBatchResponse>> = _batches.asStateFlow()
 
+    private val _selectedMenuItemResponse = MutableStateFlow<TblMenuItemResponse?>(null)
+    val selectedMenuItemResponse: StateFlow<TblMenuItemResponse?> = _selectedMenuItemResponse.asStateFlow()
+
     private val _generalSettings = MutableStateFlow<GeneralSettings?>(null)
 
     val itemMasters = _uiState.map { state ->
@@ -86,6 +89,24 @@ class PurchaseViewModel @Inject constructor(
                 _batches.value = emptyList()
             }
         }
+    }
+
+    fun loadMenuItemForSelection(itemId: Long) {
+        viewModelScope.launch {
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val response = apiService.getMenuItemById(itemId, tenant)
+                if (response.isSuccessful) {
+                    _selectedMenuItemResponse.value = response.body()
+                }
+            } catch (_: Exception) {
+                _selectedMenuItemResponse.value = null
+            }
+        }
+    }
+
+    fun clearSelectedMenuItemResponse() {
+        _selectedMenuItemResponse.value = null
     }
 
     fun resetSaveState() {

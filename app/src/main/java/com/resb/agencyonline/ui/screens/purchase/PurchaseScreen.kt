@@ -47,6 +47,7 @@ fun PurchaseScreen(
     val uiState by viewModel.uiState.collectAsState()
     val saveState by viewModel.saveState.collectAsState()
     val batchList by viewModel.batches.collectAsState()
+    val menuItemResponse by viewModel.selectedMenuItemResponse.collectAsState()
 
     val items = viewModel.itemMasters.collectAsState().value
     val ledgers = viewModel.ledgerMasters.collectAsState().value
@@ -86,6 +87,10 @@ fun PurchaseScreen(
     val totalQty = cartItems.sumOf { it.unitQty }
     val discountVal = overDiscount.text.toDoubleOrNull() ?: 0.0
     val netAmount = totalAmount + totalTax - discountVal
+
+    LaunchedEffect(menuItemResponse) {
+        selectedMenuItemResponse = menuItemResponse
+    }
 
     LaunchedEffect(saveState) {
         when (val s = saveState) {
@@ -135,6 +140,7 @@ fun PurchaseScreen(
         )
         selectedItem = null
         selectedMenuItemResponse = null
+        viewModel.clearSelectedMenuItemResponse()
         selectedBatch = null
         isNewBatch = false
         newBatchNumber = ""
@@ -213,6 +219,7 @@ fun PurchaseScreen(
                     modifier = Modifier.clickable {
                         selectedItem = item
                         viewModel.loadBatchesForItem(item.itemId?.toLong() ?: 0L)
+                        viewModel.loadMenuItemForSelection(item.itemId?.toLong() ?: 0L)
                         mrpRate = TextFieldValue(item.mrp?.toString() ?: "0")
                         salesRate = TextFieldValue(item.saleRate?.toString() ?: "0")
                         showItemDialog = false
