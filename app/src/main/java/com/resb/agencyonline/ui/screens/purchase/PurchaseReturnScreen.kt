@@ -1,5 +1,6 @@
 package com.resb.agencyonline.ui.screens.purchase
 
+import android.annotation.SuppressLint
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,6 +36,7 @@ import com.resb.agencyonline.ui.viewModel.purchase.PurchaseReturnCartItem
 import com.resb.agencyonline.ui.viewModel.purchase.PurchaseReturnViewModel
 import kotlinx.coroutines.launch
 
+@SuppressLint("DefaultLocale")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PurchaseReturnScreen(
@@ -451,6 +453,7 @@ fun PurchaseReturnScreen(
     }
 }
 
+@SuppressLint("DefaultLocale")
 @Composable
 private fun ReturnItemRow(
     detail: PurchaseDetailsResponse,
