@@ -1,5 +1,6 @@
 package com.resb.agencyonline.ui.screens.purchase
 
+import android.annotation.SuppressLint
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,6 +35,7 @@ import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.PurchaseViewModel
 import kotlinx.coroutines.launch
 
+@SuppressLint("DefaultLocale")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PurchaseScreen(
@@ -545,7 +547,7 @@ fun PurchaseDropdownField(
     placeholder: String,
     onClick: () -> Unit,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    modifier: Modifier = Modifier.fillMaxWidth()
+    modifier: Modifier = Modifier
 ) {
     OutlinedCard(
         modifier = modifier.clickable(onClick = onClick),
@@ -558,7 +560,7 @@ fun PurchaseDropdownField(
             Column(Modifier.weight(1f)) {
                 Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    if (value.isEmpty()) placeholder else value,
+                    value.ifEmpty { placeholder },
                     fontSize = 13.sp,
                     color = if (value.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant.copy(0.5f) else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,

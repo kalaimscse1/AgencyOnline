@@ -1498,6 +1498,11 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<InvItemMaster>>
 
+    @GET("master/ledger/findBySupplier")
+    suspend fun findBySupplier(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TblLedgerDetails>>
+
     @GET("master/ledger/findAllLedgerWithScheme")
     suspend fun findAllLedgerWithScheme(
         @Header("X-Tenant-ID") tenantId: String

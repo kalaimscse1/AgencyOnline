@@ -53,7 +53,7 @@ fun PurchaseReturnScreen(
     val purchaseDetails by viewModel.purchaseDetails.collectAsState()
     val ledgers by viewModel.ledgers.collectAsState()
 
-    var selectedSupplier by remember { mutableStateOf<InvLedgerMaster?>(null) }
+    var selectedSupplier by remember { mutableStateOf<TblLedgerDetails?>(null) }
     var selectedMaster by remember { mutableStateOf<PurchaseMasterResponse?>(null) }
     var invoiceNo by remember { mutableStateOf("") }
     var invoiceDate by remember { mutableStateOf("") }
@@ -173,17 +173,17 @@ fun PurchaseReturnScreen(
             onDismiss = { showSupplierDialog = false }
         ) {
             ledgers.filter {
-                it.ledgerName?.contains(supplierSearch, ignoreCase = true) == true ||
+                it.ledger_name?.contains(supplierSearch, ignoreCase = true) == true ||
                 it.place?.contains(supplierSearch, ignoreCase = true) == true
             }.forEach { ledger ->
                 ListItem(
-                    headlineContent = { Text(ledger.ledgerName ?: "") },
+                    headlineContent = { Text(ledger.ledger_name ?: "") },
                     supportingContent = { Text(ledger.place ?: "", style = MaterialTheme.typography.bodySmall) },
                     modifier = Modifier.clickable {
                         selectedSupplier = ledger
                         selectedMaster = null
                         cartItems = emptyList()
-                        viewModel.loadPurchasesBySupplier(ledger.ledgerId?.toLong() ?: 0L)
+                        viewModel.loadPurchasesBySupplier(ledger.ledger_id?.toLong() ?: 0L)
                         showSupplierDialog = false
                         supplierSearch = ""
                     }
@@ -271,7 +271,7 @@ fun PurchaseReturnScreen(
 
                                 PurchaseDropdownField(
                                     label = "Supplier *",
-                                    value = selectedSupplier?.ledgerName ?: "",
+                                    value = selectedSupplier?.ledger_name ?: "",
                                     placeholder = "Select Supplier",
                                     onClick = { showSupplierDialog = true },
                                     icon = Icons.Default.Business

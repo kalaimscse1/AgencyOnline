@@ -352,7 +352,7 @@ class PurchaseViewModel @Inject constructor(
                             party_member = purchaseMasterId,
                             member = purchaseMasterId,
                             member_id = purchaseMasterId,
-                            purpose = "PURCHASE",
+                            purpose = "PURCHASE - $purchaseMasterId",
                             amount_in = 0.0,
                             amount_out = totalNetAmount,
                             party_id = supplier.ledgerId?.toLong() ?: 0L
@@ -365,7 +365,7 @@ class PurchaseViewModel @Inject constructor(
                             party_member = purchaseMasterId,
                             member = purchaseMasterId,
                             member_id = purchaseMasterId,
-                            purpose = "PURCHASE",
+                            purpose = "PURCHASE - $purchaseMasterId",
                             amount_in = totalNetAmount,
                             amount_out = 0.0,
                             party_id = 4L

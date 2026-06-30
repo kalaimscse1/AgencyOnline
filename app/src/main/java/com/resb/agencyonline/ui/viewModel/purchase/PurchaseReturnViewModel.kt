@@ -31,7 +31,7 @@ class PurchaseReturnViewModel @Inject constructor(
     sealed class UiState {
         object Idle : UiState()
         object Loading : UiState()
-        data class Success(val ledgers: List<InvLedgerMaster>) : UiState()
+        data class Success(val ledgers: List<TblLedgerDetails>) : UiState()
         data class Error(val message: String) : UiState()
     }
 
@@ -68,7 +68,7 @@ class PurchaseReturnViewModel @Inject constructor(
             _uiState.value = UiState.Loading
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
-                val ledgerList = apiService.findAllLedgerWithScheme(tenant).body() ?: emptyList()
+                val ledgerList = apiService.findBySupplier(tenant).body() ?: emptyList()
                 val settings = apiService.getGeneralSettings(tenant)
                 if (settings.isSuccessful) _generalSettings.value = settings.body()?.firstOrNull()
                 _uiState.value = UiState.Success(ledgerList)
@@ -120,7 +120,7 @@ class PurchaseReturnViewModel @Inject constructor(
     }
 
     fun savePurchaseReturn(
-        supplier: InvLedgerMaster,
+        supplier: TblLedgerDetails,
         selectedMaster: PurchaseMasterResponse,
         cartItems: List<PurchaseReturnCartItem>,
         invoiceNo: String,
@@ -152,7 +152,7 @@ class PurchaseReturnViewModel @Inject constructor(
                 for (cartItem in cartItems) {
                     val detail = cartItem.detail
                     val menu = detail.menu_item
-                    val isIgst = supplier.igstStatus == "YES"
+                    val isIgst = supplier.igst_status == "YES"
 
                     val taxSplits = try {
                         apiService.getTaxSplit(menu.tax_id, tenant)
@@ -219,7 +219,7 @@ class PurchaseReturnViewModel @Inject constructor(
                     purchase_return_master_id = returnMasterId,
                     purchase_return_date = getCurrentDateModern(),
                     purchase_return_time = getCurrentTimeModern(),
-                    ledger_id = supplier.ledgerId?.toLong() ?: 0L,
+                    ledger_id = supplier.ledger_id.toLong(),
                     invoice_no = invoiceNo,
                     invoice_date = invoiceDate.ifBlank { getCurrentDateModern() },
                     total_qty = totalQty,
@@ -263,10 +263,10 @@ class PurchaseReturnViewModel @Inject constructor(
                         item_id = reqDetail.menu_item_id,
                         godown_id = 1,
                         party_member = returnMasterId,
-                        party_id = "${supplier.ledgerId ?: 0}",
+                        party_id = "${supplier.ledger_id}",
                         bill_no = returnMasterId,
                         date = getCurrentDateModern(),
-                        member = supplier.ledgerId.toString(),
+                        member = supplier.ledger_id.toString(),
                         member_id = returnMasterId,
                         bag_per_amt = 0.0,
                         bag_in = 0.0,
@@ -281,12 +281,12 @@ class PurchaseReturnViewModel @Inject constructor(
 
                 // Update supplier ledger balance (decrease on return)
                 try {
-                    val currentOutstanding = supplier.outstanding?.toDoubleOrNull() ?: 0.0
+                    val currentOutstanding = supplier.opening_balance.toDoubleOrNull() ?: 0.0
                     val newBalance = (currentOutstanding - totalNetAmount).coerceAtLeast(0.0)
                     apiService.updateLedgerBalance(
-                        id = supplier.ledgerId?.toLong() ?: 0L,
+                        id = supplier.ledger_id.toLong(),
                         request = TblInvLedgerBalance(
-                            ledger_id = supplier.ledgerId?.toLong() ?: 0L,
+                            ledger_id = supplier.ledger_id.toLong(),
                             balance = newBalance
                         ),
                         tenantId = tenant
@@ -297,30 +297,30 @@ class PurchaseReturnViewModel @Inject constructor(
                 try {
                     val ledgerDetails = listOf(
                         TblLedgerDetailIdRequest(
-                            id = 4L,
+                            id = 6L,
                             bill_no = returnMasterId,
                             date = getCurrentDateModern(),
                             time = getCurrentTimeModern(),
                             party_member = returnMasterId,
                             member = returnMasterId,
                             member_id = returnMasterId,
-                            purpose = "PURCHASE RETURN",
+                            purpose = "PURCHASE RETURN - $returnMasterId",
                             amount_in = totalNetAmount,
                             amount_out = 0.0,
-                            party_id = supplier.ledgerId?.toLong() ?: 0L
+                            party_id = supplier.ledger_id.toLong()
                         ),
                         TblLedgerDetailIdRequest(
-                            id = supplier.ledgerId?.toLong() ?: 0L,
+                            id = supplier.ledger_id.toLong(),
                             bill_no = returnMasterId,
                             date = getCurrentDateModern(),
                             time = getCurrentTimeModern(),
                             party_member = returnMasterId,
                             member = returnMasterId,
                             member_id = returnMasterId,
-                            purpose = "PURCHASE RETURN",
+                            purpose = "PURCHASE RETURN - $returnMasterId",
                             amount_in = 0.0,
                             amount_out = totalNetAmount,
-                            party_id = 4L
+                            party_id = 6L
                         )
                     )
                     apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
