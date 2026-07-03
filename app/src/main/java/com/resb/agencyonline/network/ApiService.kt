@@ -2016,4 +2016,28 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<PurchaseDetailsResponse>>
 
+    @POST("sales-return-masters/add")
+    suspend fun createSalesReturnMaster(
+        @Body request: SalesReturnMasterRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<SalesReturnMasterResponse>
+
+    @POST("sales-return-details/add")
+    suspend fun createSalesReturnDetails(
+        @Body request: SalesReturnDetailsRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<SalesReturnDetailsResponse>
+
+    @GET("sales-masters/getByLedgerId/{ledger_id}")
+    suspend fun getSalesMastersByLedgerId(
+        @Path("ledger_id") ledgerId: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<SalesMasterResponse>>
+
+    @GET("sales-details/getByMasterId/{master_id}")
+    suspend fun getSalesDetailsByMasterId(
+        @Path("master_id") masterId: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<SalesDetailsResponse>>
+
 }

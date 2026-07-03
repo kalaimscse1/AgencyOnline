@@ -57,6 +57,7 @@ import com.resb.agencyonline.ui.screens.masters.*
 import com.resb.agencyonline.ui.screens.order.CreateReceiptScreen
 import com.resb.agencyonline.ui.screens.purchase.PurchaseScreen
 import com.resb.agencyonline.ui.screens.purchase.PurchaseReturnScreen
+import com.resb.agencyonline.ui.screens.sales.SalesReturnScreen
 import com.resb.agencyonline.ui.screens.payment.CustomerPaymentScreen
 import com.resb.agencyonline.ui.screens.profile.ProfileScreen
 import com.resb.agencyonline.ui.screens.settings.SettingsScreen
@@ -680,7 +681,7 @@ fun DrawerContent(
                     NavigationDrawerItem(
                         label = { Text("Inventory Transaction") },
                         icon = { DrawerIcon(Icons.Filled.SwapHorizontalCircle, null, isCollapsed) },
-                        selected = currentDestination?.route in listOf("purchase", "purchase_return"),
+                        selected = currentDestination?.route in listOf("purchase", "purchase_return", "sales_return"),
                         onClick = {
                             expandedMenu =
                                 if (expandedMenu == ExpandedMenu.INVENTORY_TRANSACTION) ExpandedMenu.NONE else ExpandedMenu.INVENTORY_TRANSACTION
@@ -703,6 +704,14 @@ fun DrawerContent(
                                 icon = { DrawerIcon(Icons.Default.AssignmentReturn, null, isCollapsed) },
                                 selected = currentDestination?.route == "purchase_return",
                                 onClick = { onDestinationClicked("purchase_return") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Sales Return") },
+                                icon = { DrawerIcon(Icons.Default.Undo, null, isCollapsed) },
+                                selected = currentDestination?.route == "sales_return",
+                                onClick = { onDestinationClicked("sales_return") },
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                                 colors = subMenuColors
                             )
@@ -1118,6 +1127,12 @@ fun AppNavigation(
         }
         composable("purchase_return") {
             PurchaseReturnScreen(
+                drawerState = drawerState,
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable("sales_return") {
+            SalesReturnScreen(
                 drawerState = drawerState,
                 onBack = { navController.popBackStack() }
             )

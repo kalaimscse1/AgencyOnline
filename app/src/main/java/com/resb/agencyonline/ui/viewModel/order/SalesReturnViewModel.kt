@@ -1,0 +1,318 @@
+package com.resb.agencyonline.ui.viewModel.order
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.resb.agencyonline.model.*
+import com.resb.agencyonline.network.ApiService
+import com.resb.agencyonline.network.SessionManager
+import com.resb.agencyonline.util.getCurrentDateModern
+import com.resb.agencyonline.util.getCurrentTimeModern
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class SalesReturnCartItem(
+    val detail: SalesDetailsResponse,
+    val returnQty: Double,
+    val returnBox: Double,
+    val returnAmount: Double,
+    val returnTotal: Double,
+    val returnTaxAmount: Double
+)
+
+@HiltViewModel
+class SalesReturnViewModel @Inject constructor(
+    private val apiService: ApiService,
+    val sessionManager: SessionManager
+) : ViewModel() {
+
+    sealed class UiState {
+        object Loading : UiState()
+        data class Success(val ledgers: List<TblLedgerDetails>) : UiState()
+        data class Error(val message: String) : UiState()
+    }
+
+    sealed class SaveState {
+        object Idle : SaveState()
+        object Saving : SaveState()
+        data class Success(val returnMasterId: String) : SaveState()
+        data class Error(val message: String) : SaveState()
+    }
+
+    private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
+    val uiState: StateFlow<UiState> = _uiState.asStateFlow()
+
+    private val _saveState = MutableStateFlow<SaveState>(SaveState.Idle)
+    val saveState: StateFlow<SaveState> = _saveState.asStateFlow()
+
+    private val _salesMasters = MutableStateFlow<List<SalesMasterResponse>>(emptyList())
+    val salesMasters: StateFlow<List<SalesMasterResponse>> = _salesMasters.asStateFlow()
+
+    private val _salesDetails = MutableStateFlow<List<SalesDetailsResponse>>(emptyList())
+    val salesDetails: StateFlow<List<SalesDetailsResponse>> = _salesDetails.asStateFlow()
+
+    private val _generalSettings = MutableStateFlow<GeneralSettings?>(null)
+
+    val ledgers = _uiState.map { s -> if (s is UiState.Success) s.ledgers else emptyList() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    init {
+        loadLedgers()
+    }
+
+    fun loadLedgers() {
+        viewModelScope.launch {
+            _uiState.value = UiState.Loading
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val ledgerList = apiService.findAllLedgerWithScheme(tenant).body() ?: emptyList()
+                val settings = apiService.getGeneralSettings(tenant)
+                if (settings.isSuccessful) _generalSettings.value = settings.body()?.firstOrNull()
+                _uiState.value = UiState.Success(ledgerList)
+            } catch (e: Exception) {
+                _uiState.value = UiState.Error(e.message ?: "Failed to load")
+            }
+        }
+    }
+
+    fun loadSalesByCustomer(ledgerId: Long) {
+        viewModelScope.launch {
+            _salesMasters.value = emptyList()
+            _salesDetails.value = emptyList()
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val result = try {
+                    apiService.getSalesMastersByLedgerId(ledgerId, tenant).body() ?: emptyList()
+                } catch (_: Exception) {
+                    apiService.getAllSalesMasters(tenant).body()
+                        ?.filter { it.ledger.ledger_id.toLong() == ledgerId } ?: emptyList()
+                }
+                _salesMasters.value = result
+            } catch (_: Exception) {
+                _salesMasters.value = emptyList()
+            }
+        }
+    }
+
+    fun loadSalesDetails(masterId: String) {
+        viewModelScope.launch {
+            _salesDetails.value = emptyList()
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val result = try {
+                    apiService.getSalesDetailsByMasterId(masterId, tenant).body() ?: emptyList()
+                } catch (_: Exception) {
+                    apiService.getAllSalesDetails(tenant).body()
+                        ?.filter { it.sales_master.sales_master_id == masterId } ?: emptyList()
+                }
+                _salesDetails.value = result
+            } catch (_: Exception) {
+                _salesDetails.value = emptyList()
+            }
+        }
+    }
+
+    fun resetSaveState() {
+        _saveState.value = SaveState.Idle
+    }
+
+    fun saveSalesReturn(
+        customer: TblLedgerDetails,
+        selectedMaster: SalesMasterResponse,
+        cartItems: List<SalesReturnCartItem>,
+        invoiceNo: String,
+        invoiceDate: String,
+        overDiscount: Double,
+        remarks: String
+    ) {
+        viewModelScope.launch {
+            _saveState.value = SaveState.Saving
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val staffId = sessionManager.getUser()?.staff_id ?: 0L
+                val counterId = sessionManager.getUser()?.counter_id ?: 0L
+                val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
+
+                val orderNoMap = try {
+                    apiService.getOrderNo(tenant, counterId, "SALES RETURN")
+                } catch (_: Exception) { emptyMap() }
+                val returnMasterId = orderNoMap["order_master_id"]
+                    ?: "SR-${System.currentTimeMillis()}"
+
+                var totalTaxAmount = 0.0
+                var totalAmount = 0.0
+                var totalBox = 0.0
+                var totalQty = 0.0
+
+                val detailsToSave = mutableListOf<SalesReturnDetailsRequest>()
+
+                for (cartItem in cartItems) {
+                    val detail = cartItem.detail
+                    val menu = detail.menu_item
+                    val isIgst = customer.igst_status == "YES"
+
+                    val taxSplits = try {
+                        apiService.getTaxSplit(menu.tax_id, tenant)
+                    } catch (_: Exception) { emptyList() }
+                    val cgstPer = taxSplits.getOrNull(0)?.tax_split_percentage?.toDouble() ?: 0.0
+                    val sgstPer = taxSplits.getOrNull(1)?.tax_split_percentage?.toDouble() ?: 0.0
+                    val totalTaxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
+
+                    val baseAmount = cartItem.returnAmount
+                    val taxAmount = if (isTaxIncluded) {
+                        baseAmount - baseAmount / (1 + totalTaxPer / 100)
+                    } else {
+                        baseAmount * totalTaxPer / 100
+                    }
+                    val taxableAmount = if (isTaxIncluded) baseAmount - taxAmount else baseAmount
+                    val cgstAmt = if (!isIgst) taxAmount * cgstPer / (cgstPer + sgstPer).coerceAtLeast(0.01) else 0.0
+                    val sgstAmt = if (!isIgst) taxAmount - cgstAmt else 0.0
+                    val igstAmt = if (isIgst) taxAmount else 0.0
+
+                    detailsToSave.add(
+                        SalesReturnDetailsRequest(
+                            sales_return_master_id = returnMasterId,
+                            menu_item_id = menu.menu_item_id,
+                            unit_id = detail.unit.unit_id,
+                            qty = cartItem.returnQty,
+                            box = cartItem.returnBox,
+                            rate = detail.rate,
+                            amount = taxableAmount,
+                            discount = detail.discount,
+                            batch_id = detail.batch_id,
+                            tax_id = menu.tax_id,
+                            tax_amount = taxAmount,
+                            cgst_per = if (isIgst) 0.0 else cgstPer,
+                            cgst_amt = cgstAmt,
+                            sgst_per = if (isIgst) 0.0 else sgstPer,
+                            sgst_amt = sgstAmt,
+                            igst_per = if (isIgst) totalTaxPer else 0.0,
+                            igst_amt = igstAmt,
+                            profit_per = 0.0,
+                            profit_amt = 0.0,
+                            total = taxableAmount + taxAmount,
+                            is_active = true,
+                            free_qty = 0.0,
+                            sal_qty = detail.qty,
+                            sal_box = detail.box
+                        )
+                    )
+
+                    totalTaxAmount += taxAmount
+                    totalAmount += taxableAmount
+                    totalBox += cartItem.returnBox
+                    totalQty += cartItem.returnQty
+                }
+
+                val totalNetAmount = totalAmount + totalTaxAmount - overDiscount
+
+                val transactionId = try {
+                    val allTransactions = apiService.getAllInvTransactions(tenant)
+                    allTransactions.find { it.transactionName?.contains("SALES RETURN", ignoreCase = true) == true }
+                        ?.transactionId ?: 35L
+                } catch (_: Exception) { 35L }
+
+                val masterRequest = SalesReturnMasterRequest(
+                    sales_return_master_id = returnMasterId,
+                    sales_return_date = getCurrentDateModern(),
+                    sales_return_time = getCurrentTimeModern(),
+                    ledger_id = customer.ledger_id.toLong(),
+                    total_box = totalBox,
+                    total_qty = totalQty,
+                    total_amount = totalAmount,
+                    total_tax = totalTaxAmount,
+                    discount = overDiscount,
+                    net_amount = totalNetAmount,
+                    remarks = remarks,
+                    godown_id = 1L,
+                    is_active = true,
+                    transaction_id = transactionId,
+                    voucher_id = selectedMaster.voucher.voucher_id,
+                    vehicle_id = selectedMaster.vehicle.vehicle_id,
+                    customer_id = selectedMaster.customer.customer_id,
+                    sales_man_id = selectedMaster.sales_man.staff_id,
+                    sales_master_id = selectedMaster.sales_master_id
+                )
+
+                val masterResponse = apiService.createSalesReturnMaster(masterRequest, tenant)
+                if (!masterResponse.isSuccessful) {
+                    _saveState.value = SaveState.Error("Failed to save sales return")
+                    return@launch
+                }
+
+                for (i in detailsToSave.indices) {
+                    val reqDetail = detailsToSave[i]
+                    val cartItem = cartItems[i]
+
+                    apiService.createSalesReturnDetails(reqDetail, tenant)
+                    apiService.updateStockPlus(reqDetail.menu_item_id, reqDetail.qty, tenant)
+
+                    try {
+                        val existingBatch = apiService.getBatchByBatchNumber(reqDetail.batch_id, tenant).body()
+                        if (existingBatch != null) {
+                            val newStockQty = existingBatch.stock_qty + cartItem.returnQty
+                            apiService.updateStockQtyByBatchNumber(reqDetail.batch_id, newStockQty, tenant)
+                        }
+                    } catch (_: Exception) { }
+                }
+
+                try {
+                    val ledgerDetails = listOf(
+                        TblLedgerDetailIdRequest(
+                            id = customer.ledger_id.toLong(),
+                            bill_no = returnMasterId,
+                            date = getCurrentDateModern(),
+                            time = getCurrentTimeModern(),
+                            party_member = returnMasterId,
+                            member = returnMasterId,
+                            member_id = returnMasterId,
+                            purpose = "SALES RETURN - $returnMasterId",
+                            amount_in = totalNetAmount,
+                            amount_out = 0.0,
+                            party_id = 5L
+                        ),
+                        TblLedgerDetailIdRequest(
+                            id = 5L,
+                            bill_no = returnMasterId,
+                            date = getCurrentDateModern(),
+                            time = getCurrentTimeModern(),
+                            party_member = returnMasterId,
+                            member = returnMasterId,
+                            member_id = returnMasterId,
+                            purpose = "SALES RETURN - $returnMasterId",
+                            amount_in = 0.0,
+                            amount_out = totalNetAmount,
+                            party_id = customer.ledger_id.toLong()
+                        )
+                    )
+                    apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
+                } catch (_: Exception) { }
+
+                try {
+                    apiService.createAuditing(
+                        TblAuditingRequest(
+                            id = 4L,
+                            modify_date = getCurrentDateModern(),
+                            modify_time = getCurrentTimeModern(),
+                            groups = "NEW",
+                            counter_id = counterId,
+                            user_id = staffId,
+                            created_date = getCurrentDateModern(),
+                            member = returnMasterId,
+                            member_id = returnMasterId,
+                            narration = "SALES RETURN-$returnMasterId",
+                            credit = totalNetAmount,
+                            debit = 0.0
+                        ),
+                        tenant
+                    )
+                } catch (_: Exception) { }
+
+                _saveState.value = SaveState.Success(returnMasterId)
+            } catch (e: Exception) {
+                _saveState.value = SaveState.Error(e.message ?: "Unknown error")
+            }
+        }
+    }
+}
