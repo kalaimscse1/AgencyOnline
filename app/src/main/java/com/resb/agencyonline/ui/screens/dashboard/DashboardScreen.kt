@@ -78,7 +78,9 @@ fun DashboardScreen(
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    
+
+    val isAdmin = remember { sessionManager.getUser()?.role?.equals("Admin", ignoreCase = true) == true }
+
     var showClearConfirmation by remember { mutableStateOf(false) }
     var showLogoutConfirmation by remember { mutableStateOf(false) }
     var showExitConfirmation by remember { mutableStateOf(false) }
@@ -220,44 +222,47 @@ fun DashboardScreen(
             )
         }
     ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
+        if (isAdmin) {
+            AdminDashboardContent(paddingValues = paddingValues)
+        } else {
+            Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .background(ghostWhite)
-                    .padding(8.dp),
-                contentPadding = PaddingValues(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8 .dp)
-
+                    .fillMaxSize()
+                    .padding(paddingValues),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                items(dashboardItems) { item ->
-                    DashboardCard(item) {
-                        when (item.route) {
-                            "clear_sales_receipt" -> showClearConfirmation = true
-                            "open_drive" -> {
-                                val intent =
-                                    context.packageManager.getLaunchIntentForPackage("com.google.android.apps.docs")
-                                if (intent != null) {
-                                    context.startActivity(intent)
-                                } else {
-                                    // Fallback to web
-                                    val browserIntent = Intent(
-                                        Intent.ACTION_VIEW,
-                                        "https://drive.google.com".toUri()
-                                    )
-                                    context.startActivity(browserIntent)
-                                }
-                            }
 
-                            else -> onNavigate(item.route)
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(ghostWhite)
+                        .padding(8.dp),
+                    contentPadding = PaddingValues(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8 .dp)
+
+                ) {
+                    items(dashboardItems) { item ->
+                        DashboardCard(item) {
+                            when (item.route) {
+                                "clear_sales_receipt" -> showClearConfirmation = true
+                                "open_drive" -> {
+                                    val intent =
+                                        context.packageManager.getLaunchIntentForPackage("com.google.android.apps.docs")
+                                    if (intent != null) {
+                                        context.startActivity(intent)
+                                    } else {
+                                        val browserIntent = Intent(
+                                            Intent.ACTION_VIEW,
+                                            "https://drive.google.com".toUri()
+                                        )
+                                        context.startActivity(browserIntent)
+                                    }
+                                }
+
+                                else -> onNavigate(item.route)
+                            }
                         }
                     }
                 }
