@@ -66,7 +66,7 @@ class SalesReturnViewModel @Inject constructor(
             _uiState.value = UiState.Loading
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
-                val ledgerList = apiService.findAllLedgerWithScheme(tenant).body() ?: emptyList()
+                val ledgerList = apiService.findByCustomer(tenant).body() ?: emptyList()
                 val settings = apiService.getGeneralSettings(tenant)
                 if (settings.isSuccessful) _generalSettings.value = settings.body()?.firstOrNull()
                 _uiState.value = UiState.Success(ledgerList)

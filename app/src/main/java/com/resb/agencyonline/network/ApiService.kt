@@ -1503,6 +1503,12 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<TblLedgerDetails>>
 
+    @GET("master/ledger/findByCustomer")
+    suspend fun findByCustomer(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TblLedgerDetails>>
+
+
     @GET("master/ledger/findAllLedgerWithScheme")
     suspend fun findAllLedgerWithScheme(
         @Header("X-Tenant-ID") tenantId: String
