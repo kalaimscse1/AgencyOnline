@@ -1009,7 +1009,8 @@ fun AppNavigation(
                 drawerState = drawerState,
                 onBack = {
                     navController.popBackStack()
-                }
+                },
+                sessionManager = sessionManager
             )
         }
         composable("customer_payment") {

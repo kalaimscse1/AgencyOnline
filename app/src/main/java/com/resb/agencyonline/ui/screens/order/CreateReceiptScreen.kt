@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.resb.agencyonline.model.*
+import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SuccessGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
@@ -95,7 +96,8 @@ fun calculateRowAmount(
 fun CreateReceiptScreen(
     viewModel: SaleOrderViewModel = hiltViewModel(),
     drawerState: DrawerState,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    sessionManager: SessionManager
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

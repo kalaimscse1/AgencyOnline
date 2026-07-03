@@ -81,24 +81,14 @@ interface ApiService {
      * Dashboard Management
      */
 
-    @GET("dashboard/metrics")
-    suspend fun getDashboardMetrics(@Header("X-Tenant-ID") tenantId: String): Response<DashboardMetrics>
+    @GET("invDashboard/metrics")
+    suspend fun getDashboardMetrics(@Header("X-Tenant-ID") tenantId: String): Response<InvDashboardMetrics>
 
-    @GET("dashboard/running-orders")
-    suspend fun getRunningOrders(@Header("X-Tenant-ID") tenantId: String): Response<List<RunningOrder>>
-
-    @GET("dashboard/recent-activity")
-    suspend fun getRecentActivity(@Header("X-Tenant-ID") tenantId: String): Response<List<String>>
-
-    @GET("dashboard/getPayModeAmountApp")
+    @GET("invDashboard/getPayModeAmountApp")
     suspend fun getPayModeAmount(@Header("X-Tenant-ID") tenantId: String): Response<List<PaymentModeDataResponse>>
 
-    @GET("dashboard/getWeeklySales")
+    @GET("invDashboard/getWeeklySales")
     suspend fun getWeeklySales(@Header("X-Tenant-ID") tenantId: String): Response<List<WeeklySalesData>>
-
-    @GET("dashboard/getDinerWiseSales")
-    suspend fun getDinerWiseSales(@Header("X-Tenant-ID") tenantId: String): Response<List<DineTypeSummaryRow>>
-
 
     /**
      * Menu Management
