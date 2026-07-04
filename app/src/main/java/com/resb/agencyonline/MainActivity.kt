@@ -681,7 +681,7 @@ fun DrawerContent(
                     NavigationDrawerItem(
                         label = { Text("Inventory Transaction") },
                         icon = { DrawerIcon(Icons.Filled.SwapHorizontalCircle, null, isCollapsed) },
-                        selected = currentDestination?.route in listOf("purchase", "purchase_return", "sales_return"),
+                        selected = currentDestination?.route in listOf("purchase", "purchase_return","create_receipt", "sales_return"),
                         onClick = {
                             expandedMenu =
                                 if (expandedMenu == ExpandedMenu.INVENTORY_TRANSACTION) ExpandedMenu.NONE else ExpandedMenu.INVENTORY_TRANSACTION
@@ -704,6 +704,14 @@ fun DrawerContent(
                                 icon = { DrawerIcon(Icons.Default.AssignmentReturn, null, isCollapsed) },
                                 selected = currentDestination?.route == "purchase_return",
                                 onClick = { onDestinationClicked("purchase_return") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Sales") },
+                                icon = { DrawerIcon(Icons.Default.Undo, null, isCollapsed) },
+                                selected = currentDestination?.route == "create_receipt",
+                                onClick = { onDestinationClicked("create_receipt") },
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                                 colors = subMenuColors
                             )

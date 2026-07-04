@@ -924,7 +924,7 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Registration>
 
-    @GET("companyMaster/getCompanyCode")
+    @GET("companyMaster/getCompanyCodeForInv")
     suspend fun getCompanyCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
 
 
