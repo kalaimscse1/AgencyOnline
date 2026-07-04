@@ -478,6 +478,7 @@ fun MenuItemDialog(
     var isActive by remember { mutableLongStateOf(menuItem?.is_active ?: 1L) }
     var barcode by remember { mutableStateOf(menuItem?.menu_item_code ?: "") }
     var showScanner by remember { mutableStateOf(false) }
+    var showProduct by remember { mutableStateOf(menuItem?.show_product == true) }
 
     // Validation States
     var nameError by remember { mutableStateOf<String?>(null) }
@@ -536,7 +537,8 @@ fun MenuItemDialog(
                     is_favourite = isFavourite,
                     is_active = isActive,
                     image = "",
-                    preparation_time = preparationTime.toLongOrNull() ?: 0L
+                    preparation_time = preparationTime.toLongOrNull() ?: 0L,
+                    show_product = showProduct
                 )
                 onSave(newMenuItem)
             } else {
@@ -733,6 +735,11 @@ fun MenuItemDialog(
                 Switch(checked = isFavourite, onCheckedChange = { isFavourite = it })
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Is Favourite")
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Switch(checked = showProduct, onCheckedChange = { showProduct = it })
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Show Product")
             }
 
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {

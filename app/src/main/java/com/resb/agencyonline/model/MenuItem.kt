@@ -29,7 +29,9 @@ data class MenuItem(
     val is_available: String,
     val is_favourite: Boolean,
     val image: String = "",
-    var qty: Int = 0
+    var qty: Int = 0,
+    var actual_rate: Double = 0.0,
+    var show_product: Boolean
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -65,6 +67,10 @@ data class MenuItem(
         if (is_available != other.is_available) return false
         if (is_favourite != other.is_favourite) return false
         if (image != other.image) return false
+        if (qty != other.qty) return false
+        if (actual_rate != other.actual_rate) return false
+        if (show_product != other.show_product) return false
+
         // qty is not part of default equals/hashCode for data class primary constructor
 
         return true
@@ -101,6 +107,9 @@ data class MenuItem(
         result = 31 * result + (is_available?.hashCode() ?: 0)
         result = 31 * result + is_favourite.hashCode()
         result = 31 * result + (image?.hashCode() ?: 0)
+        result = 31 * result + qty
+        result = 31 * result + actual_rate.hashCode()
+        result = 31 * result + show_product.hashCode()
         // qty is not part of default equals/hashCode for data class primary constructor
         return result
     }
@@ -144,7 +153,8 @@ data class TblMenuItemRequest(
     var is_inventory: Long,
     var is_raw: String,
     var cess_specific: Double,
-    var is_active: Long
+    var is_active: Long,
+    var show_product: Boolean
 )
 
 data class TblMenuItemResponse(
@@ -182,7 +192,8 @@ data class TblMenuItemResponse(
     val cess_specific: Double,
     var is_active: Long,
     var qty: Int = 0,
-    var actual_rate: Double = 0.0
+    var actual_rate: Double = 0.0,
+    var show_product: Boolean
 )
 
 data class TblUnit(

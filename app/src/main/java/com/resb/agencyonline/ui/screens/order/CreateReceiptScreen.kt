@@ -295,14 +295,16 @@ fun CreateReceiptScreen(
                                 Spacer(modifier = Modifier.height(8.dp))
 
                                 // Item Selection and Quantity
-                                Row(verticalAlignment = Alignment.Bottom) {
-                                    Box(modifier = Modifier.weight(1f)) {
                                         OutlinedButton(
-                                            onClick = { 
+                                            onClick = {
                                                 if (selectedLedger == null) {
-                                                    Toast.makeText(context, "Select ledger before select item", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Select ledger before select item",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
                                                 } else {
-                                                    showItemDialog = true 
+                                                    showItemDialog = true
                                                 }
                                             },
                                             modifier = Modifier.fillMaxWidth().height(60.dp),
@@ -315,8 +317,9 @@ fun CreateReceiptScreen(
                                                 }
                                             }
                                         }
-                                    }
-                                    Spacer(modifier = Modifier.width(4.dp))
+
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Row(verticalAlignment = Alignment.Bottom) {
                                     if (isBoxEnabled) {
                                         OutlinedTextField(
                                             value = boxQuantity,
@@ -324,7 +327,7 @@ fun CreateReceiptScreen(
                                             label = { Text("Box") },
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                             modifier = Modifier
-                                                .width(62.dp)
+                                                .weight(1f)
                                                 .onFocusChanged { focusState ->
                                                     if (focusState.isFocused) {
                                                         scope.launch {
@@ -344,7 +347,7 @@ fun CreateReceiptScreen(
                                             label = { Text("Qty") },
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                             modifier = Modifier
-                                                .width(60.dp)
+                                                .weight(1f)
                                                 .onFocusChanged { focusState ->
                                                     if (focusState.isFocused) {
                                                         scope.launch {
@@ -364,7 +367,7 @@ fun CreateReceiptScreen(
                                         label = { Text("Disc") },
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                         modifier = Modifier
-                                            .width(65.dp)
+                                            .weight(1f)
                                             .onFocusChanged { focusState ->
                                                 if (focusState.isFocused) {
                                                     scope.launch {
