@@ -18,16 +18,20 @@ class MenuCategoryRepository @Inject constructor(
 ) {
 
     suspend fun getAllCategories(): List<MenuCategory> {
-        val response = apiService.getAllMenuCategories(sessionManager.getCompanyCode()?:"")
-        if (response.isSuccessful) {
-            return response.body() ?: emptyList()
-        } else {
-            throw Exception("Failed to fetch categories: ${response.message()}")
+        return try {
+            val response = apiService.getAllMenuCategories(sessionManager.getCompanyCode() ?: "")
+            if (response.isSuccessful) {
+                response.body() ?: emptyList()
+            } else {
+                emptyList()
+            }
+        } catch (e: Exception) {
+            emptyList()
         }
     }
 
     suspend fun insertCategory(category: MenuCategory): MenuCategory {
-        val response = apiService.createMenuCategory(category,sessionManager.getCompanyCode()?:"")
+        val response = apiService.createMenuCategory(category, sessionManager.getCompanyCode() ?: "")
         if (response.isSuccessful) {
             return response.body() ?: throw Exception("Failed to create category")
         } else {
@@ -36,7 +40,7 @@ class MenuCategoryRepository @Inject constructor(
     }
 
     suspend fun updateCategory(category: MenuCategory): Int {
-        val response = apiService.updateMenuCategory(category.item_cat_id, category,sessionManager.getCompanyCode()?:"")
+        val response = apiService.updateMenuCategory(category.item_cat_id, category, sessionManager.getCompanyCode() ?: "")
         if (response.isSuccessful) {
             return response.body() ?: throw Exception("Failed to update category")
         } else {
@@ -45,39 +49,46 @@ class MenuCategoryRepository @Inject constructor(
     }
 
     suspend fun deleteCategory(categoryId: Long): Response<ResponseBody> {
-        val response = apiService.deleteMenuCategory(categoryId,sessionManager.getCompanyCode()?:"")
+        val response = apiService.deleteMenuCategory(categoryId, sessionManager.getCompanyCode() ?: "")
         return response
     }
 
     suspend fun getAllKitchenCategories(): List<KitchenCategory> {
-        try {
-            val response = apiService.getAllKitchenCategories(sessionManager.getCompanyCode()?:"")
+        return try {
+            val response = apiService.getAllKitchenCategories(sessionManager.getCompanyCode() ?: "")
             if (response.isSuccessful) {
-                return response.body() ?: emptyList()
+                response.body() ?: emptyList()
             } else {
-                throw Exception("Failed to fetch categories: ${response.message()}")
+                emptyList()
             }
-        }catch (e: Exception){
-            throw e
+        } catch (e: Exception) {
+            emptyList()
         }
     }
 
     suspend fun getAllUnits(): List<TblUnit> {
-        val response = apiService.getAllUnits(sessionManager.getCompanyCode()?:"")
-        if (response.isSuccessful) {
-            return response.body() ?: emptyList()
-        } else {
-            throw Exception("Failed to fetch units: ${response.message()}")
+        return try {
+            val response = apiService.getAllUnits(sessionManager.getCompanyCode() ?: "")
+            if (response.isSuccessful) {
+                response.body() ?: emptyList()
+            } else {
+                emptyList()
+            }
+        } catch (e: Exception) {
+            emptyList()
         }
     }
 
-    suspend fun getOrderBy(): Map<String, Long>{
-        val response = apiService.getMenuCategoryOrderBy(sessionManager.getCompanyCode()?:"")
-        if (response.isSuccessful) {
-            return response.body() ?: emptyMap()
-        }
-        else{
-            throw Exception("Failed to get OrderBy: ${response.message()}")
+    suspend fun getOrderBy(): Map<String, Long> {
+        return try {
+            val response = apiService.getMenuCategoryOrderBy(sessionManager.getCompanyCode() ?: "")
+            if (response.isSuccessful) {
+                response.body() ?: emptyMap()
+            } else {
+                emptyMap()
+            }
+        } catch (e: Exception) {
+            emptyMap()
         }
     }
 }
