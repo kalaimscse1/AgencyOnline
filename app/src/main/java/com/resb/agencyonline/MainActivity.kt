@@ -140,7 +140,6 @@ class MainActivity : ComponentActivity() {
 
                 val logoutAction = {
                     sessionManager.saveUserLogin(false)
-                    sessionManager.clearSession()
                     isLoggedIn = false
                     navController.navigate("login") {
                         popUpTo(0) { inclusive = true }
