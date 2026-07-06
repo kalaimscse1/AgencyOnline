@@ -242,35 +242,38 @@ class PurchaseViewModel @Inject constructor(
                     } catch (_: Exception) { 1L }
                     val totalPurchasedQty = detail.qty + (unitConversion * detail.box)
 
-                    val existingBatch = try {
-                        apiService.getBatchByBatchNumber(detail.batch_id, tenant).body()
-                    } catch (_: Exception) { null }
+                    // Only perform batch create/update if batch is enabled in inventory settings
+                    if (sessionManager.getInventorySetting()?.batch == true) {
+                        val existingBatch = try {
+                            apiService.getBatchByBatchNumber(detail.batch_id, tenant).body()
+                        } catch (_: Exception) { null }
 
-                    if (existingBatch != null && !cartItem.isNewBatch) {
-                        val newStockQty = existingBatch.stock_qty + totalPurchasedQty
-                        apiService.updateStockQtyByBatchNumber(detail.batch_id, newStockQty, tenant)
-                    } else {
-                        try {
-                            apiService.createBatch(
-                                TblBatchRequest(
-                                    batch_id = 0,
-                                    item_id = detail.menu_item_id,
-                                    batch_number = detail.batch_id,
-                                    expiry_date = cartItem.expiryDate,
-                                    mrp_rate = cartItem.mrpRate,
-                                    purchase_rate = cartItem.rate,
-                                    cost_rate = cartItem.rate,
-                                    sales_rate = cartItem.salesRate,
-                                    purchase_tax = detail.tax_amount,
-                                    complement = "",
-                                    design = 0.0,
-                                    ledger_id = supplier.ledgerId?.toLong() ?: 0L,
-                                    stock_qty = totalPurchasedQty,
-                                    is_active = true
-                                ),
-                                tenant
-                            )
-                        } catch (_: Exception) { }
+                        if (existingBatch != null && !cartItem.isNewBatch) {
+                            val newStockQty = existingBatch.stock_qty + totalPurchasedQty
+                            apiService.updateStockQtyByBatchNumber(detail.batch_id, newStockQty, tenant)
+                        } else {
+                            try {
+                                apiService.createBatch(
+                                    TblBatchRequest(
+                                        batch_id = 0,
+                                        item_id = detail.menu_item_id,
+                                        batch_number = detail.batch_id,
+                                        expiry_date = cartItem.expiryDate,
+                                        mrp_rate = cartItem.mrpRate,
+                                        purchase_rate = cartItem.rate,
+                                        cost_rate = cartItem.rate,
+                                        sales_rate = cartItem.salesRate,
+                                        purchase_tax = detail.tax_amount,
+                                        complement = "",
+                                        design = 0.0,
+                                        ledger_id = supplier.ledgerId?.toLong() ?: 0L,
+                                        stock_qty = totalPurchasedQty,
+                                        is_active = true
+                                    ),
+                                    tenant
+                                )
+                            } catch (_: Exception) { }
+                        }
                     }
                 }
 

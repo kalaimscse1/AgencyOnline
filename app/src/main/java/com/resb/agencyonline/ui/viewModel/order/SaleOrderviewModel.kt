@@ -98,8 +98,12 @@ class SaleOrderViewModel @Inject constructor(
                 var totalQtyCount = 0.0
                 val detailsToSave = mutableListOf<SalesDetailsRequest>()
 
+                val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
+
                 for (salesItem in items) {
-                    val batches = apiService.getAllBatches(salesItem.item.itemId?.toLong() ?: 0L, tenant).body() ?: emptyList()
+                    val batches = if (isBatchEnabled) {
+                        apiService.getAllBatches(salesItem.item.itemId?.toLong() ?: 0L, tenant).body() ?: emptyList()
+                    } else emptyList()
                     val menuRes = apiService.getMenuItemById(salesItem.item.itemId?.toLong() ?: 0L, tenant)
                     if (menuRes.isSuccessful) {
                         val menu = menuRes.body()!!
@@ -177,9 +181,14 @@ class SaleOrderViewModel @Inject constructor(
                         val unit = apiService.getUnitById(detail.unit_id.toInt(), tenant).body()!!
                         apiService.createSalesDetails(detail, tenant)
                         apiService.updateStockMinus(detail.menu_item_id, detail.qty, tenant)
-                        val batch  = apiService.getBatchByBatchNumber(detail.batch_id, tenant).body()!!
-                        val qty = batch.stock_qty - (detail.qty + (unit.conversion * detail.box))
-                        apiService.updateStockQtyByBatchNumber(detail.batch_id, qty, tenant)
+                        // Only update batch stock if batch is enabled in inventory settings
+                        if (isBatchEnabled && detail.batch_id.isNotBlank()) {
+                            val batch = try { apiService.getBatchByBatchNumber(detail.batch_id, tenant).body() } catch (_: Exception) { null }
+                            if (batch != null) {
+                                val qty = batch.stock_qty - (detail.qty + (unit.conversion * detail.box))
+                                apiService.updateStockQtyByBatchNumber(detail.batch_id, qty, tenant)
+                            }
+                        }
                     }
                     val itemDetails = detailsToSave.map {
                         val unit = apiService.getUnitById(it.unit_id.toInt(), tenant).body()!!

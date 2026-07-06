@@ -108,6 +108,9 @@ fun CreateReceiptScreen(
     val categories by viewModel.distinctCategories.collectAsState()
     val generalSettings by viewModel.generalSettings.collectAsState()
 
+    // Read batch setting from session inventory settings each recomposition so it stays current
+    val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
+
     // Assuming default true if settings not present in GeneralSettings model
     val isBoxEnabled = true 
     val isQtyEnabled = true
@@ -405,7 +408,9 @@ fun CreateReceiptScreen(
                                             } else {
                                                 selectedItem?.let { item ->
                                                     val effectiveRate = getEffectiveRate(item, selectedLedger)
-                                                    receiptItems.add(ReceiptItemState(item, bQ, q, effectiveRate, item.batchMrp ?: 0.0, disc))
+                                                    // Use batchMrp only if batch is enabled; otherwise fall back to item mrp
+                                                    val mrpForItem = if (isBatchEnabled) (item.batchMrp ?: item.mrp ?: 0.0) else (item.mrp ?: 0.0)
+                                                    receiptItems.add(ReceiptItemState(item, bQ, q, effectiveRate, mrpForItem, disc))
                                                     selectedItem = null
                                                     boxQuantity = TextFieldValue("")
                                                     quantity = TextFieldValue("")

@@ -46,6 +46,9 @@ fun PurchaseScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    // Read batch setting from session inventory settings each recomposition so it stays current
+    val isBatchEnabled = viewModel.sessionManager.getInventorySetting()?.batch ?: false
+
     val uiState by viewModel.uiState.collectAsState()
     val saveState by viewModel.saveState.collectAsState()
     val batchList by viewModel.batches.collectAsState()
@@ -112,8 +115,8 @@ fun PurchaseScreen(
     fun addItemToCart() {
         val item = selectedItem ?: return
         val menu = selectedMenuItemResponse ?: return
-        val batchNo = if (isNewBatch) newBatchNumber else (selectedBatch?.batch_number ?: "")
-        if (batchNo.isBlank()) {
+        val batchNo = if (!isBatchEnabled) "" else if (isNewBatch) newBatchNumber else (selectedBatch?.batch_number ?: "")
+        if (isBatchEnabled && batchNo.isBlank()) {
             Toast.makeText(context, "Please select or enter a batch number", Toast.LENGTH_SHORT).show()
             return
         }
@@ -220,7 +223,7 @@ fun PurchaseScreen(
                     supportingContent = { Text("${item.itemCode ?: ""} | Stock: ${item.stock ?: 0.0}", style = MaterialTheme.typography.bodySmall) },
                     modifier = Modifier.clickable {
                         selectedItem = item
-                        viewModel.loadBatchesForItem(item.itemId?.toLong() ?: 0L)
+                        if (isBatchEnabled) viewModel.loadBatchesForItem(item.itemId?.toLong() ?: 0L)
                         viewModel.loadMenuItemForSelection(item.itemId?.toLong() ?: 0L)
                         mrpRate = TextFieldValue(item.mrp?.toString() ?: "0")
                         salesRate = TextFieldValue(item.saleRate?.toString() ?: "0")
@@ -346,56 +349,59 @@ fun PurchaseScreen(
                                     icon = Icons.Default.Inventory2
                                 )
                                 if (selectedItem != null) {
-                                    if (!isNewBatch && selectedBatch == null) {
-                                        PurchaseDropdownField(
-                                            label = "Batch",
-                                            value = "",
-                                            placeholder = "Select or Create Batch",
-                                            onClick = { showBatchDialog = true },
-                                            icon = Icons.Default.QrCode
-                                        )
-                                    } else if (isNewBatch) {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            OutlinedTextField(
-                                                value = newBatchNumber,
-                                                onValueChange = { newBatchNumber = it },
-                                                label = { Text("Batch No *", fontSize = 11.sp) },
-                                                modifier = Modifier.weight(1f),
-                                                singleLine = true,
-                                                textStyle = TextStyle(fontSize = 13.sp),
-                                                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen),
-                                                trailingIcon = {
-                                                    IconButton(onClick = { showBatchDialog = true }) {
-                                                        Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    // Show batch UI only when batch is enabled in inventory settings
+                                    if (isBatchEnabled) {
+                                        if (!isNewBatch && selectedBatch == null) {
+                                            PurchaseDropdownField(
+                                                label = "Batch",
+                                                value = "",
+                                                placeholder = "Select or Create Batch",
+                                                onClick = { showBatchDialog = true },
+                                                icon = Icons.Default.QrCode
+                                            )
+                                        } else if (isNewBatch) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                OutlinedTextField(
+                                                    value = newBatchNumber,
+                                                    onValueChange = { newBatchNumber = it },
+                                                    label = { Text("Batch No *", fontSize = 11.sp) },
+                                                    modifier = Modifier.weight(1f),
+                                                    singleLine = true,
+                                                    textStyle = TextStyle(fontSize = 13.sp),
+                                                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen),
+                                                    trailingIcon = {
+                                                        IconButton(onClick = { showBatchDialog = true }) {
+                                                            Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                        }
                                                     }
+                                                )
+                                                OutlinedTextField(
+                                                    value = expiryDate,
+                                                    onValueChange = { expiryDate = it },
+                                                    label = { Text("Expiry", fontSize = 11.sp) },
+                                                    modifier = Modifier.weight(1f),
+                                                    placeholder = { Text("yyyy-MM-dd", fontSize = 11.sp) },
+                                                    singleLine = true,
+                                                    textStyle = TextStyle(fontSize = 13.sp),
+                                                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+                                                )
+                                            }
+                                        } else {
+                                            OutlinedCard(
+                                                modifier = Modifier.fillMaxWidth().clickable { showBatchDialog = true },
+                                                shape = RoundedCornerShape(8.dp),
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, PrimaryGreen)
+                                            ) {
+                                                Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Icon(Icons.Default.QrCode, contentDescription = null, modifier = Modifier.size(16.dp), tint = PrimaryGreen)
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text("Batch", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                        Text(selectedBatch?.batch_number ?: "", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                                    }
+                                                    Text("Stock: ${selectedBatch?.stock_qty ?: 0.0}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = PrimaryGreen)
                                                 }
-                                            )
-                                            OutlinedTextField(
-                                                value = expiryDate,
-                                                onValueChange = { expiryDate = it },
-                                                label = { Text("Expiry", fontSize = 11.sp) },
-                                                modifier = Modifier.weight(1f),
-                                                placeholder = { Text("yyyy-MM-dd", fontSize = 11.sp) },
-                                                singleLine = true,
-                                                textStyle = TextStyle(fontSize = 13.sp),
-                                                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
-                                            )
-                                        }
-                                    } else {
-                                        OutlinedCard(
-                                            modifier = Modifier.fillMaxWidth().clickable { showBatchDialog = true },
-                                            shape = RoundedCornerShape(8.dp),
-                                            border = androidx.compose.foundation.BorderStroke(1.dp, PrimaryGreen)
-                                        ) {
-                                            Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                Icon(Icons.Default.QrCode, contentDescription = null, modifier = Modifier.size(16.dp), tint = PrimaryGreen)
-                                                Spacer(Modifier.width(8.dp))
-                                                Column(Modifier.weight(1f)) {
-                                                    Text("Batch", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                    Text(selectedBatch?.batch_number ?: "", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                                }
-                                                Text("Stock: ${selectedBatch?.stock_qty ?: 0.0}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = PrimaryGreen)
                                             }
                                         }
                                     }
@@ -447,7 +453,7 @@ fun PurchaseScreen(
                                     Row(modifier = Modifier.fillMaxWidth().background(PrimaryGreen.copy(alpha = 0.1f)).padding(horizontal = 8.dp, vertical = 6.dp)) {
                                         Text("#", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.width(22.dp))
                                         Text("Item", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1.8f))
-                                        Text("Batch", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1.1f))
+                                        if (isBatchEnabled) Text("Batch", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1.1f))
                                         Text("Qty", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(0.7f), textAlign = TextAlign.End)
                                         Text("Rate", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(0.9f), textAlign = TextAlign.End)
                                         Text("Amt", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(0.9f), textAlign = TextAlign.End)
@@ -457,7 +463,7 @@ fun PurchaseScreen(
                                         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Text("${index + 1}", fontSize = 11.sp, modifier = Modifier.width(22.dp))
                                             Text(cartItem.item.itemName ?: "", fontSize = 11.sp, modifier = Modifier.weight(1.8f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                            Text(cartItem.batchNumber, fontSize = 10.sp, modifier = Modifier.weight(1.1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            if (isBatchEnabled) Text(cartItem.batchNumber, fontSize = 10.sp, modifier = Modifier.weight(1.1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Text(String.format("%.1f", cartItem.unitQty), fontSize = 11.sp, modifier = Modifier.weight(0.7f), textAlign = TextAlign.End)
                                             Text(String.format("%.2f", cartItem.rate), fontSize = 11.sp, modifier = Modifier.weight(0.9f), textAlign = TextAlign.End)
                                             Text(String.format("%.2f", cartItem.amount), fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(0.9f), textAlign = TextAlign.End)
