@@ -597,86 +597,92 @@ fun DrawerContent(
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                                 colors = subMenuColors
                             )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Scheme") },
-                                icon = { DrawerIcon(Icons.Default.LocalOffer, null, isCollapsed) },
-                                selected = currentDestination?.route == "scheme",
-                                onClick = { onDestinationClicked("scheme") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Scheme Details") },
-                                icon = { DrawerIcon(Icons.Default.List, null, isCollapsed) },
-                                selected = currentDestination?.route == "scheme_details",
-                                onClick = { onDestinationClicked("scheme_details") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Debtor Settings") },
-                                icon = { DrawerIcon(Icons.Default.Person, null, isCollapsed) },
-                                selected = currentDestination?.route == "debtor_setting",
-                                onClick = { onDestinationClicked("debtor_setting") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Area Group") },
-                                icon = { DrawerIcon(Icons.Default.Layers, null, isCollapsed) },
-                                selected = currentDestination?.route == "inv_area_group",
-                                onClick = { onDestinationClicked("inv_area_group") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Area") },
-                                icon = { DrawerIcon(Icons.Default.Place, null, isCollapsed) },
-                                selected = currentDestination?.route == "inv_area",
-                                onClick = { onDestinationClicked("inv_area") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
+                            if(sessionManager.getInventorySetting()?.scheme==true){
+                                NavigationDrawerItem(
+                                    label = { if (!isCollapsed) Text("Scheme") },
+                                    icon = { DrawerIcon(Icons.Default.LocalOffer, null, isCollapsed) },
+                                    selected = currentDestination?.route == "scheme",
+                                    onClick = { onDestinationClicked("scheme") },
+                                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                    colors = subMenuColors
+                                )
+                                NavigationDrawerItem(
+                                    label = { if (!isCollapsed) Text("Scheme Details") },
+                                    icon = { DrawerIcon(Icons.Default.List, null, isCollapsed) },
+                                    selected = currentDestination?.route == "scheme_details",
+                                    onClick = { onDestinationClicked("scheme_details") },
+                                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                    colors = subMenuColors
+                                )
+                                NavigationDrawerItem(
+                                    label = { if (!isCollapsed) Text("Debtor Settings") },
+                                    icon = { DrawerIcon(Icons.Default.Person, null, isCollapsed) },
+                                    selected = currentDestination?.route == "debtor_setting",
+                                    onClick = { onDestinationClicked("debtor_setting") },
+                                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                    colors = subMenuColors
+                                )
+                                NavigationDrawerItem(
+                                    label = { if (!isCollapsed) Text("Area Group") },
+                                    icon = { DrawerIcon(Icons.Default.Layers, null, isCollapsed) },
+                                    selected = currentDestination?.route == "inv_area_group",
+                                    onClick = { onDestinationClicked("inv_area_group") },
+                                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                    colors = subMenuColors
+                                )
+                                NavigationDrawerItem(
+                                    label = { if (!isCollapsed) Text("Area") },
+                                    icon = { DrawerIcon(Icons.Default.Place, null, isCollapsed) },
+                                    selected = currentDestination?.route == "inv_area",
+                                    onClick = { onDestinationClicked("inv_area") },
+                                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                    colors = subMenuColors
+                                )
+                            }
+
                         }
                     }
                     Spacer(modifier = Modifier.height(6.dp))
-                    NavigationDrawerItem(
-                        label = { if (!isCollapsed) Text("Accounts Entry") },
-                        icon = {
-                            DrawerIcon(
-                                Icons.Default.AccountBox,
-                                null,
-                                isCollapsed
-                            )
-                        },
-                        selected = currentDestination?.route == "day_entry",
-                        onClick = {
-                            expandedMenu =
-                                if (expandedMenu == ExpandedMenu.ACCOUNTSENTRY) ExpandedMenu.NONE else ExpandedMenu.ACCOUNTSENTRY
-                        },
-                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                        colors = drawerItemColors
-                    )
-                    AnimatedVisibility(expandedMenu == ExpandedMenu.ACCOUNTSENTRY) {
-                        Column(modifier = Modifier.padding(start = if (!isCollapsed) 32.dp else 0.dp)) {
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Day Entry") },
-                                icon = {
-                                    DrawerIcon(
-                                        Icons.Default.AccountCircle,
-                                        null,
-                                        isCollapsed
-                                    )
-                                },
-                                selected = currentDestination?.route == "day_entry",
-                                onClick = { onDestinationClicked("day_entry") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
+                    if(sessionManager.getGeneralSetting()?.is_accounts ==true){
+                        NavigationDrawerItem(
+                            label = { if (!isCollapsed) Text("Accounts Entry") },
+                            icon = {
+                                DrawerIcon(
+                                    Icons.Default.AccountBox,
+                                    null,
+                                    isCollapsed
+                                )
+                            },
+                            selected = currentDestination?.route == "day_entry",
+                            onClick = {
+                                expandedMenu =
+                                    if (expandedMenu == ExpandedMenu.ACCOUNTSENTRY) ExpandedMenu.NONE else ExpandedMenu.ACCOUNTSENTRY
+                            },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                            colors = drawerItemColors
+                        )
+                        AnimatedVisibility(expandedMenu == ExpandedMenu.ACCOUNTSENTRY) {
+                            Column(modifier = Modifier.padding(start = if (!isCollapsed) 32.dp else 0.dp)) {
+                                NavigationDrawerItem(
+                                    label = { if (!isCollapsed) Text("Day Entry") },
+                                    icon = {
+                                        DrawerIcon(
+                                            Icons.Default.AccountCircle,
+                                            null,
+                                            isCollapsed
+                                        )
+                                    },
+                                    selected = currentDestination?.route == "day_entry",
+                                    onClick = { onDestinationClicked("day_entry") },
+                                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                    colors = subMenuColors
+                                )
+                            }
                         }
+
+                        Spacer(modifier = Modifier.height(6.dp))
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
 
                     NavigationDrawerItem(
                         label = { Text("Inventory Transaction") },

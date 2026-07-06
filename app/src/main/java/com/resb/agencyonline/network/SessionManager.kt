@@ -9,6 +9,7 @@ import com.google.gson.Gson
 import com.resb.agencyonline.model.TblStaff
 import androidx.core.content.edit
 import com.resb.agencyonline.model.*
+import com.resb.agencyonline.ui.screens.settings.inventory.InventorySettingScreen
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
@@ -35,6 +36,10 @@ class SessionManager @Inject constructor(
         private const val KEY_PAPER_WIDTH = "paper_width" // 58 or 80
         private const val KEY_BASE_URL = "base_url"
         private const val DEFAULT_BASE_URL = "http://72.61.172.248:5060/api/"
+
+        private const val KEY_INVENETORY_SETTING = "inventory_setting"
+
+        private const val KEY_ACCOUNT_SETTING = "account_setting"
     }
 
     private lateinit var prefs: SharedPreferences
@@ -316,6 +321,34 @@ class SessionManager @Inject constructor(
     private fun checkInitialization() {
         if (!::prefs.isInitialized) {
             throw IllegalStateException("SessionManager not initialized. Call init() first.")
+        }
+    }
+
+    /**
+     * Save Inventory Setting
+     */
+
+    fun saveInventorySetting(setting: InventorySettings) {
+        checkInitialization()
+        val settingJson = gson.toJson(setting)
+        prefs.edit { putString(KEY_INVENETORY_SETTING, settingJson) }
+    }
+
+    /**
+     * Get Inventory Setting
+     */
+
+    fun getInventorySetting(): InventorySettings? {
+        checkInitialization()
+        val settingJson = prefs.getString(KEY_INVENETORY_SETTING, null)
+        return if (settingJson != null) {
+            try {
+                gson.fromJson(settingJson, InventorySettings::class.java)
+            } catch (e: Exception) {
+                null
+            }
+        } else {
+            null
         }
     }
 }

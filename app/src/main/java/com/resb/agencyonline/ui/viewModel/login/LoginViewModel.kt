@@ -182,6 +182,10 @@ class LoginViewModel @Inject constructor(
                         companyCode = companyMasterCode
                     )
 
+                    val inventorySetting = RetrofitClient.apiService.getInventorySettings(companyMasterCode).body()
+
+
+
                     val response = RetrofitClient.apiService.login(
                         request = LoginRequest(
                             companyCode = uiState.value.companyCode,
@@ -202,6 +206,11 @@ class LoginViewModel @Inject constructor(
                         sessionManager.saveGeneralSetting(
                             general?.get(0) ?: throw Exception("General settings not found")
                         )
+                        if (general.get(0).is_inventory){
+                            sessionManager.saveInventorySetting(
+                                inventorySetting?.get(0) ?: throw Exception("Inventory settings not found")
+                            )
+                        }
                         sessionManager.saveDecimalPlaces(profile.decimal_point)
                         sessionManager.saveRestaurantProfile(profile)
                         Log.d("LoginViewModel", "${sessionManager.getGeneralSetting()}")
