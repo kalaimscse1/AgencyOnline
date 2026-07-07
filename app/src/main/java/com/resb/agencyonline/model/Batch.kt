@@ -2,7 +2,7 @@ package com.resb.agencyonline.model
 
 
 data class TblBatchResponse(
-    var batch_id: Long=0,
+    var batch_id: String,
     var item:MenuItem,
     var batch_number:String,
     var expiry_date:String,
@@ -19,7 +19,7 @@ data class TblBatchResponse(
 )
 
 data class TblBatchRequest(
-    var batch_id: Long=0,
+    var batch_id: String,
     var item_id: Long,
     var batch_number:String,
     var expiry_date:String,

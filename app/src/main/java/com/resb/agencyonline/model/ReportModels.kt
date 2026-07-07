@@ -224,3 +224,29 @@ data class InvProductMasterResponse(
     var item:TblMenuItemResponse,
     var is_active:Boolean=true
 )
+data class InvProductDetailsResponse(
+    var product_details_id: Long=0,
+    var productMaster:InvProductMasterResponse,
+    var ledger:TblLedgerDetailsResponse,
+    var godown:TblGodown,
+    var product_date:String,
+    var member:String,
+    var member_id:String,
+    var row:Long,
+    var bill_no:String,
+    var purpose:String,
+    var bagin:Double,
+    var bagout:Double,
+    var batch: TblBatchResponse,
+    var is_active:Boolean=true
+)
+
+data class TblGodown(
+    var godown_id: Long=0,
+    var godown_name:String,
+    var full_name:String,
+    var order_by:Long,
+    var tamil_text:String,
+    var under_by:Int,
+    var is_active: Boolean = true
+)

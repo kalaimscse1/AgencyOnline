@@ -11,6 +11,7 @@ import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.screens.reports.inventory.*
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
@@ -19,9 +20,11 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReportsScreen(
-    drawerState: DrawerState
+    drawerState: DrawerState,
+    sessionManager: SessionManager
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
+    val is_product = sessionManager.getInventorySetting()?.product ?: false
     val tabs = listOf(
         "Day Book", 
         "Ledger Report", 
@@ -34,7 +37,8 @@ fun ReportsScreen(
         "HSN Report",
         "Purchase Report",
         "Purchase Return",
-        "Product Reports"
+        if (is_product)
+        "Product Reports" else ""
     )
     val scope = rememberCoroutineScope()
 

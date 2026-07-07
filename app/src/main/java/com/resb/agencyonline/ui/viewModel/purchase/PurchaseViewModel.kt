@@ -255,7 +255,7 @@ class PurchaseViewModel @Inject constructor(
                             try {
                                 apiService.createBatch(
                                     TblBatchRequest(
-                                        batch_id = 0,
+                                        batch_id = detail.batch_id,
                                         item_id = detail.menu_item_id,
                                         batch_number = detail.batch_id,
                                         expiry_date = cartItem.expiryDate,

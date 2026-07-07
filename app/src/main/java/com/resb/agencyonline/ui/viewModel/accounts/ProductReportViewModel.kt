@@ -2,10 +2,12 @@ package com.resb.agencyonline.ui.viewModel.accounts
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.resb.agencyonline.model.InvProductDetailsResponse
 import com.resb.agencyonline.model.InvProductMasterResponse
 import com.resb.agencyonline.model.ProductReportResponse
 import com.resb.agencyonline.model.ProductReportResponseWithDate
 import com.resb.agencyonline.network.ApiService
+import com.resb.agencyonline.network.SessionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,7 +17,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class ProductReportViewModel @Inject constructor(
-    private val apiService: ApiService
+    private val apiService: ApiService,
+    private val sessionManager: SessionManager
 ) : ViewModel() {
 
     // ── Product Stock ──────────────────────────────────────────────────────────
@@ -38,7 +41,7 @@ class ProductReportViewModel @Inject constructor(
     sealed class DetailsUiState {
         object Idle : DetailsUiState()
         object Loading : DetailsUiState()
-        data class Success(val data: List<InvProductMasterResponse>) : DetailsUiState()
+        data class Success(val data: List<InvProductDetailsResponse>) : DetailsUiState()
         data class Error(val message: String) : DetailsUiState()
     }
 
@@ -60,7 +63,7 @@ class ProductReportViewModel @Inject constructor(
         viewModelScope.launch {
             _stockState.value = StockUiState.Loading
             try {
-                val response = apiService.getProductReport()
+                val response = apiService.getProductReport(sessionManager.getCompanyCode()?:"")
                 if (response.isSuccessful && response.body() != null) {
                     _stockState.value = StockUiState.Success(response.body()!!)
                 } else {
@@ -76,7 +79,7 @@ class ProductReportViewModel @Inject constructor(
         viewModelScope.launch {
             _inwardsState.value = DateRangeUiState.Loading
             try {
-                val response = apiService.getProductReportByDate(fromDate, toDate)
+                val response = apiService.getProductReportByDate(fromDate, toDate,sessionManager.getCompanyCode()?:"")
                 if (response.isSuccessful && response.body() != null) {
                     _inwardsState.value = DateRangeUiState.Success(response.body()!!)
                 } else {
@@ -92,7 +95,7 @@ class ProductReportViewModel @Inject constructor(
         viewModelScope.launch {
             _outwardsState.value = DateRangeUiState.Loading
             try {
-                val response = apiService.getProductReportByDateRangeSales(fromDate, toDate)
+                val response = apiService.getProductReportByDateRangeSales(fromDate, toDate,sessionManager.getCompanyCode()?:"")
                 if (response.isSuccessful && response.body() != null) {
                     _outwardsState.value = DateRangeUiState.Success(response.body()!!)
                 } else {
@@ -108,7 +111,7 @@ class ProductReportViewModel @Inject constructor(
         viewModelScope.launch {
             _detailsState.value = DetailsUiState.Loading
             try {
-                val response = apiService.getInvProductMasterByProductNo(productNo)
+                val response = apiService.getInvProductMasterByProductNo(productNo,sessionManager.getCompanyCode()?:"")
                 if (response.isSuccessful && response.body() != null) {
                     _detailsState.value = DetailsUiState.Success(response.body()!!)
                 } else {

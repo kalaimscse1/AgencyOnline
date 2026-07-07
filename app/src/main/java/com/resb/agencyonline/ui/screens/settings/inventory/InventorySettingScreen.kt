@@ -92,6 +92,7 @@ fun InventorySettingScreen(
                                         try {
                                             val response = apiService.updateInventorySettings(updatedSettings.id, updatedSettings, tenantId)
                                             if (response.isSuccessful && response.body()!! > 0) {
+                                                sessionManager.saveInventorySetting(updatedSettings)
                                                 Toast.makeText(context, "Settings updated", Toast.LENGTH_SHORT).show()
                                                 fetchData()
                                             } else {

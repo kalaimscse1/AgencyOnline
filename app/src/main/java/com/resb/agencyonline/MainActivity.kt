@@ -870,7 +870,8 @@ fun AppNavigation(
             )
         }
         composable("reports") {
-            ReportsScreen(drawerState = drawerState)
+            ReportsScreen(drawerState = drawerState,
+                sessionManager = sessionManager)
         }
         composable("settings") {
             SettingsScreen(

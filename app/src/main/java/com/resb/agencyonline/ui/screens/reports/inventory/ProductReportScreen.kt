@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.resb.agencyonline.model.InvProductDetailsResponse
 import com.resb.agencyonline.model.InvProductMasterResponse
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SecondaryGreen
@@ -268,7 +269,7 @@ private fun ProductDateRangeTab(
                 }
                 is ProductReportViewModel.DateRangeUiState.Error -> {
                     Column(modifier = Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Error: ${(state as ProductReportViewModel.DateRangeUiState.Error).message}", color = Color.Red)
+                        Text("Error: ${state.message}", color = Color.Red)
                         Spacer(Modifier.height(8.dp))
                         Button(onClick = onRetry, colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)) {
                             Text("Retry")
@@ -334,6 +335,7 @@ private fun ProductDetailsTab(
     onProductNoChange: (String) -> Unit,
     onSearch: () -> Unit
 ) {
+    val scrollState = rememberScrollState()
     Column(modifier = Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = productNoInput,
@@ -383,17 +385,59 @@ private fun ProductDetailsTab(
                             modifier = Modifier.align(Alignment.Center)
                         )
                     } else {
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            contentPadding = PaddingValues(vertical = 8.dp)
-                        ) {
-                            items(state.data) { product ->
-                                ProductDetailCard(product)
+                        LazyColumn(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+                            stickyHeader {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(scrollState)
+                                        .background(SecondaryGreen)
+                                        .padding(8.dp)
+                                ) {
+                                    ReportHeaderCell("DATE", 110.dp)
+                                    ReportHeaderCell("LEDGER", 130.dp)
+                                    ReportHeaderCell("VOUCHER", 130.dp)
+                                    ReportHeaderCell("ITEM NAME", 130.dp)
+                                    ReportHeaderCell("IMIE & S.NO", 160.dp)
+                                    ReportHeaderCell("MODEL", 100.dp)
+                                    ReportHeaderCell("COLOR", 90.dp)
+                                    ReportHeaderCell("DESCRIPTION", 150.dp)
+                                    ReportHeaderCell("STOCK OUT", 90.dp)
+                                    ReportHeaderCell("STOCK IN", 90.dp)
+                                }
+                            }
+                            items(state.data) { item ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(scrollState)
+                                        .padding(vertical = 6.dp, horizontal = 8.dp)
+                                ) {
+                                    ReportTextCell(item.product_date, 110.dp)
+                                    ReportTextCell(item.ledger.ledger_name, 130.dp)
+                                    ReportTextCell(item.purpose, 130.dp)
+                                    ReportTextCell(item.productMaster.item.menu_item_name, 130.dp)
+                                    ReportTextCell(item.productMaster.product_no, 160.dp)
+                                    ReportTextCell(item.productMaster.model, 100.dp)
+                                    ReportTextCell(item.productMaster.color, 90.dp)
+                                    ReportTextCell(item.productMaster.description, 150.dp)
+                                    ReportTextCell(item.bagout.toString(), 90.dp, FontWeight.Bold)
+                                    ReportTextCell(item.bagin.toString(), 90.dp, FontWeight.Bold)
+                                }
+                                HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
                             }
                         }
+//                        LazyColumn(
+//                            modifier = Modifier
+//                                .fillMaxSize()
+//                                .padding(horizontal = 16.dp),
+//                            verticalArrangement = Arrangement.spacedBy(10.dp),
+//                            contentPadding = PaddingValues(vertical = 8.dp)
+//                        ) {
+//                            items(state.data) { product ->
+//                                ProductDetailCard(product)
+//                            }
+//                        }
                     }
                 }
             }
@@ -404,7 +448,7 @@ private fun ProductDetailsTab(
 // ── Detail Card ───────────────────────────────────────────────────────────────
 
 @Composable
-private fun ProductDetailCard(product: InvProductMasterResponse) {
+private fun ProductDetailCard(product: InvProductDetailsResponse) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -420,7 +464,7 @@ private fun ProductDetailCard(product: InvProductMasterResponse) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    product.product_no,
+                    product.productMaster.product_no,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     color = PrimaryGreen
@@ -432,11 +476,11 @@ private fun ProductDetailCard(product: InvProductMasterResponse) {
                 )
             }
             HorizontalDivider()
-            ProductDetailRow("Item", product.item.menu_item_name)
-            ProductDetailRow("Category", product.item.item_cat_name)
-            ProductDetailRow("Model", product.model)
-            ProductDetailRow("Color", product.color)
-            ProductDetailRow("Description", product.description)
+            ProductDetailRow("Item", product.productMaster.item.menu_item_name)
+            ProductDetailRow("Category", product.productMaster.item.item_cat_name)
+            ProductDetailRow("Model", product.productMaster.model)
+            ProductDetailRow("Color", product.productMaster.color)
+            ProductDetailRow("Description", product.productMaster.description)
         }
     }
 }

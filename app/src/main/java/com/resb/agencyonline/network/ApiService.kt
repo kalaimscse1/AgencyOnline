@@ -2012,6 +2012,10 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<PurchaseDetailsResponse>>
 
+    /**
+     * Sales Return Management
+     */
+
     @POST("sales-return-masters/add")
     suspend fun createSalesReturnMaster(
         @Body request: SalesReturnMasterRequest,
@@ -2036,24 +2040,38 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<SalesDetailsResponse>>
 
-    @GET("getProductReport")
-    suspend fun getProductReport(): Response<List<ProductReportResponse>>
+    /**
+     * Product Management
+     */
 
-    @GET("getProductReportByDate")
+    @GET("products/product-master/getProductReport")
+    suspend fun getProductReport(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<ProductReportResponse>>
+
+    @GET("products/product-master/getProductReportByDate")
     suspend fun getProductReportByDate(
         @Query("fromDate") fromDate: String,
-        @Query("toDate") toDate: String
+        @Query("toDate") toDate: String,
+        @Header("X-Tenant-ID") tenantId: String
     ): Response<List<ProductReportResponseWithDate>>
 
-    @GET("getProductReportByDateRangeSales")
+    @GET("products/product-master/getProductReportByDateRangeSales")
     suspend fun getProductReportByDateRangeSales(
         @Query("fromDate") fromDate: String,
-        @Query("toDate") toDate: String
+        @Query("toDate") toDate: String,
+        @Header("X-Tenant-ID") tenantId: String
     ): Response<List<ProductReportResponseWithDate>>
 
-    @GET("getInvProductMasterByProductNo/{productNo}")
+    @GET("products/product-master/getInvProductMasterByProductNo/{productNo}")
     suspend fun getInvProductMasterByProductNo(
-        @Path("productNo") productNo: String
+        @Path("productNo") productNo: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<InvProductDetailsResponse>>
+
+    @GET("products/product-master/getAllInvProductMasters")
+    suspend fun getAllInvProductMasters(
+        @Header("X-Tenant-ID") tenantId: String
     ): Response<List<InvProductMasterResponse>>
 
 }
