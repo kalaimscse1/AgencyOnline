@@ -33,7 +33,8 @@ fun ReportsScreen(
         "GST B2B Report",
         "HSN Report",
         "Purchase Report",
-        "Purchase Return"
+        "Purchase Return",
+        "Product Reports"
     )
     val scope = rememberCoroutineScope()
 
@@ -106,6 +107,7 @@ fun ReportsScreen(
                 8 -> InvHsnReportScreen(drawerState = drawerState, showTopBar = false)
                 9 -> PurchaseReportScreen(drawerState = drawerState, showTopBar = false)
                 10 -> PurchaseReturnReportScreen(drawerState = drawerState, showTopBar = false)
+                11 -> ProductReportScreen(drawerState = drawerState, showTopBar = false)
             }
         }
     }
