@@ -195,3 +195,32 @@ data class InvGstB2BResponse(
     val cgst: Double,
     val igst: Double,
 )
+
+data class ProductReportResponse(
+    val menu_item_name: String,
+    val product_no: String,
+    val model: String,
+    val color: String,
+    val description: String,
+    val stock: Double,
+)
+
+data class ProductReportResponseWithDate(
+    val product_date: String,
+    val menu_item_name: String,
+    val product_no: String,
+    val model: String,
+    val color: String,
+    val description: String,
+    val stock: Double,
+)
+
+data class InvProductMasterResponse(
+    var product_master_id: Long=0,
+    var product_no:String,
+    var model:String,
+    var color:String,
+    var description:String,
+    var item:TblMenuItemResponse,
+    var is_active:Boolean=true
+)

@@ -2036,4 +2036,24 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<SalesDetailsResponse>>
 
+    @GET("getProductReport")
+    suspend fun getProductReport(): Response<List<ProductReportResponse>>
+
+    @GET("getProductReportByDate")
+    suspend fun getProductReportByDate(
+        @Query("fromDate") fromDate: String,
+        @Query("toDate") toDate: String
+    ): Response<List<ProductReportResponseWithDate>>
+
+    @GET("getProductReportByDateRangeSales")
+    suspend fun getProductReportByDateRangeSales(
+        @Query("fromDate") fromDate: String,
+        @Query("toDate") toDate: String
+    ): Response<List<ProductReportResponseWithDate>>
+
+    @GET("getInvProductMasterByProductNo/{productNo}")
+    suspend fun getInvProductMasterByProductNo(
+        @Path("productNo") productNo: String
+    ): Response<List<InvProductMasterResponse>>
+
 }
