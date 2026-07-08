@@ -2074,4 +2074,32 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<InvProductMasterResponse>>
 
+    /**
+     * Product Master & Details (for items with show_product = true)
+     */
+
+    @POST("inv-product-master/create")
+    suspend fun createInvProductMaster(
+        @Body request: InvProductMasterRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<InvProductMasterResponse>
+
+    @POST("inv-product-details/create")
+    suspend fun createInvProductDetails(
+        @Body request: InvProductDetailsRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Unit>
+
+    @POST("tmp-product/create")
+    suspend fun createTmpProduct(
+        @Body request: TmpProductRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Unit>
+
+    @DELETE("tmp-product/deleteByPurchaseMasterId/{purchaseMasterId}")
+    suspend fun deleteTmpProductsByPurchaseMasterId(
+        @Path("purchaseMasterId") purchaseMasterId: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Unit>
+
 }

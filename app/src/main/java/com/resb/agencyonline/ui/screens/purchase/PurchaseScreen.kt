@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,8 +47,9 @@ fun PurchaseScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    // Read batch setting from session inventory settings each recomposition so it stays current
+    // Read batch/product settings from session inventory settings each recomposition so they stay current
     val isBatchEnabled = viewModel.sessionManager.getInventorySetting()?.batch ?: false
+    val isProductEnabled = viewModel.sessionManager.getInventorySetting()?.product ?: false
 
     val uiState by viewModel.uiState.collectAsState()
     val saveState by viewModel.saveState.collectAsState()
@@ -81,6 +83,7 @@ fun PurchaseScreen(
     var showItemDialog by remember { mutableStateOf(false) }
     var showBatchDialog by remember { mutableStateOf(false) }
     var showSuccessDialog by remember { mutableStateOf(false) }
+    var showProductEntryDialog by remember { mutableStateOf(false) }
     var successBillNo by remember { mutableStateOf("") }
 
     var supplierSearch by remember { mutableStateOf("") }
@@ -112,7 +115,7 @@ fun PurchaseScreen(
         }
     }
 
-    fun addItemToCart() {
+    fun addItemToCart(productEntries: List<ProductEntry> = emptyList()) {
         val item = selectedItem ?: return
         val menu = selectedMenuItemResponse ?: return
         val batchNo = if (!isBatchEnabled) "" else if (isNewBatch) newBatchNumber else (selectedBatch?.batch_number ?: "")
@@ -121,7 +124,8 @@ fun PurchaseScreen(
             return
         }
         val qty = purchaseQty.text.toDoubleOrNull() ?: 0.0
-        val box = purchaseBox.text.toDoubleOrNull() ?: 0.0
+        // Box field is hidden when product setting is enabled; treat as 0
+        val box = if (isProductEnabled) 0.0 else purchaseBox.text.toDoubleOrNull() ?: 0.0
         val rate = purchaseRate.text.toDoubleOrNull() ?: 0.0
         val mrp = mrpRate.text.toDoubleOrNull() ?: 0.0
         val saleRt = salesRate.text.toDoubleOrNull() ?: 0.0
@@ -141,7 +145,8 @@ fun PurchaseScreen(
             amount = amount,
             discount = disc,
             total = amount,
-            isNewBatch = isNewBatch
+            isNewBatch = isNewBatch,
+            productEntries = productEntries
         )
         selectedItem = null
         selectedMenuItemResponse = null
@@ -249,6 +254,19 @@ fun PurchaseScreen(
             },
             onNewBatch = { isNewBatch = true; selectedBatch = null; showBatchDialog = false },
             onDismiss = { showBatchDialog = false }
+        )
+    }
+
+    if (showProductEntryDialog) {
+        val qtyCount = purchaseQty.text.toIntOrNull()?.coerceAtLeast(1) ?: 1
+        ProductEntryDialog(
+            itemName = selectedItem?.itemName ?: "",
+            count = qtyCount,
+            onConfirm = { entries ->
+                addItemToCart(entries)
+                showProductEntryDialog = false
+            },
+            onDismiss = { showProductEntryDialog = false }
         )
     }
 
@@ -408,7 +426,9 @@ fun PurchaseScreen(
 
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         PurchaseNumField("Qty", purchaseQty, { purchaseQty = it }, Modifier.weight(1f))
-                                        PurchaseNumField("Box", purchaseBox, { purchaseBox = it }, Modifier.weight(1f))
+                                        if (!isProductEnabled) {
+                                            PurchaseNumField("Box", purchaseBox, { purchaseBox = it }, Modifier.weight(1f))
+                                        }
                                         PurchaseNumField("Rate", purchaseRate, { purchaseRate = it }, Modifier.weight(1f))
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -418,7 +438,7 @@ fun PurchaseScreen(
                                     }
 
                                     val qty = purchaseQty.text.toDoubleOrNull() ?: 0.0
-                                    val box = purchaseBox.text.toDoubleOrNull() ?: 0.0
+                                    val box = if (isProductEnabled) 0.0 else purchaseBox.text.toDoubleOrNull() ?: 0.0
                                     val rate = purchaseRate.text.toDoubleOrNull() ?: 0.0
                                     val disc = itemDiscount.text.toDoubleOrNull() ?: 0.0
                                     val rowAmount = (qty * rate) + (box * rate) - disc
@@ -430,7 +450,13 @@ fun PurchaseScreen(
                                     ) {
                                         Text("Amount: ₹${String.format("%.2f", rowAmount)}", fontWeight = FontWeight.SemiBold, color = PrimaryGreen, fontSize = 14.sp)
                                         Button(
-                                            onClick = { addItemToCart() },
+                                            onClick = {
+                                                if (isProductEnabled && selectedMenuItemResponse?.show_product == true) {
+                                                    showProductEntryDialog = true
+                                                } else {
+                                                    addItemToCart()
+                                                }
+                                            },
                                             colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                                             shape = RoundedCornerShape(8.dp),
                                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
@@ -638,6 +664,171 @@ fun PurchaseSelectionDialog(
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
                 )
                 LazyColumn(Modifier.weight(1f)) { item { content() } }
+            }
+        }
+    }
+}
+
+/**
+ * Dialog shown when an item with [show_product = true] is added to the purchase cart
+ * and the product inventory setting is enabled. Collects IMEI / serial number, model,
+ * and description for each unit in [count].
+ */
+@Composable
+fun ProductEntryDialog(
+    itemName: String,
+    count: Int,
+    onConfirm: (List<ProductEntry>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    // Separate mutable states per field per row so Compose tracks them independently
+    val imeis = remember(count) { List(count) { mutableStateOf("") } }
+    val models = remember(count) { List(count) { mutableStateOf("") } }
+    val descriptions = remember(count) { List(count) { mutableStateOf("") } }
+    var hasError by remember { mutableStateOf(false) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.9f),
+            shape = RoundedCornerShape(16.dp),
+            elevation = CardDefaults.cardElevation(8.dp)
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                // Header
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(PrimaryGreen)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Product Details",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        )
+                        Text(
+                            "$itemName  ·  $count unit${if (count > 1) "s" else ""}",
+                            color = Color.White.copy(alpha = 0.8f),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
+                    }
+                }
+
+                if (hasError) {
+                    Text(
+                        "IMEI / Serial No is required for every entry",
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    )
+                }
+
+                // One card per unit
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(imeis.indices.toList()) { index ->
+                        Card(
+                            shape = RoundedCornerShape(8.dp),
+                            elevation = CardDefaults.cardElevation(1.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    "Entry ${index + 1} of $count",
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp,
+                                    color = PrimaryGreen
+                                )
+                                OutlinedTextField(
+                                    value = imeis[index].value,
+                                    onValueChange = { imeis[index].value = it },
+                                    label = { Text("IMEI / Serial No *", fontSize = 10.sp) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    textStyle = TextStyle(fontSize = 13.sp),
+                                    isError = hasError && imeis[index].value.isBlank(),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = PrimaryGreen,
+                                        focusedLabelColor = PrimaryGreen
+                                    )
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = models[index].value,
+                                        onValueChange = { models[index].value = it },
+                                        label = { Text("Model", fontSize = 10.sp) },
+                                        modifier = Modifier.weight(1f),
+                                        singleLine = true,
+                                        textStyle = TextStyle(fontSize = 13.sp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor = PrimaryGreen,
+                                            focusedLabelColor = PrimaryGreen
+                                        )
+                                    )
+                                    OutlinedTextField(
+                                        value = descriptions[index].value,
+                                        onValueChange = { descriptions[index].value = it },
+                                        label = { Text("Description", fontSize = 10.sp) },
+                                        modifier = Modifier.weight(1f),
+                                        singleLine = true,
+                                        textStyle = TextStyle(fontSize = 13.sp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor = PrimaryGreen,
+                                            focusedLabelColor = PrimaryGreen
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Action buttons
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Cancel") }
+                    Button(
+                        onClick = {
+                            if (imeis.any { it.value.isBlank() }) {
+                                hasError = true
+                            } else {
+                                onConfirm(
+                                    List(count) { i ->
+                                        ProductEntry(
+                                            imeiOrSerial = imeis[i].value.trim(),
+                                            model = models[i].value.trim(),
+                                            description = descriptions[i].value.trim()
+                                        )
+                                    }
+                                )
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
+                    ) { Text("Save") }
+                }
             }
         }
     }

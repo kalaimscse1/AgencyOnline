@@ -397,6 +397,55 @@ class PurchaseViewModel @Inject constructor(
                     )
                 } catch (_: Exception) { }
 
+                // Save product master/details for items with show_product = true (product setting enabled)
+                if (sessionManager.getInventorySetting()?.product == true) {
+                    for (cartItem in cartItems) {
+                        if (cartItem.menuItemResponse.show_product && cartItem.productEntries.isNotEmpty()) {
+                            for (entry in cartItem.productEntries) {
+                                try {
+                                    // 1. Stage in tmp_product
+                                    apiService.createTmpProduct(
+                                        TmpProductRequest(
+                                            purchase_master_id = purchaseMasterId,
+                                            menu_item_id = cartItem.menuItemResponse.menu_item_id,
+                                            product_no = entry.imeiOrSerial,
+                                            model = entry.model,
+                                            description = entry.description
+                                        ), tenant
+                                    )
+                                    // 2. Promote to permanent product_master
+                                    val masterResp = apiService.createInvProductMaster(
+                                        InvProductMasterRequest(
+                                            product_no = entry.imeiOrSerial,
+                                            model = entry.model,
+                                            description = entry.description,
+                                            menu_item_id = cartItem.menuItemResponse.menu_item_id
+                                        ), tenant
+                                    )
+                                    // 3. Link product_master to this purchase via product_details
+                                    //    Only proceed if we received a valid master ID (> 0)
+                                    val productMasterId = if (masterResp.isSuccessful) {
+                                        masterResp.body()?.product_master_id ?: 0L
+                                    } else { 0L }
+                                    if (productMasterId > 0L) {
+                                        apiService.createInvProductDetails(
+                                            InvProductDetailsRequest(
+                                                product_master_id = productMasterId,
+                                                purchase_master_id = purchaseMasterId,
+                                                menu_item_id = cartItem.menuItemResponse.menu_item_id
+                                            ), tenant
+                                        )
+                                    }
+                                } catch (_: Exception) { }
+                            }
+                            // 4. Clean up tmp_product for this purchase
+                            try {
+                                apiService.deleteTmpProductsByPurchaseMasterId(purchaseMasterId, tenant)
+                            } catch (_: Exception) { }
+                        }
+                    }
+                }
+
                 _saveState.value = SaveState.Success(purchaseMasterId)
             } catch (e: Exception) {
                 _saveState.value = SaveState.Error(e.message ?: "Unknown error occurred")

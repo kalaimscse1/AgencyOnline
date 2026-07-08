@@ -116,7 +116,43 @@ data class PurchaseCartItem(
     val discount: Double = 0.0,
     val taxAmount: Double = 0.0,
     val total: Double = 0.0,
-    val isNewBatch: Boolean = false
+    val isNewBatch: Boolean = false,
+    val productEntries: List<ProductEntry> = emptyList()
+)
+
+/** In-memory record for one serialised/IMEI product unit entered in the purchase dialog. */
+data class ProductEntry(
+    val imeiOrSerial: String,
+    val model: String,
+    val description: String
+)
+
+/** Request body for the tmp_product staging table. */
+data class TmpProductRequest(
+    val purchase_master_id: String,
+    val menu_item_id: Long,
+    val product_no: String,
+    val model: String,
+    val description: String,
+    val is_active: Boolean = true
+)
+
+/** Request body for creating a permanent inv_product_master record. */
+data class InvProductMasterRequest(
+    val product_no: String,
+    val model: String,
+    val color: String = "",
+    val description: String,
+    val menu_item_id: Long,
+    val is_active: Boolean = true
+)
+
+/** Request body for creating an inv_product_details record. */
+data class InvProductDetailsRequest(
+    val product_master_id: Long = 0,
+    val purchase_master_id: String,
+    val menu_item_id: Long,
+    val is_active: Boolean = true
 )
 
 data class TblPurchaseReturnMasterResponse(
