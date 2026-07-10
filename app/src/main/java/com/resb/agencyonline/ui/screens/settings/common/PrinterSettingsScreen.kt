@@ -117,16 +117,16 @@ fun PrinterSettingsScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(
-                                selected = printerType == "BLUETOOTH",
-                                onClick = { viewModel.savePrinterType("BLUETOOTH") }
+                                selected = printerType == "BT",
+                                onClick = { viewModel.savePrinterType("BT") }
                             )
                             Text(
-                                text = "BLUETOOTH",
-                                modifier = Modifier.clickable { viewModel.savePrinterType("BLUETOOTH") }
+                                text = "BT",
+                                modifier = Modifier.clickable { viewModel.savePrinterType("BT") }
                             )
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -135,10 +135,31 @@ fun PrinterSettingsScreen(
                                 onClick = { viewModel.savePrinterType("TCP") }
                             )
                             Text(
-                                text = "TCP (Network)",
+                                text = "TCP",
                                 modifier = Modifier.clickable { viewModel.savePrinterType("TCP") }
                             )
                         }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = printerType == "POS",
+                                onClick = { viewModel.savePrinterType("POS") }
+                            )
+                            Text(
+                                text = "POS",
+                                modifier = Modifier.clickable { viewModel.savePrinterType("POS") }
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = printerType == "USB",
+                                onClick = { viewModel.savePrinterType("USB") }
+                            )
+                            Text(
+                                text = "USB",
+                                modifier = Modifier.clickable { viewModel.savePrinterType("USB") }
+                            )
+                        }
+
                     }
                 }
             }
