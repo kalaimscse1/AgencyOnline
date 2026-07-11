@@ -19,8 +19,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.vyapar.printapp.ui.viewmodel.TemplateViewModel
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.resb.agencyonline.model.*
+import com.resb.agencyonline.ui.viewModel.settings.common.printer.TemplateViewModel
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -31,7 +32,7 @@ fun CreateTemplateScreen(
     onBack: () -> Unit,
     onSaved: () -> Unit,
     onArrangeSections: (templateId: Long, layoutName: String) -> Unit = { _, _ -> },
-    viewModel: TemplateViewModel = viewModel()
+    viewModel: TemplateViewModel = hiltViewModel()
 ) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }

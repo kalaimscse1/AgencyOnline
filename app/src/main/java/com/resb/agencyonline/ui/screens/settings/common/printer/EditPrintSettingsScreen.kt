@@ -1,4 +1,4 @@
-package com.vyapar.printapp.ui.screens
+package com.resb.agencyonline.ui.screens.settings.common.printer
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,10 +12,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.resb.agencyonline.ui.screens.settings.common.printer.SectionHeader
-import com.vyapar.printapp.data.entities.*
-import com.vyapar.printapp.ui.viewmodel.PrintSettingsViewModel
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.resb.agencyonline.model.*
+import com.resb.agencyonline.ui.viewModel.settings.common.printer.PrintSettingsViewModel
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -24,7 +23,7 @@ fun EditPrintSettingsScreen(
     settingsId: Long,
     onBack: () -> Unit,
     onSaved: () -> Unit,
-    viewModel: PrintSettingsViewModel = viewModel()
+    viewModel: PrintSettingsViewModel = hiltViewModel()
 ) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -32,7 +31,7 @@ fun EditPrintSettingsScreen(
 
     // Form fields
     var profileName by remember { mutableStateOf("New Profile") }
-    var paperSize by remember { mutableStateOf(PaperSize.A4) }
+    var paperSize by remember { mutableStateOf(PrintPaperSize.A4) }
     var orientation by remember { mutableStateOf(Orientation.PORTRAIT) }
     var marginTop by remember { mutableStateOf("10") }
     var marginBottom by remember { mutableStateOf("10") }
@@ -169,7 +168,7 @@ fun EditPrintSettingsScreen(
                     modifier = Modifier.fillMaxWidth().menuAnchor())
                 ExposedDropdownMenu(expanded = paperMenuExpanded,
                     onDismissRequest = { paperMenuExpanded = false }) {
-                    PaperSize.values().forEach { ps ->
+                    PrintPaperSize.values().forEach { ps ->
                         DropdownMenuItem(text = { Text(ps.displayName) },
                             onClick = { paperSize = ps; paperMenuExpanded = false })
                     }

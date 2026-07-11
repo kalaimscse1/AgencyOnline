@@ -1,4 +1,4 @@
-package com.vyapar.printapp.ui.screens
+package com.resb.agencyonline.ui.screens.settings.common.printer
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -27,12 +27,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.vyapar.printapp.data.entities.*
-import com.vyapar.printapp.print.PrintHelper
-import com.vyapar.printapp.print.ThermalPrintHelper
-import com.vyapar.printapp.ui.viewmodel.PrintSettingsViewModel
-import com.vyapar.printapp.ui.viewmodel.TemplateViewModel
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.resb.agencyonline.model.*
+import com.resb.agencyonline.print.PrintHelper
+import com.resb.agencyonline.print.ThermalPrintHelper
+import com.resb.agencyonline.ui.viewModel.settings.common.printer.PrintSettingsViewModel
+import com.resb.agencyonline.ui.viewModel.settings.common.printer.TemplateViewModel
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -41,8 +41,8 @@ import kotlinx.coroutines.launch
 fun PrintPreviewScreen(
     templateId: Long,
     onBack: () -> Unit,
-    templateViewModel: TemplateViewModel = viewModel(),
-    settingsViewModel: PrintSettingsViewModel = viewModel()
+    templateViewModel: TemplateViewModel = hiltViewModel(),
+    settingsViewModel: PrintSettingsViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -200,8 +200,8 @@ private fun GstClassicPreview(
     zoom: Float,
     modifier: Modifier = Modifier
 ) {
-    val isThermal = settings.paperSize == PaperSize.THERMAL_58MM ||
-            settings.paperSize == PaperSize.THERMAL_80MM
+    val isThermal = settings.paperSize == PrintPaperSize.THERMAL_58MM ||
+            settings.paperSize == PrintPaperSize.THERMAL_80MM
 
     val basePaperWidth: Dp = if (settings.orientation == Orientation.LANDSCAPE) 320.dp else 260.dp
     val paperWidth  = basePaperWidth * zoom
@@ -727,11 +727,11 @@ private fun DocumentPreviewPaper(
     zoom: Float,
     modifier: Modifier = Modifier
 ) {
-    val isThermal = settings.paperSize == PaperSize.THERMAL_58MM ||
-            settings.paperSize == PaperSize.THERMAL_80MM
+    val isThermal = settings.paperSize == PrintPaperSize.THERMAL_58MM ||
+            settings.paperSize == PrintPaperSize.THERMAL_80MM
 
     val basePaperWidth: Dp = when {
-        isThermal && settings.paperSize == PaperSize.THERMAL_58MM -> 160.dp
+        isThermal && settings.paperSize == PrintPaperSize.THERMAL_58MM -> 160.dp
         isThermal -> 200.dp
         settings.orientation == Orientation.LANDSCAPE -> 320.dp
         else -> 240.dp

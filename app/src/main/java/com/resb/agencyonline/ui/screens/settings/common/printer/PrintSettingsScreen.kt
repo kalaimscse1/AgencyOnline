@@ -1,4 +1,4 @@
-package com.vyapar.printapp.ui.screens
+package com.resb.agencyonline.ui.screens.settings.common.printer
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -11,10 +11,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.vyapar.printapp.data.entities.PrintSettings
-import com.vyapar.printapp.ui.viewmodel.PrintSettingsViewModel
+import com.resb.agencyonline.model.PrintSettings
+import com.resb.agencyonline.ui.viewModel.settings.common.printer.PrintSettingsViewModel
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -23,7 +23,7 @@ fun PrintSettingsScreen(
     onCreateNew: () -> Unit,
     onEdit: (Long) -> Unit,
     onBack: () -> Unit,
-    viewModel: PrintSettingsViewModel = viewModel()
+    viewModel: PrintSettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }

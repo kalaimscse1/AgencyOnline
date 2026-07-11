@@ -1,4 +1,4 @@
-package com.vyapar.printapp.ui.screens
+package com.resb.agencyonline.ui.screens.settings.common.printer
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -18,9 +18,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.vyapar.printapp.data.entities.*
-import com.vyapar.printapp.ui.viewmodel.TemplateViewModel
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.resb.agencyonline.model.*
+import com.resb.agencyonline.ui.viewModel.settings.common.printer.TemplateViewModel
 import sh.calvin.reorderable.*
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -29,7 +29,7 @@ fun SectionOrderEditorScreen(
     templateId: Long,
     layoutName: String,
     onBack: () -> Unit,
-    templateViewModel: TemplateViewModel = viewModel()
+    templateViewModel: TemplateViewModel = hiltViewModel()
 ) {
     val layout = remember(layoutName) {
         runCatching { InvoiceLayout.valueOf(layoutName) }.getOrDefault(InvoiceLayout.STANDARD)

@@ -1,4 +1,4 @@
-package com.vyapar.printapp.ui.screens
+package com.resb.agencyonline.ui.screens.settings.common.printer
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,11 +12,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.vyapar.printapp.data.entities.DocumentTemplate
-import com.vyapar.printapp.data.entities.TemplateType
-import com.vyapar.printapp.ui.viewmodel.TemplateViewModel
+import com.resb.agencyonline.model.*
+import com.resb.agencyonline.ui.viewModel.settings.common.printer.TemplateViewModel
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -26,7 +25,7 @@ fun TemplateListScreen(
     onEditTemplate: (Long) -> Unit,
     onPreviewTemplate: (Long) -> Unit = {},
     onBack: () -> Unit,
-    viewModel: TemplateViewModel = viewModel()
+    viewModel: TemplateViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }

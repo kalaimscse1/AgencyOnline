@@ -677,6 +677,71 @@ interface ApiService {
     ): Int
 
     /**
+     * Print Templates & Print Settings (document/invoice print designer)
+     */
+
+    @GET("printer/templates")
+    suspend fun getDocumentTemplates(
+        @Query("templateType") templateType: String?,
+        @Header("X-Tenant-ID") tenantId: String
+    ): List<DocumentTemplate>
+
+    @GET("printer/templates/{id}")
+    suspend fun getDocumentTemplateById(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): DocumentTemplate
+
+    @POST("printer/templates")
+    suspend fun createDocumentTemplate(
+        @Body template: DocumentTemplate,
+        @Header("X-Tenant-ID") tenantId: String
+    ): DocumentTemplate
+
+    @PUT("printer/templates/{id}")
+    suspend fun updateDocumentTemplate(
+        @Path("id") id: Long,
+        @Body template: DocumentTemplate,
+        @Header("X-Tenant-ID") tenantId: String
+    ): DocumentTemplate
+
+    @DELETE("printer/templates/{id}")
+    suspend fun deleteDocumentTemplate(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Unit>
+
+    @GET("printer/print-settings")
+    suspend fun getPrintSettingsList(
+        @Header("X-Tenant-ID") tenantId: String
+    ): List<PrintSettings>
+
+    @GET("printer/print-settings/{id}")
+    suspend fun getPrintSettingsById(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): PrintSettings
+
+    @POST("printer/print-settings")
+    suspend fun createPrintSettings(
+        @Body settings: PrintSettings,
+        @Header("X-Tenant-ID") tenantId: String
+    ): PrintSettings
+
+    @PUT("printer/print-settings/{id}")
+    suspend fun updatePrintSettings(
+        @Path("id") id: Long,
+        @Body settings: PrintSettings,
+        @Header("X-Tenant-ID") tenantId: String
+    ): PrintSettings
+
+    @DELETE("printer/print-settings/{id}")
+    suspend fun deletePrintSettings(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Unit>
+
+    /**
      * Payment Management
      */
 

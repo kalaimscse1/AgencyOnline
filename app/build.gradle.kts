@@ -167,6 +167,9 @@ dependencies {
     implementation("androidx.compose.runtime:runtime-tracing:1.0.0-beta01")
     implementation("androidx.profileinstaller:profileinstaller:1.3.1")
 
+    // Drag-to-reorder list items (used by SectionOrderEditorScreen)
+    implementation("sh.calvin.reorderable:reorderable:2.4.3")
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

@@ -48,14 +48,14 @@ data class GstSummary(
 )
 
 data class DocumentTemplate(
-    var id: Long? = 0L,
+    var id: Long = 0L,
 
     var name: String = "",
 
-    var templateType: String = "",
+    var templateType: TemplateType = TemplateType.SALES_INVOICE,
 
     // ── Layout style ─────────────────────────────────────────────────────────
-    var invoiceLayout: String = "STANDARD",
+    var invoiceLayout: InvoiceLayout = InvoiceLayout.STANDARD,
 
     // ── Business info ────────────────────────────────────────────────────────
     var businessName: String = "",
@@ -70,14 +70,14 @@ data class DocumentTemplate(
 
     // ── Logo ─────────────────────────────────────────────────────────────────
     var logoUri: String = "",
-    var logoPosition: String = "RIGHT",
+    var logoPosition: LogoPosition = LogoPosition.RIGHT,
     var logoSizeMultiplier: Float = 1.0f,
 
     // ── Header / Footer ──────────────────────────────────────────────────────
     var headerText: String = "",
     var subHeaderText: String = "",
     var footerText: String = "",
-    var headerBandStyle: String = "COLORED",
+    var headerBandStyle: HeaderBandStyle = HeaderBandStyle.COLORED,
 
     // ── Content ──────────────────────────────────────────────────────────────
     var termsAndConditions: String = "",
@@ -93,12 +93,12 @@ data class DocumentTemplate(
     var showSignature: Boolean = true,
     var signatureUri: String = "",
     var signatureLabel: String = "Authorised Signatory",
-    var signaturePosition: String = "RIGHT",
+    var signaturePosition: SignaturePosition = SignaturePosition.RIGHT,
 
     // ── QR / UPI ─────────────────────────────────────────────────────────────
     var showQrCode: Boolean = false,
     var upiId: String = "",
-    var qrPosition: String = "WITH_BANK",
+    var qrPosition: QrPosition = QrPosition.WITH_BANK,
 
     // ── GST Classic extras ───────────────────────────────────────────────────
     var buyerSectionLabel: String = "Bill To",
@@ -132,13 +132,13 @@ data class DocumentTemplate(
 
 data class PrintSettings(
 
-    var id: Long? = 0L,
+    var id: Long = 0L,
 
     var profileName: String = "Default",
 
     // Paper & layout
-    var paperSize: String = "A4",
-    var orientation: String = "PORTRAIT",
+    var paperSize: PrintPaperSize = PrintPaperSize.A4,
+    var orientation: Orientation = Orientation.PORTRAIT,
     var marginTopMm: Float = 10f,
     var marginBottomMm: Float = 10f,
     var marginLeftMm: Float = 10f,
@@ -151,7 +151,7 @@ data class PrintSettings(
     var footerHeight: Int = 60,
 
     // Printer type
-    var printerType: String = "STANDARD",
+    var printerType: PrinterType = PrinterType.STANDARD,
     var thermalPrinterWidthMm: Int = 80,
     var thermalPrinterDpi: Int = 203,
 
