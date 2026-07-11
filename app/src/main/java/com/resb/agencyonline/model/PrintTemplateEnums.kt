@@ -60,7 +60,7 @@ enum class PrinterType(val displayName: String) {
     THERMAL_WIFI("Thermal - Wi-Fi")
 }
 
-enum class Orientation(val displayName: String) {
+enum class Orientations(val displayName: String) {
     PORTRAIT("Portrait"),
     LANDSCAPE("Landscape")
 }
@@ -70,7 +70,7 @@ enum class Orientation(val displayName: String) {
  * existing `PaperSize` enum in ReceiptTemplate.kt (KOT/receipt printing) to
  * avoid a same-package redeclaration clash.
  */
-enum class PrintPaperSize(val displayName: String) {
+enum class PaperSizes(val displayName: String) {
     A4("A4"),
     A5("A5"),
     LETTER("Letter"),

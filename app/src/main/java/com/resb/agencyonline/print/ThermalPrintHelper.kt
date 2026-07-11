@@ -16,8 +16,11 @@ import android.os.Looper
 import androidx.annotation.RequiresPermission
 import androidx.core.content.ContextCompat
 import com.resb.agencyonline.model.DocumentTemplate
+import com.resb.agencyonline.model.GstSummary
 import com.resb.agencyonline.model.InvoiceData
+import com.resb.agencyonline.model.LineItem
 import com.resb.agencyonline.model.PrintSettings
+import com.resb.agencyonline.model.PrinterType
 import com.senraise.printer.SrPrinter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -76,9 +79,111 @@ object ThermalPrintHelper {
             val socket = device.createRfcommSocketToServiceRecord(SPP_UUID)
             socket.connect()
             val out = socket.outputStream
+            val sampleInvoice = InvoiceData(
+                invoiceNo = "INV-2026-000123",
+                invoiceDate = "11/07/2026",
+                dueDate = "18/07/2026",
+
+                // Customer
+                customerName = "ABC Traders",
+                customerAddress = "12, Main Road, Madurai, Tamil Nadu - 625001",
+                customerGstin = "33ABCDE1234F1Z5",
+                customerPhone = "9876543210",
+
+                // Items
+                items = listOf(
+                    LineItem(
+                        name = "Basmati Rice 25Kg",
+                        hsnCode = "10063020",
+                        qty = 2.0,
+                        unit = "Bag",
+                        rate = 1850.00,
+                        discountPct = 5.0,
+                        gstPct = 5.0,
+                        amount = 3515.00
+                    ),
+                    LineItem(
+                        name = "Sunflower Oil 1L",
+                        hsnCode = "15121910",
+                        qty = 12.0,
+                        unit = "Bottle",
+                        rate = 180.00,
+                        discountPct = 0.0,
+                        gstPct = 5.0,
+                        amount = 2160.00
+                    ),
+                    LineItem(
+                        name = "A4 Paper Bundle",
+                        hsnCode = "48025690",
+                        qty = 5.0,
+                        unit = "Pack",
+                        rate = 320.00,
+                        discountPct = 10.0,
+                        gstPct = 12.0,
+                        amount = 1440.00
+                    ),
+                    LineItem(
+                        name = "USB Keyboard",
+                        hsnCode = "84716040",
+                        qty = 3.0,
+                        unit = "Nos",
+                        rate = 850.00,
+                        discountPct = 5.0,
+                        gstPct = 18.0,
+                        amount = 2422.50
+                    ),
+                    LineItem(
+                        name = "Wireless Mouse",
+                        hsnCode = "84716060",
+                        qty = 2.0,
+                        unit = "Nos",
+                        rate = 950.00,
+                        discountPct = 0.0,
+                        gstPct = 18.0,
+                        amount = 1900.00
+                    )
+                ),
+
+                // Totals
+                subTotal = 11310.00,
+                discountAmount = 372.50,
+                taxableAmount = 10937.50,
+
+                gstSummaryList = listOf(
+                    GstSummary(
+                        rate = 5.0,
+                        taxableAmount = 5675.00,
+                        cgst = 141.88,
+                        sgst = 141.88,
+                        igst = 0.0
+                    ),
+                    GstSummary(
+                        rate = 12.0,
+                        taxableAmount = 1440.00,
+                        cgst = 86.40,
+                        sgst = 86.40,
+                        igst = 0.0
+                    ),
+                    GstSummary(
+                        rate = 18.0,
+                        taxableAmount = 3822.50,
+                        cgst = 344.03,
+                        sgst = 344.03,
+                        igst = 0.0
+                    )
+                ),
+
+                totalGst = 1144.62,
+                roundOff = -0.12,
+                grandTotal = 12082.00,
+                amountInWords = "Rupees Twelve Thousand Eighty Two Only",
+
+                // Intra-state (CGST + SGST)
+                isInterState = false
+            )
 
             repeat(copies) {
-                val data = buildEscPosData(template, settings, invoiceData)
+                val data = buildEscPosData(template, settings, sampleInvoice)
                 out.write(data)
                 out.flush()
             }

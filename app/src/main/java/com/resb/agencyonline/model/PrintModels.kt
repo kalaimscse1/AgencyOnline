@@ -163,3 +163,26 @@ data class PrintSettings(
     var isDefault: Boolean = false,
     var createdAt: Long = System.currentTimeMillis()
 )
+
+enum class PrintPaperSize(val displayName: String, val widthMm: Float, val heightMm: Float) {
+    A4("A4 (210×297 mm)", 210f, 297f),
+    A5("A5 (148×210 mm)", 148f, 210f),
+    LETTER("Letter (216×279 mm)", 216f, 279f),
+    LEGAL("Legal (216×356 mm)", 216f, 356f),
+    THERMAL_58MM("Thermal 58mm", 58f, 0f),  // continuous
+    THERMAL_80MM("Thermal 80mm", 80f, 0f);
+
+    companion object {
+        fun fromDisplayName(name: String) = values().find { it.displayName == name } ?: A4
+    }
+}
+
+enum class Orientation(val displayName: String) {
+    PORTRAIT("Portrait"),
+    LANDSCAPE("Landscape");
+
+    companion object {
+        fun fromDisplayName(name: String) = values().find { it.displayName == name } ?: PORTRAIT
+    }
+}
+
