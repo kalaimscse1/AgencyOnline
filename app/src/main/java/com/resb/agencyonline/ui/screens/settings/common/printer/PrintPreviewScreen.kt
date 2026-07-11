@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.resb.agencyonline.model.*
+import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.print.PrintHelper
 import com.resb.agencyonline.print.ThermalPrintHelper
 import com.resb.agencyonline.ui.viewModel.settings.common.printer.PrintSettingsViewModel
@@ -137,8 +138,18 @@ fun PrintPreviewScreen(
                             Button(onClick = {
                                 scope.launch {
                                     template?.let { t -> settings?.let { s ->
-                                        val result = ThermalPrintHelper.printViaBluetoothAsync(context, "", t, s)
-                                        snackbarHostState.showSnackbar(if (result.isSuccess) "Sent to thermal printer" else "Thermal print failed")
+                                        val btMac = SessionManager(context).getBluetoothPrinter()
+                                        val result = ThermalPrintHelper.printByType(
+                                            context = context,
+                                            template = t,
+                                            settings = s,
+                                            btMacAddress = btMac,
+                                            wifiIpAddress = s.printerName.takeIf { it.isNotBlank() }
+                                        )
+                                        snackbarHostState.showSnackbar(
+                                            if (result.isSuccess) "Sent to thermal printer"
+                                            else "Thermal print failed: ${result.exceptionOrNull()?.message}"
+                                        )
                                     } }
                                 }
                             }, modifier = Modifier.weight(1f),

@@ -513,4 +513,56 @@ object ThermalPrintHelper {
             false
         }
     }
+
+    /**
+     * Returns the raw ESC/POS bytes for [template] / [settings].
+     * Useful for callers that need bytes for USB or TCP printing directly.
+     */
+    fun getReceiptBytes(template: DocumentTemplate, settings: PrintSettings): ByteArray =
+        buildEscPosData(template, settings)
+
+    /**
+     * Dispatch a thermal print job to the correct transport based on [settings.printerType]:
+     *  - THERMAL_BLUETOOTH → BT SPP to [btMacAddress] (falls back to first bonded device if blank)
+     *  - THERMAL_USB       → auto-detect USB printer
+     *  - THERMAL_WIFI      → TCP to [wifiIpAddress]:9100
+     *  - anything else     → delegates to [printViaBluetoothAsync] with the given address
+     */
+    @SuppressLint("MissingPermission")
+    suspend fun printByType(
+        context: Context,
+        template: DocumentTemplate,
+        settings: PrintSettings,
+        btMacAddress: String? = null,
+        wifiIpAddress: String? = null
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            when (settings.printerType) {
+                PrinterType.THERMAL_BLUETOOTH -> {
+                    val mac = btMacAddress?.takeIf { it.isNotBlank() } ?: ""
+                    printViaBluetoothAsync(context, mac, template, settings)
+                }
+                PrinterType.THERMAL_USB -> {
+                    val bytes = buildEscPosData(template, settings)
+                    val success = printViaUsbSync(context, bytes)
+                    if (success) Result.success(Unit)
+                    else Result.failure(Exception("USB print failed — no accessible USB printer found"))
+                }
+                PrinterType.THERMAL_WIFI -> {
+                    val ip = wifiIpAddress?.takeIf { it.isNotBlank() }
+                        ?: return@withContext Result.failure(Exception("No Wi-Fi printer IP configured"))
+                    val bytes = buildEscPosData(template, settings)
+                    val success = printViaTcpSync(ip, 9100, bytes)
+                    if (success) Result.success(Unit)
+                    else Result.failure(Exception("Wi-Fi (TCP) print failed for $ip:9100"))
+                }
+                else -> {
+                    val mac = btMacAddress?.takeIf { it.isNotBlank() } ?: ""
+                    printViaBluetoothAsync(context, mac, template, settings)
+                }
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }
