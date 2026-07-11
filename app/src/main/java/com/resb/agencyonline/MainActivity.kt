@@ -39,10 +39,12 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import coil.compose.AsyncImage
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.RetrofitClient
@@ -77,6 +79,10 @@ import com.resb.agencyonline.ui.screens.settings.common.UnitSettingsScreen
 import com.resb.agencyonline.ui.screens.settings.common.UpiTypeSettingScreen
 import com.resb.agencyonline.ui.screens.settings.common.VoucherSettingsScreen
 import com.resb.agencyonline.ui.screens.settings.common.VoucherTypeSettingsScreen
+import com.resb.agencyonline.ui.screens.settings.common.printer.CreateTemplateScreen
+import com.resb.agencyonline.ui.screens.settings.common.printer.EditPrintSettingsScreen
+import com.resb.agencyonline.ui.screens.settings.common.printer.PrintSettingsScreen
+import com.resb.agencyonline.ui.screens.settings.common.printer.TemplateListScreen
 import com.resb.agencyonline.ui.screens.settings.inventory.*
 import com.resb.agencyonline.ui.screens.splash.SplashScreen
 import com.resb.agencyonline.ui.screens.support.SupportScreen
@@ -1150,6 +1156,52 @@ fun AppNavigation(
             SalesReturnScreen(
                 drawerState = drawerState,
                 onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable("print_settings") {
+            PrintSettingsScreen(
+                onCreateNew = { navController.navigate("edit_print_settings/0") },
+                onEdit = { id -> navController.navigate("edit_print_settings/$id") },
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = "edit_print_settings/{settingsId}",
+            arguments = listOf(navArgument("settingsId") { type = NavType.LongType })
+        ) { backStackEntry ->
+            val settingsId = backStackEntry.arguments?.getLong("settingsId") ?: 0L
+            EditPrintSettingsScreen(
+                settingsId = settingsId,
+                onBack = { navController.popBackStack() },
+                onSaved = { navController.popBackStack() }
+            )
+        }
+
+        composable("template_screen") {
+            TemplateListScreen(
+                onCreateNew = { typeName -> navController.navigate("create_template/0/${typeName.ifBlank { "SALES_INVOICE" }}") },
+                onEditTemplate = { id -> navController.navigate("create_template/$id/EDIT") },
+                onPreviewTemplate = {},
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = "create_template/{templateId}/{templateType}",
+            arguments = listOf(
+                navArgument("templateId") { type = NavType.LongType },
+                navArgument("templateType") { type = NavType.StringType; defaultValue = "" }
+            )
+        ) { backStackEntry ->
+            val templateId = backStackEntry.arguments?.getLong("templateId") ?: 0L
+            val templateType = backStackEntry.arguments?.getString("templateType") ?: ""
+            CreateTemplateScreen(
+                templateId = templateId,
+                templateTypeName = templateType,
+                onBack = { navController.popBackStack() },
+                onSaved = { navController.popBackStack() }
             )
         }
     }
