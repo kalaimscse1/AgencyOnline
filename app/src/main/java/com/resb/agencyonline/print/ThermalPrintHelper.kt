@@ -16,7 +16,9 @@ import android.os.Looper
 import androidx.annotation.RequiresPermission
 import androidx.core.content.ContextCompat
 import com.resb.agencyonline.model.DocumentTemplate
+import com.resb.agencyonline.model.InvoiceData
 import com.resb.agencyonline.model.PrintSettings
+import com.senraise.printer.SrPrinter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -29,83 +31,222 @@ import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.UUID
+import kotlin.compareTo
 
 /**
  * Sends a plain-text (ESC/POS friendly) rendering of a [DocumentTemplate] to a
  * paired thermal printer over a classic Bluetooth SPP connection.
  */
+@SuppressLint("MissingPermission", "StaticFieldLeak")
 object ThermalPrintHelper {
 
     private val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     private val bluetoothMutex = Mutex()
     lateinit var context: Context
+    private val ESC = 0x1B.toByte()
+    private val GS  = 0x1D.toByte()
+    private val LF  = 0x0A.toByte()
 
-    @SuppressLint("MissingPermission")
+    // Standard Bluetooth SPP UUID
+
+    @SuppressLint("MissingPermission", "StaticFieldLeak")
+    @androidx.annotation.RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
     suspend fun printViaBluetoothAsync(
         context: Context,
-        address: String,
+        deviceAddress: String,
         template: DocumentTemplate,
-        settings: PrintSettings
+        settings: PrintSettings,
+        copies: Int = 1,
+        /** Pass real invoice data to populate items / totals / GST in the ESC/POS output. */
+        invoiceData: InvoiceData? = null
     ): Result<Unit> = withContext(Dispatchers.IO) {
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT)
-                != PackageManager.PERMISSION_GRANTED
-            ) {
-                return@withContext Result.failure(SecurityException("Bluetooth permission not granted"))
+        val bluetoothAdapter = BluetoothAdapter.getDefaultAdapter()
+            ?: return@withContext Result.failure(Exception("Bluetooth not available"))
+
+        if (!bluetoothAdapter.isEnabled)
+            return@withContext Result.failure(Exception("Bluetooth is disabled"))
+
+        val device: BluetoothDevice = try {
+            bluetoothAdapter.getRemoteDevice(deviceAddress)
+        } catch (e: Exception) {
+            return@withContext Result.failure(Exception("Invalid device address: $deviceAddress"))
+        }
+
+        return@withContext try {
+            val socket = device.createRfcommSocketToServiceRecord(SPP_UUID)
+            socket.connect()
+            val out = socket.outputStream
+
+            repeat(copies) {
+                val data = buildEscPosData(template, settings, invoiceData)
+                out.write(data)
+                out.flush()
             }
 
-            val adapter = BluetoothAdapter.getDefaultAdapter()
-                ?: return@withContext Result.failure(IllegalStateException("Bluetooth is not available on this device"))
-            if (!adapter.isEnabled) {
-                return@withContext Result.failure(IllegalStateException("Bluetooth is turned off"))
-            }
-
-            val device = (if (address.isNotBlank()) {
-                adapter.bondedDevices.firstOrNull { it.address == address }
-            } else {
-                adapter.bondedDevices.firstOrNull()
-            }) ?: return@withContext Result.failure(IllegalStateException("No paired thermal printer found"))
-
-            var socket: BluetoothSocket? = null
-            try {
-                socket = device.createRfcommSocketToServiceRecord(SPP_UUID)
-                adapter.cancelDiscovery()
-                socket.connect()
-                socket.outputStream.use { out -> out.write(buildReceiptBytes(template, settings)) }
-                Result.success(Unit)
-            } finally {
-                runCatching { socket?.close() }
-            }
+            socket.close()
+            Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    private fun buildReceiptBytes(template: DocumentTemplate, settings: PrintSettings): ByteArray {
-        val width = if (settings.thermalPrinterWidthMm <= 58) 32 else 48
-        val esc = 0x1B.toChar()
-        val sb = StringBuilder()
-        sb.append(esc).append('@') // ESC @ : initialize printer
-        sb.append(centered(template.businessName.ifBlank { "Your Business" }, width)).append('\n')
-        if (template.businessAddress.isNotBlank()) sb.append(centered(template.businessAddress, width)).append('\n')
-        if (template.businessPhone.isNotBlank()) sb.append(centered(template.businessPhone, width)).append('\n')
-        sb.append("-".repeat(width)).append('\n')
-        sb.append(centered(template.headerText.ifBlank { template.templateType.displayName }, width)).append('\n')
-        sb.append("-".repeat(width)).append('\n')
-        if (template.termsAndConditions.isNotBlank()) sb.append(template.termsAndConditions).append('\n')
-        if (template.footerText.isNotBlank()) {
-            sb.append("-".repeat(width)).append('\n')
-            sb.append(centered(template.footerText, width)).append('\n')
-        }
-        sb.append("\n\n\n")
-        return sb.toString().toByteArray(Charsets.US_ASCII)
-    }
+    private fun buildEscPosData(
+        template: DocumentTemplate,
+        settings: PrintSettings,
+        invoiceData: InvoiceData? = null
+    ): ByteArray {
+        val commands = mutableListOf<ByteArray>()
+        val widthChars = if (settings.thermalPrinterWidthMm >= 80) 48 else 32
 
-    private fun centered(text: String, width: Int): String {
-        if (text.length >= width) return text.take(width)
-        val pad = (width - text.length) / 2
-        return " ".repeat(pad) + text
+        // Helper: accepts Int args and casts to Byte internally – avoids Int/Byte mismatch
+        fun cmd(vararg ints: Int) = commands.add(ByteArray(ints.size) { ints[it].toByte() })
+        fun text(s: String) = commands.add((s + "\n").toByteArray(Charsets.UTF_8))
+        fun separator() = text("-".repeat(widthChars))
+        fun lf(n: Int = 1) = repeat(n) { commands.add(byteArrayOf(LF)) }
+
+        // Initialize
+        cmd(ESC.toInt(), '@'.code)
+        lf()
+
+        // Business header (center, bold, large)
+        cmd(ESC.toInt(), 'a'.code, 1)                      // center
+        cmd(ESC.toInt(), 'E'.code, 1)                      // bold on
+        cmd(GS.toInt(),  '!'.code, 0x11)                   // double height+width
+        text(template.businessName.ifBlank { "MY BUSINESS" })
+        cmd(GS.toInt(),  '!'.code, 0)                      // normal size
+        cmd(ESC.toInt(), 'E'.code, 0)                      // bold off
+
+        if (template.businessAddress.isNotBlank()) text(template.businessAddress)
+        if (template.businessPhone.isNotBlank()) text("Tel: ${template.businessPhone}")
+        if (template.businessGstin.isNotBlank()) text("GSTIN: ${template.businessGstin}")
+        lf()
+
+        // Document type header (center, bold)
+        cmd(ESC.toInt(), 'E'.code, 1)
+        text(template.templateType.displayName.uppercase())
+        cmd(ESC.toInt(), 'E'.code, 0)
+
+        separator()
+
+        // Invoice meta (date / number)
+        cmd(ESC.toInt(), 'a'.code, 0)  // left align
+        if (invoiceData != null) {
+            text("Date: ${invoiceData.invoiceDate.ifBlank { "___/___/______" }}")
+            text("No. : ${invoiceData.invoiceNo.ifBlank { "________________" }}")
+            if (invoiceData.customerName.isNotBlank()) {
+                lf()
+                text("To  : ${invoiceData.customerName}")
+                if (invoiceData.customerAddress.isNotBlank())
+                    text(invoiceData.customerAddress.take(widthChars))
+                if (invoiceData.customerGstin.isNotBlank())
+                    text("GSTIN: ${invoiceData.customerGstin}")
+            }
+        } else {
+            text("Date: ___/___/______")
+            text("No. : ________________")
+        }
+        lf()
+
+        // Item table header
+        if (settings.thermalPrinterWidthMm >= 80) {
+            text("%-20s %5s %8s %9s".format("Item", "Qty", "Rate", "Amount"))
+        } else {
+            text("%-14s %4s %6s".format("Item", "Qty", "Amt"))
+        }
+        separator()
+
+        // Item rows – real data if available, placeholders otherwise
+        if (invoiceData != null && invoiceData.items.isNotEmpty()) {
+            for (item in invoiceData.items) {
+                if (settings.thermalPrinterWidthMm >= 80) {
+                    val nameCol = item.name.take(20).padEnd(20)
+                    val qtyCol  = "%.2f".format(item.qty).take(5).padStart(5)
+                    val rateCol = "%.2f".format(item.rate).take(8).padStart(8)
+                    val amtCol  = "%.2f".format(item.amount).take(9).padStart(9)
+                    text("$nameCol $qtyCol $rateCol $amtCol")
+                } else {
+                    val nameCol = item.name.take(14).padEnd(14)
+                    val qtyCol  = "%.1f".format(item.qty).take(4).padStart(4)
+                    val amtCol  = "%.2f".format(item.amount).take(6).padStart(6)
+                    text("$nameCol $qtyCol $amtCol")
+                }
+            }
+        } else {
+            repeat(5) {
+                if (settings.thermalPrinterWidthMm >= 80) {
+                    text("%-20s %5s %8s %9s".format(".", ".", ".", "."))
+                } else {
+                    text("%-14s %4s %6s".format(".", ".", "."))
+                }
+            }
+        }
+        separator()
+
+        // Totals
+        cmd(ESC.toInt(), 'a'.code, 2)  // right align
+        if (invoiceData != null) {
+            text("Sub Total:  %10.2f".format(invoiceData.subTotal))
+            if (invoiceData.discountAmount > 0)
+                text("Discount:  -%9.2f".format(invoiceData.discountAmount))
+            if (invoiceData.taxableAmount > 0 && invoiceData.discountAmount > 0)
+                text("Taxable :  %10.2f".format(invoiceData.taxableAmount))
+            // GST breakdown rows
+            for (gst in invoiceData.gstSummaryList) {
+                if (invoiceData.isInterState) {
+                    text("IGST @${gst.rate}%:  %7.2f".format(gst.igst))
+                } else {
+                    text("CGST @${gst.rate / 2}%:  %7.2f".format(gst.cgst))
+                    text("SGST @${gst.rate / 2}%:  %7.2f".format(gst.sgst))
+                }
+            }
+            text("Tax (GST):  %10.2f".format(invoiceData.totalGst))
+            if (invoiceData.roundOff != 0.0)
+                text("Round Off:  %10.2f".format(invoiceData.roundOff))
+            cmd(ESC.toInt(), 'E'.code, 1)
+            text("Total:      %10.2f".format(invoiceData.grandTotal))
+            cmd(ESC.toInt(), 'E'.code, 0)
+            if (invoiceData.amountInWords.isNotBlank()) {
+                cmd(ESC.toInt(), 'a'.code, 0)
+                text(invoiceData.amountInWords.take(widthChars * 2))
+            }
+        } else {
+            text("Sub Total:   ________")
+            text("Tax (GST):   ________")
+            cmd(ESC.toInt(), 'E'.code, 1)
+            text("Total:       ________")
+            cmd(ESC.toInt(), 'E'.code, 0)
+        }
+        lf()
+
+        // Bank details
+        if (template.showBankDetails && template.bankName.isNotBlank()) {
+            cmd(ESC.toInt(), 'a'.code, 0)
+            separator()
+            text("Bank: ${template.bankName}")
+            text("A/C : ${template.bankAccountNo}")
+            text("IFSC: ${template.bankIfsc}")
+        }
+
+        // Footer
+        cmd(ESC.toInt(), 'a'.code, 1)  // center
+        lf()
+        if (template.footerText.isNotBlank()) text(template.footerText)
+        if (template.termsAndConditions.isNotBlank()) {
+            text(template.termsAndConditions.take(widthChars * 3))
+        }
+        lf(3)
+
+        // Signature block
+        if (template.showSignature) {
+            cmd(ESC.toInt(), 'a'.code, 2)
+            text("Authorised Signatory")
+            lf(2)
+        }
+
+        // Cut paper
+        cmd(GS.toInt(), 'V'.code, 1)  // partial cut
+
+        return commands.fold(byteArrayOf()) { acc, b -> acc + b }
     }
 
     @androidx.annotation.RequiresPermission(android.Manifest.permission.BLUETOOTH_CONNECT)

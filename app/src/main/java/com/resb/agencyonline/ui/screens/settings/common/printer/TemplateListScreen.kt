@@ -117,7 +117,12 @@ fun TemplateListScreen(
                             onPreview = { onPreviewTemplate(template.id) },
                             onDelete = { showDeleteDialog = template },
                             onDuplicate = { viewModel.duplicate(template) },
-                            onSetDefault = { viewModel.setDefault(template.id, template.templateType) }
+                            onSetDefault = { 
+                                // Safe-call because the model might have null templateType after JSON deserialization
+                                template.templateType?.let { type ->
+                                    viewModel.setDefault(template.id, type)
+                                }
+                            }
                         )
                     }
                 }
@@ -172,7 +177,7 @@ fun TemplateCard(
                 }
                 AssistChip(
                     onClick = {},
-                    label = { Text(template.templateType.displayName) },
+                    label = { Text(template.templateType?.displayName ?: "Unknown Type") },
                     leadingIcon = { Icon(Icons.Default.Description, null, Modifier.size(16.dp)) }
                 )
                 if (template.businessName.isNotBlank()) {

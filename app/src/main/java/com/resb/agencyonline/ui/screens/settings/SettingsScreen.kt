@@ -115,6 +115,7 @@ fun SettingsMainScreen(
                 SettingsModule.CreateVoucher,
                 SettingsModule.Counter,
                 SettingsModule.PrinterSetting,
+                SettingsModule.Print,
                 SettingsModule.ChangePassword,
                 SettingsModule.Support,
                 SettingsModule.ResetData
@@ -139,7 +140,9 @@ fun SettingsMainScreen(
                 SettingsModule.ChangePassword,
                 SettingsModule.Support,
                 SettingsModule.ResetData,
-                SettingsModule.ChangeCompany
+                SettingsModule.ChangeCompany,
+                SettingsModule.PrinterSetting,
+                SettingsModule.Print
             )
     }
 

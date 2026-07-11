@@ -81,7 +81,9 @@ import com.resb.agencyonline.ui.screens.settings.common.VoucherSettingsScreen
 import com.resb.agencyonline.ui.screens.settings.common.VoucherTypeSettingsScreen
 import com.resb.agencyonline.ui.screens.settings.common.printer.CreateTemplateScreen
 import com.resb.agencyonline.ui.screens.settings.common.printer.EditPrintSettingsScreen
+import com.resb.agencyonline.ui.screens.settings.common.printer.PrintPreviewScreen
 import com.resb.agencyonline.ui.screens.settings.common.printer.PrintSettingsScreen
+import com.resb.agencyonline.ui.screens.settings.common.printer.SectionOrderEditorScreen
 import com.resb.agencyonline.ui.screens.settings.common.printer.TemplateListScreen
 import com.resb.agencyonline.ui.screens.settings.inventory.*
 import com.resb.agencyonline.ui.screens.splash.SplashScreen
@@ -96,6 +98,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.resb.agencyonline.util.BluetoothPrinterScreen
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -1183,10 +1186,43 @@ fun AppNavigation(
             TemplateListScreen(
                 onCreateNew = { typeName -> navController.navigate("create_template/0/${typeName.ifBlank { "SALES_INVOICE" }}") },
                 onEditTemplate = { id -> navController.navigate("create_template/$id/EDIT") },
-                onPreviewTemplate = {},
+                onPreviewTemplate = { id -> navController.navigate("printPreview/$id") },
                 onBack = { navController.popBackStack() }
             )
         }
+        
+        composable("printPreview/{templateId}", arguments = listOf(navArgument("templateId") { type = NavType.LongType })){ backStackEntry ->
+            val templateId = backStackEntry.arguments?.getLong("templateId") ?: 0L
+            PrintPreviewScreen(
+                templateId = templateId,
+                onBack = { navController.popBackStack() }
+            )
+        }
+        
+        composable(
+            route = "printPrintPreview/{templateId}/{layoutName}",
+            arguments = listOf(
+                navArgument("templateId") { type = NavType.LongType },
+                navArgument("layoutName") { type = NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val templateId = backStackEntry.arguments?.getLong("templateId") ?: 0L
+            val layoutName = backStackEntry.arguments?.getString("layoutName") ?: ""
+            SectionOrderEditorScreen(
+                templateId = templateId,
+                onBack = { navController.popBackStack() },
+                layoutName = layoutName,
+            )
+        }
+
+        composable("bluetooth") {
+
+            BluetoothPrinterScreen(
+                sessionManager = sessionManager,
+                navController = navController
+            )
+        }
+
 
         composable(
             route = "create_template/{templateId}/{templateType}",
@@ -1201,7 +1237,10 @@ fun AppNavigation(
                 templateId = templateId,
                 templateTypeName = templateType,
                 onBack = { navController.popBackStack() },
-                onSaved = { navController.popBackStack() }
+                onSaved = { navController.popBackStack() },
+                onArrangeSections = { id, layout ->
+                    navController.navigate("printPrintPreview/$id/$layout")
+                }
             )
         }
     }
