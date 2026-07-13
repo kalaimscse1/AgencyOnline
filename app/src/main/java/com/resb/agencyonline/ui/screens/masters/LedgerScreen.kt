@@ -286,12 +286,12 @@ fun LedgerDialog(
     var panNo by remember { mutableStateOf(ledger?.pan_no ?: "") }
     var gstNo by remember { mutableStateOf(ledger?.gst_no ?: "") }
     var igst_status by remember { mutableStateOf(ledger?.igst_status ?: options.first()) }
-    var openingBalance by remember { mutableStateOf(ledger?.opening_balance ?: openingOptions.first()) }
+    var openingBalance by remember { mutableStateOf(ledger?.opening_balance ?: "0") }
     var tamilText by remember { mutableStateOf(ledger?.tamil_text ?: "") }
     var dueDate by remember { mutableStateOf(ledger?.due_date ?: getCurrentDateModern()) }
     var isDefault by remember { mutableStateOf(ledger?.is_default ?: false) }
     var isActive by remember { mutableStateOf(ledger?.is_active ?: true) }
-    var transactionType by remember { mutableStateOf(ledger?.transaction_type ?: "") }
+    var transactionType by remember { mutableStateOf(ledger?.transaction_type ?: openingOptions.first()) }
 
     ReusableBottomSheet(
         onDismiss = onDismiss,
@@ -366,12 +366,7 @@ fun LedgerDialog(
                     modifier = Modifier.weight(1f),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
-                OutlinedTextField(
-                    value = transactionType,
-                    onValueChange = { transactionType = it },
-                    label = { Text("Trans. Type") },
-                    modifier = Modifier.weight(1f)
-                )
+
             }
 
             GroupDropdown(
@@ -487,6 +482,12 @@ fun LedgerDialog(
                 onValueChange = { openingBalance = it },
                 label = { Text("Opening Balance") },
                 modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                    value = transactionType,
+            onValueChange = { transactionType = it },
+            label = { Text("Trans. Type") },
+            modifier = Modifier.weight(1f)
             )
             
 //            OutlinedTextField(

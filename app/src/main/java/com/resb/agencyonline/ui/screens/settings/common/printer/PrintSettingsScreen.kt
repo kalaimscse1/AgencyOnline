@@ -9,11 +9,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.resb.agencyonline.model.PrintSettings
+import com.resb.agencyonline.ui.theme.PrimaryGreen
+import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.settings.common.printer.PrintSettingsViewModel
 import kotlinx.coroutines.launch
 
@@ -37,19 +40,23 @@ fun PrintSettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Print Settings") },
+                title = { Text("Print Settings", color = SurfaceLight) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
+                    IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = SurfaceLight) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
+                    containerColor = PrimaryGreen,
+                    titleContentColor = SurfaceLight,
+                    navigationIconContentColor = SurfaceLight
                 )
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = onCreateNew) {
+            FloatingActionButton(
+                onClick = onCreateNew,
+                containerColor = PrimaryGreen,
+                contentColor = SurfaceLight
+            ) {
                 Icon(Icons.Default.Add, "New Print Profile")
             }
         },
@@ -57,7 +64,7 @@ fun PrintSettingsScreen(
     ) { padding ->
         if (uiState.isLoading) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                CircularProgressIndicator(color = PrimaryGreen)
             }
         } else {
             LazyColumn(
@@ -120,7 +127,7 @@ fun PrintProfileCard(
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.elevatedCardColors(
-            containerColor = if (isActive) MaterialTheme.colorScheme.primaryContainer
+            containerColor = if (isActive) PrimaryGreen.copy(alpha = 0.1f)
             else MaterialTheme.colorScheme.surface
         )
     ) {
@@ -130,7 +137,7 @@ fun PrintProfileCard(
                     if (profile.printerType.name.contains("THERMAL")) Icons.Default.Receipt
                     else Icons.Default.Print,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = PrimaryGreen
                 )
                 Spacer(Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -138,10 +145,11 @@ fun PrintProfileCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(profile.profileName, fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleSmall)
-                        if (isActive) {
-                            AssistChip(onClick = {}, label = { Text("Default",
-                                style = MaterialTheme.typography.labelSmall) })
-                        }
+
+                    }
+                    if (isActive) {
+                        AssistChip(onClick = {}, label = { Text("Default",
+                            style = MaterialTheme.typography.labelSmall) })
                     }
                     Text(profile.printerType.displayName,
                         style = MaterialTheme.typography.bodySmall,

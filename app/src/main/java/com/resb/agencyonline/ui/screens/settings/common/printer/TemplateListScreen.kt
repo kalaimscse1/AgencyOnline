@@ -10,11 +10,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.resb.agencyonline.model.*
+import com.resb.agencyonline.ui.theme.PrimaryGreen
+import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.settings.common.printer.TemplateViewModel
 import kotlinx.coroutines.launch
 
@@ -39,21 +42,25 @@ fun TemplateListScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Document Templates") },
+                title = { Text("Document Templates", color = SurfaceLight) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, "Back")
+                        Icon(Icons.Default.ArrowBack, "Back", tint = SurfaceLight)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
+                    containerColor = PrimaryGreen,
+                    titleContentColor = SurfaceLight,
+                    navigationIconContentColor = SurfaceLight
                 )
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { onCreateNew("") }) {
+            FloatingActionButton(
+                onClick = { onCreateNew("") },
+                containerColor = PrimaryGreen,
+                contentColor = SurfaceLight
+            ) {
                 Icon(Icons.Default.Add, "Create Template")
             }
         },
@@ -73,7 +80,12 @@ fun TemplateListScreen(
                         label = { Text("All") },
                         leadingIcon = if (uiState.selectedType == null) {
                             { Icon(Icons.Default.Check, null, Modifier.size(16.dp)) }
-                        } else null
+                        } else null,
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = PrimaryGreen.copy(alpha = 0.1f),
+                            selectedLabelColor = PrimaryGreen,
+                            selectedLeadingIconColor = PrimaryGreen
+                        )
                     )
                 }
                 items(TemplateType.values()) { type ->
@@ -83,14 +95,19 @@ fun TemplateListScreen(
                         label = { Text(type.displayName) },
                         leadingIcon = if (uiState.selectedType == type) {
                             { Icon(Icons.Default.Check, null, Modifier.size(16.dp)) }
-                        } else null
+                        } else null,
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = PrimaryGreen.copy(alpha = 0.1f),
+                            selectedLabelColor = PrimaryGreen,
+                            selectedLeadingIconColor = PrimaryGreen
+                        )
                     )
                 }
             }
 
             if (uiState.isLoading) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(color = PrimaryGreen)
                 }
             } else if (uiState.templates.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -100,7 +117,13 @@ fun TemplateListScreen(
                             modifier = Modifier.size(64.dp),
                             tint = MaterialTheme.colorScheme.outline)
                         Text("No templates found")
-                        FilledTonalButton(onClick = { onCreateNew("") }) {
+                        FilledTonalButton(
+                            onClick = { onCreateNew("") },
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = PrimaryGreen.copy(alpha = 0.1f),
+                                contentColor = PrimaryGreen
+                            )
+                        ) {
                             Text("Create First Template")
                         }
                     }
@@ -161,7 +184,13 @@ fun TemplateCard(
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+    ElevatedCard(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = if (template.isDefault) PrimaryGreen.copy(alpha = 0.05f)
+            else MaterialTheme.colorScheme.surface
+        )
+    ) {
         Row(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -171,9 +200,10 @@ fun TemplateCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(template.name, fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleSmall)
-                    if (template.isDefault) {
-                        AssistChip(onClick = {}, label = { Text("Default", style = MaterialTheme.typography.labelSmall) })
-                    }
+
+                }
+                if (template.isDefault) {
+                    AssistChip(onClick = {}, label = { Text(if (template.isDefault)"Default" else "", style = MaterialTheme.typography.labelSmall) })
                 }
                 AssistChip(
                     onClick = {},

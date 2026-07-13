@@ -21,6 +21,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.resb.agencyonline.model.*
+import com.resb.agencyonline.ui.theme.PrimaryGreen
+import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.settings.common.printer.TemplateViewModel
 import kotlinx.coroutines.launch
 
@@ -232,9 +234,9 @@ fun CreateTemplateScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (templateId == 0L) "Create Template" else "Edit Template") },
+                title = { Text(if (templateId == 0L) "Create Template" else "Edit Template", color = SurfaceLight) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
+                    IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = SurfaceLight) }
                 },
                 actions = {
                     Button(
@@ -246,16 +248,16 @@ fun CreateTemplateScreen(
                             viewModel.save(buildTemplate())
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.onPrimary,
-                            contentColor = MaterialTheme.colorScheme.primary
+                            containerColor = SurfaceLight,
+                            contentColor = PrimaryGreen
                         ),
                         modifier = Modifier.padding(end = 8.dp)
                     ) { Text("Save") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
+                    containerColor = PrimaryGreen,
+                    titleContentColor = SurfaceLight,
+                    navigationIconContentColor = SurfaceLight
                 )
             )
         },
@@ -277,7 +279,11 @@ fun CreateTemplateScreen(
             OutlinedTextField(
                 value = name, onValueChange = { name = it },
                 label = { Text("Template Name *") },
-                modifier = Modifier.fillMaxWidth(), singleLine = true
+                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = PrimaryGreen,
+                    focusedLabelColor = PrimaryGreen
+                )
             )
             ExposedDropdownMenuBox(expanded = typeMenuExpanded,
                 onExpandedChange = { typeMenuExpanded = it }) {
@@ -285,7 +291,11 @@ fun CreateTemplateScreen(
                     value = selectedType.displayName, onValueChange = {},
                     readOnly = true, label = { Text("Template Type") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(typeMenuExpanded) },
-                    modifier = Modifier.fillMaxWidth().menuAnchor()
+                    modifier = Modifier.fillMaxWidth().menuAnchor(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = PrimaryGreen,
+                        focusedLabelColor = PrimaryGreen
+                    )
                 )
                 ExposedDropdownMenu(expanded = typeMenuExpanded,
                     onDismissRequest = { typeMenuExpanded = false }) {
@@ -304,7 +314,11 @@ fun CreateTemplateScreen(
                     value = invoiceLayout.displayName, onValueChange = {},
                     readOnly = true, label = { Text("Layout Style") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(layoutMenuExpanded) },
-                    modifier = Modifier.fillMaxWidth().menuAnchor()
+                    modifier = Modifier.fillMaxWidth().menuAnchor(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = PrimaryGreen,
+                        focusedLabelColor = PrimaryGreen
+                    )
                 )
                 ExposedDropdownMenu(expanded = layoutMenuExpanded,
                     onDismissRequest = { layoutMenuExpanded = false }) {
@@ -336,40 +350,51 @@ fun CreateTemplateScreen(
             // ══════════════════════════════════════════════════════════════════
             SectionHeader("Business Details")
             OutlinedTextField(value = businessName, onValueChange = { businessName = it },
-                label = { Text("Business Name") }, modifier = Modifier.fillMaxWidth())
+                label = { Text("Business Name") }, modifier = Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
             OutlinedTextField(value = businessAddress, onValueChange = { businessAddress = it },
                 label = { Text("Address") }, modifier = Modifier.fillMaxWidth(),
-                minLines = 2, maxLines = 3)
+                minLines = 2, maxLines = 3,
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = businessPhone, onValueChange = { businessPhone = it },
-                    label = { Text("Phone") }, modifier = Modifier.weight(1f))
+                    label = { Text("Phone") }, modifier = Modifier.weight(1f),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
                 OutlinedTextField(value = businessEmail, onValueChange = { businessEmail = it },
-                    label = { Text("Email") }, modifier = Modifier.weight(1f))
+                    label = { Text("Email") }, modifier = Modifier.weight(1f),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(value = businessGstin, onValueChange = { businessGstin = it },
-                    label = { Text("GSTIN") }, modifier = Modifier.weight(1f))
-                Switch(checked = showGstin, onCheckedChange = { showGstin = it })
+                    label = { Text("GSTIN") }, modifier = Modifier.weight(1f),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
+                Switch(checked = showGstin, onCheckedChange = { showGstin = it },
+                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = PrimaryGreen))
                 Text("Show", style = MaterialTheme.typography.labelSmall)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(value = businessPan, onValueChange = { businessPan = it },
-                    label = { Text("PAN") }, modifier = Modifier.weight(1f))
-                Switch(checked = showPan, onCheckedChange = { showPan = it })
+                    label = { Text("PAN") }, modifier = Modifier.weight(1f),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
+                Switch(checked = showPan, onCheckedChange = { showPan = it },
+                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = PrimaryGreen))
                 Text("Show", style = MaterialTheme.typography.labelSmall)
             }
             OutlinedTextField(value = stateCode, onValueChange = { stateCode = it },
                 label = { Text("State Code (e.g. 33 - Tamil Nadu)") },
-                modifier = Modifier.fillMaxWidth(), singleLine = true)
+                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
 
             // ══════════════════════════════════════════════════════════════════
             // LOGO
             // ══════════════════════════════════════════════════════════════════
             SectionHeader("Logo")
             OutlinedButton(onClick = { logoLauncher.launch("image/*") },
-                modifier = Modifier.fillMaxWidth()) {
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryGreen),
+                border = androidx.compose.foundation.BorderStroke(1.dp, PrimaryGreen)) {
                 Icon(Icons.Default.Image, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(if (logoUri.isNotBlank()) "✓ Logo Selected  (tap to change)" else "Select Business Logo")
@@ -391,11 +416,14 @@ fun CreateTemplateScreen(
             SectionHeader("Header & Footer")
             OutlinedTextField(value = headerText, onValueChange = { headerText = it },
                 label = { Text("Header Text (e.g. TAX INVOICE)") },
-                modifier = Modifier.fillMaxWidth())
+                modifier = Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
             OutlinedTextField(value = subHeaderText, onValueChange = { subHeaderText = it },
-                label = { Text("Sub-Header Text (optional)") }, modifier = Modifier.fillMaxWidth())
+                label = { Text("Sub-Header Text (optional)") }, modifier = Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
             OutlinedTextField(value = footerText, onValueChange = { footerText = it },
-                label = { Text("Footer Text") }, modifier = Modifier.fillMaxWidth(), maxLines = 2)
+                label = { Text("Footer Text") }, modifier = Modifier.fillMaxWidth(), maxLines = 2,
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
 
             // Header band style – only applies to STANDARD layout
             if (invoiceLayout == InvoiceLayout.STANDARD) {
@@ -407,7 +435,8 @@ fun CreateTemplateScreen(
                         value = headerBandStyle.displayName, onValueChange = {},
                         readOnly = true, label = { Text("Header Style") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(headerStyleMenuExpanded) },
-                        modifier = Modifier.fillMaxWidth().menuAnchor()
+                        modifier = Modifier.fillMaxWidth().menuAnchor(),
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
                     )
                     ExposedDropdownMenu(expanded = headerStyleMenuExpanded,
                         onDismissRequest = { headerStyleMenuExpanded = false }) {
@@ -428,10 +457,12 @@ fun CreateTemplateScreen(
                 OutlinedTextField(value = buyerSectionLabel, onValueChange = { buyerSectionLabel = it },
                     label = { Text("Buyer Section Heading") },
                     placeholder = { Text("e.g. Buyers Name & address") },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(checked = showTransactionDetails,
-                        onCheckedChange = { showTransactionDetails = it })
+                        onCheckedChange = { showTransactionDetails = it },
+                        colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = PrimaryGreen))
                     Spacer(Modifier.width(8.dp))
                     Text("Show Transaction Details column (Sales By, Do No., Finance Bank, etc.)")
                 }
@@ -439,7 +470,8 @@ fun CreateTemplateScreen(
                 SectionHeader("Mode of Transport")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(checked = showModeOfTransport,
-                        onCheckedChange = { showModeOfTransport = it })
+                        onCheckedChange = { showModeOfTransport = it },
+                        colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = PrimaryGreen))
                     Spacer(Modifier.width(8.dp))
                     Text("Show Mode of Transport row")
                 }
@@ -448,7 +480,8 @@ fun CreateTemplateScreen(
                         onValueChange = { modeOfTransport = it },
                         label = { Text("Mode of Transport") },
                         placeholder = { Text("e.g. BY ROAD") },
-                        modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
                 }
 
                 SectionHeader("Item Table Columns")
@@ -466,28 +499,34 @@ fun CreateTemplateScreen(
             // ══════════════════════════════════════════════════════════════════
             SectionHeader("Terms & Conditions")
             OutlinedTextField(value = termsAndConditions, onValueChange = { termsAndConditions = it },
-                label = { Text("Terms & Conditions") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                label = { Text("Terms & Conditions") }, modifier = Modifier.fillMaxWidth(), minLines = 3,
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
 
             // ══════════════════════════════════════════════════════════════════
             // BANK DETAILS
             // ══════════════════════════════════════════════════════════════════
             SectionHeader("Bank Details")
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = showBankDetails, onCheckedChange = { showBankDetails = it })
+                Switch(checked = showBankDetails, onCheckedChange = { showBankDetails = it },
+                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = PrimaryGreen))
                 Spacer(Modifier.width(8.dp))
                 Text("Show Bank Details")
             }
             if (showBankDetails) {
                 OutlinedTextField(value = bankName, onValueChange = { bankName = it },
-                    label = { Text("Bank Name") }, modifier = Modifier.fillMaxWidth())
+                    label = { Text("Bank Name") }, modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = bankAccountNo, onValueChange = { bankAccountNo = it },
-                        label = { Text("Account No.") }, modifier = Modifier.weight(1f))
+                        label = { Text("Account No.") }, modifier = Modifier.weight(1f),
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
                     OutlinedTextField(value = bankIfsc, onValueChange = { bankIfsc = it },
-                        label = { Text("IFSC") }, modifier = Modifier.weight(1f))
+                        label = { Text("IFSC") }, modifier = Modifier.weight(1f),
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
                 }
                 OutlinedTextField(value = bankBranch, onValueChange = { bankBranch = it },
-                    label = { Text("Branch") }, modifier = Modifier.fillMaxWidth())
+                    label = { Text("Branch") }, modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
             }
 
             // ══════════════════════════════════════════════════════════════════
@@ -495,13 +534,15 @@ fun CreateTemplateScreen(
             // ══════════════════════════════════════════════════════════════════
             SectionHeader("QR Code & UPI")
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = showQrCode, onCheckedChange = { showQrCode = it })
+                Switch(checked = showQrCode, onCheckedChange = { showQrCode = it },
+                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = PrimaryGreen))
                 Spacer(Modifier.width(8.dp))
                 Text("Show UPI QR Code")
             }
             if (showQrCode) {
                 OutlinedTextField(value = upiId, onValueChange = { upiId = it },
-                    label = { Text("UPI ID") }, modifier = Modifier.fillMaxWidth())
+                    label = { Text("UPI ID") }, modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
                 Text("QR Code Position", style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 ExposedDropdownMenuBox(expanded = qrPositionMenuExpanded,
@@ -510,7 +551,8 @@ fun CreateTemplateScreen(
                         value = qrPosition.displayName, onValueChange = {},
                         readOnly = true, label = { Text("QR Position") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(qrPositionMenuExpanded) },
-                        modifier = Modifier.fillMaxWidth().menuAnchor()
+                        modifier = Modifier.fillMaxWidth().menuAnchor(),
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
                     )
                     ExposedDropdownMenu(expanded = qrPositionMenuExpanded,
                         onDismissRequest = { qrPositionMenuExpanded = false }) {
@@ -527,14 +569,16 @@ fun CreateTemplateScreen(
             // ══════════════════════════════════════════════════════════════════
             SectionHeader("Signature Block")
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = showSignature, onCheckedChange = { showSignature = it })
+                Switch(checked = showSignature, onCheckedChange = { showSignature = it },
+                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = PrimaryGreen))
                 Spacer(Modifier.width(8.dp))
                 Text("Show Signature Block")
             }
             if (showSignature) {
                 OutlinedTextField(value = signatureLabel, onValueChange = { signatureLabel = it },
                     label = { Text("Signature Label") }, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("e.g. Authorised Signatory") })
+                    placeholder = { Text("e.g. Authorised Signatory") },
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
                 Text("Signature Position", style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SegmentedButtonRow(
@@ -563,7 +607,8 @@ fun CreateTemplateScreen(
                     value = fontFamily, onValueChange = {},
                     readOnly = true, label = { Text("Font Family") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(fontMenuExpanded) },
-                    modifier = Modifier.fillMaxWidth().menuAnchor()
+                    modifier = Modifier.fillMaxWidth().menuAnchor(),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
                 )
                 ExposedDropdownMenu(expanded = fontMenuExpanded,
                     onDismissRequest = { fontMenuExpanded = false }) {
@@ -607,7 +652,9 @@ fun CreateTemplateScreen(
             }
             OutlinedButton(
                 onClick = { onArrangeSections(templateId, invoiceLayout.name) },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryGreen),
+                border = androidx.compose.foundation.BorderStroke(1.dp, PrimaryGreen)
             ) {
                 Icon(Icons.Default.Reorder, null, Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
@@ -616,16 +663,16 @@ fun CreateTemplateScreen(
                 Text(
                     "$enabledCount visible",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = PrimaryGreen
                 )
                 Spacer(Modifier.width(6.dp))
-                Icon(Icons.Default.ChevronRight, null, Modifier.size(16.dp))
+                Icon(Icons.Default.ChevronRight, null, Modifier.size(16.dp), tint = PrimaryGreen)
             }
             if (sectionOrder.isNotBlank()) {
                 Text(
                     "✓ Custom layout saved",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = PrimaryGreen,
                     modifier = Modifier.padding(start = 4.dp)
                 )
             }
@@ -635,7 +682,8 @@ fun CreateTemplateScreen(
             // ══════════════════════════════════════════════════════════════════
             SectionHeader("Other Options")
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = isDefault, onCheckedChange = { isDefault = it })
+                Switch(checked = isDefault, onCheckedChange = { isDefault = it },
+                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = PrimaryGreen))
                 Spacer(Modifier.width(8.dp))
                 Text("Set as default for this type")
             }
@@ -651,8 +699,8 @@ fun CreateTemplateScreen(
 fun SectionHeader(title: String) {
     Column {
         Text(title, style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
+            fontWeight = FontWeight.Bold, color = PrimaryGreen)
+        HorizontalDivider(modifier = Modifier.padding(top = 4.dp), color = PrimaryGreen.copy(alpha = 0.5f))
     }
 }
 
@@ -664,7 +712,8 @@ private fun ToggleRow(label: String, checked: Boolean, onToggle: (Boolean) -> Un
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium)
-        Switch(checked = checked, onCheckedChange = onToggle)
+        Switch(checked = checked, onCheckedChange = onToggle,
+            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = PrimaryGreen))
     }
 }
 
@@ -682,12 +731,13 @@ private fun SegmentedButtonRow(
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = if (isSelected)
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                        PrimaryGreen.copy(alpha = 0.12f)
                     else Color.Transparent,
                     contentColor = if (isSelected)
-                        MaterialTheme.colorScheme.primary
+                        PrimaryGreen
                     else MaterialTheme.colorScheme.onSurface
                 ),
+                border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) PrimaryGreen else MaterialTheme.colorScheme.outline),
                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
             ) {
                 Text(option, style = MaterialTheme.typography.labelSmall,
@@ -713,10 +763,11 @@ private fun SliderField(
             Text(label, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(display(value), style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
+                fontWeight = FontWeight.Medium, color = PrimaryGreen)
         }
         Slider(value = value, onValueChange = onValueChange, valueRange = valueRange,
-            steps = steps, modifier = Modifier.fillMaxWidth())
+            steps = steps, modifier = Modifier.fillMaxWidth(),
+            colors = SliderDefaults.colors(thumbColor = PrimaryGreen, activeTrackColor = PrimaryGreen))
     }
 }
 
@@ -733,7 +784,8 @@ private fun ColorField(label: String, value: String, onValueChange: (String) -> 
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(value = value, onValueChange = onValueChange,
             label = { Text(label) }, modifier = Modifier.weight(1f),
-            singleLine = true, placeholder = { Text("#1E88E5") })
+            singleLine = true, placeholder = { Text("#1E88E5") },
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
         Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(previewColor)
             .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
     }

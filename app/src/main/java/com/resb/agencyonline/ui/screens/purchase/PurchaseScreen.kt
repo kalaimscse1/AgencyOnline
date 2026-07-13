@@ -35,6 +35,9 @@ import com.resb.agencyonline.model.*
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.PurchaseViewModel
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 @SuppressLint("DefaultLocale")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -59,9 +62,10 @@ fun PurchaseScreen(
     val items = viewModel.itemMasters.collectAsState().value
     val ledgers = viewModel.ledgerMasters.collectAsState().value
 
-    var selectedSupplier by remember { mutableStateOf<InvLedgerMaster?>(null) }
+    var selectedSupplier by remember { mutableStateOf<TblLedgerDetails?>(null) }
     var invoiceNo by remember { mutableStateOf("") }
     var invoiceDate by remember { mutableStateOf("") }
+    var showInvoiceDatePicker by remember { mutableStateOf(false) }
     var overDiscount by remember { mutableStateOf(TextFieldValue("0")) }
     var remarks by remember { mutableStateOf("") }
     var cartItems by remember { mutableStateOf<List<PurchaseCartItem>>(emptyList()) }
@@ -198,12 +202,11 @@ fun PurchaseScreen(
             onDismiss = { showSupplierDialog = false }
         ) {
             ledgers.filter {
-                it.ledgerName?.contains(supplierSearch, ignoreCase = true) == true ||
-                it.place?.contains(supplierSearch, ignoreCase = true) == true
+                it.ledger_name.contains(supplierSearch, ignoreCase = true) || it.place.contains(supplierSearch, ignoreCase = true)
             }.forEach { ledger ->
                 ListItem(
-                    headlineContent = { Text(ledger.ledgerName ?: "") },
-                    supportingContent = { Text(ledger.place ?: "", style = MaterialTheme.typography.bodySmall) },
+                    headlineContent = { Text(ledger.ledger_name) },
+                    supportingContent = { Text(ledger.place, style = MaterialTheme.typography.bodySmall) },
                     modifier = Modifier.clickable { selectedSupplier = ledger; showSupplierDialog = false; supplierSearch = "" }
                 )
                 HorizontalDivider()
@@ -270,6 +273,28 @@ fun PurchaseScreen(
         )
     }
 
+    if (showInvoiceDatePicker) {
+        val datePickerState = rememberDatePickerState()
+        DatePickerDialog(
+            onDismissRequest = { showInvoiceDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let { millis ->
+                        val selected = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+                            .toLocalDate()
+                        invoiceDate = selected.toString()
+                    }
+                    showInvoiceDatePicker = false
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showInvoiceDatePicker = false }) { Text("Cancel") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -285,7 +310,8 @@ fun PurchaseScreen(
                     titleContentColor = Color.White,
                     navigationIconContentColor = Color.White,
                     actionIconContentColor = Color.White
-                )
+                ),
+                windowInsets = WindowInsets(0.dp)
             )
         }
     ) { paddingValues ->
@@ -316,7 +342,7 @@ fun PurchaseScreen(
                                 Text("Purchase Details", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
                                 PurchaseDropdownField(
                                     label = "Supplier *",
-                                    value = selectedSupplier?.ledgerName ?: "",
+                                    value = selectedSupplier?.ledger_name ?: "",
                                     placeholder = "Select Supplier",
                                     onClick = { showSupplierDialog = true },
                                     icon = Icons.Default.Business
@@ -340,6 +366,11 @@ fun PurchaseScreen(
                                         singleLine = true,
                                         placeholder = { Text("yyyy-MM-dd", fontSize = 11.sp) },
                                         textStyle = TextStyle(fontSize = 13.sp),
+                                        trailingIcon = {
+                                            IconButton(onClick = { showInvoiceDatePicker = true }) {
+                                                Icon(Icons.Default.CalendarMonth, contentDescription = "Select Date", modifier = Modifier.size(18.dp))
+                                            }
+                                        },
                                         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
                                     )
                                 }
@@ -425,10 +456,10 @@ fun PurchaseScreen(
                                     }
 
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        PurchaseNumField("Qty", purchaseQty, { purchaseQty = it }, Modifier.weight(1f))
                                         if (!isProductEnabled) {
                                             PurchaseNumField("Box", purchaseBox, { purchaseBox = it }, Modifier.weight(1f))
                                         }
+                                        PurchaseNumField("Qty", purchaseQty, { purchaseQty = it }, Modifier.weight(1f))
                                         PurchaseNumField("Rate", purchaseRate, { purchaseRate = it }, Modifier.weight(1f))
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

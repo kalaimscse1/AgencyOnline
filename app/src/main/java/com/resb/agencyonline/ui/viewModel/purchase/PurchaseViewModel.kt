@@ -8,6 +8,7 @@ import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.viewModel.order.calculateGst
 import com.resb.agencyonline.util.getCurrentDateModern
 import com.resb.agencyonline.util.getCurrentTimeModern
+import com.resb.agencyonline.util.toSafeDouble
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -24,7 +25,7 @@ class PurchaseViewModel @Inject constructor(
         object Loading : UiState()
         data class Success(
             val items: List<InvItemMaster>,
-            val ledgers: List<InvLedgerMaster>
+            val ledgers: List<TblLedgerDetails>
         ) : UiState()
         data class Error(val message: String) : UiState()
     }
@@ -68,7 +69,7 @@ class PurchaseViewModel @Inject constructor(
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val items = apiService.getActiveSchemesByItem(tenant).body() ?: emptyList()
-                val ledgers = apiService.findAllLedgerWithScheme(tenant).body() ?: emptyList()
+                val ledgers = apiService.findBySupplier(tenant).body() ?: emptyList()
                 val settingsResponse = apiService.getGeneralSettings(tenant)
                 if (settingsResponse.isSuccessful) {
                     _generalSettings.value = settingsResponse.body()?.firstOrNull()
@@ -114,7 +115,7 @@ class PurchaseViewModel @Inject constructor(
     }
 
     fun savePurchase(
-        supplier: InvLedgerMaster,
+        supplier: TblLedgerDetails,
         cartItems: List<PurchaseCartItem>,
         invoiceNo: String,
         invoiceDate: String,
@@ -151,7 +152,7 @@ class PurchaseViewModel @Inject constructor(
                     val cgstPer = taxSplits.getOrNull(0)?.tax_split_percentage?.toDouble() ?: 0.0
                     val sgstPer = taxSplits.getOrNull(1)?.tax_split_percentage?.toDouble() ?: 0.0
                     val totalTaxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
-                    val isIgst = supplier.igstStatus == "YES"
+                    val isIgst = supplier.igst_status == "YES"
 
                     val gstResult = calculateGst(
                         amount = cartItem.amount,
@@ -208,7 +209,7 @@ class PurchaseViewModel @Inject constructor(
                     purchase_master_id = purchaseMasterId,
                     purchase_date = getCurrentDateModern(),
                     purchase_time = getCurrentTimeModern(),
-                    ledger_id = supplier.ledgerId?.toLong() ?: 0L,
+                    ledger_id = supplier.ledger_id?.toLong() ?: 0L,
                     invoice_no = invoiceNo,
                     invoice_date = invoiceDate.ifBlank { getCurrentDateModern() },
                     total_box = totalBox,
@@ -223,7 +224,7 @@ class PurchaseViewModel @Inject constructor(
                     is_active = 1L
                 )
 
-                val masterResponse = apiService.createPurchaseMaster(masterRequest, tenant)
+                val masterResponse = apiService.createPurchaseMaster(masterRequest,sessionManager.getUser()?.counter_id?:0L,"PURCHASE", tenant)
                 if (!masterResponse.isSuccessful) {
                     _saveState.value = SaveState.Error("Failed to save purchase master")
                     return@launch
@@ -266,7 +267,7 @@ class PurchaseViewModel @Inject constructor(
                                         purchase_tax = detail.tax_amount,
                                         complement = "",
                                         design = 0.0,
-                                        ledger_id = supplier.ledgerId?.toLong() ?: 0L,
+                                        ledger_id = supplier.ledger_id?.toLong() ?: 0L,
                                         stock_qty = totalPurchasedQty,
                                         is_active = true
                                     ),
@@ -286,10 +287,10 @@ class PurchaseViewModel @Inject constructor(
                         item_id = detail.menu_item_id,
                         godown_id = 1,
                         party_member = purchaseMasterId,
-                        party_id = "${supplier.ledgerId ?: 0}",
+                        party_id = "${supplier.ledger_id ?: 0}",
                         bill_no = purchaseMasterId,
                         date = getCurrentDateModern(),
-                        member = supplier.ledgerId.toString(),
+                        member = supplier.ledger_id.toString(),
                         member_id = purchaseMasterId,
                         bag_per_amt = 0.0,
                         bag_in = detail.qty + (unitConversion * detail.box),
@@ -308,7 +309,7 @@ class PurchaseViewModel @Inject constructor(
                         InvTransactionDetailsRequest(
                             transactionId = transactionId,
                             transactionDate = getCurrentDateModern(),
-                            member = supplier.ledgerId.toString(),
+                            member = supplier.ledger_id.toString(),
                             memberId = purchaseMasterId,
                             billNo = purchaseMasterId,
                             name = setting.name,
@@ -333,12 +334,12 @@ class PurchaseViewModel @Inject constructor(
                 } catch (_: Exception) { }
 
                 try {
-                    val currentOutstanding = supplier.outstanding?.toDoubleOrNull() ?: 0.0
+                    val currentOutstanding = supplier.opening_balance.toSafeDouble()
                     val newBalance = currentOutstanding + totalNetAmount
                     apiService.updateLedgerBalance(
-                        id = supplier.ledgerId?.toLong() ?: 0L,
+                        id = supplier.ledger_id?.toLong() ?: 0L,
                         request = TblInvLedgerBalance(
-                            ledger_id = supplier.ledgerId?.toLong() ?: 0L,
+                            ledger_id = supplier.ledger_id?.toLong() ?: 0L,
                             balance = newBalance
                         ),
                         tenantId = tenant
@@ -358,10 +359,10 @@ class PurchaseViewModel @Inject constructor(
                             purpose = "PURCHASE - $purchaseMasterId",
                             amount_in = 0.0,
                             amount_out = totalNetAmount,
-                            party_id = supplier.ledgerId?.toLong() ?: 0L
+                            party_id = supplier.ledger_id?.toLong() ?: 0L
                         ),
                         TblLedgerDetailIdRequest(
-                            id = supplier.ledgerId?.toLong() ?: 0L,
+                            id = supplier.ledger_id?.toLong() ?: 0L,
                             bill_no = purchaseMasterId,
                             date = getCurrentDateModern(),
                             time = getCurrentTimeModern(),

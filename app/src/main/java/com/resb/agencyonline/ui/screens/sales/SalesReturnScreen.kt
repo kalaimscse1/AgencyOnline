@@ -36,6 +36,9 @@ import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.order.SalesReturnCartItem
 import com.resb.agencyonline.ui.viewModel.order.SalesReturnViewModel
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 @SuppressLint("DefaultLocale")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,6 +61,7 @@ fun SalesReturnScreen(
     var selectedMaster by remember { mutableStateOf<SalesMasterResponse?>(null) }
     var invoiceNo by remember { mutableStateOf("") }
     var invoiceDate by remember { mutableStateOf("") }
+    var showInvoiceDatePicker by remember { mutableStateOf(false) }
     var overDiscount by remember { mutableStateOf(TextFieldValue("0")) }
     var remarks by remember { mutableStateOf("") }
     var cartItems by remember { mutableStateOf<List<SalesReturnCartItem>>(emptyList()) }
@@ -223,6 +227,28 @@ fun SalesReturnScreen(
         }
     }
 
+    if (showInvoiceDatePicker) {
+        val datePickerState = rememberDatePickerState()
+        DatePickerDialog(
+            onDismissRequest = { showInvoiceDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let { millis ->
+                        val selected = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+                            .toLocalDate()
+                        invoiceDate = selected.toString()
+                    }
+                    showInvoiceDatePicker = false
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showInvoiceDatePicker = false }) { Text("Cancel") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -242,7 +268,8 @@ fun SalesReturnScreen(
                     titleContentColor = Color.White,
                     navigationIconContentColor = Color.White,
                     actionIconContentColor = Color.White
-                )
+                ),
+                windowInsets = WindowInsets(0.dp)
             )
         }
     ) { paddingValues ->
@@ -314,6 +341,11 @@ fun SalesReturnScreen(
                                         placeholder = { Text("yyyy-MM-dd", fontSize = 11.sp) },
                                         singleLine = true,
                                         textStyle = TextStyle(fontSize = 13.sp),
+                                        trailingIcon = {
+                                            IconButton(onClick = { showInvoiceDatePicker = true }) {
+                                                Icon(Icons.Default.CalendarMonth, contentDescription = "Select Date", modifier = Modifier.size(18.dp))
+                                            }
+                                        },
                                         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
                                     )
                                 }

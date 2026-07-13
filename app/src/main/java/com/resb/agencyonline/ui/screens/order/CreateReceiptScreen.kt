@@ -34,6 +34,7 @@ import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.theme.grey
 import com.resb.agencyonline.ui.viewModel.order.SaleOrderViewModel
 import com.resb.agencyonline.ui.viewModel.order.SalesOrderItem
+import com.resb.agencyonline.util.toSafeDouble
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -638,7 +639,7 @@ fun CreateReceiptScreen(
                                 )
                             }
                             val overallDiscVal = overallDiscount.text.toDoubleOrNull() ?: 0.0
-                            val outstandingAmt = selectedLedger?.outstanding?.toDoubleOrNull() ?: 0.0
+                            val outstandingAmt = selectedLedger?.outstanding.toSafeDouble()
                             val grandTotal = totalAmount + outstandingAmt - overallDiscVal
 
                             Column(modifier = Modifier.padding(16.dp)) {

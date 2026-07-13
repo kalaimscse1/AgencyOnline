@@ -13,6 +13,7 @@ import javax.inject.Inject
 import com.resb.agencyonline.model.TblGroupDetails
 import com.resb.agencyonline.model.TblLedgerDetails
 import com.resb.agencyonline.model.TblLedgerRequest
+import com.resb.agencyonline.util.toSafeDouble
 
 
 
@@ -55,7 +56,7 @@ class LedgerViewModel @Inject constructor(
                     val ledgerBalance = ledgerRepository.createLedgerBalance(
                         com.resb.agencyonline.model.TblInvLedgerBalance(
                             ledger_id = newLedger.ledger_id.toLong(),
-                            balance = ("-"+newLedger.opening_balance).toDouble(),
+                            balance = (newLedger.opening_balance).toSafeDouble(),
                     ))
 
                     _msg.value = "Ledger added successfully"
@@ -65,8 +66,6 @@ class LedgerViewModel @Inject constructor(
                 val msg = res.message
                 _msg.value = msg
             }
-            val newLedger = ledgerRepository.createLedger(ledger)
-            if (newLedger!=null)
             loadLedgers()
         }
     }
@@ -78,7 +77,7 @@ class LedgerViewModel @Inject constructor(
                 ledgerRepository.updateLedgerBalance(
                     com.resb.agencyonline.model.TblInvLedgerBalance(
                         ledger_id = ledgerId.toLong(),
-                        balance = ("-"+ledger.opening_balance).toDouble(),
+                        balance = (ledger.opening_balance).toSafeDouble(),
                     )
                 )
                 _msg.value = "Ledger updated successfully"

@@ -1986,9 +1986,11 @@ interface ApiService {
      * Purchase Management
      */
 
-    @POST("purchases/createPurchase")
+    @POST("purchases/createPurchaseByCounterId")
     suspend fun createPurchaseMaster(
         @Body request: PurchaseMasterRequest,
+        @Query("counterId") counterId: Long,
+        @Query("voucherType") voucherType: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<PurchaseMasterResponse>
 

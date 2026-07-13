@@ -11,6 +11,7 @@ import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.repository.accounts.LedgerDetailsRepository
 import com.resb.agencyonline.util.getCurrentDateModern
 import com.resb.agencyonline.util.getCurrentTimeModern
+import com.resb.agencyonline.util.toSafeDouble
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -106,7 +107,7 @@ class PaymentViewModel @Inject constructor(
 
 
 
-                val balance = ledger.outstanding?.toDouble() ?: (0.0 - amount)
+                val balance = ledger.outstanding.toSafeDouble() ?: (0.0 - amount)
                 apiService.updateLedgerBalance(
                     id = ledger.ledgerId?.toLong() ?: 0L,
                     request = TblInvLedgerBalance(

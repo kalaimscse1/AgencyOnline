@@ -26,3 +26,10 @@ fun Context.getLocalizedString(@StringRes id: Int, vararg formatArgs: Any): Stri
     val localizedContext = LocaleHelper.onAttach(this)
     return localizedContext.getString(id, *formatArgs)
 }
+
+fun String?.toSafeDouble(): Double {
+    if (this == null) return 0.0
+    val cleaned = this.uppercase().replace("CR", "").replace("DR", "").trim()
+    val value = cleaned.toDoubleOrNull() ?: 0.0
+    return if (this.uppercase().contains("CR")) -value else value
+}

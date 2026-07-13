@@ -32,6 +32,8 @@ import com.resb.agencyonline.model.*
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.print.PrintHelper
 import com.resb.agencyonline.print.ThermalPrintHelper
+import com.resb.agencyonline.ui.theme.PrimaryGreen
+import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.settings.common.printer.PrintSettingsViewModel
 import com.resb.agencyonline.ui.viewModel.settings.common.printer.TemplateViewModel
 import kotlinx.coroutines.launch
@@ -67,30 +69,29 @@ fun PrintPreviewScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text(template?.name ?: "Print Preview") },
+                title = { Text(template?.name ?: "Print Preview", color = SurfaceLight) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = SurfaceLight)
                     }
                 },
                 actions = {
                     IconButton(onClick = { showZoomBar = !showZoomBar }) {
-                        Icon(Icons.Default.ZoomIn, contentDescription = "Zoom")
+                        Icon(Icons.Default.ZoomIn, contentDescription = "Zoom", tint = SurfaceLight)
                     }
                     settings?.let { s ->
                         Text(
                             text = "${s.paperSize.displayName} · ${s.orientation.displayName}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
+                            color = SurfaceLight.copy(alpha = 0.8f),
                             modifier = Modifier.padding(end = 12.dp)
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
+                    containerColor = PrimaryGreen,
+                    titleContentColor = SurfaceLight,
+                    navigationIconContentColor = SurfaceLight
                 )
             )
         },
@@ -104,9 +105,12 @@ fun PrintPreviewScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Default.ZoomOut, null, Modifier.size(18.dp))
-                        Slider(value = zoom, onValueChange = { zoom = it },
+                        Slider(
+                            value = zoom, onValueChange = { zoom = it },
                             valueRange = 0.5f..1.5f, steps = 9,
-                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                            colors = SliderDefaults.colors(thumbColor = PrimaryGreen, activeTrackColor = PrimaryGreen)
+                        )
                         Icon(Icons.Default.ZoomIn, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("${(zoom * 100).toInt()}%", style = MaterialTheme.typography.labelMedium,
@@ -121,45 +125,61 @@ fun PrintPreviewScreen(
                                 settings?.printerType == PrinterType.THERMAL_USB ||
                                 settings?.printerType == PrinterType.THERMAL_WIFI
                         if (!isThermal) {
-                            Button(onClick = {
-                                template?.let { t -> settings?.let { s -> PrintHelper.printDocument(context, t, s) } }
-                            }, modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) {
+                            Button(
+                                onClick = {
+                                    template?.let { t -> settings?.let { s -> PrintHelper.printDocument(context, t, s) } }
+                                },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
+                            ) {
                                 Icon(Icons.Default.Print, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp)); Text("Print")
                             }
-                            OutlinedButton(onClick = {
-                                scope.launch { snackbarHostState.showSnackbar("Select a thermal print profile to print via Bluetooth/USB/Wi-Fi") }
-                            }, modifier = Modifier.weight(1f)) {
+                            OutlinedButton(
+                                onClick = {
+                                    scope.launch { snackbarHostState.showSnackbar("Select a thermal print profile to print via Bluetooth/USB/Wi-Fi") }
+                                },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryGreen),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, PrimaryGreen)
+                            ) {
                                 Icon(Icons.Default.Bluetooth, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp)); Text("Thermal")
                             }
                         } else {
-                            Button(onClick = {
-                                scope.launch {
-                                    template?.let { t -> settings?.let { s ->
-                                        val btMac = SessionManager(context).getBluetoothPrinter()
-                                        val result = ThermalPrintHelper.printByType(
-                                            context = context,
-                                            template = t,
-                                            settings = s,
-                                            btMacAddress = btMac,
-                                            wifiIpAddress = s.printerName.takeIf { it.isNotBlank() }
-                                        )
-                                        snackbarHostState.showSnackbar(
-                                            if (result.isSuccess) "Sent to thermal printer"
-                                            else "Thermal print failed: ${result.exceptionOrNull()?.message}"
-                                        )
-                                    } }
-                                }
-                            }, modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50))) {
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        template?.let { t -> settings?.let { s ->
+                                            val btMac = SessionManager(context).getBluetoothPrinter()
+                                            val result = ThermalPrintHelper.printByType(
+                                                context = context,
+                                                template = t,
+                                                settings = s,
+                                                btMacAddress = btMac,
+                                                wifiIpAddress = s.printerName.takeIf { it.isNotBlank() }
+                                            )
+                                            snackbarHostState.showSnackbar(
+                                                if (result.isSuccess) "Sent to thermal printer"
+                                                else "Thermal print failed: ${result.exceptionOrNull()?.message}"
+                                            )
+                                        } }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50))
+                            ) {
                                 Icon(Icons.Default.Bluetooth, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp)); Text("Print Thermal")
                             }
-                            OutlinedButton(onClick = {
-                                template?.let { t -> settings?.let { s -> PrintHelper.printDocument(context, t, s) } }
-                            }, modifier = Modifier.weight(1f)) {
+                            OutlinedButton(
+                                onClick = {
+                                    template?.let { t -> settings?.let { s -> PrintHelper.printDocument(context, t, s) } }
+                                },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryGreen),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, PrimaryGreen)
+                            ) {
                                 Icon(Icons.Default.Print, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp)); Text("Standard")
                             }
@@ -171,7 +191,7 @@ fun PrintPreviewScreen(
     ) { padding ->
         if (isLoading) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                CircularProgressIndicator(color = PrimaryGreen)
             }
         } else if (template == null) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {

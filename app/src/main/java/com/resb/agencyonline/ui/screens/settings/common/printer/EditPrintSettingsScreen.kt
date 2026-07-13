@@ -10,10 +10,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.resb.agencyonline.model.*
+import com.resb.agencyonline.ui.theme.PrimaryGreen
+import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.settings.common.printer.PrintSettingsViewModel
 import kotlinx.coroutines.launch
 
@@ -82,9 +85,9 @@ fun EditPrintSettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (settingsId == 0L) "New Print Profile" else "Edit Print Profile") },
+                title = { Text(if (settingsId == 0L) "New Print Profile" else "Edit Print Profile", color = SurfaceLight) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
+                    IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = SurfaceLight) }
                 },
                 actions = {
                     Button(
@@ -113,16 +116,16 @@ fun EditPrintSettingsScreen(
                             )
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.onPrimary,
-                            contentColor = MaterialTheme.colorScheme.primary
+                            containerColor = SurfaceLight,
+                            contentColor = PrimaryGreen
                         ),
                         modifier = Modifier.padding(end = 8.dp)
                     ) { Text("Save") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
+                    containerColor = PrimaryGreen,
+                    titleContentColor = SurfaceLight,
+                    navigationIconContentColor = SurfaceLight
                 )
             )
         },
@@ -133,17 +136,30 @@ fun EditPrintSettingsScreen(
                 .verticalScroll(scrollState).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            OutlinedTextField(value = profileName, onValueChange = { profileName = it },
-                label = { Text("Profile Name *") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(
+                value = profileName, onValueChange = { profileName = it },
+                label = { Text("Profile Name *") }, 
+                modifier = Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = PrimaryGreen,
+                    focusedLabelColor = PrimaryGreen
+                )
+            )
 
             // --- Printer Type ---
             SectionHeader("Printer Type")
             ExposedDropdownMenuBox(expanded = printerTypeMenuExpanded,
                 onExpandedChange = { printerTypeMenuExpanded = it }) {
-                OutlinedTextField(value = printerType.displayName, onValueChange = {},
+                OutlinedTextField(
+                    value = printerType.displayName, onValueChange = {},
                     readOnly = true, label = { Text("Printer Type") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(printerTypeMenuExpanded) },
-                    modifier = Modifier.fillMaxWidth().menuAnchor())
+                    modifier = Modifier.fillMaxWidth().menuAnchor(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = PrimaryGreen,
+                        focusedLabelColor = PrimaryGreen
+                    )
+                )
                 ExposedDropdownMenu(expanded = printerTypeMenuExpanded,
                     onDismissRequest = { printerTypeMenuExpanded = false }) {
                     PrinterType.values().forEach { pt ->
@@ -153,19 +169,31 @@ fun EditPrintSettingsScreen(
                 }
             }
             if (!isThermal) {
-                OutlinedTextField(value = printerName, onValueChange = { printerName = it },
+                OutlinedTextField(
+                    value = printerName, onValueChange = { printerName = it },
                     label = { Text("Printer Name (leave blank for system default)") },
-                    modifier = Modifier.fillMaxWidth())
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = PrimaryGreen,
+                        focusedLabelColor = PrimaryGreen
+                    )
+                )
             }
 
             // --- Paper & Layout ---
             SectionHeader("Paper & Layout")
             ExposedDropdownMenuBox(expanded = paperMenuExpanded,
                 onExpandedChange = { paperMenuExpanded = it }) {
-                OutlinedTextField(value = paperSize.displayName, onValueChange = {},
+                OutlinedTextField(
+                    value = paperSize.displayName, onValueChange = {},
                     readOnly = true, label = { Text("Paper Size") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(paperMenuExpanded) },
-                    modifier = Modifier.fillMaxWidth().menuAnchor())
+                    modifier = Modifier.fillMaxWidth().menuAnchor(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = PrimaryGreen,
+                        focusedLabelColor = PrimaryGreen
+                    )
+                )
                 ExposedDropdownMenu(expanded = paperMenuExpanded,
                     onDismissRequest = { paperMenuExpanded = false }) {
                     PrintPaperSize.values().forEach { ps ->
@@ -183,6 +211,11 @@ fun EditPrintSettingsScreen(
                             leadingIcon = if (orientation == o) {
                                 { Icon(Icons.Default.Check, null, Modifier.size(16.dp)) }
                             } else null,
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = PrimaryGreen.copy(alpha = 0.1f),
+                                selectedLabelColor = PrimaryGreen,
+                                selectedLeadingIconColor = PrimaryGreen
+                            ),
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -191,20 +224,32 @@ fun EditPrintSettingsScreen(
                 // Margins
                 SectionHeader("Margins (mm)")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = marginTop, onValueChange = { marginTop = it },
+                    OutlinedTextField(
+                        value = marginTop, onValueChange = { marginTop = it },
                         label = { Text("Top") }, modifier = Modifier.weight(1f),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                    OutlinedTextField(value = marginBottom, onValueChange = { marginBottom = it },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+                    )
+                    OutlinedTextField(
+                        value = marginBottom, onValueChange = { marginBottom = it },
                         label = { Text("Bottom") }, modifier = Modifier.weight(1f),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+                    )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = marginLeft, onValueChange = { marginLeft = it },
+                    OutlinedTextField(
+                        value = marginLeft, onValueChange = { marginLeft = it },
                         label = { Text("Left") }, modifier = Modifier.weight(1f),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                    OutlinedTextField(value = marginRight, onValueChange = { marginRight = it },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+                    )
+                    OutlinedTextField(
+                        value = marginRight, onValueChange = { marginRight = it },
                         label = { Text("Right") }, modifier = Modifier.weight(1f),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+                    )
                 }
             }
 
@@ -212,12 +257,18 @@ fun EditPrintSettingsScreen(
             if (isThermal) {
                 SectionHeader("Thermal Printer Settings")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = thermalWidth, onValueChange = { thermalWidth = it },
+                    OutlinedTextField(
+                        value = thermalWidth, onValueChange = { thermalWidth = it },
                         label = { Text("Width (mm)") }, modifier = Modifier.weight(1f),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                    OutlinedTextField(value = thermalDpi, onValueChange = { thermalDpi = it },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+                    )
+                    OutlinedTextField(
+                        value = thermalDpi, onValueChange = { thermalDpi = it },
                         label = { Text("DPI") }, modifier = Modifier.weight(1f),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+                    )
                 }
                 Text("Common: 58mm / 80mm width · 203 or 300 DPI",
                     style = MaterialTheme.typography.bodySmall,
@@ -227,30 +278,48 @@ fun EditPrintSettingsScreen(
             // --- Header / Footer ---
             SectionHeader("Header & Footer")
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = showHeader, onCheckedChange = { showHeader = it })
+                Switch(
+                    checked = showHeader, onCheckedChange = { showHeader = it },
+                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = PrimaryGreen)
+                )
                 Spacer(Modifier.width(8.dp)); Text("Show Header")
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = showFooter, onCheckedChange = { showFooter = it })
+                Switch(
+                    checked = showFooter, onCheckedChange = { showFooter = it },
+                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = PrimaryGreen)
+                )
                 Spacer(Modifier.width(8.dp)); Text("Show Footer")
             }
 
             // --- Print copies / Watermark ---
             SectionHeader("Print Options")
-            OutlinedTextField(value = copies, onValueChange = { copies = it },
+            OutlinedTextField(
+                value = copies, onValueChange = { copies = it },
                 label = { Text("Default Number of Copies") },
                 modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = showWatermark, onCheckedChange = { showWatermark = it })
+                Switch(
+                    checked = showWatermark, onCheckedChange = { showWatermark = it },
+                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = PrimaryGreen)
+                )
                 Spacer(Modifier.width(8.dp)); Text("Show Watermark")
             }
             if (showWatermark) {
-                OutlinedTextField(value = watermarkText, onValueChange = { watermarkText = it },
-                    label = { Text("Watermark Text") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = watermarkText, onValueChange = { watermarkText = it },
+                    label = { Text("Watermark Text") }, modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+                )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = isDefault, onCheckedChange = { isDefault = it })
+                Switch(
+                    checked = isDefault, onCheckedChange = { isDefault = it },
+                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = PrimaryGreen)
+                )
                 Spacer(Modifier.width(8.dp)); Text("Set as default profile")
             }
             Spacer(Modifier.height(80.dp))

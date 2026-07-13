@@ -8,6 +8,7 @@ import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.viewModel.order.calculateGst
 import com.resb.agencyonline.util.getCurrentDateModern
 import com.resb.agencyonline.util.getCurrentTimeModern
+import com.resb.agencyonline.util.toSafeDouble
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -281,7 +282,7 @@ class PurchaseReturnViewModel @Inject constructor(
 
                 // Update supplier ledger balance (decrease on return)
                 try {
-                    val currentOutstanding = supplier.opening_balance.toDoubleOrNull() ?: 0.0
+                    val currentOutstanding = supplier.opening_balance.toSafeDouble()
                     val newBalance = (currentOutstanding - totalNetAmount).coerceAtLeast(0.0)
                     apiService.updateLedgerBalance(
                         id = supplier.ledger_id.toLong(),

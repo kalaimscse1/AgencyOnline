@@ -20,6 +20,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.resb.agencyonline.model.*
+import com.resb.agencyonline.ui.theme.PrimaryGreen
+import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.settings.common.printer.TemplateViewModel
 import sh.calvin.reorderable.*
 
@@ -65,17 +67,17 @@ fun SectionOrderEditorScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Arrange Sections", style = MaterialTheme.typography.titleMedium)
+                        Text("Arrange Sections", style = MaterialTheme.typography.titleMedium, color = SurfaceLight)
                         Text(
                             layout.displayName,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f)
+                            color = SurfaceLight.copy(alpha = 0.75f)
                         )
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, "Back")
+                        Icon(Icons.Default.ArrowBack, "Back", tint = SurfaceLight)
                     }
                 },
                 actions = {
@@ -84,7 +86,7 @@ fun SectionOrderEditorScreen(
                             enabledSections = allSections          // restore default order
                         },
                         colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onPrimary
+                            contentColor = SurfaceLight
                         )
                     ) { Text("Reset") }
                     Button(
@@ -95,17 +97,16 @@ fun SectionOrderEditorScreen(
                             onBack()
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.onPrimary,
-                            contentColor = MaterialTheme.colorScheme.primary
+                            containerColor = SurfaceLight,
+                            contentColor = PrimaryGreen
                         ),
                         modifier = Modifier.padding(end = 8.dp)
                     ) { Text("Apply") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
+                    containerColor = PrimaryGreen,
+                    titleContentColor = SurfaceLight,
+                    navigationIconContentColor = SurfaceLight
                 )
             )
         }
@@ -141,7 +142,7 @@ fun SectionOrderEditorScreen(
                             shape = RoundedCornerShape(10.dp),
                             colors = CardDefaults.cardColors(
                                 containerColor = if (isDragging)
-                                    MaterialTheme.colorScheme.primaryContainer
+                                    PrimaryGreen.copy(alpha = 0.1f)
                                 else
                                     MaterialTheme.colorScheme.surface
                             ),
@@ -161,7 +162,7 @@ fun SectionOrderEditorScreen(
                                     Icon(
                                         Icons.Default.DragHandle,
                                         contentDescription = "Drag to reorder",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = if (isDragging) PrimaryGreen else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
 
@@ -255,7 +256,7 @@ fun SectionOrderEditorScreen(
                                     Icon(
                                         Icons.Default.Add,
                                         contentDescription = "Show section",
-                                        tint = MaterialTheme.colorScheme.primary
+                                        tint = PrimaryGreen
                                     )
                                 }
                             }
@@ -275,7 +276,7 @@ private fun SectionGroupHeader(title: String, subtitle: String) {
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = PrimaryGreen)
         Text(
             subtitle,
             style = MaterialTheme.typography.labelSmall,

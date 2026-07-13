@@ -7,6 +7,7 @@ import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.util.getCurrentDateModern
 import com.resb.agencyonline.util.getCurrentTimeModern
+import com.resb.agencyonline.util.toSafeDouble
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -371,7 +372,7 @@ class SaleOrderViewModel @Inject constructor(
                         }
                     } catch (_: Exception) { }
 
-                    val currentOutstanding = ledger.outstanding?.toDoubleOrNull() ?: 0.0
+                    val currentOutstanding = ledger.outstanding.toSafeDouble()
                     val newBalance = currentOutstanding + totalNetAmount
                     apiService.updateLedgerBalance(
                         id = ledger.ledgerId?.toLong() ?: 0L,
