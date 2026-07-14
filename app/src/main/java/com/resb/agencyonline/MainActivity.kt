@@ -59,6 +59,8 @@ import com.resb.agencyonline.ui.screens.masters.*
 import com.resb.agencyonline.ui.screens.order.CreateReceiptScreen
 import com.resb.agencyonline.ui.screens.purchase.PurchaseScreen
 import com.resb.agencyonline.ui.screens.purchase.PurchaseReturnScreen
+import com.resb.agencyonline.ui.screens.purchase.PurchaseEditScreen
+import com.resb.agencyonline.ui.screens.purchase.PurchaseReturnEditScreen
 import com.resb.agencyonline.ui.screens.sales.SalesReturnScreen
 import com.resb.agencyonline.ui.screens.payment.CustomerPaymentScreen
 import com.resb.agencyonline.ui.screens.profile.ProfileScreen
@@ -1151,6 +1153,28 @@ fun AppNavigation(
         }
         composable("purchase_return") {
             PurchaseReturnScreen(
+                drawerState = drawerState,
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(
+            route = "purchase_edit/{purchaseMasterId}",
+            arguments = listOf(navArgument("purchaseMasterId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val purchaseMasterId = backStackEntry.arguments?.getString("purchaseMasterId") ?: ""
+            PurchaseEditScreen(
+                purchaseMasterId = purchaseMasterId,
+                drawerState = drawerState,
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(
+            route = "purchase_return_edit/{returnMasterId}",
+            arguments = listOf(navArgument("returnMasterId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val returnMasterId = backStackEntry.arguments?.getString("returnMasterId") ?: ""
+            PurchaseReturnEditScreen(
+                returnMasterId = returnMasterId,
                 drawerState = drawerState,
                 onBack = { navController.popBackStack() }
             )

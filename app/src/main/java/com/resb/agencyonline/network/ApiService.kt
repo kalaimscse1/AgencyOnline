@@ -2079,6 +2079,40 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<PurchaseDetailsResponse>>
 
+    @PUT("purchases/updatePurchase/{id}")
+    suspend fun updatePurchaseMaster(
+        @Path("id") id: String,
+        @Body request: PurchaseMasterRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<PurchaseMasterResponse>
+
+    @PUT("purchaseDetails/updatePurchaseDetails/{id}")
+    suspend fun updatePurchaseDetails(
+        @Path("id") id: Long,
+        @Body request: PurchaseDetailsRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<PurchaseDetailsResponse>
+
+    @GET("purchase-return-details/getByMasterId/{master_id}")
+    suspend fun getPurchaseReturnDetailsByMasterId(
+        @Path("master_id") masterId: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TblPurchaseReturnDetailsResponse>>
+
+    @PUT("purchase-return-masters/update/{id}")
+    suspend fun updatePurchaseReturnMaster(
+        @Path("id") id: String,
+        @Body request: TblPurchaseReturnMasterRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblPurchaseReturnMasterResponse>
+
+    @PUT("purchase-return-details/update/{id}")
+    suspend fun updatePurchaseReturnDetails(
+        @Path("id") id: Long,
+        @Body request: TblPurchaseReturnDetailsRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblPurchaseReturnDetailsResponse>
+
     /**
      * Sales Return Management
      */
