@@ -1625,6 +1625,13 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Boolean>
 
+    @PUT("sales-masters/update/{id}")
+    suspend fun updateSalesMaster(
+        @Path("id") id: String,
+        @Body request: SalesMasterRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<SalesMasterResponse>
+
 
     /**
      * Batch Management
@@ -2116,6 +2123,29 @@ interface ApiService {
     /**
      * Sales Return Management
      */
+
+    @GET("sales-return-masters/getAll")
+    suspend fun getAllSalesReturnMasters(@Header("X-Tenant-ID") tenantId: String): Response<List<SalesReturnMasterResponse>>
+
+    @GET("sales-return-details/getByMasterId/{master_id}")
+    suspend fun getSalesReturnDetailsByMasterId(
+        @Path("master_id") masterId: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<SalesReturnDetailsResponse>>
+
+    @PUT("sales-return-masters/update/{id}")
+    suspend fun updateSalesReturnMaster(
+        @Path("id") id: String,
+        @Body request: SalesReturnMasterRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<SalesReturnMasterResponse>
+
+    @PUT("sales-return-details/update/{id}")
+    suspend fun updateSalesReturnDetails(
+        @Path("id") id: Long,
+        @Body request: SalesReturnDetailsRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<SalesReturnDetailsResponse>
 
     @POST("sales-return-masters/add")
     suspend fun createSalesReturnMaster(
