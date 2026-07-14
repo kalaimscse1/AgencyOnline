@@ -159,7 +159,7 @@ private fun PurchaseEditContent(
     // Initialise from existing master
     var selectedSupplier by remember {
         mutableStateOf<TblLedgerDetails?>(
-            ledgers.find { it.ledger_id?.toLong() == purchaseMaster.ledger.ledger_id.toLong() }
+            ledgers.find { it.ledger_id.toLong() == purchaseMaster.ledger.ledger_id.toLong() }
         )
     }
     var invoiceNo by remember { mutableStateOf(purchaseMaster.invoice_no) }

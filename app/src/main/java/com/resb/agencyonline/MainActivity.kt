@@ -17,9 +17,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.AssignmentReturn
+import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -618,7 +622,7 @@ fun DrawerContent(
                                 )
                                 NavigationDrawerItem(
                                     label = { if (!isCollapsed) Text("Scheme Details") },
-                                    icon = { DrawerIcon(Icons.Default.List, null, isCollapsed) },
+                                    icon = { DrawerIcon(Icons.AutoMirrored.Filled.List, null, isCollapsed) },
                                     selected = currentDestination?.route == "scheme_details",
                                     onClick = { onDestinationClicked("scheme_details") },
                                     modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
@@ -717,7 +721,7 @@ fun DrawerContent(
                             )
                             NavigationDrawerItem(
                                 label = { if (!isCollapsed) Text("Purchase Return") },
-                                icon = { DrawerIcon(Icons.Default.AssignmentReturn, null, isCollapsed) },
+                                icon = { DrawerIcon(Icons.AutoMirrored.Filled.AssignmentReturn, null, isCollapsed) },
                                 selected = currentDestination?.route == "purchase_return",
                                 onClick = { onDestinationClicked("purchase_return") },
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
@@ -725,7 +729,7 @@ fun DrawerContent(
                             )
                             NavigationDrawerItem(
                                 label = { if (!isCollapsed) Text("Sales") },
-                                icon = { DrawerIcon(Icons.Default.Undo, null, isCollapsed) },
+                                icon = { DrawerIcon(Icons.AutoMirrored.Filled.Undo, null, isCollapsed) },
                                 selected = currentDestination?.route == "create_receipt",
                                 onClick = { onDestinationClicked("create_receipt") },
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
@@ -733,7 +737,7 @@ fun DrawerContent(
                             )
                             NavigationDrawerItem(
                                 label = { if (!isCollapsed) Text("Sales Return") },
-                                icon = { DrawerIcon(Icons.Default.Undo, null, isCollapsed) },
+                                icon = { DrawerIcon(Icons.AutoMirrored.Filled.Undo, null, isCollapsed) },
                                 selected = currentDestination?.route == "sales_return",
                                 onClick = { onDestinationClicked("sales_return") },
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
@@ -746,7 +750,7 @@ fun DrawerContent(
 
                     NavigationDrawerItem(
                         label = { Text("Support") },
-                        icon = { DrawerIcon(Icons.Default.Help, null, isCollapsed) },
+                        icon = { DrawerIcon(Icons.AutoMirrored.Filled.Help, null, isCollapsed) },
                         selected = currentDestination?.route == "support",
                         onClick = { onDestinationClicked("support") },
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),

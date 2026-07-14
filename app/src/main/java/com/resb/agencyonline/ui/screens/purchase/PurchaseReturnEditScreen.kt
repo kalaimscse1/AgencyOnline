@@ -10,6 +10,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.AssignmentReturn
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -168,37 +169,38 @@ private fun PurchaseReturnEditContent(
     // Use purchase_details from the original purchase as the base rows
     // fall back to what's in returnDetails if purchaseDetails is empty
     val baseRows: List<PurchaseDetailsResponse> = remember(purchaseDetails, returnDetails) {
-        if (purchaseDetails.isNotEmpty()) purchaseDetails
-        else returnDetails.map { rd ->
-            // Synthesise a minimal PurchaseDetailsResponse from return detail
-            PurchaseDetailsResponse(
-                purchase_details_id = 0L,
-                purchase_master = returnMaster.purchase_master,
-                menu_item = rd.menu_item,
-                unit = rd.unit,
-                qty = rd.pur_qty,
-                box = rd.pur_box,
-                free_qty = 0.0,
-                mrp_rate = rd.mrp_rate,
-                rate = rd.rate,
-                cost = rd.cost,
-                sales_rate = rd.sales_rate,
-                amount = rd.amount,
-                discount = rd.discount,
-                batch_id = rd.batch_id,
-                tax = rd.tax,
-                tax_amount = rd.tax_amount,
-                cgst_per = rd.cgst_per,
-                cgst_amt = rd.cgst_amt,
-                sgst_per = rd.sgst_per,
-                sgst_amt = rd.sgst_amt,
-                igst_per = rd.igst_per,
-                igst_amt = rd.igst_amt,
-                profit_per = rd.profit_per,
-                profit_amt = rd.profit_amt,
-                total = rd.total,
-                is_active = rd.is_active
-            )
+        purchaseDetails.ifEmpty {
+            returnDetails.map { rd ->
+                // Synthesise a minimal PurchaseDetailsResponse from return detail
+                PurchaseDetailsResponse(
+                    purchase_details_id = if(rd.purchase_return_details_id!=0L) rd.purchase_return_details_id else 0L,
+                    purchase_master = returnMaster.purchase_master,
+                    menu_item = rd.menu_item,
+                    unit = rd.unit,
+                    qty = rd.pur_qty,
+                    box = rd.pur_box,
+                    free_qty = 0.0,
+                    mrp_rate = rd.mrp_rate,
+                    rate = rd.rate,
+                    cost = rd.cost,
+                    sales_rate = rd.sales_rate,
+                    amount = rd.amount,
+                    discount = rd.discount,
+                    batch_id = rd.batch_id,
+                    tax = rd.tax,
+                    tax_amount = rd.tax_amount,
+                    cgst_per = rd.cgst_per,
+                    cgst_amt = rd.cgst_amt,
+                    sgst_per = rd.sgst_per,
+                    sgst_amt = rd.sgst_amt,
+                    igst_per = rd.igst_per,
+                    igst_amt = rd.igst_amt,
+                    profit_per = rd.profit_per,
+                    profit_amt = rd.profit_amt,
+                    total = rd.total,
+                    is_active = rd.is_active
+                )
+            }
         }
     }
 
@@ -515,7 +517,7 @@ private fun PurchaseReturnEditContent(
                 Spacer(Modifier.width(8.dp))
                 Text("Updating...", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             } else {
-                Icon(Icons.Default.AssignmentReturn, contentDescription = null)
+                Icon(Icons.AutoMirrored.Filled.AssignmentReturn, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text("Update Return  ₹${String.format("%.2f", netReturnAmount)}", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
