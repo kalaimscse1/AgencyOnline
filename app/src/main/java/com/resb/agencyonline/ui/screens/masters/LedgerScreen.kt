@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.resb.agencyonline.model.TblGroupDetails
 import com.resb.agencyonline.model.TblLedgerDetails
 import com.resb.agencyonline.model.TblLedgerRequest
+import com.resb.agencyonline.ui.components.CountryStatePicker
 import com.resb.agencyonline.ui.theme.BluePrimary
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
@@ -415,26 +416,12 @@ fun LedgerDialog(
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = stateName,
-                    onValueChange = { stateName = it },
-                    label = { Text("State Name") },
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = stateCode,
-                    onValueChange = { stateCode = it },
-                    label = { Text("State Code") },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            OutlinedTextField(
-                value = country,
-                onValueChange = { country = it },
-                label = { Text("Country") },
-                modifier = Modifier.fillMaxWidth()
+            CountryStatePicker(
+                selectedCountry   = country,
+                selectedState     = stateName,
+                onCountrySelected = { name -> country = name },
+                onStateSelected   = { name, code -> stateName = name; stateCode = code },
+                modifier          = Modifier.fillMaxWidth()
             )
 
             Text("Contact Information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

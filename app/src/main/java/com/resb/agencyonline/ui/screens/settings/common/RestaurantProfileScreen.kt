@@ -35,6 +35,7 @@ import com.resb.agencyonline.model.RestaurantProfile
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.RetrofitClient
 import com.resb.agencyonline.network.SessionManager
+import com.resb.agencyonline.ui.components.CountryStatePicker
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.settings.common.RestaurantProfileViewModel
@@ -337,18 +338,12 @@ fun CompanySettingDialog(
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
-        OutlinedTextField(
-            value = country,
-            onValueChange = { country = it },
-            label = { Text("Country") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        OutlinedTextField(
-            value = state,
-            onValueChange = { state = it },
-            label = { Text("State") },
-            modifier = Modifier.fillMaxWidth()
+        CountryStatePicker(
+            selectedCountry   = country,
+            selectedState     = state,
+            onCountrySelected = { name -> country = name },
+            onStateSelected   = { name, _ -> state = name },
+            modifier          = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedTextField(

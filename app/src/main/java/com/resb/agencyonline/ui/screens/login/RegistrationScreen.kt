@@ -28,6 +28,7 @@ import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.login.RegistrationUiState
 import com.resb.agencyonline.util.MobileUtils
+import com.resb.agencyonline.ui.components.CountryStatePicker
 import com.resb.agencyonline.ui.viewModel.login.RegistrationViewModel
 import kotlin.let
 import kotlin.text.isNotBlank
@@ -168,23 +169,33 @@ fun RegistrationScreen(
                             enabled = !uiState.isOtpSent
                         )
 
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = uiState.country,
-                                onValueChange = viewModel::updateCountry,
-                                label = { Text("Country *") },
-                                modifier = Modifier.weight(1f),
-                                singleLine = true,
-                                enabled = !uiState.isOtpSent
+                        if (!uiState.isOtpSent) {
+                            CountryStatePicker(
+                                selectedCountry   = uiState.country,
+                                selectedState     = uiState.state,
+                                onCountrySelected = { name -> viewModel.updateCountry(name) },
+                                onStateSelected   = { name, _ -> viewModel.updateState(name) },
+                                modifier          = Modifier.fillMaxWidth()
                             )
-                            OutlinedTextField(
-                                value = uiState.state,
-                                onValueChange = viewModel::updateState,
-                                label = { Text("State *") },
-                                modifier = Modifier.weight(1f),
-                                singleLine = true,
-                                enabled = !uiState.isOtpSent
-                            )
+                        } else {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = uiState.country,
+                                    onValueChange = {},
+                                    label = { Text("Country *") },
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    enabled = false
+                                )
+                                OutlinedTextField(
+                                    value = uiState.state,
+                                    onValueChange = {},
+                                    label = { Text("State *") },
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    enabled = false
+                                )
+                            }
                         }
                     }
                 }
