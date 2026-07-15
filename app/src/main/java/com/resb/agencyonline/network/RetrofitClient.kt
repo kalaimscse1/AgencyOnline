@@ -29,13 +29,9 @@ object RetrofitClient {
     private val dynamicBaseUrlInterceptor = Interceptor { chain ->
         val originalRequest = chain.request()
         val originalUrl = originalRequest.url
-        
-        // If it's a WhatsApp API request, don't change anything
-        if (originalUrl.host == "eco.hashwa.in") {
-            return@Interceptor chain.proceed(originalRequest)
-        }
 
-        if (originalUrl.host == "https://countriesnow.space/") {
+        // Do not intercept WhatsApp API requests or Country API requests
+        if (originalUrl.host == "eco.hashwa.in" || originalUrl.host == "countriesnow.space") {
             return@Interceptor chain.proceed(originalRequest)
         }
 

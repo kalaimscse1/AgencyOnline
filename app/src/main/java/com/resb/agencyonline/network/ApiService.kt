@@ -2001,7 +2001,7 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<PurchaseMasterResponse>
 
-    @GET("purchases/getAll")
+    @GET("purchases/findAll")
     suspend fun getAllPurchaseMasters(
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<PurchaseMasterResponse>>
@@ -2012,7 +2012,7 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<PurchaseDetailsResponse>
 
-    @GET("purchaseDetails/getAll")
+    @GET("purchaseDetails/findAll")
     suspend fun getAllPurchaseDetails(
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<PurchaseDetailsResponse>>
@@ -2052,24 +2052,24 @@ interface ApiService {
      * Purchase Return Management
      */
 
-    @POST("purchase-return-masters/add")
+    @POST("purchasesReturn/add")
     suspend fun createPurchaseReturnMaster(
         @Body request: TblPurchaseReturnMasterRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<TblPurchaseReturnMasterResponse>
 
-    @GET("purchase-return-masters/getAll")
+    @GET("purchasesReturn/findAll")
     suspend fun getAllPurchaseReturnMasters(
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<TblPurchaseReturnMasterResponse>>
 
-    @POST("purchase-return-details/add")
+    @POST("purchaseReturnDetails/add")
     suspend fun createPurchaseReturnDetails(
         @Body request: TblPurchaseReturnDetailsRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<TblPurchaseReturnDetailsResponse>
 
-    @GET("purchase-return-details/getAll")
+    @GET("purchaseReturnDetails/getAll")
     suspend fun getAllPurchaseReturnDetails(
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<TblPurchaseReturnDetailsResponse>>

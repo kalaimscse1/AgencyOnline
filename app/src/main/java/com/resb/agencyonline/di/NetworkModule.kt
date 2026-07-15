@@ -49,16 +49,10 @@ object NetworkModule {
             val originalRequest = chain.request()
             val originalUrl = originalRequest.url
 
-            // Do not intercept WhatsApp API requests
-            if (originalUrl.host == "eco.hashwa.in") {
+            // Do not intercept WhatsApp API requests or Country API requests
+            if (originalUrl.host == "eco.hashwa.in" || originalUrl.host == "countriesnow.space") {
                 return@Interceptor chain.proceed(originalRequest)
             }
-
-
-            if (originalUrl.host == "https://countriesnow.space/") {
-                return@Interceptor chain.proceed(originalRequest)
-            }
-
 
             val newBaseUrlString = sessionManager.getBaseUrl()
             val newBaseUrl = newBaseUrlString.toHttpUrlOrNull() ?: return@Interceptor chain.proceed(originalRequest)

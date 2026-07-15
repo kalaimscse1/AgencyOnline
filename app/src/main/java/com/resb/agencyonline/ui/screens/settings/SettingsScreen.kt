@@ -97,52 +97,46 @@ fun SettingsMainScreen(
 ) {
     val role = sessionManager.getUser()?.role ?: ""
     val settingsModules = remember {
-        if (role == "RESBADMIN")
+        if (role == "RESBADMIN" || role == "ADMIN")
             listOf(
+                SettingsModule.RestaurantProfile,
                 SettingsModule.Customer,
                 SettingsModule.Staff,
                 SettingsModule.Role,
-                SettingsModule.Printer,
+                SettingsModule.Unit,
                 SettingsModule.Tax,
                 SettingsModule.TaxSplit,
-                SettingsModule.Unit,
-                SettingsModule.UnitConversion,
-                SettingsModule.UpiType,
-                SettingsModule.KitchenCategory,
-                SettingsModule.VoucherType,
-                SettingsModule.RestaurantProfile,
                 SettingsModule.GeneralSettings,
-                SettingsModule.CreateVoucher,
                 SettingsModule.Counter,
+                SettingsModule.VoucherType,
+                SettingsModule.CreateVoucher,
+                SettingsModule.Printer,
                 SettingsModule.PrinterSetting,
                 SettingsModule.Print,
+                SettingsModule.ResetData,
+                SettingsModule.ChangeCompany,
                 SettingsModule.ChangePassword,
-                SettingsModule.Support,
-                SettingsModule.ResetData
+                SettingsModule.Support
             )
         else
             listOf(
+                SettingsModule.RestaurantProfile,
+                SettingsModule.Customer,
                 SettingsModule.Staff,
                 SettingsModule.Role,
-                SettingsModule.Printer,
+                SettingsModule.Unit,
                 SettingsModule.Tax,
                 SettingsModule.TaxSplit,
-                SettingsModule.RestaurantProfile,
                 SettingsModule.GeneralSettings,
-                SettingsModule.CreateVoucher,
                 SettingsModule.Counter,
-                SettingsModule.Customer,
-                SettingsModule.Unit,
-                SettingsModule.UnitConversion,
-                SettingsModule.UpiType,
-                SettingsModule.KitchenCategory,
                 SettingsModule.VoucherType,
-                SettingsModule.ChangePassword,
-                SettingsModule.Support,
-                SettingsModule.ResetData,
-                SettingsModule.ChangeCompany,
+                SettingsModule.CreateVoucher,
+                SettingsModule.Printer,
                 SettingsModule.PrinterSetting,
-                SettingsModule.Print
+                SettingsModule.Print,
+                SettingsModule.ChangeCompany,
+                SettingsModule.ChangePassword,
+                SettingsModule.Support
             )
     }
 
@@ -234,15 +228,15 @@ fun SettingsModuleScreen(
         }
 
         is SettingsModule.MenuItem -> {
-            navController.navigate("menu_item_setting")
+            navController.navigate("menu_item_settings")
         }
 
         is SettingsModule.Menu -> {
-            navController.navigate("menu_setting")
+            navController.navigate("menu_settings")
         }
 
         is SettingsModule.MenuCategory -> {
-            navController.navigate("menu_category_setting")
+            navController.navigate("menu_category_settings")
         }
 
         is SettingsModule.Customer -> {
