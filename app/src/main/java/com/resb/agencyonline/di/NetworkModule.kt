@@ -3,6 +3,7 @@ package com.resb.agencyonline.di
 import android.content.Context
 import android.content.SharedPreferences
 import com.resb.agencyonline.network.ApiService
+import com.resb.agencyonline.network.CountryApiService
 import com.resb.agencyonline.network.RetrofitClient
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.network.WhatsAppApi
@@ -53,6 +54,12 @@ object NetworkModule {
                 return@Interceptor chain.proceed(originalRequest)
             }
 
+
+            if (originalUrl.host == "https://countriesnow.space/") {
+                return@Interceptor chain.proceed(originalRequest)
+            }
+
+
             val newBaseUrlString = sessionManager.getBaseUrl()
             val newBaseUrl = newBaseUrlString.toHttpUrlOrNull() ?: return@Interceptor chain.proceed(originalRequest)
 
@@ -94,6 +101,17 @@ object NetworkModule {
             .addConverterFactory(ScalarsConverterFactory.create())
             .build()
             .create(WhatsAppApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideCountryApiService(okHttpClient: OkHttpClient): CountryApiService {
+        return Retrofit.Builder()
+            .baseUrl("https://countriesnow.space/")
+            .client(okHttpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(CountryApiService::class.java)
     }
 
 }

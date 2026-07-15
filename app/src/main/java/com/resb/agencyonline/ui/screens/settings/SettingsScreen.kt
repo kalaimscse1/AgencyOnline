@@ -464,8 +464,8 @@ sealed class SettingsModule(
 
     object RestaurantProfile : SettingsModule(
         "restaurant_profile",
-        "Restaurant Profile",
-        "Manage restaurant profile",
+        "Company Profile",
+        "Manage company profile",
         Icons.Default.Store,
         listOf("name", "address", "phone", "email")
     )

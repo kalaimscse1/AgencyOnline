@@ -35,6 +35,10 @@ object RetrofitClient {
             return@Interceptor chain.proceed(originalRequest)
         }
 
+        if (originalUrl.host == "https://countriesnow.space/") {
+            return@Interceptor chain.proceed(originalRequest)
+        }
+
         val sessionUrl = sessionManager?.getBaseUrl()?.toHttpUrlOrNull()
         if (sessionUrl != null) {
             val newUrl = originalRequest.url.newBuilder()
