@@ -126,13 +126,13 @@ fun SalesListScreen(
                                             .background(SecondaryGreen)
                                             .padding(8.dp)
                                     ) {
-                                        Text("ACTION", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(60.dp))
                                         Text("BILL NO", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(120.dp))
                                         Text("LEDGER", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(180.dp))
                                         Text("QTY", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(80.dp))
                                         Text("AMOUNT", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp))
                                         Text("NET", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp))
                                         Text("DATE", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(110.dp))
+                                        Text("ACTION", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(60.dp))
                                     }
                                 }
 

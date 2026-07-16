@@ -132,8 +132,9 @@ fun CreateTemplateScreen(
     LaunchedEffect(templateId) {
         if (templateId != 0L && !isLoaded) {
             viewModel.getById(templateId)?.let { t ->
-                name = t.name; selectedType = t.templateType
-                invoiceLayout = t.invoiceLayout
+                name = t.name
+                selectedType = t.templateType ?: TemplateType.SALES_INVOICE
+                invoiceLayout = t.invoiceLayout ?: InvoiceLayout.STANDARD
                 businessName = t.businessName; businessAddress = t.businessAddress
                 businessPhone = t.businessPhone; businessEmail = t.businessEmail
                 businessGstin = t.businessGstin; businessPan = t.businessPan
@@ -199,8 +200,8 @@ fun CreateTemplateScreen(
 
     fun buildTemplate() = DocumentTemplate(
         id = templateId,
-        name = name.trim(), templateType = selectedType,
-        invoiceLayout = invoiceLayout,
+        name = name.trim(), templateType = selectedType ?: TemplateType.SALES_INVOICE,
+        invoiceLayout = invoiceLayout ?: InvoiceLayout.STANDARD,
         businessName = businessName, businessAddress = businessAddress,
         businessPhone = businessPhone, businessEmail = businessEmail,
         businessGstin = businessGstin.uppercase(), businessPan = businessPan.uppercase(),
@@ -288,7 +289,7 @@ fun CreateTemplateScreen(
             ExposedDropdownMenuBox(expanded = typeMenuExpanded,
                 onExpandedChange = { typeMenuExpanded = it }) {
                 OutlinedTextField(
-                    value = selectedType.displayName, onValueChange = {},
+                    value = selectedType?.displayName ?: "", onValueChange = {},
                     readOnly = true, label = { Text("Template Type") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(typeMenuExpanded) },
                     modifier = Modifier.fillMaxWidth().menuAnchor(),
@@ -311,7 +312,7 @@ fun CreateTemplateScreen(
             ExposedDropdownMenuBox(expanded = layoutMenuExpanded,
                 onExpandedChange = { layoutMenuExpanded = it }) {
                 OutlinedTextField(
-                    value = invoiceLayout.displayName, onValueChange = {},
+                    value = invoiceLayout?.displayName ?: "", onValueChange = {},
                     readOnly = true, label = { Text("Layout Style") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(layoutMenuExpanded) },
                     modifier = Modifier.fillMaxWidth().menuAnchor(),
@@ -645,13 +646,14 @@ fun CreateTemplateScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             val enabledCount = remember(sectionOrder, invoiceLayout) {
-                if (sectionOrder.isBlank()) PrintSection.defaultFor(invoiceLayout).size
+                val layout = invoiceLayout ?: InvoiceLayout.STANDARD
+                if (sectionOrder.isBlank()) PrintSection.defaultFor(layout).size
                 else sectionOrder.split(",")
                     .mapNotNull { runCatching { PrintSection.valueOf(it.trim()) }.getOrNull() }
-                    .filter { it in PrintSection.defaultFor(invoiceLayout) }.size
+                    .filter { it in PrintSection.defaultFor(layout) }.size
             }
             OutlinedButton(
-                onClick = { onArrangeSections(templateId, invoiceLayout.name) },
+                onClick = { onArrangeSections(templateId, (invoiceLayout ?: InvoiceLayout.STANDARD).name) },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryGreen),
                 border = androidx.compose.foundation.BorderStroke(1.dp, PrimaryGreen)

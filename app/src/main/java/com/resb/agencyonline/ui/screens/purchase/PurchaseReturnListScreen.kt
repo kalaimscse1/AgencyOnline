@@ -127,12 +127,12 @@ fun PurchaseReturnListScreen(
                                             .background(SecondaryGreen)
                                             .padding(8.dp)
                                     ) {
-                                        Text("ACTION", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(60.dp))
                                         Text("RETURN NO", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(130.dp))
                                         Text("SUPPLIER", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(160.dp))
                                         Text("BILL NO", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(130.dp))
                                         Text("DATE", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(110.dp))
                                         Text("NET AMT", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(120.dp))
+                                        Text("ACTION", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(60.dp))
                                     }
                                 }
 

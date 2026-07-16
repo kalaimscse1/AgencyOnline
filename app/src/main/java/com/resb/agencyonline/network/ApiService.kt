@@ -2074,15 +2074,15 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<TblPurchaseReturnDetailsResponse>>
 
-    @GET("purchase-masters/getByLedgerId/{ledger_id}")
+    @GET("purchaseDetails/getByLedgerId/{ledger_id}")
     suspend fun getPurchaseMastersByLedgerId(
         @Path("ledger_id") ledgerId: Long,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<PurchaseMasterResponse>>
 
-    @GET("purchase-details/getByMasterId/{master_id}")
+    @GET("purchaseDetails/findByPurchaseMasterId/{purchaseMasterId}")
     suspend fun getPurchaseDetailsByMasterId(
-        @Path("master_id") masterId: String,
+        @Path("purchaseMasterId") masterId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<PurchaseDetailsResponse>>
 
@@ -2165,7 +2165,7 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<SalesMasterResponse>>
 
-    @GET("sales-details/getByMasterId/{master_id}")
+    @GET("sales-details/getOrderDetailsBySalesMasterId/{salesMasterId}")
     suspend fun getSalesDetailsByMasterId(
         @Path("master_id") masterId: String,
         @Header("X-Tenant-ID") tenantId: String
