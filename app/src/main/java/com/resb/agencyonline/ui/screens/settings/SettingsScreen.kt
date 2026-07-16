@@ -1,9 +1,12 @@
 package com.resb.agencyonline.ui.screens.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 //noinspection UsingMaterialAndMaterial3Libraries
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
@@ -11,10 +14,12 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +41,7 @@ fun SettingsScreen(
     sessionManager: SessionManager
 ) {
     var selectedModule by remember { mutableStateOf<SettingsModule?>(null) }
+    var lastSelectedModuleId by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     BackHandler {
@@ -74,8 +80,12 @@ fun SettingsScreen(
         if (selectedModule == null) {
             SettingsMainScreen(
                 modifier = Modifier.padding(paddingValues),
-                onModuleSelected = { module -> selectedModule = module },
-                sessionManager = sessionManager
+                onModuleSelected = { module ->
+                    lastSelectedModuleId = module.id
+                    selectedModule = module
+                },
+                sessionManager = sessionManager,
+                lastSelectedModuleId = lastSelectedModuleId
             )
         } else {
             SettingsModuleScreen(
@@ -93,7 +103,8 @@ fun SettingsScreen(
 fun SettingsMainScreen(
     modifier: Modifier = Modifier,
     onModuleSelected: (SettingsModule) -> Unit,
-    sessionManager: SessionManager
+    sessionManager: SessionManager,
+    lastSelectedModuleId: String? = null
 ) {
     val role = sessionManager.getUser()?.role ?: ""
     val settingsModules = remember {
@@ -140,7 +151,21 @@ fun SettingsMainScreen(
             )
     }
 
+    val listState = rememberLazyListState()
+
+    // Scroll to the previously selected item when returning from a sub-screen
+    LaunchedEffect(lastSelectedModuleId) {
+        if (lastSelectedModuleId != null) {
+            val index = settingsModules.indexOfFirst { it.id == lastSelectedModuleId }
+            if (index >= 0) {
+                // +1 to account for the header item at position 0
+                listState.animateScrollToItem(index = index + 1)
+            }
+        }
+    }
+
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -157,6 +182,7 @@ fun SettingsMainScreen(
         items(settingsModules) { module ->
             SettingsModuleCard(
                 module = module,
+                isSelected = module.id == lastSelectedModuleId,
                 onClick = { onModuleSelected(module) }
             )
         }
@@ -166,12 +192,22 @@ fun SettingsMainScreen(
 @Composable
 fun SettingsModuleCard(
     module: SettingsModule,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    isSelected: Boolean = false
 ) {
+    val borderModifier = if (isSelected)
+        Modifier.border(
+            width = 2.dp,
+            color = PrimaryGreen,
+            shape = RoundedCornerShape(20.dp)
+        )
+    else Modifier
+
     MobileOptimizedCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 4.dp)
+            .then(borderModifier),
         onClick = onClick
     ) {
         Row(
@@ -193,7 +229,8 @@ fun SettingsModuleCard(
                 Text(
                     text = module.title,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (isSelected) PrimaryGreen else MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = module.description,
@@ -205,7 +242,7 @@ fun SettingsModuleCard(
             Icon(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = "Open",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = if (isSelected) PrimaryGreen else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
