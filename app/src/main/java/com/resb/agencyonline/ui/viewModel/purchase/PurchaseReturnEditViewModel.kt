@@ -99,6 +99,7 @@ class PurchaseReturnEditViewModel @Inject constructor(
         returnMasterId: String,
         originalMaster: TblPurchaseReturnMasterResponse,
         cartItems: List<PurchaseReturnEditCartItem>,
+        originalReturnDetails: List<TblPurchaseReturnDetailsResponse>,
         invoiceNo: String,
         invoiceDate: String,
         overDiscount: Double,
@@ -108,7 +109,10 @@ class PurchaseReturnEditViewModel @Inject constructor(
             _saveState.value = SaveState.Saving
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
+                val staffId = sessionManager.getUser()?.staff_id ?: 0L
+                val counterId = sessionManager.getUser()?.counter_id ?: 0L
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
+                val isBatchEnabled = sessionManager.getInventorySetting()?.batch == true
                 val supplier = originalMaster.ledger
 
                 var totalTaxAmount = 0.0
@@ -118,6 +122,9 @@ class PurchaseReturnEditViewModel @Inject constructor(
 
                 val updatedDetails = mutableListOf<Pair<Long, TblPurchaseReturnDetailsRequest>>()
 
+                // ----------------------------------------------------------------
+                // 1. Build updated purchase return details with recalculated GST
+                // ----------------------------------------------------------------
                 for (cartItem in cartItems) {
                     val detail = cartItem.detail
                     val menu = detail.menu_item
@@ -179,6 +186,9 @@ class PurchaseReturnEditViewModel @Inject constructor(
 
                 val totalNetAmount = totalAmount + totalTaxAmount - overDiscount
 
+                // ----------------------------------------------------------------
+                // 2. Update purchase return master
+                // ----------------------------------------------------------------
                 val masterRequest = TblPurchaseReturnMasterRequest(
                     purchase_return_master_id = returnMasterId,
                     purchase_return_date = originalMaster.purchase_return_date,
@@ -205,6 +215,9 @@ class PurchaseReturnEditViewModel @Inject constructor(
                     return@launch
                 }
 
+                // ----------------------------------------------------------------
+                // 3. Update purchase return details
+                // ----------------------------------------------------------------
                 for ((detailId, detailRequest) in updatedDetails) {
                     if (detailId > 0L) {
                         try {
@@ -216,6 +229,150 @@ class PurchaseReturnEditViewModel @Inject constructor(
                         apiService.createPurchaseReturnDetails(detailRequest, tenant)
                     }
                 }
+
+                // ----------------------------------------------------------------
+                // 4. Stock delta update + batch stock
+                // Purchase return = returning goods to supplier = stock DECREASES
+                // ----------------------------------------------------------------
+                for ((index, cartItem) in cartItems.withIndex()) {
+                    val (_, detailRequest) = updatedDetails[index]
+                    val menu = cartItem.detail.menu_item
+
+                    val unitConversion = try {
+                        apiService.getUnitById(menu.unit_id.toInt(), tenant).body()?.conversion ?: 1L
+                    } catch (_: Exception) { 1L }
+
+                    val newTotalQty = cartItem.returnQty + (unitConversion * cartItem.returnBox)
+                    val originalReturnDetail = originalReturnDetails.find { it.purchase_return_details_id == cartItem.returnDetailId }
+                    val oldTotalQty = if (originalReturnDetail != null)
+                        originalReturnDetail.qty + (unitConversion * originalReturnDetail.box)
+                    else 0.0
+
+                    val qtyDelta = newTotalQty - oldTotalQty
+
+                    // 4a. Adjust item master stock
+                    try {
+                        when {
+                            qtyDelta > 0.0 -> apiService.updateStockMinus(menu.menu_item_id, qtyDelta, tenant)
+                            qtyDelta < 0.0 -> apiService.updateStockPlus(menu.menu_item_id, -qtyDelta, tenant)
+                        }
+                    } catch (_: Exception) { }
+
+                    // 4b. Adjust batch stock if enabled
+                    if (isBatchEnabled) {
+                        try {
+                            val existingBatch = apiService.getBatchByBatchNumber(detailRequest.batch_id, tenant).body()
+                            if (existingBatch != null) {
+                                val newBatchQty = (existingBatch.stock_qty - qtyDelta).coerceAtLeast(0.0)
+                                apiService.updateStockQtyByBatchNumber(detailRequest.batch_id, newBatchQty, tenant)
+                            }
+                        } catch (_: Exception) { }
+                    }
+                }
+
+                // ----------------------------------------------------------------
+                // 5. Item details (outward movement records for return)
+                // ----------------------------------------------------------------
+                try {
+                    val itemDetailsList = updatedDetails.map { (_, detailRequest) ->
+                        TblItemDetailsRequest(
+                            item_id = detailRequest.menu_item_id,
+                            godown_id = 1,
+                            party_member = returnMasterId,
+                            party_id = "${supplier.ledger_id}",
+                            bill_no = returnMasterId,
+                            date = getCurrentDateModern(),
+                            member = supplier.ledger_id.toString(),
+                            member_id = returnMasterId,
+                            bag_per_amt = 0.0,
+                            bag_in = 0.0,
+                            bag_out = detailRequest.qty,
+                            weight_in = 0.0,
+                            weight_out = detailRequest.qty,
+                            amount_in = 0.0,
+                            amount_out = detailRequest.total
+                        )
+                    }
+                    if (itemDetailsList.isNotEmpty()) {
+                        apiService.createBulkItemDetails(itemDetailsList, tenant)
+                    }
+                } catch (_: Exception) { }
+
+                // ----------------------------------------------------------------
+                // 6. Ledger balance — adjust by net-amount delta (return reduces liability)
+                // ----------------------------------------------------------------
+                try {
+                    val originalNetAmount = originalMaster.net_amount
+                    val currentBalance = supplier.opening_balance.toSafeDouble()
+                    val balanceDelta = totalNetAmount - originalNetAmount
+                    val newBalance = (currentBalance - balanceDelta).coerceAtLeast(0.0)
+                    apiService.updateLedgerBalance(
+                        id = supplier.ledger_id.toLong(),
+                        request = TblInvLedgerBalance(
+                            ledger_id = supplier.ledger_id.toLong(),
+                            balance = newBalance
+                        ),
+                        tenantId = tenant
+                    )
+                } catch (_: Exception) { }
+
+                // ----------------------------------------------------------------
+                // 7. Ledger details — reverse-of-purchase entries
+                // ----------------------------------------------------------------
+                try {
+                    val ledgerDetails = listOf(
+                        TblLedgerDetailIdRequest(
+                            id = 6L,
+                            bill_no = returnMasterId,
+                            date = getCurrentDateModern(),
+                            time = getCurrentTimeModern(),
+                            party_member = returnMasterId,
+                            member = returnMasterId,
+                            member_id = returnMasterId,
+                            purpose = "PURCHASE RETURN EDIT - $returnMasterId",
+                            amount_in = totalNetAmount,
+                            amount_out = 0.0,
+                            party_id = supplier.ledger_id.toLong()
+                        ),
+                        TblLedgerDetailIdRequest(
+                            id = supplier.ledger_id.toLong(),
+                            bill_no = returnMasterId,
+                            date = getCurrentDateModern(),
+                            time = getCurrentTimeModern(),
+                            party_member = returnMasterId,
+                            member = returnMasterId,
+                            member_id = returnMasterId,
+                            purpose = "PURCHASE RETURN EDIT - $returnMasterId",
+                            amount_in = 0.0,
+                            amount_out = totalNetAmount,
+                            party_id = 6L
+                        )
+                    )
+                    apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
+                } catch (_: Exception) { }
+
+                // ----------------------------------------------------------------
+                // 8. Auditing — record this edit with groups = "MODIFIED"
+                // ----------------------------------------------------------------
+                try {
+                    apiService.createAuditing(
+                        TblAuditingRequest(
+                            id = 4L,
+                            modify_date = getCurrentDateModern(),
+                            modify_time = getCurrentTimeModern(),
+                            groups = "MODIFIED",
+                            counter_id = counterId,
+                            user_id = staffId,
+                            created_date = getCurrentDateModern(),
+                            member = returnMasterId,
+                            member_id = returnMasterId,
+                            narration = "PURCHASE RETURN EDIT - $returnMasterId",
+                            credit = totalNetAmount,
+                            debit = 0.0
+                        ),
+                        tenant
+                    )
+                } catch (_: Exception) { }
 
                 _saveState.value = SaveState.Success(returnMasterId)
             } catch (e: Exception) {
