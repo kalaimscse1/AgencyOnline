@@ -26,7 +26,8 @@ data class SalesEditCartItem(
     val discount: Double = 0.0,
     val taxAmount: Double = 0.0,
     val total: Double = 0.0,
-    val freeQty: Double = 0.0
+    val freeQty: Double = 0.0,
+    val productEntries: List<ProductEntry> = emptyList() // Added for product tracking
 )
 
 @HiltViewModel
@@ -40,7 +41,8 @@ class SalesEditViewModel @Inject constructor(
         data class Success(
             val salesMaster: SalesMasterResponse,
             val salesDetails: List<SalesDetailsResponse>,
-            val ledgers: List<TblLedgerDetails>
+            val ledgers: List<TblLedgerDetails>,
+            val existingProductDetails: List<InvProductDetailsResponse> = emptyList() // Added existing product links
         ) : UiState()
         data class Error(val message: String) : UiState()
     }
@@ -85,7 +87,12 @@ class SalesEditViewModel @Inject constructor(
                 val settings = apiService.getGeneralSettings(tenant)
                 if (settings.isSuccessful) _generalSettings.value = settings.body()?.firstOrNull()
 
-                _uiState.value = UiState.Success(master, details, ledgers)
+                // Fetch existing product movements for this sale
+                val productMovements = if (sessionManager.getInventorySetting()?.product == true) {
+                    apiService.getInvProductDetailsByMemberId(salesMasterId, tenant).body() ?: emptyList()
+                } else emptyList()
+
+                _uiState.value = UiState.Success(master, details, ledgers, productMovements)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to load sales record")
             }
@@ -113,8 +120,34 @@ class SalesEditViewModel @Inject constructor(
                 val counterId = sessionManager.getUser()?.counter_id ?: 0L
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch == true
+                val isProductEnabled = sessionManager.getInventorySetting()?.product == true
                 val isIgst = customer.igst_status == "YES"
                 val transactionId = originalMaster.transaction.transactionId ?: 34L
+
+                // ----------------------------------------------------------------
+                // 1. Identify and Delete Removed Items
+                // ----------------------------------------------------------------
+                val cartDetailIds = cartItems.map { it.detailId }.toSet()
+                val removedDetails = originalDetails.filter { it.sales_details_id !in cartDetailIds }
+                
+                for (removed in removedDetails) {
+                    apiService.deleteSalesDetails(removed.sales_details_id, tenant)
+                    
+                    // Revert stock (Sale = Out, so Deleting Sale = In)
+                    val unitConversion = try {
+                        apiService.getUnitById(removed.unit.unit_id.toInt(), tenant).body()?.conversion ?: 1L
+                    } catch (_: Exception) { 1L }
+                    val removedQty = removed.qty + (unitConversion * removed.box)
+                    apiService.updateStockPlus(removed.menu_item.menu_item_id, removedQty, tenant)
+                    
+                    if (isBatchEnabled && removed.batch_id.isNotBlank()) {
+                        val existingBatch = apiService.getBatchByBatchNumber(removed.batch_id, tenant).body()
+                        if (existingBatch != null) {
+                            val revertedQty = existingBatch.stock_qty + removedQty
+                            apiService.updateStockQtyByBatchNumber(removed.batch_id, revertedQty, tenant)
+                        }
+                    }
+                }
 
                 var totalTaxAmount = 0.0
                 var totalAmount = 0.0
@@ -124,7 +157,7 @@ class SalesEditViewModel @Inject constructor(
                 val updatedDetails = mutableListOf<Pair<Long, SalesDetailsRequest>>()
 
                 // ----------------------------------------------------------------
-                // 1. Build updated sales details with recalculated GST
+                // 2. Build updated sales details
                 // ----------------------------------------------------------------
                 for (cartItem in cartItems) {
                     val menu = cartItem.menuItemResponse
@@ -182,7 +215,7 @@ class SalesEditViewModel @Inject constructor(
                 val totalNetAmount = totalAmount + totalTaxAmount - overDiscount
 
                 // ----------------------------------------------------------------
-                // 2. Update sales master
+                // 3. Update sales master
                 // ----------------------------------------------------------------
                 val masterRequest = SalesMasterRequest(
                     sales_master_id = salesMasterId,
@@ -211,10 +244,23 @@ class SalesEditViewModel @Inject constructor(
                     return@launch
                 }
 
+                // Product movements reset
+                if (isProductEnabled) {
+                    try {
+                        val existing = apiService.getInvProductDetailsByMemberId(salesMasterId, tenant).body() ?: emptyList()
+                        for (p in existing) {
+                            apiService.updateInvProductDetailsByActive(p.product_details_id, p.productMaster.product_master_id, tenant)
+                        }
+                    } catch (_: Exception) {}
+                }
+
                 // ----------------------------------------------------------------
-                // 3. Update sales details
+                // 4. Update sales details & handle stock delta
                 // ----------------------------------------------------------------
-                for ((detailId, detailRequest) in updatedDetails) {
+                for ((index, detailPair) in updatedDetails.withIndex()) {
+                    val (detailId, detailRequest) = detailPair
+                    val cartItem = cartItems[index]
+                    
                     if (detailId > 0L) {
                         try {
                             apiService.updateSalesDetails(detailId, detailRequest, tenant)
@@ -224,29 +270,20 @@ class SalesEditViewModel @Inject constructor(
                     } else {
                         apiService.createSalesDetails(detailRequest, tenant)
                     }
-                }
 
-                // ----------------------------------------------------------------
-                // 4. Stock delta update + batch stock
-                // Sales = stock DECREASES (goods going out to customer)
-                // ----------------------------------------------------------------
-                for ((index, cartItem) in cartItems.withIndex()) {
-                    val (_, detailRequest) = updatedDetails[index]
+                    // Stock delta update
                     val menu = cartItem.menuItemResponse
-
                     val unitConversion = try {
                         apiService.getUnitById(menu.unit_id.toInt(), tenant).body()?.conversion ?: 1L
                     } catch (_: Exception) { 1L }
 
                     val newTotalQty = cartItem.unitQty + (unitConversion * cartItem.boxQty)
-                    val originalDetail = originalDetails.find { it.sales_details_id == cartItem.detailId }
+                    val originalDetail = originalDetails.find { it.sales_details_id == detailId }
                     val oldTotalQty = if (originalDetail != null)
                         originalDetail.qty + (unitConversion * originalDetail.box)
                     else 0.0
 
                     val qtyDelta = newTotalQty - oldTotalQty
-
-                    // 4a. Adjust item master stock
                     try {
                         when {
                             qtyDelta > 0.0 -> apiService.updateStockMinus(menu.menu_item_id, qtyDelta, tenant)
@@ -254,7 +291,6 @@ class SalesEditViewModel @Inject constructor(
                         }
                     } catch (_: Exception) { }
 
-                    // 4b. Adjust batch stock if enabled
                     if (isBatchEnabled && cartItem.batchId.isNotBlank()) {
                         try {
                             val existingBatch = apiService.getBatchByBatchNumber(cartItem.batchId, tenant).body()
@@ -264,78 +300,37 @@ class SalesEditViewModel @Inject constructor(
                             }
                         } catch (_: Exception) { }
                     }
+
+                    // Re-create product movements
+                    if (isProductEnabled && cartItem.productEntries.isNotEmpty()) {
+                        val productDetailsRequests = cartItem.productEntries.mapNotNull { entry ->
+                            val masters = apiService.getInvProductMasterByProductNo(entry.imeiOrSerial, tenant).body()
+                            val productMaster = masters?.firstOrNull { it.productMaster.item.menu_item_id == menu.menu_item_id }?.productMaster
+                            
+                            productMaster?.let { m ->
+                                InvProductDetailsRequest(
+                                    product_master_id = m.product_master_id,
+                                    ledger_id = customer.ledger_id.toLong(),
+                                    godown_id = 1L,
+                                    product_date = getCurrentDateModern(),
+                                    member = customer.ledger_name,
+                                    member_id = salesMasterId,
+                                    bill_no = salesMasterId,
+                                    purpose = "SALES (EDITED)",
+                                    bagin = 0.0,
+                                    bagout = 1.0,
+                                    is_active = true
+                                )
+                            }
+                        }
+                        if (productDetailsRequests.isNotEmpty()) {
+                            apiService.createBulkInvProductDetails(productDetailsRequests, tenant)
+                        }
+                    }
                 }
 
                 // ----------------------------------------------------------------
-                // 5. Item details (outward movement records for sales)
-                // ----------------------------------------------------------------
-                try {
-                    val itemDetailsList = cartItems.mapIndexed { i, cartItem ->
-                        val (_, detailRequest) = updatedDetails[i]
-                        val unitConversion = try {
-                            apiService.getUnitById(cartItem.menuItemResponse.unit_id.toInt(), tenant).body()?.conversion ?: 1L
-                        } catch (_: Exception) { 1L }
-                        TblItemDetailsRequest(
-                            item_id = detailRequest.menu_item_id,
-                            godown_id = 1,
-                            party_member = "${originalMaster.voucher.voucher_id}",
-                            party_id = "5",
-                            bill_no = salesMasterId,
-                            date = getCurrentDateModern(),
-                            member = customer.ledger_id.toString(),
-                            member_id = salesMasterId,
-                            bag_per_amt = 0.0,
-                            bag_in = 0.0,
-                            bag_out = cartItem.unitQty + (unitConversion * cartItem.boxQty),
-                            weight_in = 0.0,
-                            weight_out = 0.0,
-                            amount_in = detailRequest.total,
-                            amount_out = 0.0
-                        )
-                    }
-                    if (itemDetailsList.isNotEmpty()) {
-                        apiService.createBulkItemDetails(itemDetailsList, tenant)
-                    }
-                } catch (_: Exception) { }
-
-                // ----------------------------------------------------------------
-                // 6. Transaction details (SALES / CGST / SGST / IGST / TAX / DISCOUNT PAID)
-                // ----------------------------------------------------------------
-                try {
-                    val transSettings = apiService.getInvTransactionSettingsByTransactionId(transactionId, tenant)
-                    val transDetailsRequests = transSettings.map { setting ->
-                        InvTransactionDetailsRequest(
-                            transactionId = transactionId,
-                            transactionDate = getCurrentDateModern(),
-                            member = customer.ledger_id.toString(),
-                            memberId = salesMasterId,
-                            billNo = salesMasterId,
-                            name = setting.name,
-                            percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
-                            amount = when (setting.name?.uppercase()) {
-                                "SALES"          -> totalAmount.toString()
-                                "CGST"           -> if (isIgst) "0.0" else (totalTaxAmount / 2).toString()
-                                "SGST"           -> if (isIgst) "0.0" else (totalTaxAmount / 2).toString()
-                                "IGST"           -> if (isIgst) totalTaxAmount.toString() else "0.0"
-                                "TAX"            -> totalTaxAmount.toString()
-                                "DISCOUNT PAID"  -> overDiscount.toString()
-                                else             -> ""
-                            },
-                            dataType = setting.dataType,
-                            locked = setting.locked,
-                            tableName = setting.tableName,
-                            accounts = setting.accounts,
-                            col_name = setting.col_name,
-                            isActive = true
-                        )
-                    }
-                    if (transDetailsRequests.isNotEmpty()) {
-                        apiService.addAllInvTransactionDetails(transDetailsRequests, tenant)
-                    }
-                } catch (_: Exception) { }
-
-                // ----------------------------------------------------------------
-                // 7. Ledger balance — adjust customer outstanding by net-amount delta
+                // 5. Update Ledger & Auditing
                 // ----------------------------------------------------------------
                 try {
                     val originalNetAmount = originalMaster.net_amount
@@ -352,9 +347,6 @@ class SalesEditViewModel @Inject constructor(
                     )
                 } catch (_: Exception) { }
 
-                // ----------------------------------------------------------------
-                // 8. Ledger details — dual-entry for sales
-                // ----------------------------------------------------------------
                 try {
                     val voucherName = originalMaster.voucher.voucher_name ?: ""
                     val voucherIdStr = originalMaster.voucher.voucher_id.toString()
@@ -389,9 +381,6 @@ class SalesEditViewModel @Inject constructor(
                     apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
                 } catch (_: Exception) { }
 
-                // ----------------------------------------------------------------
-                // 9. Auditing — record this edit with groups = "MODIFIED"
-                // ----------------------------------------------------------------
                 try {
                     apiService.createAuditing(
                         TblAuditingRequest(

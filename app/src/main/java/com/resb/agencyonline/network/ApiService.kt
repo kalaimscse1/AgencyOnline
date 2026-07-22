@@ -2014,6 +2014,12 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<PurchaseDetailsResponse>>
 
+    @DELETE("purchaseDetails/deletePurchaseDetailsById/{id}")
+    suspend fun deletePurchaseDetails(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Boolean>
+
 
     /**
      * Stock Plus (Purchase stock increase)
@@ -2031,7 +2037,7 @@ interface ApiService {
      * Batch Create/Update for Purchase
      */
 
-    @POST("batches/add")
+    @POST("batches/addBatch")
     suspend fun createBatch(
         @Body request: TblBatchRequest,
         @Header("X-Tenant-ID") tenantId: String
@@ -2070,6 +2076,12 @@ interface ApiService {
     suspend fun getAllPurchaseReturnDetails(
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<TblPurchaseReturnDetailsResponse>>
+
+    @DELETE("purchaseReturnDetails/deletePurchaseReturnDetailsById/{id}")
+    suspend fun deletePurchaseReturnDetails(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Boolean>
 
     @GET("purchaseDetails/getByLedgerId/{ledger_id}")
     suspend fun getPurchaseMastersByLedgerId(
@@ -2130,6 +2142,12 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<SalesReturnDetailsResponse>>
 
+    @DELETE("sales-return-details/deleteSalesReturnDetailsById/{id}")
+    suspend fun deleteSalesReturnDetails(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Boolean>
+
     @PUT("sales-return-masters/update/{id}")
     suspend fun updateSalesReturnMaster(
         @Path("id") id: String,
@@ -2172,19 +2190,19 @@ interface ApiService {
      * Product Management
      */
 
-    @GET("products/product-master/getProductReport")
+    @GET("report/getProductReport")
     suspend fun getProductReport(
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<ProductReportResponse>>
 
-    @GET("products/product-master/getProductReportByDate")
+    @GET("report/getProductReportByDate")
     suspend fun getProductReportByDate(
         @Query("fromDate") fromDate: String,
         @Query("toDate") toDate: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<ProductReportResponseWithDate>>
 
-    @GET("products/product-master/getProductReportByDateRangeSales")
+    @GET("report/getProductReportByDateRangeSales")
     suspend fun getProductReportByDateRangeSales(
         @Query("fromDate") fromDate: String,
         @Query("toDate") toDate: String,
@@ -2206,25 +2224,70 @@ interface ApiService {
      * Product Master & Details (for items with show_product = true)
      */
 
-    @POST("inv-product-master/create")
+    @POST("products/product-master/createInvProductMaster")
     suspend fun createInvProductMaster(
         @Body request: InvProductMasterRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<InvProductMasterResponse>
 
-    @POST("inv-product-details/create")
+    @POST("products/product-master/createBulkInvProductMasters")
+    suspend fun createBulkInvProductMasters(
+        @Body requests: List<InvProductMasterRequest>,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<InvProductMasterResponse>>
+
+    @POST("products/product-master/bulkUpdateInvProductMasters")
+    suspend fun bulkUpdateInvProductMasters(
+        @Body requests: List<InvProductMasterRequest>,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<InvProductMasterResponse>>
+
+    @PUT("products/product-master/updateInvProductMaster/{id}")
+    suspend fun updateInvProductMaster(
+        @Path("id") id: Long,
+        @Body request: InvProductMasterRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<String>
+
+    @POST("products/product-details/createInvProductDetails")
     suspend fun createInvProductDetails(
         @Body request: InvProductDetailsRequest,
         @Header("X-Tenant-ID") tenantId: String
-    ): Response<Unit>
+    ): Response<InvProductDetailsResponse>
 
-    @POST("tmp-product/create")
+    @POST("products/product-details/createBulkInvProductDetails")
+    suspend fun createBulkInvProductDetails(
+        @Body requests: List<InvProductDetailsRequest>,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<InvProductDetailsResponse>>
+
+    @POST("products/product-details/bulkUpdateInvProductDetails")
+    suspend fun bulkUpdateInvProductDetails(
+        @Body requests: List<InvProductDetailsRequest>,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<InvProductDetailsResponse>>
+
+    @GET("products/product-details/getInvProductDetailsByMemberId/{memberId}")
+    suspend fun getInvProductDetailsByMemberId(
+        @Path("memberId") memberId: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<InvProductDetailsResponse>>
+
+    @DELETE("products/product-details/updateInvProductDetailsByActive/{id}/{productMasterId}")
+    suspend fun updateInvProductDetailsByActive(
+        @Path("id") id: Long,
+        @Path("productMasterId") productMasterId: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Boolean>
+
+
+    @POST("products/tmp-products/createInvTmpProduct")
     suspend fun createTmpProduct(
         @Body request: TmpProductRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Unit>
 
-    @DELETE("tmp-product/deleteByPurchaseMasterId/{purchaseMasterId}")
+    @DELETE("products/tmp-products/deleteByPurchaseMasterId/{purchaseMasterId}")
     suspend fun deleteTmpProductsByPurchaseMasterId(
         @Path("purchaseMasterId") purchaseMasterId: String,
         @Header("X-Tenant-ID") tenantId: String

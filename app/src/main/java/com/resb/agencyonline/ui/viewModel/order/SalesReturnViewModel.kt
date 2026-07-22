@@ -19,7 +19,8 @@ data class SalesReturnCartItem(
     val returnBox: Double,
     val returnAmount: Double,
     val returnTotal: Double,
-    val returnTaxAmount: Double
+    val returnTaxAmount: Double,
+    val productEntries: List<ProductEntry> = emptyList() // Added for inventory product tracking
 )
 
 @HiltViewModel
@@ -256,6 +257,34 @@ class SalesReturnViewModel @Inject constructor(
                             apiService.updateStockQtyByBatchNumber(reqDetail.batch_id, newStockQty, tenant)
                         }
                     } catch (_: Exception) { }
+
+                    // Product movement tracking if enabled
+                    if (sessionManager.getInventorySetting()?.product == true && cartItem.productEntries.isNotEmpty()) {
+                        val productDetailsRequests = cartItem.productEntries.mapNotNull { entry ->
+                            // Look up existing product master by product number (serial/IMEI)
+                            val masters = apiService.getInvProductMasterByProductNo(entry.imeiOrSerial, tenant).body()
+                            val productMaster = masters?.firstOrNull { it.productMaster.item.menu_item_id == reqDetail.menu_item_id }?.productMaster
+                            
+                            productMaster?.let { master ->
+                                InvProductDetailsRequest(
+                                    product_master_id = master.product_master_id,
+                                    ledger_id = customer.ledger_id.toLong(),
+                                    godown_id = 1L,
+                                    product_date = getCurrentDateModern(),
+                                    member = customer.ledger_name,
+                                    member_id = returnMasterId,
+                                    bill_no = returnMasterId,
+                                    purpose = "SALES RETURN",
+                                    bagin = 1.0,
+                                    bagout = 0.0,
+                                    is_active = true
+                                )
+                            }
+                        }
+                        if (productDetailsRequests.isNotEmpty()) {
+                            apiService.createBulkInvProductDetails(productDetailsRequests, tenant)
+                        }
+                    }
                 }
 
                 try {

@@ -160,7 +160,8 @@ data class SalesReturnDetailsResponse(
     val is_active: Boolean,
     val free_qty: Double,
     val sal_qty: Double,
-    val sal_box: Double
+    val sal_box: Double,
+    val product_sno :Int
 )
 
 data class SalesReturnMasterRequest(
@@ -210,5 +211,6 @@ data class SalesReturnDetailsRequest(
     val is_active: Boolean,
     val free_qty: Double,
     val sal_qty: Double,
-    val sal_box: Double
+    val sal_box: Double,
+    val product_sno: Int = 0
 )

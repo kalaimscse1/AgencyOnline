@@ -203,26 +203,25 @@ private fun SalesReturnEditContent(
     val discountVal = overDiscount.text.toDoubleOrNull() ?: 0.0
     val netReturnAmount = totalReturnAmount + totalReturnTax - discountVal
 
-    fun rebuildCartItem(detail: SalesReturnDetailsResponse): SalesReturnEditCartItem {
-        val id = detail.sales_return_details_id
-        val qty = editQtyMap[id]?.text?.toDoubleOrNull() ?: detail.qty
-        val box = editBoxMap[id]?.text?.toDoubleOrNull() ?: detail.box
-        val amount = (qty + box) * detail.rate
+    fun rebuildCartItem(detailId: Long, originalDetail: SalesReturnDetailsResponse): SalesReturnEditCartItem {
+        val qty = editQtyMap[detailId]?.text?.toDoubleOrNull() ?: originalDetail.qty
+        val box = editBoxMap[detailId]?.text?.toDoubleOrNull() ?: originalDetail.box
+        val amount = (qty + box) * originalDetail.rate
         return SalesReturnEditCartItem(
-            detailId = id,
-            menuItemResponse = detail.menu_item,
-            unitId = detail.unit.unit_id,
-            batchId = detail.batch_id,
+            detailId = detailId,
+            menuItemResponse = originalDetail.menu_item,
+            unitId = originalDetail.unit.unit_id,
+            batchId = originalDetail.batch_id,
             returnQty = qty,
             returnBox = box,
-            rate = detail.rate,
+            rate = originalDetail.rate,
             amount = amount,
-            discount = detail.discount,
-            taxAmount = detail.tax_amount,
-            total = amount + detail.tax_amount,
-            salQty = detail.sal_qty,
-            salBox = detail.sal_box,
-            freeQty = detail.free_qty
+            discount = originalDetail.discount,
+            taxAmount = originalDetail.tax_amount,
+            total = amount + originalDetail.tax_amount,
+            salQty = originalDetail.sal_qty,
+            salBox = originalDetail.sal_box,
+            freeQty = originalDetail.free_qty
         )
     }
 
@@ -323,7 +322,7 @@ private fun SalesReturnEditContent(
             }
 
             // Return items card
-            if (returnDetails.isNotEmpty()) {
+            if (cartItems.isNotEmpty()) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     elevation = CardDefaults.cardElevation(2.dp),
@@ -331,7 +330,7 @@ private fun SalesReturnEditContent(
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "Return Items (${returnDetails.size})",
+                            "Return Items (${cartItems.size})",
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 14.sp,
                             color = PrimaryGreen
@@ -342,8 +341,9 @@ private fun SalesReturnEditContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        returnDetails.forEach { detail ->
-                            val id = detail.sales_return_details_id
+                        cartItems.forEach { ci ->
+                            val id = ci.detailId
+                            val originalDetail = returnDetails.find { it.sales_return_details_id == id } ?: return@forEach
                             HorizontalDivider(thickness = 0.5.dp, modifier = Modifier.padding(vertical = 4.dp))
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
@@ -351,16 +351,31 @@ private fun SalesReturnEditContent(
                                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            detail.menu_item.menu_item_name,
+                                            ci.menuItemResponse.menu_item_name,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Medium,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            "Batch: ${detail.batch_id} | Rate: ₹${detail.rate} | Original Qty: ${detail.sal_qty}",
+                                            "Batch: ${ci.batchId} | Rate: ₹${ci.rate} | Original Qty: ${ci.salQty}",
                                             fontSize = 10.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            cartItems = cartItems.filter { it.detailId != id }
+                                            editQtyMap = editQtyMap.toMutableMap().also { it.remove(id) }
+                                            editBoxMap = editBoxMap.toMutableMap().also { it.remove(id) }
+                                        },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.DeleteOutline,
+                                            contentDescription = "Remove Item",
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
@@ -370,12 +385,12 @@ private fun SalesReturnEditContent(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     OutlinedTextField(
-                                        value = editQtyMap[id] ?: TextFieldValue(detail.qty.toString()),
+                                        value = editQtyMap[id] ?: TextFieldValue(ci.returnQty.toString()),
                                         onValueChange = { new ->
                                             if (new.text.isEmpty() || new.text.matches(Regex("^\\d*\\.?\\d*$"))) {
                                                 editQtyMap = editQtyMap.toMutableMap().also { it[id] = new }
-                                                cartItems = cartItems.map { ci ->
-                                                    if (ci.detailId == id) rebuildCartItem(detail) else ci
+                                                cartItems = cartItems.map { item ->
+                                                    if (item.detailId == id) rebuildCartItem(id, originalDetail) else item
                                                 }
                                             }
                                         },
@@ -390,12 +405,12 @@ private fun SalesReturnEditContent(
                                         )
                                     )
                                     OutlinedTextField(
-                                        value = editBoxMap[id] ?: TextFieldValue(detail.box.toString()),
+                                        value = editBoxMap[id] ?: TextFieldValue(ci.returnBox.toString()),
                                         onValueChange = { new ->
                                             if (new.text.isEmpty() || new.text.matches(Regex("^\\d*\\.?\\d*$"))) {
                                                 editBoxMap = editBoxMap.toMutableMap().also { it[id] = new }
-                                                cartItems = cartItems.map { ci ->
-                                                    if (ci.detailId == id) rebuildCartItem(detail) else ci
+                                                cartItems = cartItems.map { item ->
+                                                    if (item.detailId == id) rebuildCartItem(id, originalDetail) else item
                                                 }
                                             }
                                         },
@@ -409,10 +424,8 @@ private fun SalesReturnEditContent(
                                             focusedLabelColor = PrimaryGreen
                                         )
                                     )
-                                    val qty = editQtyMap[id]?.text?.toDoubleOrNull() ?: detail.qty
-                                    val box = editBoxMap[id]?.text?.toDoubleOrNull() ?: detail.box
                                     Text(
-                                        "₹${String.format("%.2f", (qty + box) * detail.rate)}",
+                                        "₹${String.format("%.2f", ci.amount)}",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = PrimaryGreen,
@@ -488,7 +501,7 @@ private fun SalesReturnEditContent(
                     return@Button
                 }
                 if (cartItems.isEmpty()) {
-                    Toast.makeText(context, "No items to update", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "No items in return", Toast.LENGTH_SHORT).show()
                     return@Button
                 }
                 onSave(customer, cartItems, discountVal, remarks)

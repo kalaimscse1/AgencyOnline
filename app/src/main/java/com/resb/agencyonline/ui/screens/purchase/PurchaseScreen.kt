@@ -459,9 +459,9 @@ fun PurchaseScreen(
                                     }
 
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        if (!isProductEnabled) {
+//                                        if (!isProductEnabled) {
                                             PurchaseNumField("Box", purchaseBox, { purchaseBox = it }, Modifier.weight(1f))
-                                        }
+//                                        }
                                         PurchaseNumField("Qty", purchaseQty, { purchaseQty = it }, Modifier.weight(1f))
                                         PurchaseNumField("Rate", purchaseRate, { purchaseRate = it }, Modifier.weight(1f))
                                     }

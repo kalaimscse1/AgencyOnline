@@ -208,15 +208,14 @@ private fun SalesEditContent(
     val discountVal = overDiscount.text.toDoubleOrNull() ?: 0.0
     val netAmount = totalAmount + totalTax - discountVal
 
-    fun rebuildCartItem(detail: SalesDetailsResponse): SalesEditCartItem {
-        val id = detail.sales_details_id
-        val qty = editQtyMap[id]?.text?.toDoubleOrNull() ?: detail.qty
-        val box = editBoxMap[id]?.text?.toDoubleOrNull() ?: detail.box
-        val rate = editRateMap[id]?.text?.toDoubleOrNull() ?: detail.rate
-        val disc = editDiscountMap[id]?.text?.toDoubleOrNull() ?: detail.discount
+    fun rebuildCartItem(detailId: Long, detail: SalesDetailsResponse): SalesEditCartItem {
+        val qty = editQtyMap[detailId]?.text?.toDoubleOrNull() ?: detail.qty
+        val box = editBoxMap[detailId]?.text?.toDoubleOrNull() ?: detail.box
+        val rate = editRateMap[detailId]?.text?.toDoubleOrNull() ?: detail.rate
+        val disc = editDiscountMap[detailId]?.text?.toDoubleOrNull() ?: detail.discount
         val amount = (qty * rate) + (box * rate) - disc
         return SalesEditCartItem(
-            detailId = id,
+            detailId = detailId,
             menuItemResponse = detail.menu_item,
             unitId = detail.unit.unit_id,
             batchId = detail.batch_id,
@@ -312,7 +311,7 @@ private fun SalesEditContent(
             }
 
             // Items card
-            if (salesDetails.isNotEmpty()) {
+            if (cartItems.isNotEmpty()) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     elevation = CardDefaults.cardElevation(2.dp),
@@ -320,7 +319,7 @@ private fun SalesEditContent(
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "Items (${salesDetails.size})",
+                            "Items (${cartItems.size})",
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 14.sp,
                             color = PrimaryGreen
@@ -331,8 +330,9 @@ private fun SalesEditContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        salesDetails.forEach { detail ->
-                            val id = detail.sales_details_id
+                        cartItems.forEach { ci ->
+                            val id = ci.detailId
+                            val originalDetail = salesDetails.find { it.sales_details_id == id } ?: return@forEach
                             HorizontalDivider(thickness = 0.5.dp, modifier = Modifier.padding(vertical = 4.dp))
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
@@ -341,68 +341,84 @@ private fun SalesEditContent(
                                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text(
-                                            detail.menu_item.menu_item_name,
+                                            ci.menuItemResponse.menu_item_name,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Medium,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            "Batch: ${detail.batch_id}",
+                                            "Batch: ${ci.batchId}",
                                             fontSize = 10.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            cartItems = cartItems.filter { it.detailId != id }
+                                            editQtyMap = editQtyMap.toMutableMap().also { it.remove(id) }
+                                            editBoxMap = editBoxMap.toMutableMap().also { it.remove(id) }
+                                            editRateMap = editRateMap.toMutableMap().also { it.remove(id) }
+                                            editDiscountMap = editDiscountMap.toMutableMap().also { it.remove(id) }
+                                        },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.DeleteOutline,
+                                            contentDescription = "Remove Item",
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     SalesEditNumField(
                                         label = "Box",
-                                        value = editBoxMap[id] ?: TextFieldValue(detail.box.toString()),
+                                        value = editBoxMap[id] ?: TextFieldValue(ci.boxQty.toString()),
                                         onValueChange = { new ->
                                             editBoxMap = editBoxMap.toMutableMap().also { it[id] = new }
-                                            cartItems = cartItems.map { ci ->
-                                                if (ci.detailId == id) rebuildCartItem(detail) else ci
+                                            cartItems = cartItems.map { item ->
+                                                if (item.detailId == id) rebuildCartItem(id, originalDetail) else item
                                             }
                                         },
                                         modifier = Modifier.weight(1f)
                                     )
                                     SalesEditNumField(
                                         label = "Qty",
-                                        value = editQtyMap[id] ?: TextFieldValue(detail.qty.toString()),
+                                        value = editQtyMap[id] ?: TextFieldValue(ci.unitQty.toString()),
                                         onValueChange = { new ->
                                             editQtyMap = editQtyMap.toMutableMap().also { it[id] = new }
-                                            cartItems = cartItems.map { ci ->
-                                                if (ci.detailId == id) rebuildCartItem(detail) else ci
+                                            cartItems = cartItems.map { item ->
+                                                if (item.detailId == id) rebuildCartItem(id, originalDetail) else item
                                             }
                                         },
                                         modifier = Modifier.weight(1f)
                                     )
                                     SalesEditNumField(
                                         label = "Rate",
-                                        value = editRateMap[id] ?: TextFieldValue(detail.rate.toString()),
+                                        value = editRateMap[id] ?: TextFieldValue(ci.rate.toString()),
                                         onValueChange = { new ->
                                             editRateMap = editRateMap.toMutableMap().also { it[id] = new }
-                                            cartItems = cartItems.map { ci ->
-                                                if (ci.detailId == id) rebuildCartItem(detail) else ci
+                                            cartItems = cartItems.map { item ->
+                                                if (item.detailId == id) rebuildCartItem(id, originalDetail) else item
                                             }
                                         },
                                         modifier = Modifier.weight(1f)
                                     )
                                     SalesEditNumField(
                                         label = "Discount",
-                                        value = editDiscountMap[id] ?: TextFieldValue(detail.discount.toString()),
+                                        value = editDiscountMap[id] ?: TextFieldValue(ci.discount.toString()),
                                         onValueChange = { new ->
                                             editDiscountMap = editDiscountMap.toMutableMap().also { it[id] = new }
-                                            cartItems = cartItems.map { ci ->
-                                                if (ci.detailId == id) rebuildCartItem(detail) else ci
+                                            cartItems = cartItems.map { item ->
+                                                if (item.detailId == id) rebuildCartItem(id, originalDetail) else item
                                             }
                                         },
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
-                                val rowItem = cartItems.find { it.detailId == id }
                                 Text(
-                                    "Amount: ₹${String.format("%.2f", rowItem?.amount ?: detail.amount)}",
+                                    "Amount: ₹${String.format("%.2f", ci.amount)}",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = PrimaryGreen
@@ -475,7 +491,7 @@ private fun SalesEditContent(
                     return@Button
                 }
                 if (cartItems.isEmpty()) {
-                    Toast.makeText(context, "No items to update", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "No items in cart", Toast.LENGTH_SHORT).show()
                     return@Button
                 }
                 onSave(customer, cartItems, discountVal, remarks)

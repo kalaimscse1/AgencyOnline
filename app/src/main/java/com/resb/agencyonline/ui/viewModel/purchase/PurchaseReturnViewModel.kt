@@ -20,7 +20,8 @@ data class PurchaseReturnCartItem(
     val returnBox: Double,
     val returnAmount: Double,
     val returnTotal: Double,
-    val returnTaxAmount: Double
+    val returnTaxAmount: Double,
+    val productEntries: List<ProductEntry> = emptyList() // Added for product tracking
 )
 
 @HiltViewModel
@@ -247,18 +248,44 @@ class PurchaseReturnViewModel @Inject constructor(
                     val cartItem = cartItems[i]
 
                     apiService.createPurchaseReturnDetails(reqDetail, tenant)
-
-                    // Decrease stock on return
                     apiService.updateStockMinus(reqDetail.menu_item_id, reqDetail.qty, tenant)
 
-                    // Decrease batch stock
-                    val newStockQty = (cartItem.detail.qty - reqDetail.qty).coerceAtLeast(0.0)
                     try {
-                        apiService.updateStockQtyByBatchNumber(reqDetail.batch_id, newStockQty, tenant)
+                        val existingBatch = apiService.getBatchByBatchNumber(reqDetail.batch_id, tenant).body()
+                        if (existingBatch != null) {
+                            val newStockQty = (existingBatch.stock_qty - cartItem.returnQty).coerceAtLeast(0.0)
+                            apiService.updateStockQtyByBatchNumber(reqDetail.batch_id, newStockQty, tenant)
+                        }
                     } catch (_: Exception) { }
+
+                    // Product movement tracking if enabled
+                    if (sessionManager.getInventorySetting()?.product == true && cartItem.productEntries.isNotEmpty()) {
+                        val productDetailsRequests = cartItem.productEntries.mapNotNull { entry ->
+                            val masters = apiService.getInvProductMasterByProductNo(entry.imeiOrSerial, tenant).body()
+                            val productMaster = masters?.firstOrNull { it.productMaster.item.menu_item_id == reqDetail.menu_item_id }?.productMaster
+                            
+                            productMaster?.let { master ->
+                                InvProductDetailsRequest(
+                                    product_master_id = master.product_master_id,
+                                    ledger_id = supplier.ledger_id.toLong(),
+                                    godown_id = 1L,
+                                    product_date = getCurrentDateModern(),
+                                    member = supplier.ledger_name,
+                                    member_id = returnMasterId,
+                                    bill_no = returnMasterId,
+                                    purpose = "PURCHASE RETURN",
+                                    bagin = 0.0,
+                                    bagout = 1.0, // Stock goes out on purchase return
+                                    is_active = true
+                                )
+                            }
+                        }
+                        if (productDetailsRequests.isNotEmpty()) {
+                            apiService.createBulkInvProductDetails(productDetailsRequests, tenant)
+                        }
+                    }
                 }
 
-                // Item details (bag_out / amount_out for return)
                 val itemDetailsList = detailsToSave.map { reqDetail ->
                     TblItemDetailsRequest(
                         item_id = reqDetail.menu_item_id,
@@ -280,7 +307,6 @@ class PurchaseReturnViewModel @Inject constructor(
                 }
                 try { apiService.createBulkItemDetails(itemDetailsList, tenant) } catch (_: Exception) { }
 
-                // Update supplier ledger balance (decrease on return)
                 try {
                     val currentOutstanding = supplier.opening_balance.toSafeDouble()
                     val newBalance = (currentOutstanding - totalNetAmount).coerceAtLeast(0.0)
@@ -294,7 +320,6 @@ class PurchaseReturnViewModel @Inject constructor(
                     )
                 } catch (_: Exception) { }
 
-                // Ledger details — reverse of purchase
                 try {
                     val ledgerDetails = listOf(
                         TblLedgerDetailIdRequest(
@@ -327,7 +352,6 @@ class PurchaseReturnViewModel @Inject constructor(
                     apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
                 } catch (_: Exception) { }
 
-                // Auditing
                 try {
                     apiService.createAuditing(
                         TblAuditingRequest(

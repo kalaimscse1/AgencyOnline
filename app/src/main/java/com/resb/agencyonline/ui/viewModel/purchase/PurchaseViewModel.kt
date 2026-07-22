@@ -420,20 +420,28 @@ class PurchaseViewModel @Inject constructor(
                                             product_no = entry.imeiOrSerial,
                                             model = entry.model,
                                             description = entry.description,
-                                            menu_item_id = cartItem.menuItemResponse.menu_item_id
+                                            menu_item_id = cartItem.item.itemId?.toLong()?:0
                                         ), tenant
                                     )
                                     // 3. Link product_master to this purchase via product_details
-                                    //    Only proceed if we received a valid master ID (> 0)
                                     val productMasterId = if (masterResp.isSuccessful) {
                                         masterResp.body()?.product_master_id ?: 0L
                                     } else { 0L }
+                                    
                                     if (productMasterId > 0L) {
                                         apiService.createInvProductDetails(
                                             InvProductDetailsRequest(
                                                 product_master_id = productMasterId,
-                                                purchase_master_id = purchaseMasterId,
-                                                menu_item_id = cartItem.menuItemResponse.menu_item_id
+                                                ledger_id = supplier.ledger_id?.toLong() ?: 0L,
+                                                godown_id = 1L,
+                                                product_date = getCurrentDateModern(),
+                                                member = supplier.ledger_name,
+                                                member_id = purchaseMasterId,
+                                                bill_no = purchaseMasterId,
+                                                purpose = "PURCHASE",
+                                                bagin = 1.0,
+                                                bagout = 0.0,
+                                                is_active = true
                                             ), tenant
                                         )
                                     }

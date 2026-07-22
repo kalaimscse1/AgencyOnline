@@ -139,6 +139,7 @@ data class TmpProductRequest(
 
 /** Request body for creating a permanent inv_product_master record. */
 data class InvProductMasterRequest(
+    var product_master_id: Long = 0,
     val product_no: String,
     val model: String,
     val color: String = "",
@@ -147,11 +148,21 @@ data class InvProductMasterRequest(
     val is_active: Boolean = true
 )
 
-/** Request body for creating an inv_product_details record. */
+/** Request body for creating an inv_product_details record (transaction/movement). */
 data class InvProductDetailsRequest(
-    val product_master_id: Long = 0,
-    val purchase_master_id: String,
-    val menu_item_id: Long,
+    var product_details_id: Long = 0,
+    val product_master_id: Long,
+    val ledger_id: Long? = null,
+    val godown_id: Long? = null,
+    val product_date: String? = null,
+    val member: String? = null,
+    val member_id: String? = null,
+    val row: Long? = null,
+    val bill_no: String? = null,
+    val purpose: String? = null,
+    val bagin: Double = 0.0,
+    val bagout: Double = 0.0,
+    val batch_id: Long? = null,
     val is_active: Boolean = true
 )
 
@@ -234,7 +245,7 @@ data class TblPurchaseReturnDetailsRequest(
     var total:Double,
     var is_active:Long=1,
     var pur_qty:Double,
-    var pur_box :Double,
+    var pur_box :Double
 )
 
 data class TblPurchaseReturnMasterRequest(
