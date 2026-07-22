@@ -124,7 +124,8 @@ data class PurchaseCartItem(
 data class ProductEntry(
     val imeiOrSerial: String,
     val model: String,
-    val description: String
+    val description: String,
+    val color: String=""
 )
 
 /** Request body for the tmp_product staging table. */
@@ -139,31 +140,31 @@ data class TmpProductRequest(
 
 /** Request body for creating a permanent inv_product_master record. */
 data class InvProductMasterRequest(
-    var product_master_id: Long = 0,
-    val product_no: String,
-    val model: String,
-    val color: String = "",
-    val description: String,
-    val menu_item_id: Long,
-    val is_active: Boolean = true
+    var product_master_id: Long=0,
+    var product_no:String,
+    var model:String,
+    var color:String,
+    var description:String,
+    var item_id:Long,
+    var is_active:Boolean=true
 )
 
 /** Request body for creating an inv_product_details record (transaction/movement). */
 data class InvProductDetailsRequest(
-    var product_details_id: Long = 0,
-    val product_master_id: Long,
-    val ledger_id: Long? = null,
-    val godown_id: Long? = null,
-    val product_date: String? = null,
-    val member: String? = null,
-    val member_id: String? = null,
-    val row: Long? = null,
-    val bill_no: String? = null,
-    val purpose: String? = null,
-    val bagin: Double = 0.0,
-    val bagout: Double = 0.0,
-    val batch_id: Long? = null,
-    val is_active: Boolean = true
+    var product_details_id: Long=0,
+    var product_master_id:Long=0,
+    var ledger_id:Long=0,
+    var godown_id:Long=0,
+    var product_date:String="",
+    var member:String="",
+    var member_id:String="",
+    var row:Long=0,
+    var bill_no:String="",
+    var purpose:String="",
+    var bagin:Double=0.0,
+    var bagout:Double=0.0,
+    var batch_id:String="",
+    var is_active:Boolean=true
 )
 
 data class TblPurchaseReturnMasterResponse(
