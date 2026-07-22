@@ -126,7 +126,8 @@ fun PurchaseReturnEditScreen(
                             invoiceNo = invoiceNo,
                             invoiceDate = invoiceDate,
                             overDiscount = discount,
-                            remarks = remarks
+                            remarks = remarks,
+                            originalReturnDetails = state.returnDetails
                         )
                     }
                 )

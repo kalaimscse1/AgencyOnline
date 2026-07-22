@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.PurchaseReturnCartItem
@@ -45,6 +46,7 @@ import java.time.ZoneId
 fun PurchaseReturnScreen(
     viewModel: PurchaseReturnViewModel = hiltViewModel(),
     drawerState: DrawerState,
+    navController: NavHostController,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -258,6 +260,7 @@ fun PurchaseReturnScreen(
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },
                 actions = {
+                    IconButton(onClick = { navController.navigate("purchase_return_list") }) { Icon(Icons.Default.EditNote, contentDescription = "Edit") }
                     IconButton(onClick = { scope.launch { drawerState.open() } }) { Icon(Icons.Default.Menu, contentDescription = "Menu") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

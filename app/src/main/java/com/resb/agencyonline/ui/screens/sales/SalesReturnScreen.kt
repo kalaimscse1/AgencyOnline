@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.order.SalesReturnCartItem
@@ -46,6 +47,7 @@ import java.time.ZoneId
 fun SalesReturnScreen(
     viewModel: SalesReturnViewModel = hiltViewModel(),
     drawerState: DrawerState,
+    navController: NavHostController,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -259,6 +261,7 @@ fun SalesReturnScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { navController.navigate("sales_return_list") }) { Icon(Icons.Default.EditNote, contentDescription = "Edit") }
                     IconButton(onClick = { scope.launch { drawerState.open() } }) {
                         Icon(Icons.Default.Menu, contentDescription = "Menu")
                     }

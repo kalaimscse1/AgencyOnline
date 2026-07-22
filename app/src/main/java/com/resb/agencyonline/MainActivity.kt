@@ -717,14 +717,14 @@ fun DrawerContent(
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                                 colors = subMenuColors
                             )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Edit Purchase") },
-                                icon = { DrawerIcon(Icons.Default.EditNote, null, isCollapsed) },
-                                selected = currentDestination?.route == "purchase_list",
-                                onClick = { onDestinationClicked("purchase_list") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
+//                            NavigationDrawerItem(
+//                                label = { if (!isCollapsed) Text("Edit Purchase") },
+//                                icon = { DrawerIcon(Icons.Default.EditNote, null, isCollapsed) },
+//                                selected = currentDestination?.route == "purchase_list",
+//                                onClick = { onDestinationClicked("purchase_list") },
+//                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+//                                colors = subMenuColors
+//                            )
                             NavigationDrawerItem(
                                 label = { if (!isCollapsed) Text("Purchase Return") },
                                 icon = { DrawerIcon(Icons.AutoMirrored.Filled.AssignmentReturn, null, isCollapsed) },
@@ -733,14 +733,14 @@ fun DrawerContent(
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                                 colors = subMenuColors
                             )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Edit Pur. Return") },
-                                icon = { DrawerIcon(Icons.Default.EditNote, null, isCollapsed) },
-                                selected = currentDestination?.route == "purchase_return_list",
-                                onClick = { onDestinationClicked("purchase_return_list") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
+//                            NavigationDrawerItem(
+//                                label = { if (!isCollapsed) Text("Edit Pur. Return") },
+//                                icon = { DrawerIcon(Icons.Default.EditNote, null, isCollapsed) },
+//                                selected = currentDestination?.route == "purchase_return_list",
+//                                onClick = { onDestinationClicked("purchase_return_list") },
+//                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+//                                colors = subMenuColors
+//                            )
                             NavigationDrawerItem(
                                 label = { if (!isCollapsed) Text("Sales Entry") },
                                 icon = { DrawerIcon(Icons.Default.PointOfSale, null, isCollapsed) },
@@ -749,14 +749,14 @@ fun DrawerContent(
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                                 colors = subMenuColors
                             )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Edit Sales") },
-                                icon = { DrawerIcon(Icons.Default.EditNote, null, isCollapsed) },
-                                selected = currentDestination?.route == "sales_list",
-                                onClick = { onDestinationClicked("sales_list") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
+//                            NavigationDrawerItem(
+//                                label = { if (!isCollapsed) Text("Edit Sales") },
+//                                icon = { DrawerIcon(Icons.Default.EditNote, null, isCollapsed) },
+//                                selected = currentDestination?.route == "sales_list",
+//                                onClick = { onDestinationClicked("sales_list") },
+//                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+//                                colors = subMenuColors
+//                            )
                             NavigationDrawerItem(
                                 label = { if (!isCollapsed) Text("Sales Return") },
                                 icon = { DrawerIcon(Icons.AutoMirrored.Filled.Undo, null, isCollapsed) },
@@ -765,14 +765,14 @@ fun DrawerContent(
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                                 colors = subMenuColors
                             )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Edit Sales Ret.") },
-                                icon = { DrawerIcon(Icons.Default.EditNote, null, isCollapsed) },
-                                selected = currentDestination?.route == "sales_return_list",
-                                onClick = { onDestinationClicked("sales_return_list") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
+//                            NavigationDrawerItem(
+//                                label = { if (!isCollapsed) Text("Edit Sales Ret.") },
+//                                icon = { DrawerIcon(Icons.Default.EditNote, null, isCollapsed) },
+//                                selected = currentDestination?.route == "sales_return_list",
+//                                onClick = { onDestinationClicked("sales_return_list") },
+//                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+//                                colors = subMenuColors
+//                            )
                         }
                     }
 
@@ -1076,7 +1076,8 @@ fun AppNavigation(
                 onBack = {
                     navController.popBackStack()
                 },
-                sessionManager = sessionManager
+                sessionManager = sessionManager,
+                navController = navController
             )
         }
         composable("customer_payment") {
@@ -1189,7 +1190,8 @@ fun AppNavigation(
         composable("purchase") {
             PurchaseScreen(
                 drawerState = drawerState,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                navController = navController
             )
         }
         composable("purchase_list") {
@@ -1202,9 +1204,11 @@ fun AppNavigation(
         composable("purchase_return") {
             PurchaseReturnScreen(
                 drawerState = drawerState,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                navController = navController
             )
         }
+
         composable("purchase_return_list") {
             PurchaseReturnListScreen(
                 drawerState = drawerState,
@@ -1244,7 +1248,8 @@ fun AppNavigation(
         composable("sales_return") {
             SalesReturnScreen(
                 drawerState = drawerState,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                navController = navController
             )
         }
         composable("sales_return_list") {

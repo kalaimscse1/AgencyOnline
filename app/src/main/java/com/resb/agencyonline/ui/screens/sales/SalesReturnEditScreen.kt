@@ -127,7 +127,8 @@ fun SalesReturnEditScreen(
                             cartItems = cartItems,
                             originalMaster = state.returnMaster,
                             overDiscount = discount,
-                            remarks = remarks
+                            remarks = remarks,
+                            originalReturnDetails = state.returnDetails
                         )
                     }
                 )

@@ -127,7 +127,8 @@ fun SalesEditScreen(
                             cartItems = cartItems,
                             originalMaster = state.salesMaster,
                             overDiscount = discount,
-                            remarks = remarks
+                            remarks = remarks,
+                            originalDetails = state.salesDetails
                         )
                     }
                 )

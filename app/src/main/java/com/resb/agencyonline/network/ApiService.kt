@@ -260,8 +260,6 @@ interface ApiService {
     @GET("order/orderDetails/getOrdersDetailsByIsActive")
     suspend fun getAllOrderDetails(@Header("X-Tenant-ID") tenantId: String): Response<List<TblOrderDetailsResponse>>
 
-
-
     @POST("print/bill")
     suspend fun printReceipt(
         @Body bill: Bill,
@@ -307,7 +305,6 @@ interface ApiService {
         @Body mergeRequest: MergeTable,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
-
 
     @DELETE("order/orderDetails/deleteOrderDetailsById/{order_details_id}")
     suspend fun deleteOrderDetails(
@@ -2127,9 +2124,9 @@ interface ApiService {
     @GET("sales-return-masters/getAll")
     suspend fun getAllSalesReturnMasters(@Header("X-Tenant-ID") tenantId: String): Response<List<SalesReturnMasterResponse>>
 
-    @GET("sales-return-details/getByMasterId/{master_id}")
+    @GET("sales-return-details/getOrderDetailsBySalesReturnMasterId/{salesMasterId}")
     suspend fun getSalesReturnDetailsByMasterId(
-        @Path("master_id") masterId: String,
+        @Path("salesMasterId") masterId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<SalesReturnDetailsResponse>>
 

@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.theme.PrimaryGreen
@@ -98,6 +99,7 @@ fun CreateReceiptScreen(
     viewModel: SaleOrderViewModel = hiltViewModel(),
     drawerState: DrawerState,
     onBack: () -> Unit,
+    navController: NavHostController,
     sessionManager: SessionManager
 ) {
     val context = LocalContext.current
@@ -189,6 +191,7 @@ fun CreateReceiptScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { navController.navigate("sales_list") }) { Icon(Icons.Default.EditNote, contentDescription = "Edit", tint = SurfaceLight) }
                     IconButton(onClick = { scope.launch { drawerState.open() } }) {
                         Icon(Icons.Default.Menu, contentDescription = "Menu", tint = SurfaceLight)
                     }
