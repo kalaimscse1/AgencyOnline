@@ -2100,7 +2100,7 @@ interface ApiService {
         @Path("id") id: String,
         @Body request: PurchaseMasterRequest,
         @Header("X-Tenant-ID") tenantId: String
-    ): Response<PurchaseMasterResponse>
+    ): Response<Int>
 
     @PUT("purchaseDetails/updatePurchaseDetails/{id}")
     suspend fun updatePurchaseDetails(
@@ -2190,19 +2190,19 @@ interface ApiService {
      * Product Management
      */
 
-    @GET("report/getProductReport")
+    @GET("products/product-master/getProductReport")
     suspend fun getProductReport(
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<ProductReportResponse>>
 
-    @GET("report/getProductReportByDate")
+    @GET("products/product-master/getProductReportByDate")
     suspend fun getProductReportByDate(
         @Query("fromDate") fromDate: String,
         @Query("toDate") toDate: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<ProductReportResponseWithDate>>
 
-    @GET("report/getProductReportByDateRangeSales")
+    @GET("products/product-master/getProductReportByDateRangeSales")
     suspend fun getProductReportByDateRangeSales(
         @Query("fromDate") fromDate: String,
         @Query("toDate") toDate: String,

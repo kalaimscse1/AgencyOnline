@@ -213,6 +213,7 @@ data class ProductReportResponseWithDate(
     val color: String,
     val description: String,
     val stock: Double,
+    val purpose: String
 )
 
 data class InvProductMasterResponse(
