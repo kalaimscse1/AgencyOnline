@@ -319,6 +319,8 @@ class SalesEditViewModel @Inject constructor(
                                     purpose = "SALES (EDITED)",
                                     bagin = 0.0,
                                     bagout = 1.0,
+                                    row = 0L,
+                                    batch_id = cartItem.batchId,
                                     is_active = true
                                 )
                             }
