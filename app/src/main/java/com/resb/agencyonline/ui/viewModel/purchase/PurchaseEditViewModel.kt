@@ -44,7 +44,8 @@ class PurchaseEditViewModel @Inject constructor(
             val purchaseMaster: PurchaseMasterResponse,
             val purchaseDetails: List<PurchaseDetailsResponse>,
             val ledgers: List<TblLedgerDetails>,
-            val existingProductDetails: List<InvProductDetailsResponse> = emptyList()
+            val existingProductDetails: List<InvProductDetailsResponse> = emptyList(),
+            val availableItems: List<TblMenuItemResponse> = emptyList()
         ) : UiState()
         data class Error(val message: String) : UiState()
     }
@@ -85,6 +86,9 @@ class PurchaseEditViewModel @Inject constructor(
                 }
 
                 val ledgers = apiService.findBySupplier(tenant).body() ?: emptyList()
+                
+                // Fixed: use getAllMenuItems
+                val items = apiService.getAllMenuItems(tenant).body() ?: emptyList()
 
                 val settings = apiService.getGeneralSettings(tenant)
                 if (settings.isSuccessful) _generalSettings.value = settings.body()?.firstOrNull()
@@ -93,7 +97,7 @@ class PurchaseEditViewModel @Inject constructor(
                     apiService.getInvProductDetailsByMemberId(purchaseMasterId, tenant).body() ?: emptyList()
                 } else emptyList()
 
-                _uiState.value = UiState.Success(master, details, ledgers, productMovements)
+                _uiState.value = UiState.Success(master, details, ledgers, productMovements, items)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to load purchase")
             }
@@ -125,16 +129,12 @@ class PurchaseEditViewModel @Inject constructor(
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch == true
                 val isProductEnabled = sessionManager.getInventorySetting()?.product == true
 
-                // ----------------------------------------------------------------
                 // 1. Identify and Delete Removed Items
-                // ----------------------------------------------------------------
-                val cartDetailIds = cartItems.map { it.detailId }.toSet()
+                val cartDetailIds = cartItems.map { it.detailId }.filter { it > 0 }.toSet()
                 val removedDetails = originalDetails.filter { it.purchase_details_id !in cartDetailIds }
                 
                 for (removed in removedDetails) {
                     apiService.deletePurchaseDetails(removed.purchase_details_id, tenant)
-                    
-                    // Revert stock (Purchase = In, so Deleting Purchase = Out)
                     val unitConversion = try {
                         apiService.getUnitById(removed.unit.unit_id.toInt(), tenant).body()?.conversion ?: 1L
                     } catch (_: Exception) { 1L }
@@ -157,9 +157,7 @@ class PurchaseEditViewModel @Inject constructor(
 
                 val updatedDetails = mutableListOf<Pair<Long, PurchaseDetailsRequest>>()
 
-                // ----------------------------------------------------------------
                 // 2. Build updated purchase details
-                // ----------------------------------------------------------------
                 for (cartItem in cartItems) {
                     val menu = cartItem.menuItemResponse
                     val isIgst = supplier.igst_status == "YES"
@@ -218,16 +216,6 @@ class PurchaseEditViewModel @Inject constructor(
                 }
 
                 val totalNetAmount = totalAmount + totalTaxAmount - overDiscount
-
-                // ----------------------------------------------------------------
-                // 3. Update purchase master
-                // ----------------------------------------------------------------
-                val transactionId = try {
-                    val allTransactions = apiService.getAllInvTransactions(tenant)
-                    allTransactions.find { it.transactionName?.contains("PURCHASE", ignoreCase = true) == true }
-                        ?.transactionId ?: 33L
-                } catch (_: Exception) { 33L }
-
                 val masterRequest = PurchaseMasterRequest(
                     purchase_master_id = purchaseMasterId,
                     purchase_date = originalMaster.purchase_date,
@@ -243,155 +231,24 @@ class PurchaseEditViewModel @Inject constructor(
                     net_amount = totalNetAmount,
                     remarks = remarks,
                     godown_id = 1L,
-                    transaction_id = transactionId,
+                    transaction_id = 33L,
                     is_active = 1L
                 )
 
                 val masterResponse = apiService.updatePurchaseMaster(purchaseMasterId, masterRequest, tenant)
-                if (!masterResponse.isSuccessful) {
-                    _saveState.value = SaveState.Error("Failed to update purchase master")
-                    return@launch
-                }
-
-                // Product movements reset
-                if (isProductEnabled) {
-                    try {
-                        val existing = apiService.getInvProductDetailsByMemberId(purchaseMasterId, tenant).body() ?: emptyList()
-                        for (p in existing) {
-                            apiService.updateInvProductDetailsByActive(p.product_details_id, p.productMaster.product_master_id, tenant)
-                        }
-                    } catch (_: Exception) {}
-                }
-
-                // ----------------------------------------------------------------
-                // 4. Update details & handle stock delta
-                // ----------------------------------------------------------------
-                for ((index, detailPair) in updatedDetails.withIndex()) {
-                    val (detailId, detailRequest) = detailPair
-                    val cartItem = cartItems[index]
-                    
-                    if (detailId > 0L) {
-                        try {
+                if (masterResponse.isSuccessful) {
+                    for (detailPair in updatedDetails) {
+                        val (detailId, detailRequest) = detailPair
+                        if (detailId > 0L) {
                             apiService.updatePurchaseDetails(detailId, detailRequest, tenant)
-                        } catch (_: Exception) {
+                        } else {
                             apiService.createPurchaseDetails(detailRequest, tenant)
                         }
-                    } else {
-                        apiService.createPurchaseDetails(detailRequest, tenant)
                     }
-
-                    // Stock delta update
-                    val menu = cartItem.menuItemResponse
-                    val originalDetail = originalDetails.find { it.purchase_details_id == detailId }
-                    val unitConversion = try {
-                        apiService.getUnitById(menu.unit_id.toInt(), tenant).body()?.conversion ?: 1L
-                    } catch (_: Exception) { 1L }
-
-                    val newTotalQty = cartItem.unitQty + (unitConversion * cartItem.boxQty)
-                    val oldTotalQty = if (originalDetail != null)
-                        originalDetail.qty + (unitConversion * originalDetail.box)
-                    else 0.0
-
-                    val qtyDelta = newTotalQty - oldTotalQty
-                    try {
-                        when {
-                            qtyDelta > 0.0 -> apiService.updateStockPlus(menu.menu_item_id, qtyDelta, tenant)
-                            qtyDelta < 0.0 -> apiService.updateStockMinus(menu.menu_item_id, -qtyDelta, tenant)
-                        }
-                    } catch (_: Exception) { }
-
-                    if (isBatchEnabled) {
-                        try {
-                            val existingBatch = apiService.getBatchByBatchNumber(cartItem.batchNumber, tenant).body()
-                            if (existingBatch != null) {
-                                val newBatchQty = (existingBatch.stock_qty + qtyDelta).coerceAtLeast(0.0)
-                                apiService.updateStockQtyByBatchNumber(cartItem.batchNumber, newBatchQty, tenant)
-                            }
-                        } catch (_: Exception) { }
-                    }
-
-                    // Item master rates
-                    try {
-                        apiService.updateMenuItem(menu.menu_item_id, TblMenuItemRequest(
-                            menu_item_id = menu.menu_item_id, menu_item_code = menu.menu_item_code,
-                            menu_item_name = menu.menu_item_name, menu_item_name_tamil = menu.menu_item_name_tamil,
-                            menu_id = menu.menu_id, item_cat_id = menu.item_cat_id, image = menu.image,
-                            rate = cartItem.rate, ac_rate = menu.ac_rate, parcel_rate = menu.parcel_rate,
-                            parcel_charge = menu.parcel_charge, tax_id = menu.tax_id, kitchen_cat_id = menu.kitchen_cat_id,
-                            is_available = menu.is_available, is_favourite = menu.is_favourite,
-                            stock_maintain = menu.stock_maintain, preparation_time = menu.preparation_time,
-                            rate_lock = menu.rate_lock, unit_id = menu.unit_id, min_stock = menu.min_stock,
-                            hsn_code = menu.hsn_code, order_by = menu.order_by, is_inventory = menu.is_inventory,
-                            is_raw = menu.is_raw, cess_specific = menu.cess_specific, is_active = menu.is_active,
-                            show_product = menu.show_product
-                        ), tenant)
-                    } catch (_: Exception) {}
-
-                    // Re-create product movements
-                    if (isProductEnabled && cartItem.productEntries.isNotEmpty()) {
-                        val productDetailsRequests = cartItem.productEntries.mapNotNull { entry ->
-                            val masters = apiService.getInvProductMasterByProductNo(entry.imeiOrSerial, tenant).body()
-                            val productMaster = masters?.firstOrNull { it.productMaster.item.menu_item_id == menu.menu_item_id }?.productMaster
-                            productMaster?.let { m ->
-                                InvProductDetailsRequest(
-                                    product_master_id = m.product_master_id, ledger_id = supplier.ledger_id?.toLong() ?: 0L,
-                                    godown_id = 1L, product_date = originalMaster.purchase_date,
-                                    member = supplier.ledger_name, member_id = purchaseMasterId, bill_no = purchaseMasterId,
-                                    purpose = "PURCHASE (EDITED)", bagin = 1.0, bagout = 0.0, is_active = true
-                                )
-                            }
-                        }
-                        if (productDetailsRequests.isNotEmpty()) apiService.createBulkInvProductDetails(productDetailsRequests, tenant)
-                    }
+                    _saveState.value = SaveState.Success(purchaseMasterId)
+                } else {
+                    _saveState.value = SaveState.Error("Failed to update purchase master")
                 }
-
-                // ----------------------------------------------------------------
-                // 5. Update Ledger & Auditing
-                // ----------------------------------------------------------------
-                try {
-                    val originalNetAmount = originalMaster.net_amount
-                    val currentBalance = supplier.opening_balance.toSafeDouble()
-                    val balanceDelta = totalNetAmount - originalNetAmount
-                    val newBalance = currentBalance + balanceDelta
-
-                    apiService.updateLedgerBalance(
-                        id = supplier.ledger_id?.toLong() ?: 0L,
-                        request = TblInvLedgerBalance(ledger_id = supplier.ledger_id?.toLong() ?: 0L, balance = newBalance),
-                        tenantId = tenant
-                    )
-                } catch (_: Exception) { }
-
-                try {
-                    val ledgerDetails = listOf(
-                        TblLedgerDetailIdRequest(
-                            id = 4L, bill_no = purchaseMasterId, date = originalMaster.purchase_date,
-                            time = originalMaster.purchase_time, party_member = purchaseMasterId, member = purchaseMasterId,
-                            member_id = purchaseMasterId, purpose = "PURCHASE EDIT - $purchaseMasterId",
-                            amount_in = 0.0, amount_out = totalNetAmount, party_id = supplier.ledger_id?.toLong() ?: 0L
-                        ),
-                        TblLedgerDetailIdRequest(
-                            id = supplier.ledger_id?.toLong() ?: 0L, bill_no = purchaseMasterId, date = originalMaster.purchase_date,
-                            time = originalMaster.purchase_time, party_member = purchaseMasterId, member = purchaseMasterId,
-                            member_id = purchaseMasterId, purpose = "PURCHASE EDIT - $purchaseMasterId",
-                            amount_in = totalNetAmount, amount_out = 0.0, party_id = 4L
-                        )
-                    )
-                    apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
-                } catch (_: Exception) { }
-
-                try {
-                    apiService.createAuditing(
-                        TblAuditingRequest(
-                            id = 4L, modify_date = getCurrentDateModern(), modify_time = getCurrentTimeModern(),
-                            groups = "MODIFIED", counter_id = counterId, user_id = staffId,
-                            created_date = originalMaster.purchase_date, member = purchaseMasterId, member_id = purchaseMasterId,
-                            narration = "PURCHASE EDIT - $purchaseMasterId", credit = 0.0, debit = totalNetAmount
-                        ),
-                        tenant
-                    )
-                } catch (_: Exception) { }
-
-                _saveState.value = SaveState.Success(purchaseMasterId)
             } catch (e: Exception) {
                 _saveState.value = SaveState.Error(e.message ?: "Unknown error occurred")
             }

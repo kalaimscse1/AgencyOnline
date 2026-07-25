@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -30,8 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.compose.foundation.lazy.LazyColumn
 import com.resb.agencyonline.model.*
+import com.resb.agencyonline.ui.components.ProductEntryDialogs
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.order.SalesEditCartItem
 import com.resb.agencyonline.ui.viewModel.order.SalesEditViewModel
@@ -118,6 +119,8 @@ fun SalesEditScreen(
                     salesMaster = state.salesMaster,
                     salesDetails = state.salesDetails,
                     ledgers = state.ledgers,
+                    availableItems = state.availableItems,
+                    isProductEnabled = viewModel.sessionManager.getInventorySetting()?.product ?: false,
                     saveState = saveState,
                     paddingValues = paddingValues,
                     onSave = { customer, cartItems, discount, remarks ->
@@ -144,6 +147,8 @@ private fun SalesEditContent(
     salesMaster: SalesMasterResponse,
     salesDetails: List<SalesDetailsResponse>,
     ledgers: List<TblLedgerDetails>,
+    availableItems: List<TblMenuItemResponse>,
+    isProductEnabled: Boolean,
     saveState: SalesEditViewModel.SaveState,
     paddingValues: PaddingValues,
     onSave: (
@@ -186,7 +191,7 @@ private fun SalesEditContent(
         )
     }
 
-    // Per-row editable TextFieldValue states keyed by sales_details_id
+    // Per-row editable TextFieldValue states keyed by detailId (or negative timestamp for new items)
     var editQtyMap by remember {
         mutableStateOf(salesDetails.associate { it.sales_details_id to TextFieldValue(it.qty.toString()) })
     }
@@ -201,47 +206,62 @@ private fun SalesEditContent(
     }
 
     var showCustomerDialog by remember { mutableStateOf(false) }
+    var showItemSelectionDialog by remember { mutableStateOf(false) }
     var customerSearch by remember { mutableStateOf("") }
+    var itemSearch by remember { mutableStateOf("") }
+
+    // Product entry states
+    var showProductEntryDialog by remember { mutableStateOf(false) }
+    var activeProductEntryId by remember { mutableStateOf<Long?>(null) }
+    var tempProductItem by remember { mutableStateOf<TblMenuItemResponse?>(null) }
+    var tempProductQty by remember { mutableIntStateOf(0) }
+    var isAddingNewItem by remember { mutableStateOf(false) }
 
     val totalAmount = cartItems.sumOf { it.amount }
     val totalTax = cartItems.sumOf { it.taxAmount }
     val discountVal = overDiscount.text.toDoubleOrNull() ?: 0.0
     val netAmount = totalAmount + totalTax - discountVal
 
-    fun rebuildCartItem(detailId: Long, detail: SalesDetailsResponse): SalesEditCartItem {
-        val qty = editQtyMap[detailId]?.text?.toDoubleOrNull() ?: detail.qty
-        val box = editBoxMap[detailId]?.text?.toDoubleOrNull() ?: detail.box
-        val rate = editRateMap[detailId]?.text?.toDoubleOrNull() ?: detail.rate
-        val disc = editDiscountMap[detailId]?.text?.toDoubleOrNull() ?: detail.discount
+    fun rebuildCartItem(id: Long, item: TblMenuItemResponse, existing: SalesEditCartItem?): SalesEditCartItem {
+        val qty = editQtyMap[id]?.text?.toDoubleOrNull() ?: 1.0
+        val box = editBoxMap[id]?.text?.toDoubleOrNull() ?: 0.0
+        val rate = editRateMap[id]?.text?.toDoubleOrNull() ?: item.rate
+        val disc = editDiscountMap[id]?.text?.toDoubleOrNull() ?: 0.0
         val amount = (qty * rate) + (box * rate) - disc
+        
+        val taxPer = item.tax_percentage.toDoubleOrNull() ?: 0.0
+        val taxAmt = amount * taxPer / 100.0
+        
         return SalesEditCartItem(
-            detailId = detailId,
-            menuItemResponse = detail.menu_item,
-            unitId = detail.unit.unit_id,
-            batchId = detail.batch_id,
+            detailId = id,
+            menuItemResponse = item,
+            unitId = existing?.unitId ?: item.unit_id,
+            batchId = existing?.batchId ?: "",
             boxQty = box,
             unitQty = qty,
             rate = rate,
             amount = amount,
             discount = disc,
-            taxAmount = detail.tax_amount,
-            total = amount + detail.tax_amount,
-            freeQty = detail.free_qty
+            taxAmount = taxAmt,
+            total = amount + taxAmt,
+            freeQty = existing?.freeQty ?: 0.0,
+            productEntries = existing?.productEntries ?: emptyList()
         )
     }
 
     if (showCustomerDialog) {
-        SalesEditSelectionDialog(
+        LocalSalesEditSelectionDialog(
             title = "Select Customer",
             searchHint = "Search customer...",
             searchValue = customerSearch,
             onSearchChange = { customerSearch = it },
             onDismiss = { showCustomerDialog = false }
         ) {
-            ledgers.filter {
+            val filteredLedgers = ledgers.filter {
                 it.ledger_name.contains(customerSearch, ignoreCase = true) ||
                 it.place.contains(customerSearch, ignoreCase = true)
-            }.forEach { ledger ->
+            }
+            for (ledger in filteredLedgers) {
                 ListItem(
                     headlineContent = { Text(ledger.ledger_name) },
                     supportingContent = { Text(ledger.place, style = MaterialTheme.typography.bodySmall) },
@@ -254,6 +274,94 @@ private fun SalesEditContent(
                 HorizontalDivider()
             }
         }
+    }
+
+    if (showItemSelectionDialog) {
+        LocalSalesEditSelectionDialog(
+            title = "Add Item",
+            searchHint = "Search item...",
+            searchValue = itemSearch,
+            onSearchChange = { itemSearch = it },
+            onDismiss = { showItemSelectionDialog = false }
+        ) {
+            val filteredItems = availableItems.filter {
+                it.menu_item_name.contains(itemSearch, ignoreCase = true) ||
+                it.menu_item_code.contains(itemSearch, ignoreCase = true)
+            }
+            for (item in filteredItems) {
+                ListItem(
+                    headlineContent = { Text(item.menu_item_name) },
+                    supportingContent = { Text("Code: ${item.menu_item_code} | Rate: ₹${item.rate}", style = MaterialTheme.typography.bodySmall) },
+                    modifier = Modifier.clickable {
+                        val newId = -(System.currentTimeMillis() % 1000000)
+                        if (isProductEnabled && item.show_product) {
+                            activeProductEntryId = newId
+                            tempProductItem = item
+                            tempProductQty = 1
+                            isAddingNewItem = true
+                            showProductEntryDialog = true
+                        } else {
+                            val newCartItem = SalesEditCartItem(
+                                detailId = newId, menuItemResponse = item, unitId = item.unit_id,
+                                batchId = "", boxQty = 0.0, unitQty = 1.0, rate = item.rate,
+                                amount = item.rate, discount = 0.0, taxAmount = 0.0, total = item.rate, freeQty = 0.0
+                            )
+                            cartItems = cartItems + newCartItem
+                            editQtyMap = editQtyMap + (newId to TextFieldValue("1.0"))
+                            editBoxMap = editBoxMap + (newId to TextFieldValue("0.0"))
+                            editRateMap = editRateMap + (newId to TextFieldValue(item.rate.toString()))
+                            editDiscountMap = editDiscountMap + (newId to TextFieldValue("0.0"))
+                        }
+                        showItemSelectionDialog = false
+                        itemSearch = ""
+                    }
+                )
+                HorizontalDivider()
+            }
+        }
+    }
+
+    if (showProductEntryDialog) {
+        val itemName = tempProductItem?.menu_item_name ?: ""
+        val initialEntries = cartItems.find { it.detailId == activeProductEntryId }?.productEntries ?: emptyList()
+        ProductEntryDialogs(
+            itemName = itemName,
+            count = tempProductQty,
+            initialEntries = initialEntries,
+            onConfirm = { entries ->
+                if (isAddingNewItem) {
+                    val item = tempProductItem!!
+                    val newId = activeProductEntryId!!
+                    val newCartItem = SalesEditCartItem(
+                        detailId = newId, menuItemResponse = item, unitId = item.unit_id,
+                        batchId = "", boxQty = 0.0, unitQty = tempProductQty.toDouble(), rate = item.rate,
+                        amount = item.rate * tempProductQty, discount = 0.0, taxAmount = 0.0, 
+                        total = item.rate * tempProductQty, freeQty = 0.0, productEntries = entries
+                    )
+                    cartItems = cartItems + newCartItem
+                    editQtyMap = editQtyMap + (newId to TextFieldValue(tempProductQty.toString()))
+                    editBoxMap = editBoxMap + (newId to TextFieldValue("0.0"))
+                    editRateMap = editRateMap + (newId to TextFieldValue(item.rate.toString()))
+                    editDiscountMap = editDiscountMap + (newId to TextFieldValue("0.0"))
+                } else {
+                    cartItems = cartItems.map { ci ->
+                        if (ci.detailId == activeProductEntryId) {
+                            ci.copy(productEntries = entries)
+                        } else ci
+                    }
+                }
+                showProductEntryDialog = false
+                isAddingNewItem = false
+                activeProductEntryId = null
+                tempProductItem = null
+            },
+            onDismiss = {
+                showProductEntryDialog = false
+                isAddingNewItem = false
+                activeProductEntryId = null
+                tempProductItem = null
+            }
+        )
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
@@ -272,10 +380,7 @@ private fun SalesEditContent(
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Sale Details", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Tag, contentDescription = null, modifier = Modifier.size(16.dp), tint = PrimaryGreen)
                         Spacer(Modifier.width(6.dp))
                         Text("Bill No: ${salesMaster.sales_master_id}", fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -288,7 +393,7 @@ private fun SalesEditContent(
                         Spacer(Modifier.width(6.dp))
                         Text("Date: ${salesMaster.sales_date}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    SalesEditDropdownField(
+                    LocalSalesEditDropdownField(
                         label = "Customer *",
                         value = selectedCustomer?.ledger_name ?: salesMaster.ledger.ledger_name,
                         placeholder = "Select Customer",
@@ -311,119 +416,143 @@ private fun SalesEditContent(
             }
 
             // Items card
-            if (cartItems.isNotEmpty()) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    elevation = CardDefaults.cardElevation(2.dp),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            "Items (${cartItems.size})",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp,
-                            color = PrimaryGreen
-                        )
-                        Text(
-                            "Edit quantities and rates for each item",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                elevation = CardDefaults.cardElevation(2.dp),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Items (${cartItems.size})", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
+                        TextButton(onClick = { showItemSelectionDialog = true }) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Add Item")
+                        }
+                    }
+                    
+                    if (cartItems.isEmpty()) {
+                        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                            Text("No items. Tap 'Add Item' to start.", color = Color.Gray, fontSize = 13.sp)
+                        }
+                    }
 
-                        cartItems.forEach { ci ->
-                            val id = ci.detailId
-                            val originalDetail = salesDetails.find { it.sales_details_id == id } ?: return@forEach
-                            HorizontalDivider(thickness = 0.5.dp, modifier = Modifier.padding(vertical = 4.dp))
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            ci.menuItemResponse.menu_item_name,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                    for (ci in cartItems) {
+                        val id = ci.detailId
+                        HorizontalDivider(thickness = 0.5.dp, modifier = Modifier.padding(vertical = 4.dp))
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        ci.menuItemResponse.menu_item_name,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (ci.batchId.isNotBlank()) {
                                         Text(
                                             "Batch: ${ci.batchId}",
                                             fontSize = 10.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
+                                }
+                                if (isProductEnabled && ci.menuItemResponse.show_product) {
                                     IconButton(
                                         onClick = {
-                                            cartItems = cartItems.filter { it.detailId != id }
-                                            editQtyMap = editQtyMap.toMutableMap().also { it.remove(id) }
-                                            editBoxMap = editBoxMap.toMutableMap().also { it.remove(id) }
-                                            editRateMap = editRateMap.toMutableMap().also { it.remove(id) }
-                                            editDiscountMap = editDiscountMap.toMutableMap().also { it.remove(id) }
+                                            activeProductEntryId = id
+                                            tempProductItem = ci.menuItemResponse
+                                            tempProductQty = ci.unitQty.toInt()
+                                            isAddingNewItem = false
+                                            showProductEntryDialog = true
                                         },
                                         modifier = Modifier.size(28.dp)
                                     ) {
-                                        Icon(
-                                            Icons.Default.DeleteOutline,
-                                            contentDescription = "Remove Item",
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(20.dp)
-                                        )
+                                        Icon(Icons.Default.FormatListBulleted, contentDescription = "Product Entries", tint = PrimaryGreen, modifier = Modifier.size(20.dp))
                                     }
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    SalesEditNumField(
-                                        label = "Box",
-                                        value = editBoxMap[id] ?: TextFieldValue(ci.boxQty.toString()),
-                                        onValueChange = { new ->
-                                            editBoxMap = editBoxMap.toMutableMap().also { it[id] = new }
-                                            cartItems = cartItems.map { item ->
-                                                if (item.detailId == id) rebuildCartItem(id, originalDetail) else item
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    SalesEditNumField(
-                                        label = "Qty",
-                                        value = editQtyMap[id] ?: TextFieldValue(ci.unitQty.toString()),
-                                        onValueChange = { new ->
-                                            editQtyMap = editQtyMap.toMutableMap().also { it[id] = new }
-                                            cartItems = cartItems.map { item ->
-                                                if (item.detailId == id) rebuildCartItem(id, originalDetail) else item
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    SalesEditNumField(
-                                        label = "Rate",
-                                        value = editRateMap[id] ?: TextFieldValue(ci.rate.toString()),
-                                        onValueChange = { new ->
-                                            editRateMap = editRateMap.toMutableMap().also { it[id] = new }
-                                            cartItems = cartItems.map { item ->
-                                                if (item.detailId == id) rebuildCartItem(id, originalDetail) else item
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    SalesEditNumField(
-                                        label = "Discount",
-                                        value = editDiscountMap[id] ?: TextFieldValue(ci.discount.toString()),
-                                        onValueChange = { new ->
-                                            editDiscountMap = editDiscountMap.toMutableMap().also { it[id] = new }
-                                            cartItems = cartItems.map { item ->
-                                                if (item.detailId == id) rebuildCartItem(id, originalDetail) else item
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f)
+                                IconButton(
+                                    onClick = {
+                                        cartItems = cartItems.filter { it.detailId != id }
+                                        editQtyMap = editQtyMap.toMutableMap().also { it.remove(id) }
+                                        editBoxMap = editBoxMap.toMutableMap().also { it.remove(id) }
+                                        editRateMap = editRateMap.toMutableMap().also { it.remove(id) }
+                                        editDiscountMap = editDiscountMap.toMutableMap().also { it.remove(id) }
+                                    },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.DeleteOutline,
+                                        contentDescription = "Remove Item",
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
-                                Text(
-                                    "Amount: ₹${String.format("%.2f", ci.amount)}",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = PrimaryGreen
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                LocalSalesEditInternalNumField(
+                                    label = "Box",
+                                    value = editBoxMap[id] ?: TextFieldValue(ci.boxQty.toString()),
+                                    onValueChange = { new: TextFieldValue ->
+                                        editBoxMap = editBoxMap.toMutableMap().also { it[id] = new }
+                                        cartItems = cartItems.map { item ->
+                                            if (item.detailId == id) rebuildCartItem(id, item.menuItemResponse, item) else item
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                LocalSalesEditInternalNumField(
+                                    label = "Qty",
+                                    value = editQtyMap[id] ?: TextFieldValue(ci.unitQty.toString()),
+                                    onValueChange = { new: TextFieldValue ->
+                                        editQtyMap = editQtyMap.toMutableMap().also { it[id] = new }
+                                        val newQtyVal = new.text.toDoubleOrNull() ?: 0.0
+                                        if (isProductEnabled && ci.menuItemResponse.show_product && newQtyVal > 0 && newQtyVal.toInt() != ci.productEntries.size) {
+                                            activeProductEntryId = id
+                                            tempProductItem = ci.menuItemResponse
+                                            tempProductQty = newQtyVal.toInt()
+                                            isAddingNewItem = false
+                                            showProductEntryDialog = true
+                                        }
+                                        cartItems = cartItems.map { item ->
+                                            if (item.detailId == id) rebuildCartItem(id, item.menuItemResponse, item) else item
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                LocalSalesEditInternalNumField(
+                                    label = "Rate",
+                                    value = editRateMap[id] ?: TextFieldValue(ci.rate.toString()),
+                                    onValueChange = { new: TextFieldValue ->
+                                        editRateMap = editRateMap.toMutableMap().also { it[id] = new }
+                                        cartItems = cartItems.map { item ->
+                                            if (item.detailId == id) rebuildCartItem(id, item.menuItemResponse, item) else item
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                LocalSalesEditInternalNumField(
+                                    label = "Discount",
+                                    value = editDiscountMap[id] ?: TextFieldValue(ci.discount.toString()),
+                                    onValueChange = { new: TextFieldValue ->
+                                        editDiscountMap = editDiscountMap.toMutableMap().also { it[id] = new }
+                                        cartItems = cartItems.map { item ->
+                                            if (item.detailId == id) rebuildCartItem(id, item.menuItemResponse, item) else item
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
+                            Text(
+                                "Amount: ₹${String.format("%.2f", ci.amount)}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = PrimaryGreen
+                            )
                         }
                     }
                 }
@@ -438,8 +567,8 @@ private fun SalesEditContent(
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Summary", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
                     HorizontalDivider()
-                    SalesEditTotalRow("Taxable Amount", "₹${String.format("%.2f", totalAmount)}")
-                    SalesEditTotalRow("Tax", "₹${String.format("%.2f", totalTax)}")
+                    LocalSalesEditInternalTotalRow("Taxable Amount", "₹${String.format("%.2f", totalAmount)}")
+                    LocalSalesEditInternalTotalRow("Tax", "₹${String.format("%.2f", totalTax)}")
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -486,14 +615,8 @@ private fun SalesEditContent(
         val isSaving = saveState is SalesEditViewModel.SaveState.Saving
         Button(
             onClick = {
-                val customer = selectedCustomer ?: run {
-                    Toast.makeText(context, "Please select a customer", Toast.LENGTH_SHORT).show()
-                    return@Button
-                }
-                if (cartItems.isEmpty()) {
-                    Toast.makeText(context, "No items in cart", Toast.LENGTH_SHORT).show()
-                    return@Button
-                }
+                val customer = selectedCustomer ?: run { Toast.makeText(context, "Please select a customer", Toast.LENGTH_SHORT).show(); return@Button }
+                if (cartItems.isEmpty()) { Toast.makeText(context, "No items in cart", Toast.LENGTH_SHORT).show(); return@Button }
                 onSave(customer, cartItems, discountVal, remarks)
             },
             enabled = !isSaving,
@@ -524,7 +647,7 @@ private fun SalesEditContent(
 // --------------- Private shared composables ---------------
 
 @Composable
-private fun SalesEditDropdownField(
+private fun LocalSalesEditDropdownField(
     label: String,
     value: String,
     placeholder: String,
@@ -567,7 +690,7 @@ private fun SalesEditDropdownField(
 }
 
 @Composable
-private fun SalesEditNumField(
+private fun LocalSalesEditInternalNumField(
     label: String,
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
@@ -591,7 +714,7 @@ private fun SalesEditNumField(
 }
 
 @Composable
-private fun SalesEditTotalRow(label: String, value: String) {
+private fun LocalSalesEditInternalTotalRow(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -599,7 +722,7 @@ private fun SalesEditTotalRow(label: String, value: String) {
 }
 
 @Composable
-private fun SalesEditSelectionDialog(
+private fun LocalSalesEditSelectionDialog(
     title: String,
     searchHint: String,
     searchValue: String,

@@ -36,6 +36,8 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.window.Dialog
+import com.resb.agencyonline.ui.components.ProductEntryDialogs
 
 @SuppressLint("DefaultLocale")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -118,6 +120,8 @@ fun PurchaseReturnEditScreen(
                     returnMaster = state.returnMaster,
                     returnDetails = state.returnDetails,
                     purchaseDetails = state.purchaseDetails,
+                    availableItems = state.availableItems,
+                    isProductEnabled = viewModel.sessionManager.getInventorySetting()?.product ?: false,
                     saveState = saveState,
                     paddingValues = paddingValues,
                     onSave = { cartItems, invoiceNo, invoiceDate, discount, remarks ->
@@ -145,6 +149,8 @@ private fun PurchaseReturnEditContent(
     returnMaster: TblPurchaseReturnMasterResponse,
     returnDetails: List<TblPurchaseReturnDetailsResponse>,
     purchaseDetails: List<PurchaseDetailsResponse>,
+    availableItems: List<TblMenuItemResponse>,
+    isProductEnabled: Boolean,
     saveState: PurchaseReturnEditViewModel.SaveState,
     paddingValues: PaddingValues,
     onSave: (
@@ -160,6 +166,8 @@ private fun PurchaseReturnEditContent(
     var invoiceNo by remember { mutableStateOf(returnMaster.invoice_no) }
     var returnDate by remember { mutableStateOf(returnMaster.invoice_date) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showItemSelectionDialog by remember { mutableStateOf(false) }
+    var itemSearch by remember { mutableStateOf("") }
     var overDiscount by remember { mutableStateOf(TextFieldValue(returnMaster.discount.toString())) }
     var remarks by remember { mutableStateOf(returnMaster.remarks) }
 
@@ -224,37 +232,65 @@ private fun PurchaseReturnEditContent(
         mutableStateOf(
             returnDetails.map { rd ->
                 val matchedPd = baseRows.find { it.menu_item.menu_item_id == rd.menu_item.menu_item_id }
-                    ?: baseRows.firstOrNull()
                 PurchaseReturnEditCartItem(
                     returnDetailId = rd.purchase_return_details_id,
-                    detail = matchedPd!!,
+                    menuItemResponse = rd.menu_item,
                     returnQty = rd.qty,
                     returnBox = rd.box,
                     returnAmount = rd.amount,
                     returnTotal = rd.total,
-                    returnTaxAmount = rd.tax_amount
+                    returnTaxAmount = rd.tax_amount,
+                    batchId = rd.batch_id,
+                    unitId = rd.unit.unit_id,
+                    rate = rd.rate,
+                    mrpRate = rd.mrp_rate,
+                    salesRate = rd.sales_rate,
+                    discount = rd.discount,
+                    purQty = rd.pur_qty,
+                    purBox = rd.pur_box,
+                    productEntries = emptyList() // Initialize empty, will be populated if exists
                 )
             }
         )
     }
 
-    fun rebuildCartFromRow(purchaseDetail: PurchaseDetailsResponse): PurchaseReturnEditCartItem? {
-        val id = purchaseDetail.purchase_details_id
+    // Product entry states
+    var showProductEntryDialog by remember { mutableStateOf(false) }
+    var activeProductEntryId by remember { mutableStateOf<Long?>(null) }
+    var tempProductItem by remember { mutableStateOf<TblMenuItemResponse?>(null) }
+    var tempProductQty by remember { mutableIntStateOf(0) }
+    var isAddingNewItem by remember { mutableStateOf(false) }
+
+    fun rebuildCartFromRow(id: Long, item: TblMenuItemResponse, existing: PurchaseReturnEditCartItem?): PurchaseReturnEditCartItem? {
         val retQty = returnQtyMap[id]?.text?.toDoubleOrNull() ?: 0.0
         val retBox = returnBoxMap[id]?.text?.toDoubleOrNull() ?: 0.0
         if (retQty <= 0.0 && retBox <= 0.0) return null
-        val retAmount = (retQty * purchaseDetail.rate) + (retBox * purchaseDetail.rate)
-        val retTax = retAmount * ((purchaseDetail.tax_amount / (purchaseDetail.amount.coerceAtLeast(0.01))))
+        
+        val rate = existing?.rate ?: item.rate
+        val retAmount = (retQty * rate) + (retBox * rate)
+        
+        // Calculate tax for UI
+        val taxPer = item.tax_percentage.toDoubleOrNull() ?: 0.0
+        val retTax = retAmount * taxPer / 100.0
         val retTotal = retAmount + retTax
-        val returnDetailId = initDetailIdMap[id] ?: 0L
+        
         return PurchaseReturnEditCartItem(
-            returnDetailId = returnDetailId,
-            detail = purchaseDetail,
+            returnDetailId = existing?.returnDetailId ?: 0L,
+            menuItemResponse = item,
             returnQty = retQty,
             returnBox = retBox,
             returnAmount = retAmount,
             returnTotal = retTotal,
-            returnTaxAmount = retTax
+            returnTaxAmount = retTax,
+            batchId = existing?.batchId ?: "",
+            unitId = existing?.unitId ?: item.unit_id,
+            rate = rate,
+            mrpRate = existing?.mrpRate ?: rate,
+            salesRate = existing?.salesRate ?: rate,
+            discount = existing?.discount ?: 0.0,
+            purQty = existing?.purQty ?: 0.0,
+            purBox = existing?.purBox ?: 0.0,
+            productEntries = existing?.productEntries ?: emptyList()
         )
     }
 
@@ -278,6 +314,106 @@ private fun PurchaseReturnEditContent(
             },
             dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } }
         ) { DatePicker(state = datePickerState) }
+    }
+
+    if (showItemSelectionDialog) {
+        PurchaseReturnSelectionDialog(
+            title = "Add Item to Return",
+            searchHint = "Search item...",
+            searchValue = itemSearch,
+            onSearchChange = { itemSearch = it },
+            onDismiss = { showItemSelectionDialog = false }
+        ) {
+            val filtered = availableItems.filter {
+                it.menu_item_name.contains(itemSearch, ignoreCase = true) ||
+                it.menu_item_code.contains(itemSearch, ignoreCase = true)
+            }
+            for (item in filtered) {
+                ListItem(
+                    headlineContent = { Text(item.menu_item_name) },
+                    supportingContent = { Text("Code: ${item.menu_item_code} | Rate: ₹${item.rate}", style = MaterialTheme.typography.bodySmall) },
+                    modifier = Modifier.clickable {
+                        val newId = -(System.currentTimeMillis() % 1000000)
+                        if (isProductEnabled && item.show_product) {
+                            activeProductEntryId = newId
+                            tempProductItem = item
+                            tempProductQty = 1
+                            isAddingNewItem = true
+                            showProductEntryDialog = true
+                        } else {
+                            val newCartItem = PurchaseReturnEditCartItem(
+                                returnDetailId = 0L,
+                                menuItemResponse = item,
+                                returnQty = 1.0,
+                                returnBox = 0.0,
+                                returnAmount = item.rate,
+                                returnTotal = item.rate * 1.1, // Approximate with tax for UI
+                                returnTaxAmount = item.rate * 0.1,
+                                unitId = item.unit_id,
+                                rate = item.rate,
+                                mrpRate = item.rate,
+                                salesRate = item.rate
+                            )
+                            cartItems = cartItems + newCartItem
+                            returnQtyMap = returnQtyMap + (newId to TextFieldValue("1.0"))
+                            returnBoxMap = returnBoxMap + (newId to TextFieldValue("0.0"))
+                        }
+                        showItemSelectionDialog = false
+                        itemSearch = ""
+                    }
+                )
+                HorizontalDivider()
+            }
+        }
+    }
+
+    if (showProductEntryDialog) {
+        val itemName = tempProductItem?.menu_item_name ?: ""
+        val initialEntries = cartItems.find { it.menuItemResponse.menu_item_id == tempProductItem?.menu_item_id }?.productEntries ?: emptyList()
+        ProductEntryDialogs(
+            itemName = itemName,
+            count = tempProductQty,
+            initialEntries = initialEntries,
+            onConfirm = { entries ->
+                if (isAddingNewItem) {
+                    val item = tempProductItem!!
+                    val newId = activeProductEntryId!!
+                    val newCartItem = PurchaseReturnEditCartItem(
+                        returnDetailId = 0L,
+                        menuItemResponse = item,
+                        returnQty = tempProductQty.toDouble(),
+                        returnBox = 0.0,
+                        returnAmount = item.rate * tempProductQty,
+                        returnTotal = item.rate * tempProductQty * 1.1,
+                        returnTaxAmount = item.rate * tempProductQty * 0.1,
+                        unitId = item.unit_id,
+                        rate = item.rate,
+                        mrpRate = item.rate,
+                        salesRate = item.rate,
+                        productEntries = entries
+                    )
+                    cartItems = cartItems + newCartItem
+                    returnQtyMap = returnQtyMap + (newId to TextFieldValue(tempProductQty.toString()))
+                    returnBoxMap = returnBoxMap + (newId to TextFieldValue("0.0"))
+                } else {
+                    cartItems = cartItems.map { ci ->
+                        if (ci.menuItemResponse.menu_item_id == tempProductItem?.menu_item_id) {
+                            ci.copy(productEntries = entries)
+                        } else ci
+                    }
+                }
+                showProductEntryDialog = false
+                isAddingNewItem = false
+                activeProductEntryId = null
+                tempProductItem = null
+            },
+            onDismiss = {
+                showProductEntryDialog = false
+                isAddingNewItem = false
+                activeProductEntryId = null
+                tempProductItem = null
+            }
+        )
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
@@ -344,80 +480,116 @@ private fun PurchaseReturnEditContent(
                 }
             }
 
-            if (baseRows.isNotEmpty()) {
-                Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(2.dp), shape = RoundedCornerShape(10.dp)) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Return Items", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
-                        Text("Update return qty/box for each item", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(2.dp), shape = RoundedCornerShape(10.dp)) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Return Items (${cartItems.size})", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
+                        TextButton(onClick = { showItemSelectionDialog = true }) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Add Item")
+                        }
+                    }
+                    Text("Update return qty/box for each item", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-                        baseRows.forEach { pd ->
-                            val id = pd.purchase_details_id
-                            val matchedCi = cartItems.find { it.detail.menu_item.menu_item_id == pd.menu_item.menu_item_id }
-                            
-                            HorizontalDivider(thickness = 0.5.dp, modifier = Modifier.padding(vertical = 4.dp))
-                            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(pd.menu_item.menu_item_name, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("Batch: ${pd.batch_id} | Purch Qty: ${pd.qty} | Rate: ₹${pd.rate}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (cartItems.isEmpty()) {
+                        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                            Text("No items. Tap 'Add Item' to start.", color = Color.Gray, fontSize = 13.sp)
+                        }
+                    }
+
+                    // Render both original baseRows (if in cart) and new items in cart
+                    val cartItemsToShow = cartItems.toMutableList()
+
+                    cartItemsToShow.forEach { ci ->
+                        val matchedPd = baseRows.find { it.menu_item.menu_item_id == ci.menuItemResponse.menu_item_id }
+                        val id = matchedPd?.purchase_details_id ?: (cartItems.indexOf(ci).toLong() * -1 - 1000)
+                        
+                        HorizontalDivider(thickness = 0.5.dp, modifier = Modifier.padding(vertical = 4.dp))
+                        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(ci.menuItemResponse.menu_item_name, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    val info = if (matchedPd != null) "Batch: ${matchedPd.batch_id} | Purch Qty: ${matchedPd.qty} | Rate: ₹${matchedPd.rate}" 
+                                               else "Rate: ₹${ci.rate}"
+                                    Text(info, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                if (isProductEnabled && ci.menuItemResponse.show_product) {
+                                    IconButton(
+                                        onClick = {
+                                            activeProductEntryId = id
+                                            tempProductItem = ci.menuItemResponse
+                                            tempProductQty = ci.returnQty.toInt()
+                                            isAddingNewItem = false
+                                            showProductEntryDialog = true
+                                        },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(Icons.Default.FormatListBulleted, contentDescription = "Product Entries", tint = PrimaryGreen, modifier = Modifier.size(20.dp))
                                     }
-                                    if (matchedCi != null) {
-                                        IconButton(
-                                            onClick = {
-                                                cartItems = cartItems.filter { it.detail.menu_item.menu_item_id != pd.menu_item.menu_item_id }
-                                                returnQtyMap = returnQtyMap.toMutableMap().also { it[id] = TextFieldValue("0") }
-                                                returnBoxMap = returnBoxMap.toMutableMap().also { it[id] = TextFieldValue("0") }
-                                            },
-                                            modifier = Modifier.size(28.dp)
-                                        ) {
-                                            Icon(Icons.Default.DeleteOutline, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
+                                }
+                                IconButton(
+                                    onClick = {
+                                        cartItems = cartItems.filter { it.menuItemResponse.menu_item_id != ci.menuItemResponse.menu_item_id }
+                                        if (matchedPd != null) {
+                                            returnQtyMap = returnQtyMap.toMutableMap().also { it[matchedPd.purchase_details_id] = TextFieldValue("0") }
+                                            returnBoxMap = returnBoxMap.toMutableMap().also { it[matchedPd.purchase_details_id] = TextFieldValue("0") }
                                         }
-                                    }
+                                    },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
                                 }
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedTextField(
-                                        value = returnQtyMap[id] ?: TextFieldValue("0"),
-                                        onValueChange = { new ->
-                                            if (new.text.isEmpty() || new.text.matches(Regex("^\\d*\\.?\\d*$"))) {
-                                                returnQtyMap = returnQtyMap.toMutableMap().also { it[id] = new }
-                                                val rebuilt = rebuildCartFromRow(pd)
-                                                cartItems = if (rebuilt != null) {
-                                                    val idx = cartItems.indexOfFirst { it.detail.menu_item.menu_item_id == pd.menu_item.menu_item_id }
-                                                    if (idx >= 0) cartItems.toMutableList().also { it[idx] = rebuilt } else cartItems + rebuilt
-                                                } else cartItems.filter { it.detail.menu_item.menu_item_id != pd.menu_item.menu_item_id }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val fieldId = matchedPd?.purchase_details_id ?: id
+                                OutlinedTextField(
+                                    value = returnQtyMap[fieldId] ?: TextFieldValue(ci.returnQty.toString()),
+                                    onValueChange = { new ->
+                                        if (new.text.isEmpty() || new.text.matches(Regex("^\\d*\\.?\\d*$"))) {
+                                            returnQtyMap = returnQtyMap.toMutableMap().also { it[fieldId] = new }
+                                            val newQtyVal = new.text.toDoubleOrNull() ?: 0.0
+                                            if (isProductEnabled && ci.menuItemResponse.show_product && newQtyVal > 0 && newQtyVal.toInt() != ci.productEntries.size) {
+                                                activeProductEntryId = fieldId
+                                                tempProductItem = ci.menuItemResponse
+                                                tempProductQty = newQtyVal.toInt()
+                                                isAddingNewItem = false
+                                                showProductEntryDialog = true
                                             }
-                                        },
-                                        label = { Text("Ret. Qty", fontSize = 10.sp) },
-                                        modifier = Modifier.weight(1f),
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                        textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.End),
-                                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
-                                    )
-                                    OutlinedTextField(
-                                        value = returnBoxMap[id] ?: TextFieldValue("0"),
-                                        onValueChange = { new ->
-                                            if (new.text.isEmpty() || new.text.matches(Regex("^\\d*\\.?\\d*$"))) {
-                                                returnBoxMap = returnBoxMap.toMutableMap().also { it[id] = new }
-                                                val rebuilt = rebuildCartFromRow(pd)
-                                                cartItems = if (rebuilt != null) {
-                                                    val idx = cartItems.indexOfFirst { it.detail.menu_item.menu_item_id == pd.menu_item.menu_item_id }
-                                                    if (idx >= 0) cartItems.toMutableList().also { it[idx] = rebuilt } else cartItems + rebuilt
-                                                } else cartItems.filter { it.detail.menu_item.menu_item_id != pd.menu_item.menu_item_id }
-                                            }
-                                        },
-                                        label = { Text("Ret. Box", fontSize = 10.sp) },
-                                        modifier = Modifier.weight(1f),
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                        textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.End),
-                                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
-                                    )
-                                    val retQty = returnQtyMap[id]?.text?.toDoubleOrNull() ?: 0.0
-                                    val retBox = returnBoxMap[id]?.text?.toDoubleOrNull() ?: 0.0
-                                    val rowAmount = (retQty * pd.rate) + (retBox * pd.rate)
-                                    Text("₹${String.format("%.2f", rowAmount)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = PrimaryGreen, modifier = Modifier.weight(0.8f), textAlign = TextAlign.End)
-                                }
+                                            val rebuilt = rebuildCartFromRow(fieldId, ci.menuItemResponse, ci)
+                                            cartItems = if (rebuilt != null) {
+                                                val idx = cartItems.indexOfFirst { it.menuItemResponse.menu_item_id == ci.menuItemResponse.menu_item_id }
+                                                if (idx >= 0) cartItems.toMutableList().also { it[idx] = rebuilt } else cartItems + rebuilt
+                                            } else cartItems.filter { it.menuItemResponse.menu_item_id != ci.menuItemResponse.menu_item_id }
+                                        }
+                                    },
+                                    label = { Text("Ret. Qty", fontSize = 10.sp) },
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.End),
+                                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+                                )
+                                OutlinedTextField(
+                                    value = returnBoxMap[fieldId] ?: TextFieldValue(ci.returnBox.toString()),
+                                    onValueChange = { new ->
+                                        if (new.text.isEmpty() || new.text.matches(Regex("^\\d*\\.?\\d*$"))) {
+                                            returnBoxMap = returnBoxMap.toMutableMap().also { it[fieldId] = new }
+                                            val rebuilt = rebuildCartFromRow(fieldId, ci.menuItemResponse, ci)
+                                            cartItems = if (rebuilt != null) {
+                                                val idx = cartItems.indexOfFirst { it.menuItemResponse.menu_item_id == ci.menuItemResponse.menu_item_id }
+                                                if (idx >= 0) cartItems.toMutableList().also { it[idx] = rebuilt } else cartItems + rebuilt
+                                            } else cartItems.filter { it.menuItemResponse.menu_item_id != ci.menuItemResponse.menu_item_id }
+                                        }
+                                    },
+                                    label = { Text("Ret. Box", fontSize = 10.sp) },
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.End),
+                                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+                                )
+                                Text("₹${String.format("%.2f", ci.returnAmount)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = PrimaryGreen, modifier = Modifier.weight(0.8f), textAlign = TextAlign.End)
                             }
                         }
                     }
@@ -428,8 +600,8 @@ private fun PurchaseReturnEditContent(
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Return Summary", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
                     HorizontalDivider()
-                    PurchaseTotalRow("Taxable Amount", "₹${String.format("%.2f", totalReturnAmount)}")
-                    PurchaseTotalRow("Tax", "₹${String.format("%.2f", totalReturnTax)}")
+                    PurchaseReturnTotalRow("Taxable Amount", "₹${String.format("%.2f", totalReturnAmount)}")
+                    PurchaseReturnTotalRow("Tax", "₹${String.format("%.2f", totalReturnTax)}")
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Discount", fontSize = 13.sp, modifier = Modifier.weight(1f))
                         OutlinedTextField(
@@ -482,10 +654,29 @@ private fun PurchaseReturnEditContent(
     }
 }
 
-//@Composable
-//private fun PurchaseTotalRow(label: String, value: String) {
-//    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-//        Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-//        Text(value, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-//    }
-//}
+@Composable
+private fun PurchaseReturnTotalRow(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun PurchaseReturnSelectionDialog(title: String, searchHint: String, searchValue: String, onSearchChange: (String) -> Unit, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Card(shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(8.dp)) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(modifier = Modifier.fillMaxWidth().background(PrimaryGreen).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) { Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White) }
+                }
+                OutlinedTextField(value = searchValue, onValueChange = onSearchChange, placeholder = { Text(searchHint, fontSize = 13.sp) },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), singleLine = true,
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
+                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)) { item { content() } }
+            }
+        }
+    }
+}

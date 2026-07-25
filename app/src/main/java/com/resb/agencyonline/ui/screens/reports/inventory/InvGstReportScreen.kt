@@ -164,8 +164,8 @@ fun ReportHeaderCell(text: String, width: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
-fun ReportTextCell(text: String, width: androidx.compose.ui.unit.Dp, fontWeight: FontWeight? = null) {
-    Text(text, modifier = Modifier.width(width), fontWeight = fontWeight)
+fun ReportTextCell(text: String?, width: androidx.compose.ui.unit.Dp, fontWeight: FontWeight? = null) {
+    Text(text ?: "", modifier = Modifier.width(width), fontWeight = fontWeight)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

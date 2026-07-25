@@ -2107,7 +2107,7 @@ interface ApiService {
         @Path("id") id: Long,
         @Body request: PurchaseDetailsRequest,
         @Header("X-Tenant-ID") tenantId: String
-    ): Response<PurchaseDetailsResponse>
+    ): Response<Int>
 
     @GET("purchase-return-details/getByMasterId/{master_id}")
     suspend fun getPurchaseReturnDetailsByMasterId(

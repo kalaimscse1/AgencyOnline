@@ -32,6 +32,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
+import com.resb.agencyonline.ui.components.ProductEntryDialogs
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.PurchaseReturnCartItem
 import com.resb.agencyonline.ui.viewModel.purchase.PurchaseReturnViewModel
@@ -51,6 +52,8 @@ fun PurchaseReturnScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
+    val isProductEnabled = viewModel.sessionManager.getInventorySetting()?.product ?: false
 
     val uiState by viewModel.uiState.collectAsState()
     val saveState by viewModel.saveState.collectAsState()
@@ -79,6 +82,13 @@ fun PurchaseReturnScreen(
 
     var supplierSearch by remember { mutableStateOf("") }
     var masterSearch by remember { mutableStateOf("") }
+
+    // Product entry states
+    var showProductEntryDialog by remember { mutableStateOf(false) }
+    var activeProductEntryId by remember { mutableStateOf<Long?>(null) }
+    var tempProductItem by remember { mutableStateOf<TblMenuItemResponse?>(null) }
+    var tempProductQty by remember { mutableIntStateOf(0) }
+    var pendingDetailToAdd by remember { mutableStateOf<PurchaseDetailsResponse?>(null) }
 
     val totalReturnAmount = cartItems.sumOf { it.returnAmount }
     val totalReturnTax = cartItems.sumOf { it.returnTaxAmount }
@@ -112,7 +122,7 @@ fun PurchaseReturnScreen(
         }
     }
 
-    fun addToCart(detail: PurchaseDetailsResponse) {
+    fun addToCart(detail: PurchaseDetailsResponse, productEntries: List<ProductEntry> = emptyList()) {
         val retQty = returnQtyMap[detail.purchase_details_id]?.text?.toDoubleOrNull() ?: 0.0
         val retBox = returnBoxMap[detail.purchase_details_id]?.text?.toDoubleOrNull() ?: 0.0
         if (retQty <= 0.0 && retBox <= 0.0) {
@@ -134,7 +144,8 @@ fun PurchaseReturnScreen(
             returnBox = retBox,
             returnAmount = retAmount,
             returnTotal = retTotal,
-            returnTaxAmount = retTax
+            returnTaxAmount = retTax,
+            productEntries = productEntries
         )
         cartItems = if (existingIndex >= 0) {
             cartItems.toMutableList().also { it[existingIndex] = newItem }
@@ -178,10 +189,11 @@ fun PurchaseReturnScreen(
             onSearchChange = { supplierSearch = it },
             onDismiss = { showSupplierDialog = false }
         ) {
-            ledgers.filter {
+            val filtered = ledgers.filter {
                 it.ledger_name?.contains(supplierSearch, ignoreCase = true) == true ||
                 it.place?.contains(supplierSearch, ignoreCase = true) == true
-            }.forEach { ledger ->
+            }
+            for (ledger in filtered) {
                 ListItem(
                     headlineContent = { Text(ledger.ledger_name ?: "") },
                     supportingContent = { Text(ledger.place ?: "", style = MaterialTheme.typography.bodySmall) },
@@ -207,10 +219,11 @@ fun PurchaseReturnScreen(
             onSearchChange = { masterSearch = it },
             onDismiss = { showMasterDialog = false }
         ) {
-            purchaseMasters.filter {
+            val filtered = purchaseMasters.filter {
                 it.purchase_master_id.contains(masterSearch, ignoreCase = true) ||
                 it.invoice_no.contains(masterSearch, ignoreCase = true)
-            }.forEach { master ->
+            }
+            for (master in filtered) {
                 ListItem(
                     headlineContent = { Text(master.purchase_master_id) },
                     supportingContent = {
@@ -228,6 +241,37 @@ fun PurchaseReturnScreen(
                 HorizontalDivider()
             }
         }
+    }
+
+    if (showProductEntryDialog) {
+        val itemName = tempProductItem?.menu_item_name ?: ""
+        val initialEntries = cartItems.find { it.detail.purchase_details_id == activeProductEntryId }?.productEntries ?: emptyList()
+        ProductEntryDialogs(
+            itemName = itemName,
+            count = tempProductQty,
+            initialEntries = initialEntries,
+            onConfirm = { entries ->
+                if (pendingDetailToAdd != null) {
+                    addToCart(pendingDetailToAdd!!, entries)
+                    pendingDetailToAdd = null
+                } else {
+                    cartItems = cartItems.map { ci ->
+                        if (ci.detail.purchase_details_id == activeProductEntryId) {
+                            ci.copy(productEntries = entries)
+                        } else ci
+                    }
+                }
+                showProductEntryDialog = false
+                activeProductEntryId = null
+                tempProductItem = null
+            },
+            onDismiss = {
+                showProductEntryDialog = false
+                activeProductEntryId = null
+                tempProductItem = null
+                pendingDetailToAdd = null
+            }
+        )
     }
 
     if (showInvoiceDatePicker) {
@@ -364,20 +408,47 @@ fun PurchaseReturnScreen(
 
                                     purchaseDetails.forEach { detail ->
                                         val isAdded = cartItems.any { it.detail.purchase_details_id == detail.purchase_details_id }
+                                        val currentCartItem = cartItems.find { it.detail.purchase_details_id == detail.purchase_details_id }
+                                        
                                         ReturnItemRow(
                                             detail = detail,
+                                            isProductEnabled = isProductEnabled,
                                             returnQty = returnQtyMap[detail.purchase_details_id] ?: TextFieldValue("0"),
                                             returnBox = returnBoxMap[detail.purchase_details_id] ?: TextFieldValue("0"),
                                             isAdded = isAdded,
                                             onReturnQtyChange = { new ->
                                                 returnQtyMap = returnQtyMap.toMutableMap().also { it[detail.purchase_details_id] = new }
+                                                val newQtyVal = new.text.toDoubleOrNull() ?: 0.0
+                                                if (isAdded && isProductEnabled && detail.menu_item.show_product && newQtyVal > 0 && newQtyVal.toInt() != currentCartItem?.productEntries?.size) {
+                                                    activeProductEntryId = detail.purchase_details_id
+                                                    tempProductItem = detail.menu_item
+                                                    tempProductQty = newQtyVal.toInt()
+                                                    showProductEntryDialog = true
+                                                }
                                             },
                                             onReturnBoxChange = { new ->
                                                 returnBoxMap = returnBoxMap.toMutableMap().also { it[detail.purchase_details_id] = new }
                                             },
-                                            onAdd = { addToCart(detail) },
+                                            onAdd = {
+                                                val retQtyVal = returnQtyMap[detail.purchase_details_id]?.text?.toDoubleOrNull() ?: 0.0
+                                                if (isProductEnabled && detail.menu_item.show_product && retQtyVal > 0) {
+                                                    activeProductEntryId = detail.purchase_details_id
+                                                    tempProductItem = detail.menu_item
+                                                    tempProductQty = retQtyVal.toInt()
+                                                    pendingDetailToAdd = detail
+                                                    showProductEntryDialog = true
+                                                } else {
+                                                    addToCart(detail)
+                                                }
+                                            },
                                             onRemove = {
                                                 cartItems = cartItems.filter { it.detail.purchase_details_id != detail.purchase_details_id }
+                                            },
+                                            onShowProductEntries = {
+                                                activeProductEntryId = detail.purchase_details_id
+                                                tempProductItem = detail.menu_item
+                                                tempProductQty = (returnQtyMap[detail.purchase_details_id]?.text?.toDoubleOrNull() ?: 0.0).toInt()
+                                                showProductEntryDialog = true
                                             }
                                         )
                                         HorizontalDivider(thickness = 0.5.dp, modifier = Modifier.padding(vertical = 4.dp))
@@ -492,13 +563,15 @@ fun PurchaseReturnScreen(
 @Composable
 private fun ReturnItemRow(
     detail: PurchaseDetailsResponse,
+    isProductEnabled: Boolean,
     returnQty: TextFieldValue,
     returnBox: TextFieldValue,
     isAdded: Boolean,
     onReturnQtyChange: (TextFieldValue) -> Unit,
     onReturnBoxChange: (TextFieldValue) -> Unit,
     onAdd: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    onShowProductEntries: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -511,6 +584,11 @@ private fun ReturnItemRow(
                 )
             }
             if (isAdded) {
+                if (isProductEnabled && detail.menu_item.show_product) {
+                    IconButton(onClick = onShowProductEntries, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Default.FormatListBulleted, contentDescription = "Product Entries", tint = PrimaryGreen, modifier = Modifier.size(20.dp))
+                    }
+                }
                 Icon(Icons.Default.CheckCircle, contentDescription = null, tint = PrimaryGreen, modifier = Modifier.size(20.dp))
             }
         }

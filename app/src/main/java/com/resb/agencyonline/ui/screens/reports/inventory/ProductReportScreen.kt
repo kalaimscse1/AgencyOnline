@@ -312,7 +312,7 @@ private fun ProductDateRangeTab(
                                     ReportTextCell(item.product_date, 110.dp)
                                     ReportTextCell(item.product_no, 130.dp)
                                     ReportTextCell(item.menu_item_name, 160.dp)
-                                    ReportTextCell(item.purpose, 160.dp)
+                                    ReportTextCell(item.purpose, 140.dp)
                                     ReportTextCell(item.model, 100.dp)
                                     ReportTextCell(item.color, 90.dp)
                                     ReportTextCell(item.description, 150.dp)
@@ -416,30 +416,19 @@ private fun ProductDetailsTab(
                                         .padding(vertical = 6.dp, horizontal = 8.dp)
                                 ) {
                                     ReportTextCell(item.product_date, 110.dp)
-                                    ReportTextCell(item.ledger.ledger_name, 130.dp)
+                                    ReportTextCell(item.ledger?.ledger_name, 130.dp)
                                     ReportTextCell(item.purpose, 130.dp)
-                                    ReportTextCell(item.productMaster.item.menu_item_name, 130.dp)
-                                    ReportTextCell(item.productMaster.product_no, 160.dp)
-                                    ReportTextCell(item.productMaster.model, 100.dp)
-                                    ReportTextCell(item.productMaster.color, 90.dp)
-                                    ReportTextCell(item.productMaster.description, 150.dp)
+                                    ReportTextCell(item.productMaster?.item?.menu_item_name, 130.dp)
+                                    ReportTextCell(item.productMaster?.product_no, 160.dp)
+                                    ReportTextCell(item.productMaster?.model, 100.dp)
+                                    ReportTextCell(item.productMaster?.color, 90.dp)
+                                    ReportTextCell(item.productMaster?.description, 150.dp)
                                     ReportTextCell(item.bagout.toString(), 90.dp, FontWeight.Bold)
                                     ReportTextCell(item.bagin.toString(), 90.dp, FontWeight.Bold)
                                 }
                                 HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
                             }
                         }
-//                        LazyColumn(
-//                            modifier = Modifier
-//                                .fillMaxSize()
-//                                .padding(horizontal = 16.dp),
-//                            verticalArrangement = Arrangement.spacedBy(10.dp),
-//                            contentPadding = PaddingValues(vertical = 8.dp)
-//                        ) {
-//                            items(state.data) { product ->
-//                                ProductDetailCard(product)
-//                            }
-//                        }
                     }
                 }
             }
@@ -466,7 +455,7 @@ private fun ProductDetailCard(product: InvProductDetailsResponse) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    product.productMaster.product_no,
+                    product.productMaster?.product_no ?: "",
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     color = PrimaryGreen
@@ -478,11 +467,11 @@ private fun ProductDetailCard(product: InvProductDetailsResponse) {
                 )
             }
             HorizontalDivider()
-            ProductDetailRow("Item", product.productMaster.item.menu_item_name)
-            ProductDetailRow("Category", product.productMaster.item.item_cat_name)
-            ProductDetailRow("Model", product.productMaster.model)
-            ProductDetailRow("Color", product.productMaster.color)
-            ProductDetailRow("Description", product.productMaster.description)
+            ProductDetailRow("Item", product.productMaster?.item?.menu_item_name ?: "")
+            ProductDetailRow("Category", product.productMaster?.item?.item_cat_name ?: "")
+            ProductDetailRow("Model", product.productMaster?.model ?: "")
+            ProductDetailRow("Color", product.productMaster?.color ?: "")
+            ProductDetailRow("Description", product.productMaster?.description ?: "")
         }
     }
 }

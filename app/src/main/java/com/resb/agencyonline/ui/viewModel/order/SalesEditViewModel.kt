@@ -42,7 +42,8 @@ class SalesEditViewModel @Inject constructor(
             val salesMaster: SalesMasterResponse,
             val salesDetails: List<SalesDetailsResponse>,
             val ledgers: List<TblLedgerDetails>,
-            val existingProductDetails: List<InvProductDetailsResponse> = emptyList() // Added existing product links
+            val existingProductDetails: List<InvProductDetailsResponse> = emptyList(), // Added existing product links
+            val availableItems: List<TblMenuItemResponse> = emptyList()
         ) : UiState()
         data class Error(val message: String) : UiState()
     }
@@ -83,6 +84,9 @@ class SalesEditViewModel @Inject constructor(
                 }
 
                 val ledgers = apiService.findByCustomer(tenant).body() ?: emptyList()
+                
+                // Fixed: use getAllMenuItems
+                val items = apiService.getAllMenuItems(tenant).body() ?: emptyList()
 
                 val settings = apiService.getGeneralSettings(tenant)
                 if (settings.isSuccessful) _generalSettings.value = settings.body()?.firstOrNull()
@@ -92,7 +96,7 @@ class SalesEditViewModel @Inject constructor(
                     apiService.getInvProductDetailsByMemberId(salesMasterId, tenant).body() ?: emptyList()
                 } else emptyList()
 
-                _uiState.value = UiState.Success(master, details, ledgers, productMovements)
+                _uiState.value = UiState.Success(master, details, ledgers, productMovements, items)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to load sales record")
             }
@@ -127,7 +131,7 @@ class SalesEditViewModel @Inject constructor(
                 // ----------------------------------------------------------------
                 // 1. Identify and Delete Removed Items
                 // ----------------------------------------------------------------
-                val cartDetailIds = cartItems.map { it.detailId }.toSet()
+                val cartDetailIds = cartItems.map { it.detailId }.filter { it > 0 }.toSet()
                 val removedDetails = originalDetails.filter { it.sales_details_id !in cartDetailIds }
                 
                 for (removed in removedDetails) {
@@ -152,7 +156,7 @@ class SalesEditViewModel @Inject constructor(
                 var totalTaxAmount = 0.0
                 var totalAmount = 0.0
                 var totalBox = 0.0
-                var totalQty = 0.0
+                var totalQtyCount = 0.0
 
                 val updatedDetails = mutableListOf<Pair<Long, SalesDetailsRequest>>()
 
@@ -209,7 +213,7 @@ class SalesEditViewModel @Inject constructor(
                     totalTaxAmount += gstResult.gstAmount
                     totalAmount += gstResult.basePrice
                     totalBox += cartItem.boxQty
-                    totalQty += cartItem.unitQty
+                    totalQtyCount += cartItem.unitQty
                 }
 
                 val totalNetAmount = totalAmount + totalTaxAmount - overDiscount
@@ -223,7 +227,7 @@ class SalesEditViewModel @Inject constructor(
                     sales_time = originalMaster.sales_time,
                     ledger_id = customer.ledger_id.toLong(),
                     total_box = totalBox,
-                    total_qty = totalQty,
+                    total_qty = totalQtyCount,
                     total_amount = totalAmount,
                     total_tax = totalTaxAmount,
                     discount = overDiscount,
