@@ -1,0 +1,343 @@
+package com.resb.agencyonline.ui.viewModel.purchase
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.resb.agencyonline.model.*
+import com.resb.agencyonline.network.ApiService
+import com.resb.agencyonline.network.SessionManager
+import com.resb.agencyonline.util.getCurrentDateModern
+import com.resb.agencyonline.util.getCurrentTimeModern
+import com.resb.agencyonline.util.toSafeDouble
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class PhysicalStockViewModel @Inject constructor(
+    private val apiService: ApiService,
+    val sessionManager: SessionManager
+) : ViewModel() {
+
+    sealed class UiState {
+        object Loading : UiState()
+        data class Success(
+            val items: List<InvItemMaster>,
+            val ledgers: List<TblLedgerDetails>
+        ) : UiState()
+        data class Error(val message: String) : UiState()
+    }
+
+    sealed class SaveState {
+        object Idle : SaveState()
+        object Saving : SaveState()
+        data class Success(val billNo: String) : SaveState()
+        data class Error(val message: String) : SaveState()
+    }
+
+    private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
+    val uiState: StateFlow<UiState> = _uiState.asStateFlow()
+
+    private val _saveState = MutableStateFlow<SaveState>(SaveState.Idle)
+    val saveState: StateFlow<SaveState> = _saveState.asStateFlow()
+
+    private val _batches = MutableStateFlow<List<TblBatchResponse>>(emptyList())
+    val batches: StateFlow<List<TblBatchResponse>> = _batches.asStateFlow()
+
+    private val _selectedMenuItemResponse = MutableStateFlow<TblMenuItemResponse?>(null)
+    val selectedMenuItemResponse: StateFlow<TblMenuItemResponse?> = _selectedMenuItemResponse.asStateFlow()
+
+    val itemMasters = _uiState.map { state ->
+        if (state is UiState.Success) state.items else emptyList()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val ledgerMasters = _uiState.map { state ->
+        if (state is UiState.Success) state.ledgers else emptyList()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    init {
+        loadDetails()
+    }
+
+    fun loadDetails() {
+        viewModelScope.launch {
+            _uiState.value = UiState.Loading
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val items = apiService.getActiveSchemesByItem(tenant).body() ?: emptyList()
+                val ledgers = try {
+                    apiService.getAllLedgers(tenant).body() ?: emptyList()
+                } catch (_: Exception) { emptyList() }
+                _uiState.value = UiState.Success(items, ledgers)
+            } catch (e: Exception) {
+                _uiState.value = UiState.Error(e.message ?: "Failed to load data")
+            }
+        }
+    }
+
+    fun loadBatchesForItem(itemId: Long) {
+        viewModelScope.launch {
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                _batches.value = apiService.getAllBatches(itemId, tenant).body() ?: emptyList()
+            } catch (_: Exception) {
+                _batches.value = emptyList()
+            }
+        }
+    }
+
+    fun loadMenuItemForSelection(itemId: Long) {
+        viewModelScope.launch {
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val response = apiService.getMenuItemById(itemId, tenant)
+                if (response.isSuccessful) {
+                    _selectedMenuItemResponse.value = response.body()
+                }
+            } catch (_: Exception) {
+                _selectedMenuItemResponse.value = null
+            }
+        }
+    }
+
+    fun clearSelectedMenuItemResponse() {
+        _selectedMenuItemResponse.value = null
+    }
+
+    fun resetSaveState() {
+        _saveState.value = SaveState.Idle
+    }
+
+    /**
+     * Save a Physical Stock session.
+     *
+     * Each [PhysicalStockCartItem] maps to one [InvPhysicalStockRequest] record
+     * (no separate master table). All line items share the same bill number.
+     * If the `product` inventory setting is true each item that has a product
+     * master also gets an [InvPhysicalStockProductRequest] record.
+     */
+    fun savePhysicalStock(
+        ledger: TblLedgerDetails?,
+        cartItems: List<PhysicalStockCartItem>,
+        remarks: String
+    ) {
+        viewModelScope.launch {
+            _saveState.value = SaveState.Saving
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val staffId = sessionManager.getUser()?.staff_id ?: 0L
+                val counterId = sessionManager.getUser()?.counter_id ?: 0L
+                val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
+                val isProductEnabled = sessionManager.getInventorySetting()?.product ?: false
+
+                // ── 1. Generate bill number ────────────────────────────────
+                val billNo: String = try {
+                    val map = apiService.getOrderNo(tenant, counterId, "PHYSICAL_STOCK")
+                    map["order_master_id"] ?: "PS-${System.currentTimeMillis()}"
+                } catch (_: Exception) {
+                    "PS-${System.currentTimeMillis()}"
+                }
+
+                // ── 2. Resolve PHYSICAL_STOCK transaction ID ───────────────
+                val transactionId: Long = try {
+                    apiService.getAllInvTransactions(tenant)
+                        .find { it.transactionName?.contains("PHYSICAL", ignoreCase = true) == true }
+                        ?.transactionId ?: 0L
+                } catch (_: Exception) { 0L }
+
+                val partyId = ledger?.ledger_id?.toLong() ?: 0L
+                val today = getCurrentDateModern()
+                val now = getCurrentTimeModern()
+
+                // ── 3. Post each line item ─────────────────────────────────
+                for (cartItem in cartItems) {
+                    val menu = cartItem.menuItemResponse
+                    val itemId = menu.menu_item_id
+
+                    // 3a. Physical stock line record
+                    try {
+                        apiService.addInvPhysicalStock(
+                            InvPhysicalStockRequest(
+                                item_id       = itemId,
+                                batch_id      = cartItem.batchId,
+                                godown_id     = 1L,
+                                party_id      = partyId,
+                                transaction_id = transactionId,
+                                physical_date = today,
+                                member        = ledger?.ledger_name ?: "",
+                                member_id     = billNo,
+                                bill          = billNo,
+                                purpose       = remarks.ifBlank { "PHYSICAL STOCK" },
+                                rate          = cartItem.rate,
+                                stock         = cartItem.stockQty,
+                                actual        = cartItem.actualQty,
+                                sales         = cartItem.salesRate,
+                                stock_weight  = cartItem.stockQty,
+                                actual_weight = cartItem.actualQty,
+                                sales_weight  = 0.0,
+                                tax           = cartItem.taxAmount,
+                                amount        = cartItem.amount,
+                                is_active     = true
+                            ),
+                            tenant
+                        )
+                    } catch (_: Exception) { }
+
+                    // 3b. Product record (IMEI/serial tracking) – only when product setting on
+                    // InvPhysicalStockProductRequest tracks product_master records, not menu items.
+                    // We only insert if we have a resolved product_master_id; skip silently otherwise.
+                    if (isProductEnabled) {
+                        try {
+                            // Look up the product master(s) for this item and bill
+                            val productMasters = apiService.getAllInvProductMasters(tenant)
+                                .body()?.filter { it.item.menu_item_id == itemId } ?: emptyList()
+                            for (pm in productMasters) {
+                                apiService.addInvPhysicalStockProduct(
+                                    InvPhysicalStockProductRequest(
+                                        product_id   = pm.product_master_id,
+                                        ledger_id    = partyId,
+                                        godown_id    = 1L,
+                                        product_date = today,
+                                        member       = ledger?.ledger_name ?: "",
+                                        member_id    = billNo,
+                                        row          = itemId.toString(),
+                                        bill_no      = billNo,
+                                        purpose      = "PHYSICAL STOCK - $billNo",
+                                        bagin        = if (cartItem.actualQty >= cartItem.stockQty) cartItem.actualQty else 0.0,
+                                        bagout       = if (cartItem.actualQty < cartItem.stockQty) cartItem.stockQty - cartItem.actualQty else 0.0,
+                                        is_active    = true
+                                    ),
+                                    tenant
+                                )
+                            }
+                        } catch (_: Exception) { }
+                    }
+
+                    // 3c. Adjust item master stock (actual - book)
+                    val stockDiff = cartItem.actualQty - cartItem.stockQty
+                    try {
+                        if (stockDiff > 0) {
+                            apiService.updateStockPlus(itemId, stockDiff, tenant)
+                        } else if (stockDiff < 0) {
+                            apiService.updateStockMinus(itemId, -stockDiff, tenant)
+                        }
+                    } catch (_: Exception) { }
+
+                    // 3d. Update batch stock (set to actual qty) if batch enabled
+                    if (isBatchEnabled && cartItem.batchNumber.isNotBlank()) {
+                        try {
+                            apiService.updateStockQtyByBatchNumber(
+                                cartItem.batchNumber,
+                                cartItem.actualQty,
+                                tenant
+                            )
+                        } catch (_: Exception) { }
+                    }
+
+                    // 3e. Item details movement record
+                    try {
+                        apiService.createBulkItemDetails(
+                            listOf(
+                                TblItemDetailsRequest(
+                                    item_id      = itemId,
+                                    godown_id    = 1L,
+                                    party_member = billNo,
+                                    party_id     = partyId.toString(),
+                                    bill_no      = billNo,
+                                    date         = today,
+                                    member       = partyId.toString(),
+                                    member_id    = billNo,
+                                    bag_per_amt  = 0.0,
+                                    bag_in       = if (stockDiff > 0) stockDiff else 0.0,
+                                    bag_out      = if (stockDiff < 0) -stockDiff else 0.0,
+                                    weight_in    = if (stockDiff > 0) stockDiff else 0.0,
+                                    weight_out   = if (stockDiff < 0) -stockDiff else 0.0,
+                                    amount_in    = if (stockDiff > 0) cartItem.amount else 0.0,
+                                    amount_out   = if (stockDiff < 0) cartItem.amount else 0.0
+                                )
+                            ),
+                            tenant
+                        )
+                    } catch (_: Exception) { }
+                }
+
+                val totalNetAmount = cartItems.sumOf { it.amount + it.taxAmount }
+
+                // ── 4. Ledger details (only when a specific ledger is selected) ──
+                if (ledger != null) {
+                    try {
+                        apiService.insertSingleLedgerDetails(
+                            listOf(
+                                TblLedgerDetailIdRequest(
+                                    id           = 4L,
+                                    bill_no      = billNo,
+                                    date         = today,
+                                    time         = now,
+                                    party_member = billNo,
+                                    member       = billNo,
+                                    member_id    = billNo,
+                                    purpose      = "PHYSICAL STOCK - $billNo",
+                                    amount_in    = 0.0,
+                                    amount_out   = totalNetAmount,
+                                    party_id     = partyId
+                                ),
+                                TblLedgerDetailIdRequest(
+                                    id           = partyId,
+                                    bill_no      = billNo,
+                                    date         = today,
+                                    time         = now,
+                                    party_member = billNo,
+                                    member       = billNo,
+                                    member_id    = billNo,
+                                    purpose      = "PHYSICAL STOCK - $billNo",
+                                    amount_in    = totalNetAmount,
+                                    amount_out   = 0.0,
+                                    party_id     = 4L
+                                )
+                            ),
+                            tenant
+                        )
+                    } catch (_: Exception) { }
+
+                    // ── 5. Update ledger balance ───────────────────────────
+                    try {
+                        val currentBalance = ledger.opening_balance.toSafeDouble()
+                        apiService.updateLedgerBalance(
+                            id      = partyId,
+                            request = TblInvLedgerBalance(
+                                ledger_id = partyId,
+                                balance   = currentBalance + totalNetAmount
+                            ),
+                            tenantId = tenant
+                        )
+                    } catch (_: Exception) { }
+                }
+
+                // ── 6. Auditing ────────────────────────────────────────────
+                try {
+                    apiService.createAuditing(
+                        TblAuditingRequest(
+                            id           = 4L,
+                            modify_date  = today,
+                            modify_time  = now,
+                            groups       = "NEW",
+                            counter_id   = counterId,
+                            user_id      = staffId,
+                            created_date = today,
+                            member       = billNo,
+                            member_id    = billNo,
+                            narration    = "PHYSICAL STOCK - $billNo",
+                            credit       = 0.0,
+                            debit        = totalNetAmount
+                        ),
+                        tenant
+                    )
+                } catch (_: Exception) { }
+
+                _saveState.value = SaveState.Success(billNo)
+            } catch (e: Exception) {
+                _saveState.value = SaveState.Error(e.message ?: "Unknown error occurred")
+            }
+        }
+    }
+}

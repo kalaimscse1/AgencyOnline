@@ -62,6 +62,7 @@ import com.resb.agencyonline.ui.screens.login.RegistrationScreen
 import com.resb.agencyonline.ui.screens.masters.*
 import com.resb.agencyonline.ui.screens.order.CreateReceiptScreen
 import com.resb.agencyonline.ui.screens.purchase.*
+import com.resb.agencyonline.ui.screens.purchase.PhysicalStockScreen
 import com.resb.agencyonline.ui.screens.sales.*
 import com.resb.agencyonline.ui.screens.payment.CustomerPaymentScreen
 import com.resb.agencyonline.ui.screens.profile.ProfileScreen
@@ -699,7 +700,7 @@ fun DrawerContent(
                     NavigationDrawerItem(
                         label = { Text("Inventory Transaction") },
                         icon = { DrawerIcon(Icons.Filled.SwapHorizontalCircle, null, isCollapsed) },
-                        selected = currentDestination?.route in listOf("purchase", "purchase_list", "purchase_return", "purchase_return_list", "create_receipt", "sales_list", "sales_return", "sales_return_list"),
+                        selected = currentDestination?.route in listOf("purchase", "purchase_list", "purchase_return", "purchase_return_list", "create_receipt", "sales_list", "sales_return", "sales_return_list", "physical_stock"),
                         onClick = {
                             expandedMenu =
                                 if (expandedMenu == ExpandedMenu.INVENTORY_TRANSACTION) ExpandedMenu.NONE else ExpandedMenu.INVENTORY_TRANSACTION
@@ -762,6 +763,14 @@ fun DrawerContent(
                                 icon = { DrawerIcon(Icons.AutoMirrored.Filled.Undo, null, isCollapsed) },
                                 selected = currentDestination?.route == "sales_return",
                                 onClick = { onDestinationClicked("sales_return") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Physical Stock") },
+                                icon = { DrawerIcon(Icons.Default.Inventory, null, isCollapsed) },
+                                selected = currentDestination?.route == "physical_stock",
+                                onClick = { onDestinationClicked("physical_stock") },
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                                 colors = subMenuColors
                             )
@@ -1179,6 +1188,12 @@ fun AppNavigation(
                 apiService = apiService,
                 sessionManager = sessionManager,
                 drawerState = drawerState
+            )
+        }
+        composable("physical_stock") {
+            PhysicalStockScreen(
+                drawerState = drawerState,
+                onBack = { navController.popBackStack() }
             )
         }
         composable("support"){
