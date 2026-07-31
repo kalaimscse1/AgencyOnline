@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -32,6 +33,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
+import com.resb.agencyonline.ui.components.ProductEntryDialog
 import com.resb.agencyonline.ui.components.ProductEntryDialogs
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.PurchaseReturnCartItem
@@ -82,6 +84,9 @@ fun PurchaseReturnScreen(
 
     var supplierSearch by remember { mutableStateOf("") }
     var masterSearch by remember { mutableStateOf("") }
+
+    // Table scroll state
+    val tableScrollState = rememberScrollState()
 
     // Product entry states
     var showProductEntryDialog by remember { mutableStateOf(false) }
@@ -463,24 +468,42 @@ fun PurchaseReturnScreen(
                                 Column(modifier = Modifier.padding(12.dp)) {
                                     Text("Return Items (${cartItems.size})", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
                                     Spacer(Modifier.height(8.dp))
-                                    Row(modifier = Modifier.fillMaxWidth().background(PrimaryGreen.copy(alpha = 0.1f)).padding(horizontal = 8.dp, vertical = 6.dp)) {
-                                        Text("#", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.width(22.dp))
-                                        Text("Item", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(2f))
-                                        Text("Ret.Qty", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(0.9f), textAlign = TextAlign.End)
-                                        Text("Amount", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
-                                        Spacer(Modifier.width(28.dp))
-                                    }
-                                    cartItems.forEachIndexed { index, ci ->
-                                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Text("${index + 1}", fontSize = 11.sp, modifier = Modifier.width(22.dp))
-                                            Text(ci.detail.menu_item.menu_item_name, fontSize = 11.sp, modifier = Modifier.weight(2f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                            Text(String.format("%.1f", ci.returnQty), fontSize = 11.sp, modifier = Modifier.weight(0.9f), textAlign = TextAlign.End)
-                                            Text("₹${String.format("%.2f", ci.returnAmount)}", fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
-                                            IconButton(onClick = { cartItems = cartItems.toMutableList().also { it.removeAt(index) } }, modifier = Modifier.size(28.dp)) {
-                                                Icon(Icons.Default.DeleteOutline, contentDescription = "Remove", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
-                                            }
+                                    
+                                    // Scrollable Table Section
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        // Header row
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(tableScrollState)
+                                                .background(PrimaryGreen.copy(alpha = 0.1f))
+                                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                                        ) {
+                                            Text("#", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.width(30.dp))
+                                            Text("Item", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.width(150.dp))
+                                            Text("Ret.Qty", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
+                                            Text("Amount", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.width(90.dp), textAlign = TextAlign.End)
+                                            Spacer(Modifier.width(40.dp))
                                         }
-                                        if (index < cartItems.size - 1) HorizontalDivider(thickness = 0.5.dp)
+                                        
+                                        cartItems.forEachIndexed { index, ci ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .horizontalScroll(tableScrollState)
+                                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text("${index + 1}", fontSize = 11.sp, modifier = Modifier.width(30.dp))
+                                                Text(ci.detail.menu_item.menu_item_name, fontSize = 11.sp, modifier = Modifier.width(150.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                Text(String.format("%.1f", ci.returnQty), fontSize = 11.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
+                                                Text("₹${String.format("%.2f", ci.returnAmount)}", fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(90.dp), textAlign = TextAlign.End)
+                                                IconButton(onClick = { cartItems = cartItems.toMutableList().also { it.removeAt(index) } }, modifier = Modifier.size(40.dp)) {
+                                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Remove", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+                                                }
+                                            }
+                                            if (index < cartItems.size - 1) HorizontalDivider(thickness = 0.5.dp)
+                                        }
                                     }
                                 }
                             }

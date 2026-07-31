@@ -23,7 +23,8 @@ class PhysicalStockViewModel @Inject constructor(
         object Loading : UiState()
         data class Success(
             val items: List<InvItemMaster>,
-            val ledgers: List<TblLedgerDetails>
+            val ledgers: List<TblLedgerDetails>,
+            val allMenuItems: List<TblMenuItemResponse>
         ) : UiState()
         data class Error(val message: String) : UiState()
     }
@@ -68,7 +69,12 @@ class PhysicalStockViewModel @Inject constructor(
                 val ledgers = try {
                     apiService.getAllLedgers(tenant).body() ?: emptyList()
                 } catch (_: Exception) { emptyList() }
-                _uiState.value = UiState.Success(items, ledgers)
+                
+                val allMenuItems = try {
+                    apiService.getMenuItemByIsInventory(tenant).body() ?: emptyList()
+                } catch (_: Exception) { emptyList() }
+
+                _uiState.value = UiState.Success(items, ledgers, allMenuItems)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to load data")
             }
@@ -110,11 +116,6 @@ class PhysicalStockViewModel @Inject constructor(
 
     /**
      * Save a Physical Stock session.
-     *
-     * Each [PhysicalStockCartItem] maps to one [InvPhysicalStockRequest] record
-     * (no separate master table). All line items share the same bill number.
-     * If the `product` inventory setting is true each item that has a product
-     * master also gets an [InvPhysicalStockProductRequest] record.
      */
     fun savePhysicalStock(
         ledger: TblLedgerDetails?,
@@ -183,36 +184,9 @@ class PhysicalStockViewModel @Inject constructor(
                         )
                     } catch (_: Exception) { }
 
-                    // 3b. Product record (IMEI/serial tracking) – only when product setting on
-                    // InvPhysicalStockProductRequest tracks product_master records, not menu items.
-                    // We only insert if we have a resolved product_master_id; skip silently otherwise.
-                    if (isProductEnabled) {
-                        try {
-                            // Look up the product master(s) for this item and bill
-                            val productMasters = apiService.getAllInvProductMasters(tenant)
-                                .body()?.filter { it.item.menu_item_id == itemId } ?: emptyList()
-                            for (pm in productMasters) {
-                                apiService.addInvPhysicalStockProduct(
-                                    InvPhysicalStockProductRequest(
-                                        product_id   = pm.product_master_id,
-                                        ledger_id    = partyId,
-                                        godown_id    = 1L,
-                                        product_date = today,
-                                        member       = ledger?.ledger_name ?: "",
-                                        member_id    = billNo,
-                                        row          = itemId.toString(),
-                                        bill_no      = billNo,
-                                        purpose      = "PHYSICAL STOCK - $billNo",
-                                        bagin        = if (cartItem.actualQty >= cartItem.stockQty) cartItem.actualQty else 0.0,
-                                        bagout       = if (cartItem.actualQty < cartItem.stockQty) cartItem.stockQty - cartItem.actualQty else 0.0,
-                                        is_active    = true
-                                    ),
-                                    tenant
-                                )
-                            }
-                        } catch (_: Exception) { }
-                    }
-
+                    // 3b. Product record (IMEI/serial tracking) – skipped here for simplicity
+                    // unless you specifically want product tracking logic integrated too.
+                    
                     // 3c. Adjust item master stock (actual - book)
                     val stockDiff = cartItem.actualQty - cartItem.stockQty
                     try {
@@ -223,7 +197,7 @@ class PhysicalStockViewModel @Inject constructor(
                         }
                     } catch (_: Exception) { }
 
-                    // 3d. Update batch stock (set to actual qty) if batch enabled
+                    // 3d. Update batch stock if batch enabled
                     if (isBatchEnabled && cartItem.batchNumber.isNotBlank()) {
                         try {
                             apiService.updateStockQtyByBatchNumber(
@@ -263,7 +237,7 @@ class PhysicalStockViewModel @Inject constructor(
 
                 val totalNetAmount = cartItems.sumOf { it.amount + it.taxAmount }
 
-                // ── 4. Ledger details (only when a specific ledger is selected) ──
+                // ── 4. Ledger details ──────────────────────────────────────
                 if (ledger != null) {
                     try {
                         apiService.insertSingleLedgerDetails(

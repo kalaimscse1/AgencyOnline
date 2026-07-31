@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,7 +38,6 @@ import java.time.ZoneId
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.window.Dialog
-import com.resb.agencyonline.ui.components.ProductEntryDialogs
 
 @SuppressLint("DefaultLocale")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -121,7 +121,6 @@ fun PurchaseEditScreen(
                     purchaseDetails = state.purchaseDetails,
                     ledgers = state.ledgers,
                     availableItems = state.availableItems,
-                    isProductEnabled = viewModel.sessionManager.getInventorySetting()?.product ?: false,
                     saveState = saveState,
                     paddingValues = paddingValues,
                     onSave = { supplier, cartItems, invoiceNo, invoiceDate, discount, remarks ->
@@ -151,7 +150,6 @@ private fun PurchaseEditContent(
     purchaseDetails: List<PurchaseDetailsResponse>,
     ledgers: List<TblLedgerDetails>,
     availableItems: List<TblMenuItemResponse>,
-    isProductEnabled: Boolean,
     saveState: PurchaseEditViewModel.SaveState,
     paddingValues: PaddingValues,
     onSave: (
@@ -200,6 +198,9 @@ private fun PurchaseEditContent(
         )
     }
 
+    // Scroll state for horizontal scroll
+    val tableScrollState = rememberScrollState()
+
     // Per-row editable TextFieldValue states keyed by detailId (or negative timestamp for new items)
     var editQtyMap by remember { mutableStateOf(purchaseDetails.associate { it.purchase_details_id to TextFieldValue(it.qty.toString()) }) }
     var editBoxMap by remember { mutableStateOf(purchaseDetails.associate { it.purchase_details_id to TextFieldValue(it.box.toString()) }) }
@@ -212,13 +213,6 @@ private fun PurchaseEditContent(
     var showItemSelectionDialog by remember { mutableStateOf(false) }
     var supplierSearch by remember { mutableStateOf("") }
     var itemSearch by remember { mutableStateOf("") }
-
-    // Product entry states
-    var showProductEntryDialog by remember { mutableStateOf(false) }
-    var activeProductEntryId by remember { mutableStateOf<Long?>(null) }
-    var tempProductItem by remember { mutableStateOf<TblMenuItemResponse?>(null) }
-    var tempProductQty by remember { mutableIntStateOf(0) }
-    var isAddingNewItem by remember { mutableStateOf(false) }
 
     val totalAmount = cartItems.sumOf { it.amount }
     val totalTax = cartItems.sumOf { it.taxAmount }
@@ -234,8 +228,9 @@ private fun PurchaseEditContent(
         val disc = editDiscountMap[id]?.text?.toDoubleOrNull() ?: 0.0
         val amount = (qty * rate) + (box * rate) - disc
         
+        // Calculate tax for new item or use existing tax if possible
         val taxPer = item.tax_percentage.toDoubleOrNull() ?: 0.0
-        val taxAmt = amount * taxPer / 100.0
+        val taxAmt = amount * taxPer / 100.0 // Simple calculation for UI, backend does splits
         
         return PurchaseEditCartItem(
             detailId = id,
@@ -250,8 +245,7 @@ private fun PurchaseEditContent(
             amount = amount,
             discount = disc,
             taxAmount = taxAmt,
-            total = amount + taxAmt,
-            productEntries = existing?.productEntries ?: emptyList()
+            total = amount + taxAmt
         )
     }
 
@@ -299,37 +293,30 @@ private fun PurchaseEditContent(
                     headlineContent = { Text(item.menu_item_name) },
                     supportingContent = { Text("Code: ${item.menu_item_code} | Rate: ₹${item.rate}", style = MaterialTheme.typography.bodySmall) },
                     modifier = Modifier.clickable {
-                        val newId = -(System.currentTimeMillis() % 1000000)
-                        if (isProductEnabled && item.show_product) {
-                            activeProductEntryId = newId
-                            tempProductItem = item
-                            tempProductQty = 1
-                            isAddingNewItem = true
-                            showProductEntryDialog = true
-                        } else {
-                            val newCartItem = PurchaseEditCartItem(
-                                detailId = newId,
-                                menuItemResponse = item,
-                                batchNumber = "",
-                                expiryDate = "",
-                                boxQty = 0.0,
-                                unitQty = 1.0,
-                                rate = item.rate,
-                                mrpRate = item.rate,
-                                salesRate = item.rate,
-                                amount = item.rate,
-                                discount = 0.0,
-                                taxAmount = 0.0,
-                                total = item.rate
-                            )
-                            cartItems = cartItems + newCartItem
-                            editQtyMap = editQtyMap + (newId to TextFieldValue("1.0"))
-                            editBoxMap = editBoxMap + (newId to TextFieldValue("0.0"))
-                            editRateMap = editRateMap + (newId to TextFieldValue(item.rate.toString()))
-                            editMrpMap = editMrpMap + (newId to TextFieldValue(item.rate.toString()))
-                            editSaleRateMap = editSaleRateMap + (newId to TextFieldValue(item.rate.toString()))
-                            editDiscountMap = editDiscountMap + (newId to TextFieldValue("0.0"))
-                        }
+                        val newId = -(System.currentTimeMillis() % 1000000) // Unique negative ID for new items
+                        val newCartItem = PurchaseEditCartItem(
+                            detailId = newId,
+                            menuItemResponse = item,
+                            batchNumber = "",
+                            expiryDate = "",
+                            boxQty = 0.0,
+                            unitQty = 1.0,
+                            rate = item.rate,
+                            mrpRate = item.rate,
+                            salesRate = item.rate,
+                            amount = item.rate,
+                            discount = 0.0,
+                            taxAmount = 0.0,
+                            total = item.rate
+                        )
+                        cartItems = cartItems + newCartItem
+                        editQtyMap = editQtyMap + (newId to TextFieldValue("1.0"))
+                        editBoxMap = editBoxMap + (newId to TextFieldValue("0.0"))
+                        editRateMap = editRateMap + (newId to TextFieldValue(item.rate.toString()))
+                        editMrpMap = editMrpMap + (newId to TextFieldValue(item.rate.toString()))
+                        editSaleRateMap = editSaleRateMap + (newId to TextFieldValue(item.rate.toString()))
+                        editDiscountMap = editDiscountMap + (newId to TextFieldValue("0.0"))
+                        
                         showItemSelectionDialog = false
                         itemSearch = ""
                     }
@@ -337,61 +324,6 @@ private fun PurchaseEditContent(
                 HorizontalDivider()
             }
         }
-    }
-
-    if (showProductEntryDialog) {
-        val itemName = tempProductItem?.menu_item_name ?: ""
-        val initialEntries = cartItems.find { it.detailId == activeProductEntryId }?.productEntries ?: emptyList()
-        ProductEntryDialogs(
-            itemName = itemName,
-            count = tempProductQty,
-            initialEntries = initialEntries,
-            onConfirm = { entries ->
-                if (isAddingNewItem) {
-                    val item = tempProductItem!!
-                    val newId = activeProductEntryId!!
-                    val newCartItem = PurchaseEditCartItem(
-                        detailId = newId,
-                        menuItemResponse = item,
-                        batchNumber = "",
-                        expiryDate = "",
-                        boxQty = 0.0,
-                        unitQty = tempProductQty.toDouble(),
-                        rate = item.rate,
-                        mrpRate = item.rate,
-                        salesRate = item.rate,
-                        amount = item.rate * tempProductQty,
-                        discount = 0.0,
-                        taxAmount = 0.0,
-                        total = item.rate * tempProductQty,
-                        productEntries = entries
-                    )
-                    cartItems = cartItems + newCartItem
-                    editQtyMap = editQtyMap + (newId to TextFieldValue(tempProductQty.toString()))
-                    editBoxMap = editBoxMap + (newId to TextFieldValue("0.0"))
-                    editRateMap = editRateMap + (newId to TextFieldValue(item.rate.toString()))
-                    editMrpMap = editMrpMap + (newId to TextFieldValue(item.rate.toString()))
-                    editSaleRateMap = editSaleRateMap + (newId to TextFieldValue(item.rate.toString()))
-                    editDiscountMap = editDiscountMap + (newId to TextFieldValue("0.0"))
-                } else {
-                    cartItems = cartItems.map { ci ->
-                        if (ci.detailId == activeProductEntryId) {
-                            ci.copy(productEntries = entries)
-                        } else ci
-                    }
-                }
-                showProductEntryDialog = false
-                isAddingNewItem = false
-                activeProductEntryId = null
-                tempProductItem = null
-            },
-            onDismiss = {
-                showProductEntryDialog = false
-                isAddingNewItem = false
-                activeProductEntryId = null
-                tempProductItem = null
-            }
-        )
     }
 
     if (showInvoiceDatePicker) {
@@ -495,33 +427,105 @@ private fun PurchaseEditContent(
                         Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                             Text("No items. Tap 'Add Item' to start.", color = Color.Gray, fontSize = 13.sp)
                         }
-                    }
+                    } else {
+                        // Scrollable Header for consistency
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(tableScrollState)
+                                .background(PrimaryGreen.copy(alpha = 0.05f))
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Item Name", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(180.dp))
+                            Text("Box", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(70.dp), textAlign = TextAlign.Center)
+                            Text("Qty", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(70.dp), textAlign = TextAlign.Center)
+                            Text("Rate", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(90.dp), textAlign = TextAlign.Center)
+                            Text("MRP", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(90.dp), textAlign = TextAlign.Center)
+                            Text("S.Rate", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(90.dp), textAlign = TextAlign.Center)
+                            Text("Disc", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(80.dp), textAlign = TextAlign.Center)
+                            Text("Total", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                            Spacer(Modifier.width(40.dp))
+                        }
 
-                    for (ci in cartItems) {
-                        val id = ci.detailId
-                        HorizontalDivider(thickness = 0.5.dp, modifier = Modifier.padding(vertical = 4.dp))
-                        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(ci.menuItemResponse.menu_item_name, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    if (ci.batchNumber.isNotBlank()) {
-                                        Text("Batch: ${ci.batchNumber}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
+                        for (ci in cartItems) {
+                            val id = ci.detailId
+                            HorizontalDivider(thickness = 0.5.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(tableScrollState)
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.width(180.dp)) {
+                                    Text(ci.menuItemResponse.menu_item_name, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    if (ci.batchNumber.isNotBlank()) Text("B: ${ci.batchNumber}", fontSize = 9.sp, color = Color.Gray)
                                 }
-                                if (isProductEnabled && ci.menuItemResponse.show_product) {
-                                    IconButton(
-                                        onClick = {
-                                            activeProductEntryId = id
-                                            tempProductItem = ci.menuItemResponse
-                                            tempProductQty = ci.unitQty.toInt()
-                                            isAddingNewItem = false
-                                            showProductEntryDialog = true
-                                        },
-                                        modifier = Modifier.size(28.dp)
-                                    ) {
-                                        Icon(Icons.Default.FormatListBulleted, contentDescription = "Product Entries", tint = PrimaryGreen, modifier = Modifier.size(20.dp))
-                                    }
-                                }
+
+                                PE_NumField(
+                                    value = editBoxMap[id] ?: TextFieldValue(ci.boxQty.toString()),
+                                    onValueChange = { new: TextFieldValue ->
+                                        editBoxMap = editBoxMap.toMutableMap().also { it[id] = new }
+                                        cartItems = cartItems.map { item -> if (item.detailId == id) rebuildCartItem(id, item.menuItemResponse, item) else item }
+                                    },
+                                    modifier = Modifier.width(70.dp).padding(horizontal = 2.dp)
+                                )
+
+                                PE_NumField(
+                                    value = editQtyMap[id] ?: TextFieldValue(ci.unitQty.toString()),
+                                    onValueChange = { new: TextFieldValue ->
+                                        editQtyMap = editQtyMap.toMutableMap().also { it[id] = new }
+                                        cartItems = cartItems.map { item -> if (item.detailId == id) rebuildCartItem(id, item.menuItemResponse, item) else item }
+                                    },
+                                    modifier = Modifier.width(70.dp).padding(horizontal = 2.dp)
+                                )
+
+                                PE_NumField(
+                                    value = editRateMap[id] ?: TextFieldValue(ci.rate.toString()),
+                                    onValueChange = { new: TextFieldValue ->
+                                        editRateMap = editRateMap.toMutableMap().also { it[id] = new }
+                                        cartItems = cartItems.map { item -> if (item.detailId == id) rebuildCartItem(id, item.menuItemResponse, item) else item }
+                                    },
+                                    modifier = Modifier.width(90.dp).padding(horizontal = 2.dp)
+                                )
+
+                                PE_NumField(
+                                    value = editMrpMap[id] ?: TextFieldValue(ci.mrpRate.toString()),
+                                    onValueChange = { new: TextFieldValue ->
+                                        editMrpMap = editMrpMap.toMutableMap().also { it[id] = new }
+                                        cartItems = cartItems.map { item -> if (item.detailId == id) rebuildCartItem(id, item.menuItemResponse, item) else item }
+                                    },
+                                    modifier = Modifier.width(90.dp).padding(horizontal = 2.dp)
+                                )
+
+                                PE_NumField(
+                                    value = editSaleRateMap[id] ?: TextFieldValue(ci.salesRate.toString()),
+                                    onValueChange = { new: TextFieldValue ->
+                                        editSaleRateMap = editSaleRateMap.toMutableMap().also { it[id] = new }
+                                        cartItems = cartItems.map { item -> if (item.detailId == id) rebuildCartItem(id, item.menuItemResponse, item) else item }
+                                    },
+                                    modifier = Modifier.width(90.dp).padding(horizontal = 2.dp)
+                                )
+
+                                PE_NumField(
+                                    value = editDiscountMap[id] ?: TextFieldValue(ci.discount.toString()),
+                                    onValueChange = { new: TextFieldValue ->
+                                        editDiscountMap = editDiscountMap.toMutableMap().also { it[id] = new }
+                                        cartItems = cartItems.map { item -> if (item.detailId == id) rebuildCartItem(id, item.menuItemResponse, item) else item }
+                                    },
+                                    modifier = Modifier.width(80.dp).padding(horizontal = 2.dp)
+                                )
+
+                                Text(
+                                    "₹${String.format("%.2f", ci.amount)}",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PrimaryGreen,
+                                    modifier = Modifier.width(100.dp),
+                                    textAlign = TextAlign.End
+                                )
+
                                 IconButton(
                                     onClick = {
                                         cartItems = cartItems.filter { it.detailId != id }
@@ -532,83 +536,11 @@ private fun PurchaseEditContent(
                                         editSaleRateMap = editSaleRateMap.toMutableMap().also { it.remove(id) }
                                         editDiscountMap = editDiscountMap.toMutableMap().also { it.remove(id) }
                                     },
-                                    modifier = Modifier.size(28.dp)
+                                    modifier = Modifier.size(40.dp)
                                 ) {
-                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Remove Item", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
                                 }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                PE_NumField(
-                                    label = "Box",
-                                    value = editBoxMap[id] ?: TextFieldValue(ci.boxQty.toString()),
-                                    onValueChange = { new: TextFieldValue ->
-                                        editBoxMap = editBoxMap.toMutableMap().also { it[id] = new }
-                                        cartItems = cartItems.map { item -> if (item.detailId == id) rebuildCartItem(id, item.menuItemResponse, item) else item }
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                PE_NumField(
-                                    label = "Qty",
-                                    value = editQtyMap[id] ?: TextFieldValue(ci.unitQty.toString()),
-                                    onValueChange = { new: TextFieldValue ->
-                                        editQtyMap = editQtyMap.toMutableMap().also { it[id] = new }
-                                        val newQtyVal = new.text.toDoubleOrNull() ?: 0.0
-                                        if (isProductEnabled && ci.menuItemResponse.show_product && newQtyVal > 0 && newQtyVal.toInt() != ci.productEntries.size) {
-                                            activeProductEntryId = id
-                                            tempProductItem = ci.menuItemResponse
-                                            tempProductQty = newQtyVal.toInt()
-                                            isAddingNewItem = false
-                                            showProductEntryDialog = true
-                                        }
-                                        cartItems = cartItems.map { item -> if (item.detailId == id) rebuildCartItem(id, item.menuItemResponse, item) else item }
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                PE_NumField(
-                                    label = "Rate",
-                                    value = editRateMap[id] ?: TextFieldValue(ci.rate.toString()),
-                                    onValueChange = { new: TextFieldValue ->
-                                        editRateMap = editRateMap.toMutableMap().also { it[id] = new }
-                                        cartItems = cartItems.map { item -> if (item.detailId == id) rebuildCartItem(id, item.menuItemResponse, item) else item }
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                PE_NumField(
-                                    label = "MRP",
-                                    value = editMrpMap[id] ?: TextFieldValue(ci.mrpRate.toString()),
-                                    onValueChange = { new: TextFieldValue ->
-                                        editMrpMap = editMrpMap.toMutableMap().also { it[id] = new }
-                                        cartItems = cartItems.map { item -> if (item.detailId == id) rebuildCartItem(id, item.menuItemResponse, item) else item }
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                PE_NumField(
-                                    label = "Sale Rate",
-                                    value = editSaleRateMap[id] ?: TextFieldValue(ci.salesRate.toString()),
-                                    onValueChange = { new: TextFieldValue ->
-                                        editSaleRateMap = editSaleRateMap.toMutableMap().also { it[id] = new }
-                                        cartItems = cartItems.map { item -> if (item.detailId == id) rebuildCartItem(id, item.menuItemResponse, item) else item }
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                PE_NumField(
-                                    label = "Discount",
-                                    value = editDiscountMap[id] ?: TextFieldValue(ci.discount.toString()),
-                                    onValueChange = { new: TextFieldValue ->
-                                        editDiscountMap = editDiscountMap.toMutableMap().also { it[id] = new }
-                                        cartItems = cartItems.map { item -> if (item.detailId == id) rebuildCartItem(id, item.menuItemResponse, item) else item }
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            Text(
-                                "Amount: ₹${String.format("%.2f", ci.amount)}",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = PrimaryGreen
-                            )
                         }
                     }
                 }
@@ -678,7 +610,7 @@ private fun PurchaseEditContent(
     }
 }
 
-// --------------- Shared helper composables (renamed to avoid conflicts) ---------------
+// --------------- Shared helper composables (unique names for this screen) ---------------
 
 @Composable
 private fun PE_DropdownField(label: String, value: String, placeholder: String, onClick: () -> Unit, icon: ImageVector) {
@@ -697,11 +629,16 @@ private fun PE_DropdownField(label: String, value: String, placeholder: String, 
 }
 
 @Composable
-private fun PE_NumField(label: String, value: TextFieldValue, onValueChange: (TextFieldValue) -> Unit, modifier: Modifier = Modifier) {
-    OutlinedTextField(value = value, onValueChange = { v -> if (v.text.isEmpty() || v.text.matches(Regex("^\\d*\\.?\\d*$"))) onValueChange(v) },
-        label = { Text(label, fontSize = 10.sp) }, modifier = modifier, singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.End),
-        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen))
+private fun PE_NumField(value: TextFieldValue, onValueChange: (TextFieldValue) -> Unit, modifier: Modifier = Modifier) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { v -> if (v.text.isEmpty() || v.text.matches(Regex("^\\d*\\.?\\d*$"))) onValueChange(v) },
+        modifier = modifier.height(48.dp),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        textStyle = TextStyle(fontSize = 12.sp, textAlign = TextAlign.End),
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen, unfocusedBorderColor = Color.Gray.copy(0.3f))
+    )
 }
 
 @Composable

@@ -4,13 +4,13 @@ import android.annotation.SuppressLint
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -67,8 +67,85 @@ fun PhysicalStockScreen(
     var selectedBatch by remember { mutableStateOf<TblBatchResponse?>(null) }
     var actualQty by remember { mutableStateOf(TextFieldValue("0")) }
 
-    // Cart
+    // Map to track in-place edits for Actual Qty when showAll is true. Key: "${itemId}_${batchNo}"
+    var actualQtyMap by remember { mutableStateOf(emptyMap<String, String>()) }
+
+    // Cart (manually added items)
     var cartItems by remember { mutableStateOf<List<PhysicalStockCartItem>>(emptyList()) }
+
+    // Share scroll state between header and rows
+    val tableScrollState = rememberScrollState()
+
+    // Derived list for display and totals
+    val displayData = remember(showAll, cartItems, actualQtyMap, uiState, items) {
+        val successState = uiState as? PhysicalStockViewModel.UiState.Success
+        if (!showAll || successState == null) {
+            cartItems
+        } else {
+            val list = mutableListOf<PhysicalStockCartItem>()
+            items.forEach { master ->
+                val menu = successState.allMenuItems.find { it.menu_item_id == master.itemId?.toLong() }
+                if (menu != null) {
+                    if (!master.batch.isNullOrEmpty()) {
+                        master.batch.forEach { b ->
+                            val key = "${master.itemId}_${b.batchNo}"
+                            val inputStr = actualQtyMap[key] ?: ""
+                            val inputQty = inputStr.toDoubleOrNull() ?: 0.0
+                            
+                            val stockQty = b.stock
+                            val salesDiff = stockQty - inputQty
+                            val rate = master.saleRate ?: menu.rate
+                            val salesRateVal = if (inputStr.isNotEmpty()) salesDiff else 0.0
+                            val rowAmount = rate * salesRateVal
+                            
+                            val taxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
+                            val taxAmt = rowAmount * taxPer / 100.0
+
+                            list.add(PhysicalStockCartItem(
+                                item = master,
+                                menuItemResponse = menu,
+                                batchId = 0L, 
+                                batchNumber = b.batchNo,
+                                actualQty = inputQty,
+                                stockQty = stockQty,
+                                rate = rate,
+                                salesRate = salesRateVal,
+                                taxAmount = taxAmt,
+                                amount = rowAmount
+                            ))
+                        }
+                    } else {
+                        val key = "${master.itemId}_"
+                        val inputStr = actualQtyMap[key] ?: ""
+                        val inputQty = inputStr.toDoubleOrNull() ?: 0.0
+                        
+                        val stockQty = master.stock ?: 0.0
+                        val salesDiff = stockQty - inputQty
+                        val rate = master.saleRate ?: menu.rate
+                        val salesRateVal = if (inputStr.isNotEmpty()) salesDiff else 0.0
+                        val rowAmount = rate * salesRateVal
+                        
+                        val taxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
+                        val taxAmt = rowAmount * taxPer / 100.0
+
+                        list.add(PhysicalStockCartItem(
+                            item = master,
+                            menuItemResponse = menu,
+                            batchId = 0L,
+                            batchNumber = "",
+                            actualQty = inputQty,
+                            stockQty = stockQty,
+                            rate = rate,
+                            salesRate = salesRateVal,
+                            taxAmount = taxAmt,
+                            amount = rowAmount
+                        ))
+                    }
+                }
+            }
+            list
+        }
+    }
 
     // Dialog flags
     var showLedgerDialog by remember { mutableStateOf(false) }
@@ -80,12 +157,10 @@ fun PhysicalStockScreen(
     var ledgerSearch by remember { mutableStateOf("") }
     var itemSearch by remember { mutableStateOf("") }
 
-    // Keep selectedMenuItemResp in sync with ViewModel flow
     LaunchedEffect(menuItemResponse) {
         selectedMenuItemResp = menuItemResponse
     }
 
-    // Handle save result
     LaunchedEffect(saveState) {
         when (val s = saveState) {
             is PhysicalStockViewModel.SaveState.Success -> {
@@ -116,7 +191,6 @@ fun PhysicalStockScreen(
         val taxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
         val baseAmount = actual * rate
         val taxAmount = baseAmount * taxPer / 100.0
-        val totalAmount = baseAmount + taxAmount
 
         cartItems = cartItems + PhysicalStockCartItem(
             item = item,
@@ -131,7 +205,6 @@ fun PhysicalStockScreen(
             amount = baseAmount
         )
 
-        // Reset item entry fields
         selectedItem = null
         selectedMenuItemResp = null
         viewModel.clearSelectedMenuItemResponse()
@@ -139,31 +212,18 @@ fun PhysicalStockScreen(
         actualQty = TextFieldValue("0")
     }
 
-    // ── Success dialog ──────────────────────────────────────────────────────
     if (showSuccessDialog) {
         AlertDialog(
             onDismissRequest = {},
-            icon = {
-                Icon(
-                    Icons.Default.CheckCircle,
-                    contentDescription = null,
-                    tint = PrimaryGreen,
-                    modifier = Modifier.size(48.dp)
-                )
-            },
-            title = {
-                Text(
-                    "Physical Stock Saved!",
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
-            },
+            icon = { Icon(Icons.Default.CheckCircle, contentDescription = null, tint = PrimaryGreen, modifier = Modifier.size(48.dp)) },
+            title = { Text("Physical Stock Saved!", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) },
             text = { Text("Bill No: $successBillNo", textAlign = TextAlign.Center) },
             confirmButton = {
                 Button(
                     onClick = {
                         showSuccessDialog = false
                         cartItems = emptyList()
+                        actualQtyMap = emptyMap()
                         selectedLedger = null
                         remarks = ""
                     },
@@ -176,86 +236,100 @@ fun PhysicalStockScreen(
         )
     }
 
-    // ── Ledger dialog ───────────────────────────────────────────────────────
     if (showLedgerDialog) {
-        PurchaseSelectionDialog(
-            title = "Select Ledger",
-            searchHint = "Search ledger...",
-            searchValue = ledgerSearch,
-            onSearchChange = { ledgerSearch = it },
-            onDismiss = { showLedgerDialog = false }
-        ) {
-            ledgers.filter {
-                it.ledger_name.contains(ledgerSearch, ignoreCase = true) ||
-                it.place.contains(ledgerSearch, ignoreCase = true)
-            }.forEach { ledger ->
-                ListItem(
-                    headlineContent = { Text(ledger.ledger_name) },
-                    supportingContent = {
-                        Text(
-                            ledger.place,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    },
-                    modifier = Modifier.clickable {
-                        selectedLedger = ledger
-                        showLedgerDialog = false
-                        ledgerSearch = ""
+        Dialog(onDismissRequest = { showLedgerDialog = false }) {
+            Card(shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(8.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text("Select Ledger", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = PrimaryGreen)
+                    OutlinedTextField(
+                        value = ledgerSearch,
+                        onValueChange = { ledgerSearch = it },
+                        placeholder = { Text("Search ledger...") },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                    )
+                    LazyColumn(Modifier.heightIn(max = 400.dp)) {
+                        val filtered = ledgers.filter {
+                            it.ledger_name.contains(ledgerSearch, ignoreCase = true) ||
+                            it.place.contains(ledgerSearch, ignoreCase = true)
+                        }
+                        itemsIndexed(filtered) { _, ledger ->
+                            ListItem(
+                                headlineContent = { Text(ledger.ledger_name) },
+                                supportingContent = { Text(ledger.place, style = MaterialTheme.typography.bodySmall) },
+                                modifier = Modifier.clickable {
+                                    selectedLedger = ledger
+                                    showLedgerDialog = false
+                                    ledgerSearch = ""
+                                }
+                            )
+                            HorizontalDivider()
+                        }
                     }
-                )
-                HorizontalDivider()
+                }
             }
         }
     }
 
-    // ── Item dialog ─────────────────────────────────────────────────────────
     if (showItemDialog) {
-        PurchaseSelectionDialog(
-            title = "Select Item",
-            searchHint = "Search item...",
-            searchValue = itemSearch,
-            onSearchChange = { itemSearch = it },
-            onDismiss = { showItemDialog = false }
-        ) {
-            items.filter {
-                it.itemName?.contains(itemSearch, ignoreCase = true) == true ||
-                it.itemCode?.contains(itemSearch, ignoreCase = true) == true
-            }.forEach { item ->
-                ListItem(
-                    headlineContent = { Text(item.itemName ?: "") },
-                    supportingContent = {
-                        Text(
-                            "${item.itemCode ?: ""} | Stock: ${item.stock ?: 0.0}",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    },
-                    modifier = Modifier.clickable {
-                        selectedItem = item
-                        if (isBatchEnabled) viewModel.loadBatchesForItem(item.itemId?.toLong() ?: 0L)
-                        viewModel.loadMenuItemForSelection(item.itemId?.toLong() ?: 0L)
-                        showItemDialog = false
-                        itemSearch = ""
+        Dialog(onDismissRequest = { showItemDialog = false }) {
+            Card(shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(8.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text("Select Item", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = PrimaryGreen)
+                    OutlinedTextField(
+                        value = itemSearch,
+                        onValueChange = { itemSearch = it },
+                        placeholder = { Text("Search item...") },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                    )
+                    LazyColumn(Modifier.heightIn(max = 400.dp)) {
+                        val filtered = items.filter {
+                            it.itemName?.contains(itemSearch, ignoreCase = true) == true ||
+                            it.itemCode?.contains(itemSearch, ignoreCase = true) == true
+                        }
+                        itemsIndexed(filtered) { _, item ->
+                            ListItem(
+                                headlineContent = { Text(item.itemName ?: "") },
+                                supportingContent = { Text("${item.itemCode ?: ""} | Stock: ${item.stock ?: 0.0}", style = MaterialTheme.typography.bodySmall) },
+                                modifier = Modifier.clickable {
+                                    selectedItem = item
+                                    if (isBatchEnabled) viewModel.loadBatchesForItem(item.itemId?.toLong() ?: 0L)
+                                    viewModel.loadMenuItemForSelection(item.itemId?.toLong() ?: 0L)
+                                    showItemDialog = false
+                                    itemSearch = ""
+                                }
+                            )
+                            HorizontalDivider()
+                        }
                     }
-                )
-                HorizontalDivider()
+                }
             }
         }
     }
 
-    // ── Batch dialog ────────────────────────────────────────────────────────
     if (showBatchDialog) {
-        PurchaseBatchDialog(
-            batches = batchList,
-            onSelectExisting = { batch ->
-                selectedBatch = batch
-                showBatchDialog = false
-            },
-            onNewBatch = { showBatchDialog = false },
-            onDismiss = { showBatchDialog = false }
-        )
+        Dialog(onDismissRequest = { showBatchDialog = false }) {
+            Card(shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(8.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text("Select Batch", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = PrimaryGreen)
+                    Spacer(Modifier.height(8.dp))
+                    LazyColumn(Modifier.heightIn(max = 400.dp)) {
+                        itemsIndexed(batchList) { _, batch ->
+                            ListItem(
+                                headlineContent = { Text(batch.batch_number) },
+                                supportingContent = { Text("Stock: ${batch.stock_qty}", style = MaterialTheme.typography.bodySmall) },
+                                modifier = Modifier.clickable {
+                                    selectedBatch = batch
+                                    showBatchDialog = false
+                                }
+                            )
+                            HorizontalDivider()
+                        }
+                    }
+                }
+            }
+        }
     }
 
-    // ── Main scaffold ───────────────────────────────────────────────────────
     Scaffold(
         topBar = {
             TopAppBar(
@@ -266,9 +340,6 @@ fun PhysicalStockScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { /* filter action */ }) {
-                        Icon(Icons.Default.FilterList, contentDescription = "Filter")
-                    }
                     IconButton(onClick = { scope.launch { drawerState.open() } }) {
                         Icon(Icons.Default.Menu, contentDescription = "Menu")
                     }
@@ -303,335 +374,221 @@ fun PhysicalStockScreen(
             }
             is PhysicalStockViewModel.UiState.Success -> {
                 Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(vertical = 8.dp)
                     ) {
-
-                        // ── Ledger + Show All ──────────────────────────────
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            elevation = CardDefaults.cardElevation(2.dp),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    "Physical Stock Details",
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 14.sp,
-                                    color = PrimaryGreen
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Box(modifier = Modifier.weight(1f)) {
-                                        PurchaseDropdownField(
-                                            label = "Ledger",
-                                            value = selectedLedger?.ledger_name ?: "",
-                                            placeholder = if (showAll) "All Ledgers" else "Select Ledger",
-                                            onClick = { if (!showAll) showLedgerDialog = true },
-                                            icon = Icons.Default.AccountBalanceWallet
-                                        )
-                                    }
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(
-                                            "Show All",
-                                            fontSize = 10.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Checkbox(
-                                            checked = showAll,
-                                            onCheckedChange = {
-                                                showAll = it
-                                                if (it) selectedLedger = null
-                                            },
-                                            colors = CheckboxDefaults.colors(
-                                                checkedColor = PrimaryGreen
-                                            )
-                                        )
-                                    }
-                                }
-                                OutlinedTextField(
-                                    value = remarks,
-                                    onValueChange = { remarks = it },
-                                    label = { Text("Remarks", fontSize = 12.sp) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true,
-                                    textStyle = TextStyle(fontSize = 13.sp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = PrimaryGreen,
-                                        focusedLabelColor = PrimaryGreen
-                                    )
-                                )
-                            }
-                        }
-
-                        // ── Item Entry ─────────────────────────────────────
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            elevation = CardDefaults.cardElevation(2.dp),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    "Add Item",
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 14.sp,
-                                    color = PrimaryGreen
-                                )
-
-                                // Select Item
-                                PurchaseDropdownField(
-                                    label = "Select Item",
-                                    value = selectedItem?.itemName ?: "",
-                                    placeholder = "Select Item",
-                                    onClick = { showItemDialog = true },
-                                    icon = Icons.Default.Inventory2
-                                )
-
-                                if (selectedItem != null) {
-                                    // Batch | Actual | Stock | +
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        // Batch dropdown (only when batch enabled)
-                                        if (isBatchEnabled) {
-                                            Box(modifier = Modifier.weight(1.5f)) {
-                                                OutlinedCard(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .clickable { showBatchDialog = true },
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    border = androidx.compose.foundation.BorderStroke(
-                                                        1.dp,
-                                                        MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-                                                    )
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier.padding(
-                                                            horizontal = 8.dp,
-                                                            vertical = 10.dp
-                                                        ),
-                                                        verticalAlignment = Alignment.CenterVertically
-                                                    ) {
-                                                        Column(Modifier.weight(1f)) {
-                                                            Text(
-                                                                "Batch",
-                                                                fontSize = 9.sp,
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                            )
-                                                            Text(
-                                                                selectedBatch?.batch_number
-                                                                    ?: "Select",
-                                                                fontSize = 12.sp,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis,
-                                                                color = if (selectedBatch == null)
-                                                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                                                        0.5f
-                                                                    )
-                                                                else MaterialTheme.colorScheme.onSurface
-                                                            )
-                                                        }
-                                                        Icon(
-                                                            Icons.Default.ArrowDropDown,
-                                                            contentDescription = null,
-                                                            tint = PrimaryGreen,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        // Actual qty
-                                        OutlinedTextField(
-                                            value = actualQty,
-                                            onValueChange = { new ->
-                                                if (new.text.isEmpty() || new.text.matches(Regex("^\\d*\\.?\\d*$")))
-                                                    actualQty = new
-                                            },
-                                            label = { Text("Actual", fontSize = 10.sp) },
-                                            modifier = Modifier.weight(1f),
-                                            singleLine = true,
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                            textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.End),
-                                            colors = OutlinedTextFieldDefaults.colors(
-                                                focusedBorderColor = PrimaryGreen,
-                                                focusedLabelColor = PrimaryGreen
-                                            )
-                                        )
-
-                                        // Stock (read-only display)
-                                        OutlinedTextField(
-                                            value = TextFieldValue(
-                                                String.format("%.2f", selectedItem?.stock ?: 0.0)
-                                            ),
-                                            onValueChange = {},
-                                            label = { Text("Stock", fontSize = 10.sp) },
-                                            modifier = Modifier.weight(1f),
-                                            singleLine = true,
-                                            readOnly = true,
-                                            textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.End),
-                                            colors = OutlinedTextFieldDefaults.colors(
-                                                focusedBorderColor = PrimaryGreen,
-                                                focusedLabelColor = PrimaryGreen,
-                                                disabledBorderColor = MaterialTheme.colorScheme.outline.copy(
-                                                    0.4f
-                                                )
-                                            )
-                                        )
-
-                                        // Add button
-                                        FilledIconButton(
-                                            onClick = { addItemToCart() },
-                                            colors = IconButtonDefaults.filledIconButtonColors(
-                                                containerColor = PrimaryGreen
-                                            ),
-                                            modifier = Modifier.size(48.dp)
-                                        ) {
-                                            Icon(
-                                                Icons.Default.Add,
-                                                contentDescription = "Add",
-                                                tint = Color.White
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // ── Items table ────────────────────────────────────
-                        if (cartItems.isNotEmpty()) {
+                        item {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 elevation = CardDefaults.cardElevation(2.dp),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
-                                    Text(
-                                        "Items (${cartItems.size})",
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 14.sp,
-                                        color = PrimaryGreen
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-
-                                    // Header row
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Physical Stock Details", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
                                     Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(PrimaryGreen.copy(alpha = 0.1f))
-                                            .padding(horizontal = 6.dp, vertical = 5.dp)
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Text(
-                                            "Name",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 10.sp,
-                                            modifier = Modifier.weight(1.6f)
-                                        )
-                                        if (isBatchEnabled) Text(
-                                            "Batch",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 10.sp,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Text(
-                                            "Rate",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 10.sp,
-                                            modifier = Modifier.weight(0.8f),
-                                            textAlign = TextAlign.End
-                                        )
-                                        Text(
-                                            "Stock",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 10.sp,
-                                            modifier = Modifier.weight(0.8f),
-                                            textAlign = TextAlign.End
-                                        )
-                                        Text(
-                                            "Actual",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 10.sp,
-                                            modifier = Modifier.weight(0.8f),
-                                            textAlign = TextAlign.End
-                                        )
-                                        Text(
-                                            "Sales",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 10.sp,
-                                            modifier = Modifier.weight(0.8f),
-                                            textAlign = TextAlign.End
-                                        )
-                                        Text(
-                                            "Tax",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 10.sp,
-                                            modifier = Modifier.weight(0.7f),
-                                            textAlign = TextAlign.End
-                                        )
-                                        Text(
-                                            "Amt",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 10.sp,
-                                            modifier = Modifier.weight(0.8f),
-                                            textAlign = TextAlign.End
-                                        )
-                                        Spacer(Modifier.width(24.dp))
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            OutlinedCard(
+                                                modifier = Modifier.fillMaxWidth().clickable { if (!showAll) showLedgerDialog = true },
+                                                shape = RoundedCornerShape(8.dp),
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                                            ) {
+                                                Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, modifier = Modifier.size(16.dp), tint = PrimaryGreen)
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text("Ledger", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                        Text(
+                                                            if (showAll) "All Ledgers" else selectedLedger?.ledger_name ?: "Select Ledger",
+                                                            fontSize = 13.sp,
+                                                            color = if (!showAll && selectedLedger == null) MaterialTheme.colorScheme.onSurfaceVariant.copy(0.5f) else MaterialTheme.colorScheme.onSurface,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                    if (!showAll) Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = PrimaryGreen)
+                                                }
+                                            }
+                                        }
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text("Show All", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Checkbox(
+                                                checked = showAll,
+                                                onCheckedChange = {
+                                                    showAll = it
+                                                    if (it) {
+                                                        selectedLedger = null
+                                                        cartItems = emptyList()
+                                                    }
+                                                },
+                                                colors = CheckboxDefaults.colors(checkedColor = PrimaryGreen)
+                                            )
+                                        }
                                     }
+                                    OutlinedTextField(
+                                        value = remarks,
+                                        onValueChange = { remarks = it },
+                                        label = { Text("Remarks", fontSize = 12.sp) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        singleLine = true,
+                                        textStyle = TextStyle(fontSize = 13.sp),
+                                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+                                    )
+                                }
+                            }
+                        }
 
-                                    // Data rows
-                                    cartItems.forEachIndexed { index, ci ->
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 6.dp, vertical = 5.dp),
-                                            verticalAlignment = Alignment.CenterVertically
+                        if (!showAll) {
+                            item {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    elevation = CardDefaults.cardElevation(2.dp),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("Add Item", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
+                                        OutlinedCard(
+                                            modifier = Modifier.fillMaxWidth().clickable { showItemDialog = true },
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                                         ) {
-                                            Text(
-                                                ci.item.itemName ?: "",
-                                                fontSize = 10.sp,
-                                                modifier = Modifier.weight(1.6f),
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
+                                            Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(Icons.Default.Inventory2, contentDescription = null, modifier = Modifier.size(16.dp), tint = PrimaryGreen)
+                                                Spacer(Modifier.width(8.dp))
+                                                Column(Modifier.weight(1f)) {
+                                                    Text("Item", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text(
+                                                        selectedItem?.itemName ?: "Select Item",
+                                                        fontSize = 13.sp,
+                                                        color = if (selectedItem == null) MaterialTheme.colorScheme.onSurfaceVariant.copy(0.5f) else MaterialTheme.colorScheme.onSurface,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                                Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = PrimaryGreen)
+                                            }
+                                        }
+
+                                        if (selectedItem != null) {
+                                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                if (isBatchEnabled) {
+                                                    Box(modifier = Modifier.weight(1.5f)) {
+                                                        OutlinedCard(
+                                                            modifier = Modifier.fillMaxWidth().clickable { showBatchDialog = true },
+                                                            shape = RoundedCornerShape(8.dp),
+                                                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                                                        ) {
+                                                            Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                                Column(Modifier.weight(1f)) {
+                                                                    Text("Batch", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                                    Text(selectedBatch?.batch_number ?: "Select", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                                }
+                                                                Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = PrimaryGreen, modifier = Modifier.size(18.dp))
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                OutlinedTextField(
+                                                    value = actualQty,
+                                                    onValueChange = { new -> if (new.text.isEmpty() || new.text.matches(Regex("^\\d*\\.?\\d*$"))) actualQty = new },
+                                                    label = { Text("Actual", fontSize = 10.sp) },
+                                                    modifier = Modifier.weight(1f),
+                                                    singleLine = true,
+                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                                    textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.End),
+                                                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+                                                )
+                                                OutlinedTextField(
+                                                    value = TextFieldValue(String.format("%.2f", selectedItem?.stock ?: 0.0)),
+                                                    onValueChange = {},
+                                                    label = { Text("Stock", fontSize = 10.sp) },
+                                                    modifier = Modifier.weight(1f),
+                                                    singleLine = true,
+                                                    readOnly = true,
+                                                    textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.End),
+                                                    colors = OutlinedTextFieldDefaults.colors(disabledBorderColor = MaterialTheme.colorScheme.outline.copy(0.4f))
+                                                )
+                                                FilledIconButton(
+                                                    onClick = { addItemToCart() },
+                                                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = PrimaryGreen),
+                                                    modifier = Modifier.size(48.dp)
+                                                ) {
+                                                    Icon(Icons.Default.Add, contentDescription = "Add", tint = Color.White)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (displayData.isNotEmpty()) {
+                            item {
+                                Text("Items (${displayData.size})", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen, modifier = Modifier.padding(top = 4.dp))
+                            }
+
+                            item {
+                                // Scrollable Table Header
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(tableScrollState)
+                                        .background(PrimaryGreen.copy(alpha = 0.1f), RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                                        .padding(horizontal = 6.dp, vertical = 5.dp)
+                                ) {
+                                    Text("Name", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(150.dp))
+                                    if (isBatchEnabled) Text("Batch", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(100.dp))
+                                    Text("Rate", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
+                                    Text("Stock", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
+                                    Text("Actual", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(90.dp), textAlign = TextAlign.End)
+                                    Text("Sales", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
+                                    Text("Tax", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(60.dp), textAlign = TextAlign.End)
+                                    Text("Amt", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
+                                    if (!showAll) Spacer(Modifier.width(40.dp))
+                                }
+                            }
+
+                            itemsIndexed(displayData) { index, ci ->
+                                // Scrollable Table Row
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(tableScrollState)
+                                        .background(Color.White)
+                                        .padding(horizontal = 6.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(ci.item.itemName ?: "", fontSize = 10.sp, modifier = Modifier.width(150.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    if (isBatchEnabled) Text(ci.batchNumber, fontSize = 10.sp, modifier = Modifier.width(100.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(String.format("%.2f", ci.rate), fontSize = 10.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
+                                    Text(String.format("%.2f", ci.stockQty), fontSize = 10.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
+                                    
+                                    Box(modifier = Modifier.width(90.dp).padding(horizontal = 4.dp)) {
+                                        if (showAll) {
+                                            val rowKey = "${ci.item.itemId}_${ci.batchNumber}"
+                                            OutlinedTextField(
+                                                value = actualQtyMap[rowKey] ?: if (ci.actualQty != 0.0) ci.actualQty.toString() else "",
+                                                onValueChange = { newVal ->
+                                                    if (newVal.isEmpty() || newVal.matches(Regex("^\\d*\\.?\\d*$"))) {
+                                                        actualQtyMap = actualQtyMap + (rowKey to newVal)
+                                                    }
+                                                },
+                                                modifier = Modifier.fillMaxWidth().height(40.dp),
+                                                textStyle = TextStyle(fontSize = 10.sp, textAlign = TextAlign.End),
+                                                singleLine = true,
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, unfocusedBorderColor = Color.Gray.copy(0.3f))
                                             )
-                                            if (isBatchEnabled) Text(
-                                                ci.batchNumber,
-                                                fontSize = 10.sp,
-                                                modifier = Modifier.weight(1f),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                String.format("%.2f", ci.rate),
-                                                fontSize = 10.sp,
-                                                modifier = Modifier.weight(0.8f),
-                                                textAlign = TextAlign.End
-                                            )
-                                            Text(
-                                                String.format("%.2f", ci.stockQty),
-                                                fontSize = 10.sp,
-                                                modifier = Modifier.weight(0.8f),
-                                                textAlign = TextAlign.End
-                                            )
+                                        } else {
                                             Text(
                                                 String.format("%.2f", ci.actualQty),
                                                 fontSize = 10.sp,
-                                                modifier = Modifier.weight(0.8f),
+                                                modifier = Modifier.fillMaxWidth(),
                                                 textAlign = TextAlign.End,
                                                 color = when {
                                                     ci.actualQty > ci.stockQty -> Color(0xFF388E3C)
@@ -639,155 +596,90 @@ fun PhysicalStockScreen(
                                                     else -> MaterialTheme.colorScheme.onSurface
                                                 }
                                             )
-                                            Text(
-                                                String.format("%.2f", ci.salesRate),
-                                                fontSize = 10.sp,
-                                                modifier = Modifier.weight(0.8f),
-                                                textAlign = TextAlign.End
-                                            )
-                                            Text(
-                                                String.format("%.2f", ci.taxAmount),
-                                                fontSize = 10.sp,
-                                                modifier = Modifier.weight(0.7f),
-                                                textAlign = TextAlign.End
-                                            )
-                                            Text(
-                                                String.format("%.2f", ci.amount),
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                modifier = Modifier.weight(0.8f),
-                                                textAlign = TextAlign.End
-                                            )
-                                            IconButton(
-                                                onClick = {
-                                                    cartItems = cartItems.toMutableList()
-                                                        .also { it.removeAt(index) }
-                                                },
-                                                modifier = Modifier.size(24.dp)
-                                            ) {
-                                                Icon(
-                                                    Icons.Default.DeleteOutline,
-                                                    contentDescription = "Remove",
-                                                    modifier = Modifier.size(16.dp),
-                                                    tint = MaterialTheme.colorScheme.error
-                                                )
-                                            }
                                         }
-                                        if (index < cartItems.size - 1)
-                                            HorizontalDivider(thickness = 0.5.dp)
+                                    }
+
+                                    Text(String.format("%.2f", ci.salesRate), fontSize = 10.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
+                                    Text(String.format("%.2f", ci.taxAmount), fontSize = 10.sp, modifier = Modifier.width(60.dp), textAlign = TextAlign.End)
+                                    Text(String.format("%.2f", ci.amount), fontSize = 10.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
+                                    
+                                    if (!showAll) {
+                                        IconButton(onClick = { cartItems = cartItems.toMutableList().also { it.removeAt(index) } }, modifier = Modifier.size(40.dp)) {
+                                            Icon(Icons.Default.DeleteOutline, contentDescription = "Remove", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+                                        }
                                     }
                                 }
+                                if (index < displayData.size - 1) HorizontalDivider(thickness = 0.5.dp)
                             }
+                        }
 
-                            // ── Summary card ───────────────────────────────
+                        item {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 elevation = CardDefaults.cardElevation(2.dp),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        "Summary",
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 14.sp,
-                                        color = PrimaryGreen
-                                    )
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("Summary", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
                                     HorizontalDivider()
-                                    PurchaseTotalRow(
-                                        "Total Items",
-                                        "${cartItems.size}"
-                                    )
-                                    PurchaseTotalRow(
-                                        "Total Actual Qty",
-                                        String.format("%.2f", cartItems.sumOf { it.actualQty })
-                                    )
-                                    PurchaseTotalRow(
-                                        "Total Amount",
-                                        "₹${String.format("%.2f", cartItems.sumOf { it.amount })}"
-                                    )
-                                    PurchaseTotalRow(
-                                        "Total Tax",
-                                        "₹${String.format("%.2f", cartItems.sumOf { it.taxAmount })}"
-                                    )
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("Total Items", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("${displayData.count { it.actualQty > 0 || actualQtyMap.containsKey("${it.item.itemId}_${it.batchNumber}") }}", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    }
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("Total Actual Qty", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(String.format("%.2f", displayData.sumOf { it.actualQty }), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    }
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("Total Amount", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("₹${String.format("%.2f", displayData.sumOf { it.amount })}", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    }
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("Total Tax", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("₹${String.format("%.2f", displayData.sumOf { it.taxAmount })}", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    }
                                     HorizontalDivider()
                                     Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(PrimaryGreen.copy(alpha = 0.08f))
-                                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                                        modifier = Modifier.fillMaxWidth().background(PrimaryGreen.copy(alpha = 0.08f)).padding(vertical = 8.dp, horizontal = 4.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text(
-                                            "Net Amount",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 15.sp
-                                        )
-                                        Text(
-                                            "₹${
-                                                String.format(
-                                                    "%.2f",
-                                                    cartItems.sumOf { it.amount + it.taxAmount }
-                                                )
-                                            }",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 15.sp,
-                                            color = PrimaryGreen
-                                        )
+                                        Text("Net Amount", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                        Text("₹${String.format("%.2f", displayData.sumOf { it.amount + it.taxAmount })}", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = PrimaryGreen)
                                     }
                                 }
                             }
                         }
-                    }
 
-                    // ── Save button ────────────────────────────────────────
-                    val isSaving = saveState is PhysicalStockViewModel.SaveState.Saving
-                    Button(
-                        onClick = {
-                            if (!showAll && selectedLedger == null) {
-                                Toast.makeText(
-                                    context,
-                                    "Please select a ledger or enable Show All",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                                return@Button
+                        item {
+                            val isSaving = saveState is PhysicalStockViewModel.SaveState.Saving
+                            Button(
+                                onClick = {
+                                    if (!showAll && selectedLedger == null) {
+                                        Toast.makeText(context, "Please select a ledger or enable Show All", Toast.LENGTH_SHORT).show()
+                                        return@Button
+                                    }
+                                    val finalCart = if (showAll) displayData.filter { it.actualQty > 0 || actualQtyMap.containsKey("${it.item.itemId}_${it.batchNumber}") } else cartItems
+                                    if (finalCart.isEmpty()) {
+                                        Toast.makeText(context, "Please add at least one item", Toast.LENGTH_SHORT).show()
+                                        return@Button
+                                    }
+                                    viewModel.savePhysicalStock(ledger = selectedLedger, cartItems = finalCart, remarks = remarks)
+                                },
+                                enabled = !isSaving,
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                if (isSaving) {
+                                    CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Saving...", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                } else {
+                                    Icon(Icons.Default.Save, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Save Physical Stock", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
-                            if (cartItems.isEmpty()) {
-                                Toast.makeText(
-                                    context,
-                                    "Please add at least one item",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                                return@Button
-                            }
-                            viewModel.savePhysicalStock(
-                                ledger = selectedLedger,
-                                cartItems = cartItems,
-                                remarks = remarks
-                            )
-                        },
-                        enabled = !isSaving,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp)
-                            .height(52.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        if (isSaving) {
-                            CircularProgressIndicator(
-                                color = Color.White,
-                                modifier = Modifier.size(24.dp),
-                                strokeWidth = 2.dp
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text("Saving...", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        } else {
-                            Icon(Icons.Default.Save, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Save Physical Stock", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }

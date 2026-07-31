@@ -240,7 +240,13 @@ data class InvItemMaster(
     val offer: String?,
     val unitConversion: String?,
     val stockLock: String?,
-    val rateLock: String?
+    val rateLock: String?,
+    val batch :List<Batches>?
+)
+
+data class Batches(
+    val batchNo:String,
+    val stock:Double
 )
 
 data class SchemeRate(
