@@ -104,7 +104,7 @@ fun PhysicalStockScreen(
                             list.add(PhysicalStockCartItem(
                                 item = master,
                                 menuItemResponse = menu,
-                                batchId = 0L, 
+                                batchId = b.batchNo,
                                 batchNumber = b.batchNo,
                                 actualQty = inputQty,
                                 stockQty = stockQty,
@@ -131,7 +131,7 @@ fun PhysicalStockScreen(
                         list.add(PhysicalStockCartItem(
                             item = master,
                             menuItemResponse = menu,
-                            batchId = 0L,
+                            batchId ="",
                             batchNumber = "",
                             actualQty = inputQty,
                             stockQty = stockQty,
@@ -185,17 +185,17 @@ fun PhysicalStockScreen(
             return
         }
         val actual = actualQty.text.toDoubleOrNull() ?: 0.0
-        val stockQty = item.stock ?: 0.0
-        val rate = selectedBatch?.purchase_rate ?: item.mrp ?: 0.0
-        val salesRate = selectedBatch?.sales_rate ?: item.saleRate ?: 0.0
+        val stockQty = selectedBatch?.stock_qty ?:item.stock ?: 0.0
+        val rate = selectedBatch?.sales_rate ?: item.saleRate ?: 0.0
+        val salesRate = stockQty - actual
         val taxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
-        val baseAmount = actual * rate
+        val baseAmount = actual * salesRate
         val taxAmount = baseAmount * taxPer / 100.0
 
         cartItems = cartItems + PhysicalStockCartItem(
             item = item,
             menuItemResponse = menu,
-            batchId = selectedBatch?.batch_id?.toLongOrNull() ?: 0L,
+            batchId = selectedBatch?.batch_id ?: "",
             batchNumber = batchNo,
             actualQty = actual,
             stockQty = stockQty,
@@ -394,7 +394,7 @@ fun PhysicalStockScreen(
                                     ) {
                                         Box(modifier = Modifier.weight(1f)) {
                                             OutlinedCard(
-                                                modifier = Modifier.fillMaxWidth().clickable { if (!showAll) showLedgerDialog = true },
+                                                modifier = Modifier.fillMaxWidth().clickable { showLedgerDialog = true },
                                                 shape = RoundedCornerShape(8.dp),
                                                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                                             ) {
@@ -404,14 +404,14 @@ fun PhysicalStockScreen(
                                                     Column(Modifier.weight(1f)) {
                                                         Text("Ledger", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                         Text(
-                                                            if (showAll) "All Ledgers" else selectedLedger?.ledger_name ?: "Select Ledger",
+                                                             selectedLedger?.ledger_name ?: "Select Ledger",
                                                             fontSize = 13.sp,
-                                                            color = if (!showAll && selectedLedger == null) MaterialTheme.colorScheme.onSurfaceVariant.copy(0.5f) else MaterialTheme.colorScheme.onSurface,
+                                                            color = if (selectedLedger == null) MaterialTheme.colorScheme.onSurfaceVariant.copy(0.5f) else MaterialTheme.colorScheme.onSurface,
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
                                                         )
                                                     }
-                                                    if (!showAll) Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = PrimaryGreen)
+                                                    Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = PrimaryGreen)
                                                 }
                                             }
                                         }
@@ -422,7 +422,6 @@ fun PhysicalStockScreen(
                                                 onCheckedChange = {
                                                     showAll = it
                                                     if (it) {
-                                                        selectedLedger = null
                                                         cartItems = emptyList()
                                                     }
                                                 },
@@ -430,15 +429,6 @@ fun PhysicalStockScreen(
                                             )
                                         }
                                     }
-                                    OutlinedTextField(
-                                        value = remarks,
-                                        onValueChange = { remarks = it },
-                                        label = { Text("Remarks", fontSize = 12.sp) },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        singleLine = true,
-                                        textStyle = TextStyle(fontSize = 13.sp),
-                                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
-                                    )
                                 }
                             }
                         }
@@ -494,6 +484,16 @@ fun PhysicalStockScreen(
                                                     }
                                                 }
                                                 OutlinedTextField(
+                                                    value = TextFieldValue(String.format("%.2f",if(selectedBatch != null) selectedBatch?.stock_qty else selectedItem?.stock ?: 0.0)),
+                                                    onValueChange = {},
+                                                    label = { Text("Stock", fontSize = 10.sp) },
+                                                    modifier = Modifier.weight(1f),
+                                                    singleLine = true,
+                                                    readOnly = true,
+                                                    textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.End),
+                                                    colors = OutlinedTextFieldDefaults.colors(disabledBorderColor = MaterialTheme.colorScheme.outline.copy(0.4f))
+                                                )
+                                                OutlinedTextField(
                                                     value = actualQty,
                                                     onValueChange = { new -> if (new.text.isEmpty() || new.text.matches(Regex("^\\d*\\.?\\d*$"))) actualQty = new },
                                                     label = { Text("Actual", fontSize = 10.sp) },
@@ -503,16 +503,7 @@ fun PhysicalStockScreen(
                                                     textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.End),
                                                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
                                                 )
-                                                OutlinedTextField(
-                                                    value = TextFieldValue(String.format("%.2f", selectedItem?.stock ?: 0.0)),
-                                                    onValueChange = {},
-                                                    label = { Text("Stock", fontSize = 10.sp) },
-                                                    modifier = Modifier.weight(1f),
-                                                    singleLine = true,
-                                                    readOnly = true,
-                                                    textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.End),
-                                                    colors = OutlinedTextFieldDefaults.colors(disabledBorderColor = MaterialTheme.colorScheme.outline.copy(0.4f))
-                                                )
+
                                                 FilledIconButton(
                                                     onClick = { addItemToCart() },
                                                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = PrimaryGreen),
@@ -578,7 +569,7 @@ fun PhysicalStockScreen(
                                                         actualQtyMap = actualQtyMap + (rowKey to newVal)
                                                     }
                                                 },
-                                                modifier = Modifier.fillMaxWidth().height(40.dp),
+                                                modifier = Modifier.fillMaxWidth().height(60.dp),
                                                 textStyle = TextStyle(fontSize = 10.sp, textAlign = TextAlign.End),
                                                 singleLine = true,
                                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -599,7 +590,7 @@ fun PhysicalStockScreen(
                                         }
                                     }
 
-                                    Text(String.format("%.2f", ci.salesRate), fontSize = 10.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
+                                    Text(String.format("%.2f", ci.stockQty - ci.actualQty), fontSize = 10.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
                                     Text(String.format("%.2f", ci.taxAmount), fontSize = 10.sp, modifier = Modifier.width(60.dp), textAlign = TextAlign.End)
                                     Text(String.format("%.2f", ci.amount), fontSize = 10.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
                                     
@@ -649,12 +640,23 @@ fun PhysicalStockScreen(
                                 }
                             }
                         }
+                        item{
+                            OutlinedTextField(
+                                value = remarks,
+                                onValueChange = { remarks = it },
+                                label = { Text("Remarks", fontSize = 12.sp) },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                textStyle = TextStyle(fontSize = 13.sp),
+                                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+                            )
+                        }
 
                         item {
                             val isSaving = saveState is PhysicalStockViewModel.SaveState.Saving
                             Button(
                                 onClick = {
-                                    if (!showAll && selectedLedger == null) {
+                                    if ( selectedLedger == null) {
                                         Toast.makeText(context, "Please select a ledger or enable Show All", Toast.LENGTH_SHORT).show()
                                         return@Button
                                     }

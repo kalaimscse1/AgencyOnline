@@ -2224,43 +2224,43 @@ interface ApiService {
      * Physical Stock Management
      */
 
-    @GET("api/inv-physical-stock/getAll")
+    @GET("inv-physical-stock/getAll")
     suspend fun getAllInvPhysicalStocks(
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<InvPhysicalStockResponse>>
 
-    @GET("api/inv-physical-stock/getById/{id}")
+    @GET("inv-physical-stock/getById/{id}")
     suspend fun getInvPhysicalStockById(
         @Path("id") id: Long,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<InvPhysicalStockResponse>
 
-    @POST("api/inv-physical-stock/add")
+    @POST("inv-physical-stock/add")
     suspend fun addInvPhysicalStock(
         @Body request: InvPhysicalStockRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<InvPhysicalStockResponse>
 
-    @PUT("api/inv-physical-stock/update/{id}")
+    @PUT("inv-physical-stock/update/{id}")
     suspend fun updateInvPhysicalStock(
         @Path("id") id: Long,
         @Body request: InvPhysicalStockRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<InvPhysicalStockResponse>
 
-    @PUT("api/inv-physical-stock/bulkUpdateInvPhysicalStocks")
+    @PUT("inv-physical-stock/bulkUpdateInvPhysicalStocks")
     suspend fun bulkUpdateInvPhysicalStocks(
         @Body requests: List<InvPhysicalStockRequest>,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<InvPhysicalStockResponse>>
 
-    @DELETE("api/inv-physical-stock/delete/{id}")
+    @DELETE("inv-physical-stock/delete/{id}")
     suspend fun deleteInvPhysicalStock(
         @Path("id") id: Long,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Void>
 
-    @GET("api/inv-physical-stock/checkExistsByBill/{bill}")
+    @GET("inv-physical-stock/checkExistsByBill/{bill}")
     suspend fun checkPhysicalStockExistsByBill(
         @Path("bill") bill: String,
         @Header("X-Tenant-ID") tenantId: String
@@ -2270,43 +2270,43 @@ interface ApiService {
      * Physical Stock Product Management
      */
 
-    @GET("api/inv-physical-stock-product/getAll")
+    @GET("inv-physical-stock-product/getAll")
     suspend fun getAllInvPhysicalStockProducts(
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<InvPhysicalStockProductResponse>>
 
-    @GET("api/inv-physical-stock-product/getById/{id}")
+    @GET("inv-physical-stock-product/getById/{id}")
     suspend fun getInvPhysicalStockProductById(
         @Path("id") id: Long,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<InvPhysicalStockProductResponse>
 
-    @POST("api/inv-physical-stock-product/add")
+    @POST("inv-physical-stock-product/add")
     suspend fun addInvPhysicalStockProduct(
         @Body request: InvPhysicalStockProductRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<InvPhysicalStockProductResponse>
 
-    @PUT("api/inv-physical-stock-product/update/{id}")
+    @PUT("inv-physical-stock-product/update/{id}")
     suspend fun updateInvPhysicalStockProduct(
         @Path("id") id: Long,
         @Body request: InvPhysicalStockProductRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<InvPhysicalStockProductResponse>
 
-    @PUT("api/inv-physical-stock-product/bulkUpdateInvPhysicalStockProducts")
+    @PUT("inv-physical-stock-product/bulkUpdateInvPhysicalStockProducts")
     suspend fun bulkUpdateInvPhysicalStockProducts(
         @Body requests: List<InvPhysicalStockProductRequest>,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<InvPhysicalStockProductResponse>>
 
-    @DELETE("api/inv-physical-stock-product/delete/{id}")
+    @DELETE("inv-physical-stock-product/delete/{id}")
     suspend fun deleteInvPhysicalStockProduct(
         @Path("id") id: Long,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Void>
 
-    @GET("api/inv-physical-stock-product/checkExistsByBillNo/{billNo}")
+    @GET("inv-physical-stock-product/checkExistsByBillNo/{billNo}")
     suspend fun checkPhysicalStockProductExistsByBillNo(
         @Path("billNo") billNo: String,
         @Header("X-Tenant-ID") tenantId: String

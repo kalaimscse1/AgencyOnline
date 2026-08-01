@@ -138,6 +138,7 @@ class PhysicalStockViewModel @Inject constructor(
                 } catch (_: Exception) {
                     "PS-${System.currentTimeMillis()}"
                 }
+                val voucher = apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id?:0L,sessionManager.getCompanyCode()?:"","PHYSICAL_STOCK").body()!!
 
                 // ── 2. Resolve PHYSICAL_STOCK transaction ID ───────────────
                 val transactionId: Long = try {
@@ -173,8 +174,8 @@ class PhysicalStockViewModel @Inject constructor(
                                 stock         = cartItem.stockQty,
                                 actual        = cartItem.actualQty,
                                 sales         = cartItem.salesRate,
-                                stock_weight  = cartItem.stockQty,
-                                actual_weight = cartItem.actualQty,
+                                stock_weight  = 0.0,
+                                actual_weight = 0.0,
                                 sales_weight  = 0.0,
                                 tax           = cartItem.taxAmount,
                                 amount        = cartItem.amount,
@@ -239,40 +240,6 @@ class PhysicalStockViewModel @Inject constructor(
 
                 // ── 4. Ledger details ──────────────────────────────────────
                 if (ledger != null) {
-                    try {
-                        apiService.insertSingleLedgerDetails(
-                            listOf(
-                                TblLedgerDetailIdRequest(
-                                    id           = 4L,
-                                    bill_no      = billNo,
-                                    date         = today,
-                                    time         = now,
-                                    party_member = billNo,
-                                    member       = billNo,
-                                    member_id    = billNo,
-                                    purpose      = "PHYSICAL STOCK - $billNo",
-                                    amount_in    = 0.0,
-                                    amount_out   = totalNetAmount,
-                                    party_id     = partyId
-                                ),
-                                TblLedgerDetailIdRequest(
-                                    id           = partyId,
-                                    bill_no      = billNo,
-                                    date         = today,
-                                    time         = now,
-                                    party_member = billNo,
-                                    member       = billNo,
-                                    member_id    = billNo,
-                                    purpose      = "PHYSICAL STOCK - $billNo",
-                                    amount_in    = totalNetAmount,
-                                    amount_out   = 0.0,
-                                    party_id     = 4L
-                                )
-                            ),
-                            tenant
-                        )
-                    } catch (_: Exception) { }
-
                     // ── 5. Update ledger balance ───────────────────────────
                     try {
                         val currentBalance = ledger.opening_balance.toSafeDouble()
@@ -291,14 +258,14 @@ class PhysicalStockViewModel @Inject constructor(
                 try {
                     apiService.createAuditing(
                         TblAuditingRequest(
-                            id           = 4L,
+                            id           = 1L,
                             modify_date  = today,
                             modify_time  = now,
                             groups       = "NEW",
                             counter_id   = counterId,
                             user_id      = staffId,
                             created_date = today,
-                            member       = billNo,
+                            member       = voucher.voucher_id.toString(),
                             member_id    = billNo,
                             narration    = "PHYSICAL STOCK - $billNo",
                             credit       = 0.0,

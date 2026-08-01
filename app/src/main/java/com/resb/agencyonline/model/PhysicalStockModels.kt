@@ -8,7 +8,7 @@ package com.resb.agencyonline.model
 data class PhysicalStockCartItem(
     val item: InvItemMaster,
     val menuItemResponse: TblMenuItemResponse,
-    val batchId: Long,          // numeric batch PK (0 if no batch)
+    val batchId: String,          // numeric batch PK (0 if no batch)
     val batchNumber: String,    // human-readable batch number for display
     val actualQty: Double,      // physical count entered by user
     val stockQty: Double,       // current book stock (from InvItemMaster.stock)

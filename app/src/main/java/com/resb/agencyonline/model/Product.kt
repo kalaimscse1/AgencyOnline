@@ -59,7 +59,7 @@ data class InvPhysicalStockResponse(
 data class InvPhysicalStockRequest(
     var physical_stock_id: Long=0,
     var item_id:Long,
-    var batch_id:Long,
+    var batch_id:String,
     var godown_id:Long,
     var party_id:Long,
     var transaction_id:Long,
