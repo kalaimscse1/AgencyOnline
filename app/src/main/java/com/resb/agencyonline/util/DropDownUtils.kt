@@ -186,6 +186,62 @@ fun CounterDropdown(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+fun GodownDropdown(
+    counters: List<TblGodown>,
+    selectedCounter: TblGodown?,
+    onCounterSelected: (TblGodown) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "Select Counter"
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = !expanded },
+        modifier = modifier
+    ) {
+        OutlinedTextField( // Or TextField if you prefer a different style
+            value = selectedCounter?.godown_name ?: "", // Display selected area name or empty
+            onValueChange = {}, // Not directly editable, selection happens via dropdown
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = {
+                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+            },
+            modifier = Modifier
+                .menuAnchor() // Important: This anchors the dropdown menu
+                .fillMaxWidth()
+        )
+
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            if (counters.isEmpty()) {
+                DropdownMenuItem(
+                    text = { Text("No Counter available") },
+                    onClick = {
+                        expanded = false
+                    },
+                    enabled = false // Disable if no areas
+                )
+            } else {
+                counters.forEach { counter ->
+                    DropdownMenuItem(
+                        text = { Text(counter.godown_name) },
+                        onClick = {
+                            onCounterSelected(counter)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun VoucherTypeDropdown(
     voucherTypes: List<TblVoucherType>,
     selectedVoucherType: TblVoucherType?,

@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.PhysicalStockViewModel
@@ -40,6 +41,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun PhysicalStockScreen(
     viewModel: PhysicalStockViewModel = hiltViewModel(),
+    navController: NavHostController,
     drawerState: DrawerState,
     onBack: () -> Unit
 ) {
@@ -52,6 +54,7 @@ fun PhysicalStockScreen(
     val saveState by viewModel.saveState.collectAsState()
     val batchList by viewModel.batches.collectAsState()
     val menuItemResponse by viewModel.selectedMenuItemResponse.collectAsState()
+    val physicalStockList by viewModel.physicalStockList.collectAsState()
 
     val items = viewModel.itemMasters.collectAsState().value
     val ledgers = viewModel.ledgerMasters.collectAsState().value
@@ -152,10 +155,12 @@ fun PhysicalStockScreen(
     var showItemDialog by remember { mutableStateOf(false) }
     var showBatchDialog by remember { mutableStateOf(false) }
     var showSuccessDialog by remember { mutableStateOf(false) }
+    var showEditBillDialog by remember { mutableStateOf(false) }
     var successBillNo by remember { mutableStateOf("") }
 
     var ledgerSearch by remember { mutableStateOf("") }
     var itemSearch by remember { mutableStateOf("") }
+    var billSearch by remember { mutableStateOf("") }
 
     LaunchedEffect(menuItemResponse) {
         selectedMenuItemResp = menuItemResponse
@@ -330,6 +335,38 @@ fun PhysicalStockScreen(
         }
     }
 
+    if (showEditBillDialog) {
+        Dialog(onDismissRequest = { showEditBillDialog = false }) {
+            Card(shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(8.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text("Select Physical Stock to Edit", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = PrimaryGreen)
+                    OutlinedTextField(
+                        value = billSearch,
+                        onValueChange = { billSearch = it },
+                        placeholder = { Text("Search Bill No...") },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                    )
+                    LazyColumn(Modifier.heightIn(max = 400.dp)) {
+                        val uniqueBills = physicalStockList.distinctBy { it.member_id }.filter {
+                            it.member_id.contains(billSearch, ignoreCase = true)
+                        }
+                        itemsIndexed(uniqueBills) { _, stock ->
+                            ListItem(
+                                headlineContent = { Text("Bill: ${stock.member_id}") },
+                                supportingContent = { Text("Date: ${stock.physical_date} | Party: ${stock.party.ledger_name}") },
+                                modifier = Modifier.clickable {
+                                    showEditBillDialog = false
+                                    navController.navigate("physical_stock_edit/${stock.member_id}")
+                                }
+                            )
+                            HorizontalDivider()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -340,6 +377,12 @@ fun PhysicalStockScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { 
+                        viewModel.loadPhysicalStockList()
+                        showEditBillDialog = true 
+                    }) {
+                        Icon(Icons.Default.EditNote, contentDescription = "Edit") }
+                    
                     IconButton(onClick = { scope.launch { drawerState.open() } }) {
                         Icon(Icons.Default.Menu, contentDescription = "Menu")
                     }

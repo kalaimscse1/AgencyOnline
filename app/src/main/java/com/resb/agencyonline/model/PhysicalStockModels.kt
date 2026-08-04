@@ -6,6 +6,7 @@ package com.resb.agencyonline.model
  * (defined in Product.kt) when saving.
  */
 data class PhysicalStockCartItem(
+    val physicalStockId: Long = 0, // 0 for new items, non-zero for existing
     val item: InvItemMaster,
     val menuItemResponse: TblMenuItemResponse,
     val batchId: String,          // numeric batch PK (0 if no batch)

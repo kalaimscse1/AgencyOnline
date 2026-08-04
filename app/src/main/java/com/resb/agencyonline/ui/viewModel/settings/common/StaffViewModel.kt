@@ -16,6 +16,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.resb.agencyonline.model.Area
+import com.resb.agencyonline.model.TblGodown
+import com.resb.agencyonline.network.ApiService
+import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.repository.settings.TableRepository
 
 data class StaffUiState(
@@ -30,7 +33,9 @@ class StaffViewModel @Inject constructor(
     private val staffRepository: StaffRepository,
     private val areaRepository: TableRepository,
     private val roleRepository: RoleRepository,
-    private val counterRepository: CounterRepository
+    private val counterRepository: CounterRepository,
+    private val apiService: ApiService,
+    private val sessionManager: SessionManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(StaffUiState())
@@ -41,6 +46,9 @@ class StaffViewModel @Inject constructor(
 
     private val _counter = MutableStateFlow<List<TblCounter>>(emptyList())
     val counters: StateFlow<List<TblCounter>> = _counter
+
+    private val _godown = MutableStateFlow<List<TblGodown>>(emptyList())
+    val godowns: StateFlow<List<TblGodown>> = _godown
 
     private val _role = MutableStateFlow<List<Role>>(emptyList())
     val roles: StateFlow<List<Role>> = _role
@@ -56,10 +64,12 @@ class StaffViewModel @Inject constructor(
                 val staff = staffRepository.getAllStaff()
                 val areas = areaRepository.getAllAreas()
                 val roles = roleRepository.getAllRoles()
+                val godowns = apiService.getAllGodowns(sessionManager.getCompanyCode()?:"").body().orEmpty()
                 val counters = counterRepository.getAllCounters()
                 _area.value = areas
                 _role.value = roles
                 _counter.value = counters
+                _godown.value = godowns
                 _uiState.value = _uiState.value.copy(
                     staff = staff,
                     isLoading = false

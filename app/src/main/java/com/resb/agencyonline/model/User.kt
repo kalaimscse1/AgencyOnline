@@ -25,6 +25,7 @@ data class TblStaff(
     var area_id: Long,
     var area_name: String,
     var commission: Double,
+    var godown: TblGodown,
     var is_active: Long
 )
 
@@ -65,6 +66,7 @@ data class TblStaffRequest(
     val commission: Double,
     val counter_id: Long,
     val area_id: Long,
+    val godown_id: Long,
     val is_active: Long
 )
 

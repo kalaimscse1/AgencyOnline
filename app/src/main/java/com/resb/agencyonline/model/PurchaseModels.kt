@@ -268,3 +268,12 @@ data class TblPurchaseReturnMasterRequest(
     var is_active:Long=1,
     var purchase_master_id:String
 )
+
+
+data class PurchaseWithDetailsRequest(
+    val master: PurchaseMasterRequest,
+    val details: List<PurchaseDetailsRequest>,
+    val ipAddress: String? = null,
+    val voucherType: String? = null,
+    val counterId: Long? = null
+)

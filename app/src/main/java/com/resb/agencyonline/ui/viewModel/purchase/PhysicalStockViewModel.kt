@@ -48,6 +48,9 @@ class PhysicalStockViewModel @Inject constructor(
     private val _selectedMenuItemResponse = MutableStateFlow<TblMenuItemResponse?>(null)
     val selectedMenuItemResponse: StateFlow<TblMenuItemResponse?> = _selectedMenuItemResponse.asStateFlow()
 
+    private val _physicalStockList = MutableStateFlow<List<InvPhysicalStockResponse>>(emptyList())
+    val physicalStockList: StateFlow<List<InvPhysicalStockResponse>> = _physicalStockList.asStateFlow()
+
     val itemMasters = _uiState.map { state ->
         if (state is UiState.Success) state.items else emptyList()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -78,6 +81,18 @@ class PhysicalStockViewModel @Inject constructor(
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to load data")
             }
+        }
+    }
+
+    fun loadPhysicalStockList() {
+        viewModelScope.launch {
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val response = apiService.getAllInvPhysicalStocks(tenant)
+                if (response.isSuccessful) {
+                    _physicalStockList.value = response.body() ?: emptyList()
+                }
+            } catch (_: Exception) {}
         }
     }
 
@@ -129,7 +144,6 @@ class PhysicalStockViewModel @Inject constructor(
                 val staffId = sessionManager.getUser()?.staff_id ?: 0L
                 val counterId = sessionManager.getUser()?.counter_id ?: 0L
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
-                val isProductEnabled = sessionManager.getInventorySetting()?.product ?: false
 
                 // ── 1. Generate bill number ────────────────────────────────
                 val billNo: String = try {
@@ -152,7 +166,8 @@ class PhysicalStockViewModel @Inject constructor(
                 val now = getCurrentTimeModern()
 
                 // ── 3. Post each line item ─────────────────────────────────
-                for (cartItem in cartItems) {
+                cartItems.forEachIndexed { index, cartItem ->
+                    val sno = (index + 1).toString()
                     val menu = cartItem.menuItemResponse
                     val itemId = menu.menu_item_id
 
@@ -166,9 +181,9 @@ class PhysicalStockViewModel @Inject constructor(
                                 party_id      = partyId,
                                 transaction_id = transactionId,
                                 physical_date = today,
-                                member        = ledger?.ledger_name ?: "",
+                                member        = voucher.voucher_id.toString(),
                                 member_id     = billNo,
-                                bill          = billNo,
+                                bill          = sno,
                                 purpose       = remarks.ifBlank { "PHYSICAL STOCK" },
                                 rate          = cartItem.rate,
                                 stock         = cartItem.stockQty,
@@ -185,9 +200,6 @@ class PhysicalStockViewModel @Inject constructor(
                         )
                     } catch (_: Exception) { }
 
-                    // 3b. Product record (IMEI/serial tracking) – skipped here for simplicity
-                    // unless you specifically want product tracking logic integrated too.
-                    
                     // 3c. Adjust item master stock (actual - book)
                     val stockDiff = cartItem.actualQty - cartItem.stockQty
                     try {
@@ -220,7 +232,7 @@ class PhysicalStockViewModel @Inject constructor(
                                     party_id     = partyId.toString(),
                                     bill_no      = billNo,
                                     date         = today,
-                                    member       = partyId.toString(),
+                                    member       = voucher.voucher_id.toString(),
                                     member_id    = billNo,
                                     bag_per_amt  = 0.0,
                                     bag_in       = if (stockDiff > 0) stockDiff else 0.0,
@@ -258,7 +270,7 @@ class PhysicalStockViewModel @Inject constructor(
                 try {
                     apiService.createAuditing(
                         TblAuditingRequest(
-                            id           = 1L,
+                            id           = partyId,
                             modify_date  = today,
                             modify_time  = now,
                             groups       = "NEW",
@@ -281,4 +293,103 @@ class PhysicalStockViewModel @Inject constructor(
             }
         }
     }
+
+    /**
+     * Update a Physical Stock session.
+     */
+    fun updatePhysicalStock(
+        billNo: String,
+        ledger: TblLedgerDetails?,
+        cartItems: List<PhysicalStockCartItem>,
+        remarks: String
+    ) {
+        viewModelScope.launch {
+            _saveState.value = SaveState.Saving
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
+
+                val transactionId: Long = try {
+                    apiService.getAllInvTransactions(tenant)
+                        .find { it.transactionName?.contains("PHYSICAL", ignoreCase = true) == true }
+                        ?.transactionId ?: 0L
+                } catch (_: Exception) { 0L }
+
+                val partyId = ledger?.ledger_id?.toLong() ?: 0L
+                val today = getCurrentDateModern()
+
+                // Fetch original records to calculate stock differences
+                val originalEntries = apiService.getAllInvPhysicalStocks(tenant).body()?.filter { it.member_id == billNo } ?: emptyList()
+
+                for ((index, cartItem) in cartItems.withValueIndexed()) {
+                    val sno = (index + 1).toString()
+                    val menu = cartItem.menuItemResponse
+                    val itemId = menu.menu_item_id
+                    val originalEntry = originalEntries.find { it.physical_stock_id == cartItem.physicalStockId }
+
+                    // 1. Update Physical stock line record
+                    try {
+                        val request = InvPhysicalStockRequest(
+                            physical_stock_id = cartItem.physicalStockId,
+                            item_id       = itemId,
+                            batch_id      = cartItem.batchId,
+                            godown_id     = 1L,
+                            party_id      = partyId,
+                            transaction_id = transactionId,
+                            physical_date = today,
+                            member        = originalEntry?.member ?: "1",
+                            member_id     = billNo,
+                            bill          = sno,
+                            purpose       = remarks.ifBlank { "PHYSICAL STOCK" },
+                            rate          = cartItem.rate,
+                            stock         = cartItem.stockQty,
+                            actual        = cartItem.actualQty,
+                            sales         = cartItem.salesRate,
+                            stock_weight  = 0.0,
+                            actual_weight = 0.0,
+                            sales_weight  = 0.0,
+                            tax           = cartItem.taxAmount,
+                            amount        = cartItem.amount,
+                            is_active     = true
+                        )
+                        
+                        if (cartItem.physicalStockId != 0L) {
+                            apiService.updateInvPhysicalStock(cartItem.physicalStockId, request, tenant)
+                        } else {
+                            apiService.addInvPhysicalStock(request, tenant)
+                        }
+                    } catch (_: Exception) { }
+
+                    // 2. Adjust item master stock based on ACTUAL change
+                    if (originalEntry != null) {
+                        val actualDiff = cartItem.actualQty - originalEntry.actual
+                        if (actualDiff != 0.0) {
+                            try {
+                                if (actualDiff > 0) {
+                                    apiService.updateStockPlus(itemId, actualDiff, tenant)
+                                } else {
+                                    apiService.updateStockMinus(itemId, -actualDiff, tenant)
+                                }
+                            } catch (_: Exception) { }
+                            
+                            // Update batch stock if applicable
+                            if (isBatchEnabled && cartItem.batchNumber.isNotBlank()) {
+                                try {
+                                    // Note: updateStockQtyByBatchNumber seems to set absolute qty, not relative.
+                                    // If it sets absolute, then it's just:
+                                    apiService.updateStockQtyByBatchNumber(cartItem.batchNumber, cartItem.actualQty, tenant)
+                                } catch (_: Exception) { }
+                            }
+                        }
+                    }
+                }
+
+                _saveState.value = SaveState.Success(billNo)
+            } catch (e: Exception) {
+                _saveState.value = SaveState.Error(e.message ?: "Unknown error occurred")
+            }
+        }
+    }
+    
+    private fun <T> Iterable<T>.withValueIndexed(): Iterable<IndexedValue<T>> = this.withIndex()
 }

@@ -26,6 +26,7 @@ import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.Area
 import com.resb.agencyonline.model.Role
 import com.resb.agencyonline.model.TblCounter
+import com.resb.agencyonline.model.TblGodown
 import com.resb.agencyonline.model.TblStaff
 import com.resb.agencyonline.model.TblStaffRequest
 import com.resb.agencyonline.ui.components.MobileOptimizedCard
@@ -49,6 +50,7 @@ fun StaffSettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val areas by viewModel.areas.collectAsStateWithLifecycle()
     val counters by viewModel.counters.collectAsStateWithLifecycle()
+    val godowns by viewModel.godowns.collectAsStateWithLifecycle()
     val roles by viewModel.roles.collectAsStateWithLifecycle()
     
     // Handle messages
@@ -133,6 +135,7 @@ fun StaffSettingsScreen(
             },
             areas = areas,
             counters = counters,
+            godowns = godowns,
             roles = roles
         )
     }
@@ -147,6 +150,7 @@ fun StaffSettingsScreen(
             },
             areas = areas,
             counters = counters,
+            godowns = godowns,
             roles = roles
         )
     }
@@ -235,6 +239,7 @@ fun AddStaffDialog(
     onAdd: (TblStaffRequest) -> Unit,
     areas: List<Area>,
     counters: List<TblCounter>,
+    godowns: List<TblGodown>,
     roles: List<Role>
 ) {
     var name by remember { mutableStateOf("") }
@@ -248,6 +253,7 @@ fun AddStaffDialog(
     var counterId by remember { mutableStateOf(1L) }
     var isActive by remember { mutableStateOf(1L) }
     var isBlock by remember { mutableStateOf(false) }
+    var godownId by remember { mutableStateOf(1L) }
 
     var phoneError by remember { mutableStateOf<String?>(null) }
     var commissionError by remember { mutableStateOf<String?>(null) }
@@ -355,6 +361,13 @@ fun AddStaffDialog(
                     selectedArea = areas.find { it.area_id == areaId },
                     onAreaSelected = { areaId = it.area_id },
                 )
+                GodownDropdown(
+                    modifier = Modifier.fillMaxWidth(),
+                    label = "Select Godown",
+                    counters = godowns,
+                    selectedCounter = godowns.find { it.godown_id == counterId },
+                    onCounterSelected = { godownId = it.godown_id },
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(
                         checked = isBlock,
@@ -386,6 +399,7 @@ fun AddStaffDialog(
                             counter_id = counterId,
                             is_active = isActive,
                             area_id = areaId,
+                            godown_id = godownId,
                             commission = commission.toDoubleOrNull() ?: 0.0
                         )
                     )
@@ -395,7 +409,8 @@ fun AddStaffDialog(
                         userName.isNotBlank() &&
                         password.isNotBlank() &&
                         role != 0L &&
-                        counterId != 0L
+                        counterId != 0L &&
+                        godownId != 0L
             ) {
                 Text("Add")
             }
@@ -415,6 +430,7 @@ fun EditStaffDialog(
     onUpdate: (TblStaffRequest) -> Unit,
     areas: List<Area>,
     counters: List<TblCounter>,
+    godowns: List<TblGodown>,
     roles: List<Role>
 ) {
     var name by remember { mutableStateOf(staff.staff_name) }
@@ -426,6 +442,7 @@ fun EditStaffDialog(
     var commission by remember { mutableStateOf(staff.commission.toString()) }
     var areaId by remember { mutableStateOf(staff.area_id) }
     var counterId by remember { mutableStateOf(staff.counter_id) }
+    var godownId by remember { mutableStateOf(staff.godown.godown_id) }
     var isActive by remember { mutableLongStateOf(staff.is_active) }
     var isBlock by remember { mutableStateOf(staff.is_block) }
 
@@ -498,6 +515,13 @@ fun EditStaffDialog(
                     selectedArea = areas.find { it.area_id == areaId },
                     onAreaSelected = { areaId = it.area_id },
                 )
+                GodownDropdown(
+                    modifier = Modifier.fillMaxWidth(),
+                    label = "Select Godown",
+                    counters = godowns,
+                    selectedCounter = godowns.find { it.godown_id == counterId },
+                    onCounterSelected = { godownId = it.godown_id },
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(
                         checked = isBlock,
@@ -533,6 +557,7 @@ fun EditStaffDialog(
                             counter_id = counterId,
                             is_active = isActive,
                             area_id = areaId,
+                            godown_id = godownId,
                             commission = commission.toDouble()
                         )
                     )

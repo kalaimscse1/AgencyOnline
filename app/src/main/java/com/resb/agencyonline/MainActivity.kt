@@ -1193,6 +1193,17 @@ fun AppNavigation(
         composable("physical_stock") {
             PhysicalStockScreen(
                 drawerState = drawerState,
+                navController = navController,
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(
+            route = "physical_stock_edit/{billNo}",
+            arguments = listOf(navArgument("billNo") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val billNo = backStackEntry.arguments?.getString("billNo") ?: ""
+            PhysicalStockEditScreen(
+                billNo = billNo,
                 onBack = { navController.popBackStack() }
             )
         }

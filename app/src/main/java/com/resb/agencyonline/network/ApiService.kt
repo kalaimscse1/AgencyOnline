@@ -1998,6 +1998,12 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<PurchaseMasterResponse>
 
+    @POST("purchases/saveWithDetails")
+    suspend fun saveWithDetails(
+        @Body request: PurchaseWithDetailsRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<PurchaseMasterResponse>
+
     @GET("purchases/findAll")
     suspend fun getAllPurchaseMasters(
         @Header("X-Tenant-ID") tenantId: String
@@ -2385,4 +2391,48 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Unit>
 
+    /**
+     * Godown
+     */
+
+    @GET("godowns/getAll")
+    suspend fun getAllGodowns(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TblGodown>>
+
+    @GET("godowns/getById/{id}")
+    suspend fun getGodownById(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblGodown>
+
+    @POST("godowns/add")
+    suspend fun addGodown(
+        @Body godown: TblGodown,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblGodown>
+
+    @PUT("godowns/update/{id}")
+    suspend fun updateGodown(
+        @Path("id") id: Long,
+        @Body godown: TblGodown,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblGodown>
+
+    @DELETE("godowns/delete/{id}")
+    suspend fun deleteGodown(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Unit>
+
+    @GET("godowns/maxOrderBy")
+    suspend fun getMaxOrderByGodown(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Map<String, Long>>
+
+    @GET("godowns/checkExistsByName")
+    suspend fun checkExistsOrNotGodown(
+        @Query("goDownName") goDownName: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
 }
