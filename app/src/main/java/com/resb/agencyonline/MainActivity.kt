@@ -572,6 +572,7 @@ fun DrawerContent(
                             "scheme",
                             "scheme_details",
                             "inventory_setting",
+                            "godown_setting",
                             "inv_transaction",
                             "inv_transaction_setting",
                             "debtor_setting",
@@ -592,6 +593,14 @@ fun DrawerContent(
                                 icon = { DrawerIcon(Icons.Default.Settings, null, isCollapsed) },
                                 selected = currentDestination?.route == "inventory_setting",
                                 onClick = { onDestinationClicked("inventory_setting") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Godown Setting") },
+                                icon = { DrawerIcon(Icons.Default.Store, null, isCollapsed) },
+                                selected = currentDestination?.route == "godown_setting",
+                                onClick = { onDestinationClicked("godown_setting") },
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                                 colors = subMenuColors
                             )
@@ -1137,6 +1146,14 @@ fun AppNavigation(
         }
         composable("inventory_setting") {
             InventorySettingScreen(
+                onBack = { navController.popBackStack() },
+                apiService = apiService,
+                sessionManager = sessionManager,
+                drawerState = drawerState
+            )
+        }
+        composable("godown_setting") {
+            GodownScreen(
                 onBack = { navController.popBackStack() },
                 apiService = apiService,
                 sessionManager = sessionManager,

@@ -374,7 +374,7 @@ fun VoucherBottomSheet(
                             counter_id = counterId,
                             is_active = isActive,
                             voucher_type = voucherTypeId,
-                            barcodePrefix ="",
+                            barcode_prefix ="",
                             barcode_starting_no = "",
                             barcode_size = 0
                         )

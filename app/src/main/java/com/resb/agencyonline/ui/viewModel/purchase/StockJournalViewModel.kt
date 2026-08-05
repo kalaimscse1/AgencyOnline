@@ -125,47 +125,50 @@ class StockJournalViewModel @Inject constructor(
                     map["order_master_id"] ?: "SJ-${System.currentTimeMillis()}"
                 } catch (_: Exception) { "SJ-${System.currentTimeMillis()}" }
 
+                val voucher = apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id?:0L,sessionManager.getCompanyCode()?:"","PHYSICAL_STOCK").body()!!
                 val voucherPrimary: Long = billNo.toLongOrNull() ?: (System.currentTimeMillis() / 1000)
                 val totalAmount = cartItems.sumOf { it.amount }
-
+                val fromGodownLedger = apiService.getLedgerByName(fromGodown.godown_name, tenant).body()!!
+                val toGodownLedger = apiService.getLedgerByName(toGodown.godown_name, tenant).body()!!
                 // ── 2. Item details (one pair per cart item) ───────────────
                 val itemDetailRequests = cartItems.flatMap { ci ->
+
                     listOf(
                         // OUT from source godown
                         TblItemDetailsRequest(
                             item_id      = ci.menuItemResponse.menu_item_id,
                             godown_id    = fromGodown.godown_id,
                             party_member = billNo,
-                            party_id     = toGodown.godown_id.toString(),
+                            party_id     = fromGodownLedger.ledger_id.toString(),
                             bill_no      = billNo,
                             date         = today,
-                            member       = toGodown.godown_id.toString(),
+                            member       = voucher.voucher_id.toString(),
                             member_id    = billNo,
                             bag_per_amt  = 0.0,
-                            bag_in       = 0.0,
-                            bag_out      = ci.totalQty,
+                            bag_in       = ci.totalQty,
+                            bag_out      = 0.0,
                             weight_in    = 0.0,
-                            weight_out   = ci.totalQty,
-                            amount_in    = 0.0,
-                            amount_out   = ci.amount
+                            weight_out   = 0.0,
+                            amount_in    = ci.amount,
+                            amount_out   = 0.0
                         ),
                         // IN to destination godown
                         TblItemDetailsRequest(
                             item_id      = ci.menuItemResponse.menu_item_id,
                             godown_id    = toGodown.godown_id,
                             party_member = billNo,
-                            party_id     = fromGodown.godown_id.toString(),
+                            party_id     = fromGodownLedger.ledger_id.toString(),
                             bill_no      = billNo,
                             date         = today,
-                            member       = fromGodown.godown_id.toString(),
+                            member       = voucher.voucher_id.toString(),
                             member_id    = billNo,
                             bag_per_amt  = 0.0,
-                            bag_in       = ci.totalQty,
-                            bag_out      = 0.0,
-                            weight_in    = ci.totalQty,
+                            bag_in       = 0.0,
+                            bag_out      = ci.totalQty,
+                            weight_in    = 0.0,
                             weight_out   = 0.0,
-                            amount_in    = ci.amount,
-                            amount_out   = 0.0
+                            amount_in    = 0.0,
+                            amount_out   = ci.amount
                         )
                     )
                 }
@@ -176,14 +179,14 @@ class StockJournalViewModel @Inject constructor(
                 try {
                     apiService.createVoucherDetails(
                         TblVoucherDetailsRequest(
-                            voucher_primary = voucherPrimary,
-                            date            = today,
-                            time            = now,
-                            id              = fromGodown.godown_id,
+                            voucher_primary = voucher.voucher_id,
+                            voucher_date    = today,
+                            voucher_time    = now,
+                            id              = toGodownLedger.ledger_id.toLong(),
                             godown_id       = fromGodown.godown_id,
                             counter_id      = counterId,
                             user_id         = staffId,
-                            member          = billNo,
+                            member          = voucher.voucher_id.toString(),
                             member_id       = billNo,
                             narration       = voucherNarration,
                             debit           = totalAmount,
@@ -192,57 +195,23 @@ class StockJournalViewModel @Inject constructor(
                         tenant
                     )
                 } catch (_: Exception) {}
-                try {
-                    apiService.createVoucherDetails(
-                        TblVoucherDetailsRequest(
-                            voucher_primary = voucherPrimary,
-                            date            = today,
-                            time            = now,
-                            id              = toGodown.godown_id,
-                            godown_id       = toGodown.godown_id,
-                            counter_id      = counterId,
-                            user_id         = staffId,
-                            member          = billNo,
-                            member_id       = billNo,
-                            narration       = voucherNarration,
-                            debit           = 0.0,
-                            credit          = totalAmount
-                        ),
-                        tenant
-                    )
-                } catch (_: Exception) {}
 
                 // ── 4. Ledger details (using godown IDs as ledger proxies) ───
                 try {
-                    apiService.insertSingleLedgerDetails(
-                        listOf(
+                    apiService.addLedgerDetails(
                             TblLedgerDetailIdRequest(
-                                id           = fromGodown.godown_id,
+                                id           = toGodownLedger.ledger_id.toLong(),
                                 bill_no      = billNo,
                                 date         = today,
                                 time         = now,
                                 party_member = billNo,
-                                party_id     = toGodown.godown_id,
-                                member       = billNo,
+                                party_id     = 1L,
+                                member       = voucher.voucher_id.toString(),
                                 member_id    = billNo,
                                 purpose      = voucherNarration,
                                 amount_in    = 0.0,
                                 amount_out   = totalAmount
                             ),
-                            TblLedgerDetailIdRequest(
-                                id           = toGodown.godown_id,
-                                bill_no      = billNo,
-                                date         = today,
-                                time         = now,
-                                party_member = billNo,
-                                party_id     = fromGodown.godown_id,
-                                member       = billNo,
-                                member_id    = billNo,
-                                purpose      = voucherNarration,
-                                amount_in    = totalAmount,
-                                amount_out   = 0.0
-                            )
-                        ),
                         tenant
                     )
                 } catch (_: Exception) {}

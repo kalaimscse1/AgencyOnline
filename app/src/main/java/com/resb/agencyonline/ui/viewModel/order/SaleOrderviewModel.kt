@@ -167,7 +167,7 @@ class SaleOrderViewModel @Inject constructor(
                     discount = overDiscount,
                     net_amount = totalNetAmount,
                     remarks = "",
-                    godown_id = 1L,
+                    godown_id = sessionManager.getUser()?.godown?.godown_id?:1L,
                     is_active = true,
                     voucher_id = voucher?.voucher_id ?: 0L,
                     transaction_id = transactionId,
@@ -196,7 +196,7 @@ class SaleOrderViewModel @Inject constructor(
 
                         TblItemDetailsRequest(
                             item_id = it.menu_item_id,
-                            godown_id = 1,
+                            godown_id = sessionManager.getUser()?.godown?.godown_id?:1L,
                             party_member = "${voucher?.voucher_id ?: 0L}",
                             party_id = "5",
                             bill_no = salesMasterId,

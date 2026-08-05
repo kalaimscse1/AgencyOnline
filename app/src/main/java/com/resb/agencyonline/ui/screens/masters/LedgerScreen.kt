@@ -210,7 +210,7 @@ fun LedgerScreen(
                 },
                 group = groups,
                 onBankDialog = {},
-                order = order.toInt()
+                order = order.toIntOrNull() ?: 0
             )
         }
         if (showAlert) {
