@@ -2227,6 +2227,46 @@ interface ApiService {
     ): Response<List<InvProductMasterResponse>>
 
     /**
+     * Voucher Details
+     */
+
+    @GET("api/voucherDetails/findAll")
+    suspend fun getAllVoucherDetails(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TblVoucherDetailsResponse>>
+
+    @GET("api/voucherDetails/findById/{id}")
+    suspend fun getVoucherDetailsById(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblVoucherDetailsResponse>
+
+    @GET("api/voucherDetails/findByVoucherPrimary/{voucherPrimary}")
+    suspend fun getVoucherDetailsByPrimary(
+        @Path("voucherPrimary") voucherPrimary: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TblVoucherDetailsResponse>>
+
+    @POST("api/voucherDetails/create")
+    suspend fun createVoucherDetails(
+        @Body request: TblVoucherDetailsRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblVoucherDetailsResponse>
+
+    @PUT("api/voucherDetails/update/{id}")
+    suspend fun updateVoucherDetails(
+        @Path("id") id: Long,
+        @Body request: TblVoucherDetailsRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    @DELETE("api/voucherDetails/delete/{id}")
+    suspend fun deleteVoucherDetails(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    /**
      * Physical Stock Management
      */
 

@@ -34,6 +34,38 @@ data class TblVoucherType(
     var is_active: Boolean,
 )
 
+data class TblVoucherDetailsRequest(
+    var voucher_details_id: Long = 0,
+    var voucher_primary: Long,
+    var date: String,
+    var time: String,
+    var id: Long,
+    var godown_id: Long,
+    var counter_id: Long,
+    var user_id: Long,
+    var member: String,
+    var member_id: String,
+    var narration: String,
+    var debit: Double,
+    var credit: Double
+)
+
+data class TblVoucherDetailsResponse(
+    var voucher_details_id: Long = 0,
+    var voucher: TblVoucherResponse? = null,
+    var date: String = "",
+    var time: String = "",
+    var ledger: TblLedgerDetailsResponse? = null,
+    var godown: TblGodown? = null,
+    var counter: TblCounter? = null,
+    var user: TblStaffResponse? = null,
+    var member: String = "",
+    var member_id: String = "",
+    var narration: String = "",
+    var debit: Double = 0.0,
+    var credit: Double = 0.0
+)
+
 data class TblVoucher(
     var voucher_id: Long,
     var counter: TblCounter,
