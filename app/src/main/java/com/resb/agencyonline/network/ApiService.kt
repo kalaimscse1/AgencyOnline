@@ -606,6 +606,20 @@ interface ApiService {
         @Query("type") type: String
     ): Response<TblVoucherResponse>
 
+    @GET("settings/updateStartingNoByVoucherId/{voucher_id}")
+    suspend fun updateStartingNoByVoucherId(
+        @Path("voucher_id") voucherId: Long,
+        @Query("starting_no") startingNo: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    @GET("settings/updateBarcodeStartingNoByVoucherId/{voucher_id}")
+    suspend fun updateBarcodeStartingNo(
+        @Path("voucher_id") voucherId: Long,
+        @Query("barcodeStartingNo") startingNo: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
     /**
      * VoucherTypeSettings Management
      */
@@ -1366,6 +1380,94 @@ interface ApiService {
         @Path("id") id: Long,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<TblItemMasterResponse>
+
+    @GET("itemMaster/findByIsActive")
+    suspend fun findByIsActive(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TblItemMasterResponse>>
+
+    @GET("itemMaster/findById/{id}")
+    suspend fun getItemMaster(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblItemMasterResponse>
+
+    @GET("itemMaster/findByItemId/{id}")
+    suspend fun findByItemId(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblItemMasterResponse>
+
+    @GET("itemMaster/findAll")
+    suspend fun getAllItemMaster(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TblItemMasterResponse>>
+
+    @POST("itemMaster/createItemMaster")
+    suspend fun createItemMaster(
+        @Body request: TblItemMasterRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblItemMasterResponse>
+
+    @POST("itemMaster/createBulkItemMaster")
+    suspend fun createBulkItemMaster(
+        @Body requests: List<TblItemMasterRequest>,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TblItemMasterResponse>>
+
+    @PUT("itemMaster/updateBulkItemMaster")
+    suspend fun updateBulkItemMaster(
+        @Body requests: List<TblItemMasterRequest>,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TblItemMasterResponse>>
+
+    @PUT("itemMaster/updateItemMaster/{id}")
+    suspend fun updateItemMaster(
+        @Path("id") id: Long,
+        @Body request: TblItemMasterRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    @DELETE("itemMaster/deleteItemMaster/{id}")
+    suspend fun deleteItemMaster(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+
+    @GET("itemMaster/checkItemExistsOrNot/{id}")
+    suspend fun checkItemExistsOrNot(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
+
+    @PUT("itemMaster/updateItemQtyPurchase/{id}")
+    suspend fun updateItemQtyPurchase(
+        @Path("id") id: Long,
+        @Body request: TblItemMasterPurchase,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    @PUT("itemMaster/updateByItemId/{id}")
+    suspend fun updateByItemId(
+        @Path("id") id: Long,
+        @Body request: TblItemMasterPurchase,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    @PUT("itemMaster/updateByItemId1/{id}")
+    suspend fun updateByItemId1(
+        @Path("id") id: Long,
+        @Body request: TblItemMasterPurchase,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    @PUT("itemMaster/updateByItemId2/{id}")
+    suspend fun updateByItemId2(
+        @Path("id") id: Long,
+        @Body request: TblItemMasterPurchase,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
 
     /**
      * Unit Conversion Management

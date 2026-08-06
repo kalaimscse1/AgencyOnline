@@ -89,7 +89,7 @@ class SaleOrderViewModel @Inject constructor(
                     tenant,
                     "BILL"
                 ).body()
-                
+
                 val orderNoMap = apiService.getOrderNo(tenant, counterId, "BILL")
                 val salesMasterId = orderNoMap["order_master_id"] ?: "S-${System.currentTimeMillis()}"
 
@@ -108,12 +108,12 @@ class SaleOrderViewModel @Inject constructor(
                     val menuRes = apiService.getMenuItemById(salesItem.item.itemId?.toLong() ?: 0L, tenant)
                     if (menuRes.isSuccessful) {
                         val menu = menuRes.body()!!
-                        
+
                         val taxSplits = apiService.getTaxSplit(menu.tax_id, tenant)
                         val cgstPer = taxSplits.getOrNull(0)?.tax_split_percentage?.toDouble() ?: 0.0
                         val sgstPer = taxSplits.getOrNull(1)?.tax_split_percentage?.toDouble() ?: 0.0
                         val totalTaxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
-                        
+
                         val gstResult = calculateGst(
                             amount = salesItem.amount,
                             gstRate = totalTaxPer,
@@ -146,7 +146,7 @@ class SaleOrderViewModel @Inject constructor(
                             is_active = true,
                             free_qty = 0.0
                         ))
-                        
+
                         totalTaxAmount += gstResult.gstAmount
                         totalAmount += gstResult.basePrice
                         totalBox += salesItem.boxQty.toDouble()
@@ -213,7 +213,7 @@ class SaleOrderViewModel @Inject constructor(
                         )
                     }
                     apiService.createBulkItemDetails(itemDetails, tenant)
-                    
+
                     try {
                         val transSettings = apiService.getInvTransactionSettingsByTransactionId(transactionId, tenant)
                         val transDetailsRequests = transSettings.map { setting ->
@@ -430,6 +430,25 @@ class SaleOrderViewModel @Inject constructor(
                         ),
                         tenant
                     )
+                    try{
+                        apiService.createVoucherDetails(
+                            TblVoucherDetailsRequest(
+                                voucher_primary = voucher?.voucher_id ?: 0L,
+                                voucher_date = getCurrentDateModern(),
+                                voucher_time = getCurrentTimeModern(),
+                                id = ledger.ledgerId?.toLong()?:5L,
+                                godown_id = sessionManager.getUser()?.godown?.godown_id ?: 1L,
+                                counter_id = counterId,
+                                user_id = staffId,
+                                member = "${voucher?.voucher_id ?: 0L}",
+                                member_id = salesMasterId,
+                                narration = "BILL-$salesMasterId",
+                                debit = 0.0,
+                                credit = totalNetAmount
+                            ),
+                            sessionManager.getCompanyCode()?:""
+                        )
+                    }catch (_:Exception){}
                 }
             } catch (_: Exception) { }
         }

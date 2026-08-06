@@ -4,7 +4,10 @@ import android.annotation.SuppressLint
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -26,7 +29,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.StockJournalViewModel
@@ -37,6 +42,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun StockJournalScreen(
     viewModel: StockJournalViewModel = hiltViewModel(),
+    navController: NavHostController,
     drawerState: DrawerState,
     onBack: () -> Unit
 ) {
@@ -49,6 +55,7 @@ fun StockJournalScreen(
     val saveState by viewModel.saveState.collectAsState()
     val batchList by viewModel.batches.collectAsState()
     val menuItemResp by viewModel.selectedMenuItemResponse.collectAsState()
+    val journalList by viewModel.journalList.collectAsState()
 
     val items = viewModel.itemMasters.collectAsState().value
     val godowns = viewModel.godowns.collectAsState().value
@@ -74,10 +81,15 @@ fun StockJournalScreen(
     var showItemDialog by remember { mutableStateOf(false) }
     var showBatchDialog by remember { mutableStateOf(false) }
     var showSuccessDialog by remember { mutableStateOf(false) }
+    var showJournalListDialog by remember { mutableStateOf(false) }
     var successBillNo by remember { mutableStateOf("") }
 
     var godownSearch by remember { mutableStateOf("") }
     var itemSearch by remember { mutableStateOf("") }
+    var journalSearch by remember { mutableStateOf("") }
+
+    // Scroll state for the items table
+    val tableScrollState = rememberScrollState()
 
     // Sync menu item response from VM
     LaunchedEffect(menuItemResp) { selectedMenuItemResp = menuItemResp }
@@ -87,7 +99,11 @@ fun StockJournalScreen(
         when (val s = saveState) {
             is StockJournalViewModel.SaveState.Success -> {
                 successBillNo = s.billNo
-                showSuccessDialog = true
+                if (s.billNo != "DELETED") {
+                    showSuccessDialog = true
+                } else {
+                    Toast.makeText(context, "Deleted", Toast.LENGTH_SHORT).show()
+                }
                 viewModel.resetSaveState()
             }
             is StockJournalViewModel.SaveState.Error -> {
@@ -242,6 +258,39 @@ fun StockJournalScreen(
         )
     }
 
+    // ── Journal List Dialog ──────────────────────────────────────────────────
+    if (showJournalListDialog) {
+        Dialog(onDismissRequest = { showJournalListDialog = false }) {
+            Card(shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(8.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text("Select Journal to Edit", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = PrimaryGreen)
+                    OutlinedTextField(
+                        value = journalSearch,
+                        onValueChange = { journalSearch = it },
+                        placeholder = { Text("Search Bill No...") },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                    )
+                    LazyColumn(Modifier.heightIn(max = 400.dp)) {
+                        val filtered = journalList.filter {
+                            it.member_id.contains(journalSearch, ignoreCase = true)
+                        }
+                        itemsIndexed(filtered) { _, journal ->
+                            ListItem(
+                                headlineContent = { Text("Bill: ${journal.member_id}") },
+                                supportingContent = { Text("Date: ${journal.voucher_date} | Amt: ₹${journal.debit}") },
+                                modifier = Modifier.clickable {
+                                    showJournalListDialog = false
+                                    navController.navigate("stock_journal_edit/${journal.member_id}")
+                                }
+                            )
+                            HorizontalDivider()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // ── Main Scaffold ───────────────────────────────────────────────────────
     Scaffold(
         topBar = {
@@ -253,8 +302,11 @@ fun StockJournalScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { /* filter */ }) {
-                        Icon(Icons.Default.FilterList, contentDescription = "Filter")
+                    IconButton(onClick = { 
+                        viewModel.loadJournalList()
+                        showJournalListDialog = true 
+                    }) {
+                        Icon(Icons.Default.EditNote, contentDescription = "Edit")
                     }
                     IconButton(onClick = { scope.launch { drawerState.open() } }) {
                         Icon(Icons.Default.Menu, contentDescription = "Menu")
@@ -498,94 +550,97 @@ fun StockJournalScreen(
                                     )
                                     Spacer(Modifier.height(8.dp))
 
-                                    // Header
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(PrimaryGreen.copy(alpha = 0.1f))
-                                            .padding(horizontal = 4.dp, vertical = 5.dp)
-                                    ) {
-                                        Text("#", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(20.dp))
-                                        Text("Item Name", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.weight(1.8f))
-                                        Text("Unit", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.weight(0.7f))
-                                        if (isBatchEnabled) Text("Batch", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.weight(0.9f))
-                                        Text("Rate", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.weight(0.8f), textAlign = TextAlign.End)
-                                        Text("Box", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.weight(0.6f), textAlign = TextAlign.End)
-                                        Text("Nos", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.weight(0.6f), textAlign = TextAlign.End)
-                                        Text("Amt", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.weight(0.8f), textAlign = TextAlign.End)
-                                        Spacer(Modifier.width(24.dp))
-                                    }
-
-                                    // Rows
-                                    cartItems.forEachIndexed { index, ci ->
+                                    // Scrollable table section
+                                    Column(modifier = Modifier.fillMaxWidth().horizontalScroll(tableScrollState)) {
+                                        // Header
                                         Row(
                                             modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 4.dp, vertical = 5.dp),
-                                            verticalAlignment = Alignment.CenterVertically
+                                                .width(600.dp) // Set fixed width for scrollable content
+                                                .background(PrimaryGreen.copy(alpha = 0.1f))
+                                                .padding(horizontal = 4.dp, vertical = 5.dp)
                                         ) {
-                                            Text("${index + 1}", fontSize = 10.sp, modifier = Modifier.width(20.dp))
-                                            Text(
-                                                ci.item.itemName ?: "",
-                                                fontSize = 10.sp,
-                                                modifier = Modifier.weight(1.8f),
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                ci.item.pkg ?: "",
-                                                fontSize = 10.sp,
-                                                modifier = Modifier.weight(0.7f),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            if (isBatchEnabled) Text(
-                                                ci.batchNumber,
-                                                fontSize = 10.sp,
-                                                modifier = Modifier.weight(0.9f),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                String.format("%.2f", ci.rate),
-                                                fontSize = 10.sp,
-                                                modifier = Modifier.weight(0.8f),
-                                                textAlign = TextAlign.End
-                                            )
-                                            Text(
-                                                String.format("%.0f", ci.boxQty),
-                                                fontSize = 10.sp,
-                                                modifier = Modifier.weight(0.6f),
-                                                textAlign = TextAlign.End
-                                            )
-                                            Text(
-                                                String.format("%.0f", ci.nos),
-                                                fontSize = 10.sp,
-                                                modifier = Modifier.weight(0.6f),
-                                                textAlign = TextAlign.End
-                                            )
-                                            Text(
-                                                String.format("%.2f", ci.amount),
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                modifier = Modifier.weight(0.8f),
-                                                textAlign = TextAlign.End
-                                            )
-                                            IconButton(
-                                                onClick = {
-                                                    cartItems = cartItems.toMutableList().also { it.removeAt(index) }
-                                                },
-                                                modifier = Modifier.size(24.dp)
-                                            ) {
-                                                Icon(
-                                                    Icons.Default.DeleteOutline,
-                                                    contentDescription = "Remove",
-                                                    modifier = Modifier.size(16.dp),
-                                                    tint = MaterialTheme.colorScheme.error
-                                                )
-                                            }
+                                            Text("#", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(25.dp))
+                                            Text("Item Name", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(180.dp))
+                                            Text("Unit", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(60.dp))
+                                            if (isBatchEnabled) Text("Batch", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(100.dp))
+                                            Text("Rate", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
+                                            Text("Box", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(50.dp), textAlign = TextAlign.End)
+                                            Text("Nos", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(50.dp), textAlign = TextAlign.End)
+                                            Text("Amt", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
+                                            Spacer(Modifier.width(40.dp))
                                         }
-                                        if (index < cartItems.size - 1) HorizontalDivider(thickness = 0.5.dp)
+
+                                        // Rows
+                                        cartItems.forEachIndexed { index, ci ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .width(600.dp)
+                                                    .padding(horizontal = 4.dp, vertical = 5.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text("${index + 1}", fontSize = 10.sp, modifier = Modifier.width(25.dp))
+                                                Text(
+                                                    ci.item.itemName ?: "",
+                                                    fontSize = 10.sp,
+                                                    modifier = Modifier.width(180.dp),
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    ci.item.pkg ?: "",
+                                                    fontSize = 10.sp,
+                                                    modifier = Modifier.width(60.dp),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                if (isBatchEnabled) Text(
+                                                    ci.batchNumber,
+                                                    fontSize = 10.sp,
+                                                    modifier = Modifier.width(100.dp),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    String.format("%.2f", ci.rate),
+                                                    fontSize = 10.sp,
+                                                    modifier = Modifier.width(70.dp),
+                                                    textAlign = TextAlign.End
+                                                )
+                                                Text(
+                                                    String.format("%.0f", ci.boxQty),
+                                                    fontSize = 10.sp,
+                                                    modifier = Modifier.width(50.dp),
+                                                    textAlign = TextAlign.End
+                                                )
+                                                Text(
+                                                    String.format("%.0f", ci.nos),
+                                                    fontSize = 10.sp,
+                                                    modifier = Modifier.width(50.dp),
+                                                    textAlign = TextAlign.End
+                                                )
+                                                Text(
+                                                    String.format("%.2f", ci.amount),
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    modifier = Modifier.width(80.dp),
+                                                    textAlign = TextAlign.End
+                                                )
+                                                IconButton(
+                                                    onClick = {
+                                                        cartItems = cartItems.toMutableList().also { it.removeAt(index) }
+                                                    },
+                                                    modifier = Modifier.size(40.dp)
+                                                ) {
+                                                    Icon(
+                                                        Icons.Default.DeleteOutline,
+                                                        contentDescription = "Remove",
+                                                        modifier = Modifier.size(16.dp),
+                                                        tint = MaterialTheme.colorScheme.error
+                                                    )
+                                                }
+                                            }
+                                            if (index < cartItems.size - 1) HorizontalDivider(thickness = 0.5.dp)
+                                        }
                                     }
                                 }
                             }

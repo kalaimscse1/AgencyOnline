@@ -50,6 +50,9 @@ class PurchaseViewModel @Inject constructor(
     val selectedMenuItemResponse: StateFlow<TblMenuItemResponse?> = _selectedMenuItemResponse.asStateFlow()
 
     private val _generalSettings = MutableStateFlow<GeneralSettings?>(null)
+    private val _voucher = MutableStateFlow<TblVoucherResponse?>(null)
+
+    var newBatchNumber = MutableStateFlow<String>("")
 
     val itemMasters = _uiState.map { state ->
         if (state is UiState.Success) state.items else emptyList()
@@ -58,6 +61,8 @@ class PurchaseViewModel @Inject constructor(
     val ledgerMasters = _uiState.map { state ->
         if (state is UiState.Success) state.ledgers else emptyList()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    var startingno = 0
 
     init {
         loadDetails()
@@ -71,9 +76,14 @@ class PurchaseViewModel @Inject constructor(
                 val items = apiService.getActiveSchemesByItem(tenant).body() ?: emptyList()
                 val ledgers = apiService.findBySupplier(tenant).body() ?: emptyList()
                 val settingsResponse = apiService.getGeneralSettings(tenant)
+                val voucherResponse = apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id ?: 0L, tenant, "PURCHASE")
                 if (settingsResponse.isSuccessful) {
                     _generalSettings.value = settingsResponse.body()?.firstOrNull()
                 }
+                if (voucherResponse.isSuccessful) {
+                    _voucher.value = voucherResponse.body()!!
+                }
+                startingno = _voucher.value?.barcode_starting_no?.toInt()?:0
                 _uiState.value = UiState.Success(items, ledgers)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to load data")
@@ -114,6 +124,14 @@ class PurchaseViewModel @Inject constructor(
         _saveState.value = SaveState.Idle
     }
 
+    fun generateNextBarcode(): String {
+
+        val numericPart = startingno
+        val nextNumberStr = numericPart.toString().padStart(_voucher.value?.barcode_size?.toInt()?:7, '0')
+        startingno++
+        return "${_voucher.value?.barcode_prefix}$nextNumberStr"
+    }
+
     fun savePurchase(
         supplier: TblLedgerDetails,
         cartItems: List<PurchaseCartItem>,
@@ -130,6 +148,11 @@ class PurchaseViewModel @Inject constructor(
                 val counterId = sessionManager.getUser()?.counter_id ?: 0L
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
 
+                val voucher = apiService.getVoucherByCounterId(
+                    counterId,
+                    tenant,
+                    "PURCHASE"
+                ).body()
                 val orderNoMap = try {
                     apiService.getOrderNo(tenant, counterId, "PURCHASE")
                 } catch (_: Exception) { emptyMap() }
@@ -236,7 +259,18 @@ class PurchaseViewModel @Inject constructor(
                     val menu = cartItem.menuItemResponse
 
                     apiService.createPurchaseDetails(detail, tenant)
+                    val stock = apiService.findByItemId(detail.menu_item_id, tenant).body()
+                    if (stock != null)
                     apiService.updateStockPlus(detail.menu_item_id, detail.qty, tenant)
+                    else
+                        apiService.createItemMaster(TblItemMasterRequest(
+                            item_id = detail.menu_item_id,
+                            box = detail.box.toLong() ,
+                            qty =detail.qty,
+                            cost_rate = detail.cost,
+                            purchase_rate = detail.rate
+                        ),tenant)
+
 
                     val unitConversion = try {
                         apiService.getUnitById(menu.unit_id.toInt(), tenant).body()?.conversion ?: 1L
@@ -285,12 +319,12 @@ class PurchaseViewModel @Inject constructor(
                     } catch (_: Exception) { 1L }
                     TblItemDetailsRequest(
                         item_id = detail.menu_item_id,
-                        godown_id = 1,
+                        godown_id = sessionManager.getUser()?.godown?.godown_id?:1L,
                         party_member = purchaseMasterId,
                         party_id = "${supplier.ledger_id ?: 0}",
                         bill_no = purchaseMasterId,
                         date = getCurrentDateModern(),
-                        member = supplier.ledger_id.toString(),
+                        member = voucher?.voucher_id.toString(),
                         member_id = purchaseMasterId,
                         bag_per_amt = 0.0,
                         bag_in = detail.qty + (unitConversion * detail.box),
@@ -309,7 +343,7 @@ class PurchaseViewModel @Inject constructor(
                         InvTransactionDetailsRequest(
                             transactionId = transactionId,
                             transactionDate = getCurrentDateModern(),
-                            member = supplier.ledger_id.toString(),
+                            member = voucher?.voucher_id.toString(),
                             memberId = purchaseMasterId,
                             billNo = purchaseMasterId,
                             name = setting.name,
@@ -354,7 +388,7 @@ class PurchaseViewModel @Inject constructor(
                             date = getCurrentDateModern(),
                             time = getCurrentTimeModern(),
                             party_member = purchaseMasterId,
-                            member = purchaseMasterId,
+                            member = voucher?.voucher_id.toString(),
                             member_id = purchaseMasterId,
                             purpose = "PURCHASE - $purchaseMasterId",
                             amount_in = 0.0,
@@ -367,7 +401,7 @@ class PurchaseViewModel @Inject constructor(
                             date = getCurrentDateModern(),
                             time = getCurrentTimeModern(),
                             party_member = purchaseMasterId,
-                            member = purchaseMasterId,
+                            member = voucher?.voucher_id.toString(),
                             member_id = purchaseMasterId,
                             purpose = "PURCHASE - $purchaseMasterId",
                             amount_in = totalNetAmount,
@@ -388,7 +422,7 @@ class PurchaseViewModel @Inject constructor(
                             counter_id = counterId,
                             user_id = staffId,
                             created_date = getCurrentDateModern(),
-                            member = purchaseMasterId,
+                            member = voucher?.voucher_id.toString(),
                             member_id = purchaseMasterId,
                             narration = "PURCHASE-$purchaseMasterId",
                             credit = 0.0,
@@ -397,6 +431,10 @@ class PurchaseViewModel @Inject constructor(
                         tenant
                     )
                 } catch (_: Exception) { }
+                try{
+                    startingno--
+                    apiService.updateBarcodeStartingNo(voucher?.voucher_id ?:0L,startingno.toString(),tenant)
+                }catch (_:Exception){}
 
                 // Save product master/details for items with show_product = true (product setting enabled)
                 if (sessionManager.getInventorySetting()?.product == true) {
@@ -439,7 +477,7 @@ class PurchaseViewModel @Inject constructor(
                                                     ledger_id = supplier.ledger_id?.toLong() ?: 0L,
                                                     godown_id = 1L,
                                                     product_date = getCurrentDateModern(),
-                                                    member = supplier.ledger_name,
+                                                    member = voucher?.voucher_id.toString(),
                                                     member_id = purchaseMasterId,
                                                     bill_no = purchaseMasterId,
                                                     purpose = "PURCHASE",

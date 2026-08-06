@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -95,6 +96,9 @@ fun PurchaseScreen(
     var supplierSearch by remember { mutableStateOf("") }
     var itemSearch by remember { mutableStateOf("") }
 
+    // Scroll state for the items table
+    val tableScrollState = rememberScrollState()
+
     val totalAmount = cartItems.sumOf { it.amount }
     val totalTax = cartItems.sumOf { it.taxAmount }
     val totalBox = cartItems.sumOf { it.boxQty }
@@ -104,6 +108,13 @@ fun PurchaseScreen(
 
     LaunchedEffect(menuItemResponse) {
         selectedMenuItemResponse = menuItemResponse
+        // Auto-populate purchase rate when item details load
+        if (menuItemResponse != null) {
+            // Always update rate if we cleared it on selection or if it's zero/empty
+            if (purchaseRate.text == "0" || purchaseRate.text.isEmpty() || selectedMenuItemResponse?.menu_item_id == menuItemResponse?.menu_item_id) {
+                purchaseRate = TextFieldValue(menuItemResponse!!.rate.toString())
+            }
+        }
     }
 
     LaunchedEffect(saveState) {
@@ -123,20 +134,33 @@ fun PurchaseScreen(
 
     fun addItemToCart(productEntries: List<ProductEntry> = emptyList()) {
         val item = selectedItem ?: return
-        val menu = selectedMenuItemResponse ?: return
+        val menu = selectedMenuItemResponse ?: run {
+            Toast.makeText(context, "Item details not fully loaded", Toast.LENGTH_SHORT).show()
+            return
+        }
         val batchNo = if (!isBatchEnabled) "" else if (isNewBatch) newBatchNumber else (selectedBatch?.batch_number ?: "")
         if (isBatchEnabled && batchNo.isBlank()) {
             Toast.makeText(context, "Please select or enter a batch number", Toast.LENGTH_SHORT).show()
             return
         }
         val qty = purchaseQty.text.toDoubleOrNull() ?: 0.0
-        // Box field is hidden when product setting is enabled; treat as 0
-        val box = if (isProductEnabled) 0.0 else purchaseBox.text.toDoubleOrNull() ?: 0.0
+        // Fix: Only ignore box for serialised products if product setting is enabled
+        val box = if (isProductEnabled && menu.show_product == true) 0.0 else purchaseBox.text.toDoubleOrNull() ?: 0.0
         val rate = purchaseRate.text.toDoubleOrNull() ?: 0.0
         val mrp = mrpRate.text.toDoubleOrNull() ?: 0.0
         val saleRt = salesRate.text.toDoubleOrNull() ?: 0.0
         val disc = itemDiscount.text.toDoubleOrNull() ?: 0.0
+        
+        if (qty <= 0 && box <= 0) {
+            Toast.makeText(context, "Please enter quantity", Toast.LENGTH_SHORT).show()
+            return
+        }
+
         val amount = (qty * rate) + (box * rate) - disc
+        
+        // Calculate tax for the row
+        val taxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
+        val taxAmount = amount * taxPer / 100.0
 
         cartItems = cartItems + PurchaseCartItem(
             item = item,
@@ -150,7 +174,8 @@ fun PurchaseScreen(
             salesRate = saleRt,
             amount = amount,
             discount = disc,
-            total = amount,
+            taxAmount = taxAmount,
+            total = amount + taxAmount,
             isNewBatch = isNewBatch,
             productEntries = productEntries
         )
@@ -233,6 +258,11 @@ fun PurchaseScreen(
                     supportingContent = { Text("${item.itemCode ?: ""} | Stock: ${item.stock ?: 0.0}", style = MaterialTheme.typography.bodySmall) },
                     modifier = Modifier.clickable {
                         selectedItem = item
+                        // Clear previous selection metadata immediately
+                        selectedMenuItemResponse = null
+                        viewModel.clearSelectedMenuItemResponse()
+                        purchaseRate = TextFieldValue("") // Clear to allow auto-population from LaunchedEffect
+
                         if (isBatchEnabled) viewModel.loadBatchesForItem(item.itemId?.toLong() ?: 0L)
                         viewModel.loadMenuItemForSelection(item.itemId?.toLong() ?: 0L)
                         mrpRate = TextFieldValue(item.mrp?.toString() ?: "0")
@@ -414,7 +444,7 @@ fun PurchaseScreen(
                                         } else if (isNewBatch) {
                                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 OutlinedTextField(
-                                                    value = newBatchNumber,
+                                                    value = viewModel.generateNextBarcode(),
                                                     onValueChange = { newBatchNumber = it },
                                                     label = { Text("Batch No *", fontSize = 11.sp) },
                                                     modifier = Modifier.weight(1f),
@@ -459,9 +489,7 @@ fun PurchaseScreen(
                                     }
 
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-//                                        if (!isProductEnabled) {
-                                            PurchaseNumField("Box", purchaseBox, { purchaseBox = it }, Modifier.weight(1f))
-//                                        }
+                                        PurchaseNumField("Box", purchaseBox, { purchaseBox = it }, Modifier.weight(1f))
                                         PurchaseNumField("Qty", purchaseQty, { purchaseQty = it }, Modifier.weight(1f))
                                         PurchaseNumField("Rate", purchaseRate, { purchaseRate = it }, Modifier.weight(1f))
                                     }
@@ -472,7 +500,7 @@ fun PurchaseScreen(
                                     }
 
                                     val qty = purchaseQty.text.toDoubleOrNull() ?: 0.0
-                                    val box = if (isProductEnabled) 0.0 else purchaseBox.text.toDoubleOrNull() ?: 0.0
+                                    val box = if (isProductEnabled && selectedMenuItemResponse?.show_product == true) 0.0 else purchaseBox.text.toDoubleOrNull() ?: 0.0
                                     val rate = purchaseRate.text.toDoubleOrNull() ?: 0.0
                                     val disc = itemDiscount.text.toDoubleOrNull() ?: 0.0
                                     val rowAmount = (qty * rate) + (box * rate) - disc
@@ -491,6 +519,7 @@ fun PurchaseScreen(
                                                     addItemToCart()
                                                 }
                                             },
+                                            enabled = selectedMenuItemResponse != null,
                                             colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                                             shape = RoundedCornerShape(8.dp),
                                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
@@ -510,28 +539,44 @@ fun PurchaseScreen(
                                 Column(modifier = Modifier.padding(12.dp)) {
                                     Text("Items (${cartItems.size})", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
                                     Spacer(Modifier.height(8.dp))
-                                    Row(modifier = Modifier.fillMaxWidth().background(PrimaryGreen.copy(alpha = 0.1f)).padding(horizontal = 8.dp, vertical = 6.dp)) {
-                                        Text("#", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.width(22.dp))
-                                        Text("Item", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1.8f))
-                                        if (isBatchEnabled) Text("Batch", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1.1f))
-                                        Text("Qty", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(0.7f), textAlign = TextAlign.End)
-                                        Text("Rate", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(0.9f), textAlign = TextAlign.End)
-                                        Text("Amt", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(0.9f), textAlign = TextAlign.End)
-                                        Spacer(Modifier.width(28.dp))
-                                    }
-                                    cartItems.forEachIndexed { index, cartItem ->
-                                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Text("${index + 1}", fontSize = 11.sp, modifier = Modifier.width(22.dp))
-                                            Text(cartItem.item.itemName ?: "", fontSize = 11.sp, modifier = Modifier.weight(1.8f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                            if (isBatchEnabled) Text(cartItem.batchNumber, fontSize = 10.sp, modifier = Modifier.weight(1.1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text(String.format("%.1f", cartItem.unitQty), fontSize = 11.sp, modifier = Modifier.weight(0.7f), textAlign = TextAlign.End)
-                                            Text(String.format("%.2f", cartItem.rate), fontSize = 11.sp, modifier = Modifier.weight(0.9f), textAlign = TextAlign.End)
-                                            Text(String.format("%.2f", cartItem.amount), fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(0.9f), textAlign = TextAlign.End)
-                                            IconButton(onClick = { cartItems = cartItems.toMutableList().also { it.removeAt(index) } }, modifier = Modifier.size(28.dp)) {
-                                                Icon(Icons.Default.DeleteOutline, contentDescription = "Remove", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
-                                            }
+
+                                    // Scrollable table section
+                                    Column(modifier = Modifier.fillMaxWidth().horizontalScroll(tableScrollState)) {
+                                        Row(
+                                            modifier = Modifier
+                                                .width(600.dp) // Set fixed width for scrollable content
+                                                .background(PrimaryGreen.copy(alpha = 0.1f))
+                                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                                        ) {
+                                            Text("#", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.width(30.dp))
+                                            Text("Item", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.width(180.dp))
+                                            if (isBatchEnabled) Text("Batch", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.width(100.dp))
+                                            Text("Qty", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
+                                            Text("Box", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
+                                            Text("Rate", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
+                                            Text("Amt", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.width(90.dp), textAlign = TextAlign.End)
+                                            Spacer(Modifier.width(40.dp))
                                         }
-                                        if (index < cartItems.size - 1) HorizontalDivider(thickness = 0.5.dp)
+                                        cartItems.forEachIndexed { index, cartItem ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .width(600.dp)
+                                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text("${index + 1}", fontSize = 11.sp, modifier = Modifier.width(30.dp))
+                                                Text(cartItem.item.itemName ?: "", fontSize = 11.sp, modifier = Modifier.width(180.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                if (isBatchEnabled) Text(cartItem.batchNumber, fontSize = 10.sp, modifier = Modifier.width(100.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(String.format("%.1f", cartItem.unitQty), fontSize = 11.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
+                                                Text(String.format("%.1f", cartItem.boxQty), fontSize = 11.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
+                                                Text(String.format("%.2f", cartItem.rate), fontSize = 11.sp, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
+                                                Text(String.format("%.2f", cartItem.amount), fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(90.dp), textAlign = TextAlign.End)
+                                                IconButton(onClick = { cartItems = cartItems.toMutableList().also { it.removeAt(index) } }, modifier = Modifier.size(40.dp)) {
+                                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Remove", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+                                                }
+                                            }
+                                            if (index < cartItems.size - 1) HorizontalDivider(thickness = 0.5.dp)
+                                        }
                                     }
                                 }
                             }

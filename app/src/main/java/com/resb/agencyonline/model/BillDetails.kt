@@ -156,6 +156,26 @@ data class TblItemMasterResponse(
     var purchase_rate:Double,
     var is_active:Long=1
 )
+
+data class TblItemMasterRequest(
+    var slno: Long=0,
+    var item_id:Long,
+    var box:Long,
+    var qty:Double,
+    var cost_rate:Double,
+    var purchase_rate:Double,
+    var is_active:Long=1
+)
+
+data class TblItemMasterPurchase(
+    var quantity:Double,
+    var foodCost:Double,
+    var saleRate:Double,
+    var purchaseRate:Double,
+    var barcode:String?="",
+    var mrpRate:Double?=0.0,
+    var hsnCode:String?=""
+)
 data class PaymentSummaryRow(val paymentMode: String, val count: Int, val amount: Double)
 
 data class OnlineOrderSummaryRow(val orderMode: String, val count: Int, val amount: Double)

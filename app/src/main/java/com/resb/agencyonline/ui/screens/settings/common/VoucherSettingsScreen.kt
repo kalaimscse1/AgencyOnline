@@ -263,6 +263,9 @@ fun VoucherBottomSheet(
             initialVoucher?.voucherType?.voucher_Type_id ?: 1L
         )
     }
+    var barcodePrefix by remember { mutableStateOf(initialVoucher?.barcode_prefix ?: "") }
+    var barcodeStartingNo by remember { mutableStateOf(initialVoucher?.barcode_starting_no ?: "") }
+    var barcodeSize by remember { mutableStateOf(initialVoucher?.barcode_size ?: 0) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -334,6 +337,33 @@ fun VoucherBottomSheet(
                     startingNo = input.toIntOrNull() ?: 1
                 },
                 label = { Text("Starting No") },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            )
+            OutlinedTextField(
+                value = barcodePrefix,
+                onValueChange = { input ->
+                    barcodePrefix = input
+                },
+                label = { Text("Barcode Prefix") },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            )
+            OutlinedTextField(
+                value = barcodeStartingNo,
+                onValueChange = { input ->
+                    barcodeStartingNo = input
+                },
+                label = { Text("Barcode Starting No") },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            )
+            OutlinedTextField(
+                value = barcodeSize.toString(),
+                onValueChange = { input ->
+                    barcodeSize = input.toLongOrNull() ?: 1L
+                },
+                label = { Text("Barcode Size") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp)
             )
