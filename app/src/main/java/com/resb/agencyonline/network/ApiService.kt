@@ -2088,6 +2088,45 @@ interface ApiService {
     ): Response<List<Vehicle>>
 
     /**
+     * Vehicle transaction details
+     */
+    @POST("vehicle-details/add")
+    suspend fun createVehicleDetails(
+        @Body request: VehicleDetailsRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<VehicleDetailsResponse>
+
+    @GET("vehicle-details/getAll")
+    suspend fun getAllVehicleDetails(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<VehicleDetailsResponse>>
+
+    @GET("vehicle-details/getById/{id}")
+    suspend fun getVehicleDetailsById(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<VehicleDetailsResponse>
+
+    @PUT("vehicle-details/update/{id}")
+    suspend fun updateVehicleDetails(
+        @Path("id") id: Long,
+        @Body request: VehicleDetailsRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    @POST("vehicle-details/updateByBillNo")
+    suspend fun updateVehicleDetailsByBillNo(
+        @Body request: VehicleDetailsRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    @DELETE("vehicle-details/delete/{id}")
+    suspend fun deleteVehicleDetails(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    /**
      * Vehicle settings management
      * These endpoints map to the separately supplied /api/vehicles controller.
      */

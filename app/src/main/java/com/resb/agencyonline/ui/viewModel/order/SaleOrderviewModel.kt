@@ -430,25 +430,49 @@ class SaleOrderViewModel @Inject constructor(
                         ),
                         tenant
                     )
-                    try{
-                        apiService.createVoucherDetails(
-                            TblVoucherDetailsRequest(
-                                voucher_primary = voucher?.voucher_id ?: 0L,
-                                voucher_date = getCurrentDateModern(),
-                                voucher_time = getCurrentTimeModern(),
-                                id = ledger.ledgerId?.toLong()?:5L,
-                                godown_id = sessionManager.getUser()?.godown?.godown_id ?: 1L,
-                                counter_id = counterId,
-                                user_id = staffId,
-                                member = "${voucher?.voucher_id ?: 0L}",
-                                member_id = salesMasterId,
-                                narration = "BILL-$salesMasterId",
-                                debit = 0.0,
-                                credit = totalNetAmount
+                    val voucherDetailsResponse = apiService.createVoucherDetails(
+                        TblVoucherDetailsRequest(
+                            voucher_primary = voucher?.voucher_id ?: 0L,
+                            voucher_date = getCurrentDateModern(),
+                            voucher_time = getCurrentTimeModern(),
+                            id = ledger.ledgerId?.toLong() ?: 5L,
+                            godown_id = sessionManager.getUser()?.godown?.godown_id ?: 1L,
+                            counter_id = counterId,
+                            user_id = staffId,
+                            member = "${voucher?.voucher_id ?: 0L}",
+                            member_id = salesMasterId,
+                            narration = "BILL-$salesMasterId",
+                            debit = 0.0,
+                            credit = totalNetAmount
+                        ),
+                        tenant
+                    )
+                    check(voucherDetailsResponse.isSuccessful) {
+                        "Voucher details could not be saved for bill $salesMasterId"
+                    }
+
+                    // Vehicle tracking is optional and follows the inventory setting.
+                    // The vehicle id stays aligned with the sales master record.
+                    if (sessionManager.getInventorySetting()?.vehicle == true) {
+                        val vehicleDetailsResponse = apiService.createVehicleDetails(
+                            VehicleDetailsRequest(
+                                vehicle_id = masterRequest.vehicle_id,
+                                ledger_id = masterRequest.ledger_id,
+                                trans_date = getCurrentDateModern(),
+                                member_name = ledger.ledgerName ?: "",
+                                member_id = ledger.ledgerId?.toString() ?: "",
+                                bill_no = salesMasterId,
+                                purpose = "BILL-$salesMasterId",
+                                amount_in = totalNetAmount,
+                                amount_out = 0.0,
+                                is_active = true
                             ),
-                            sessionManager.getCompanyCode()?:""
+                            tenant
                         )
-                    }catch (_:Exception){}
+                        check(vehicleDetailsResponse.isSuccessful) {
+                            "Vehicle details could not be saved for bill $salesMasterId"
+                        }
+                    }
                 }
             } catch (_: Exception) { }
         }
