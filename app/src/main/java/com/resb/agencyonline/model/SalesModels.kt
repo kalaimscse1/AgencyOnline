@@ -49,7 +49,13 @@ data class Vehicle(
     val display_order: Int,
     val vehicle_group: VehicleGroup
 )
-
+data class VehicleRequest(
+    val vehicle_id: Long = 0,
+    val vehicle_name: String,
+    val full_name: String,
+    val display_order: Int,
+    val vehicle_group_id: Long
+)
 data class VehicleGroup(
     val vehicle_group_id: Int = 0,
     val group_name: String,
@@ -57,8 +63,9 @@ data class VehicleGroup(
     val tamil_text: String,
     val display_order: Int,
     val is_active: Boolean = true
-
 )
+
+
 
 data class SalesDetailsRequest(
     val sales_master_id: String,

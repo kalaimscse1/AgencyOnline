@@ -155,7 +155,7 @@ class StockJournalViewModel @Inject constructor(
                     map["order_master_id"] ?: "SJ-${System.currentTimeMillis()}"
                 } catch (_: Exception) { "SJ-${System.currentTimeMillis()}" }
 
-                val voucher = apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id?:0L,sessionManager.getCompanyCode()?:"","PHYSICAL_STOCK").body()!!
+                val voucher = apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id?:0L,sessionManager.getCompanyCode()?:"","STOCK_JOURNAL").body()!!
                 val totalAmount = cartItems.sumOf { it.amount }
                 val fromGodownLedger = apiService.getLedgerByName(fromGodown.godown_name, tenant).body()!!
                 val toGodownLedger = apiService.getLedgerByName(toGodown.godown_name, tenant).body()!!

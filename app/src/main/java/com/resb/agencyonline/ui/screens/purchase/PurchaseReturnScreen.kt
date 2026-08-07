@@ -469,13 +469,12 @@ fun PurchaseReturnScreen(
                                     Text("Return Items (${cartItems.size})", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
                                     Spacer(Modifier.height(8.dp))
                                     
-                                    // Scrollable Table Section
-                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                    // Scrollable table section
+                                    Column(modifier = Modifier.fillMaxWidth().horizontalScroll(tableScrollState)) {
                                         // Header row
                                         Row(
                                             modifier = Modifier
-                                                .fillMaxWidth()
-                                                .horizontalScroll(tableScrollState)
+                                                .width(400.dp)
                                                 .background(PrimaryGreen.copy(alpha = 0.1f))
                                                 .padding(horizontal = 8.dp, vertical = 6.dp)
                                         ) {
@@ -489,8 +488,7 @@ fun PurchaseReturnScreen(
                                         cartItems.forEachIndexed { index, ci ->
                                             Row(
                                                 modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .horizontalScroll(tableScrollState)
+                                                    .width(400.dp)
                                                     .padding(horizontal = 8.dp, vertical = 6.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {

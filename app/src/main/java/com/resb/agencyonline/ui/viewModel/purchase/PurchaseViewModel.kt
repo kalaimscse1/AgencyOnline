@@ -2,6 +2,7 @@ package com.resb.agencyonline.ui.viewModel.purchase
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import co.yml.charts.common.extensions.isNotNull
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
@@ -62,7 +63,7 @@ class PurchaseViewModel @Inject constructor(
         if (state is UiState.Success) state.ledgers else emptyList()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    var startingno = 0
+    var startingno = 1
 
     init {
         loadDetails()
@@ -125,7 +126,6 @@ class PurchaseViewModel @Inject constructor(
     }
 
     fun generateNextBarcode(): String {
-
         val numericPart = startingno
         val nextNumberStr = numericPart.toString().padStart(_voucher.value?.barcode_size?.toInt()?:7, '0')
         startingno++
@@ -260,7 +260,7 @@ class PurchaseViewModel @Inject constructor(
 
                     apiService.createPurchaseDetails(detail, tenant)
                     val stock = apiService.findByItemId(detail.menu_item_id, tenant).body()
-                    if (stock != null)
+                    if (stock.isNotNull())
                     apiService.updateStockPlus(detail.menu_item_id, detail.qty, tenant)
                     else
                         apiService.createItemMaster(TblItemMasterRequest(
@@ -345,13 +345,16 @@ class PurchaseViewModel @Inject constructor(
                             transactionDate = getCurrentDateModern(),
                             member = voucher?.voucher_id.toString(),
                             memberId = purchaseMasterId,
-                            billNo = purchaseMasterId,
+                            billNo = setting.row,
                             name = setting.name,
                             percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
                             amount = when (setting.name?.uppercase()) {
                                 "PURCHASE" -> totalAmount.toString()
                                 "TAX" -> totalTaxAmount.toString()
                                 "DISCOUNT RECEIVED" -> overDiscount.toString()
+                                "IGST" -> if(supplier.igst_status =="YES") totalTaxAmount.toString() else ""
+                                "SGST"-> if(supplier.igst_status =="YES") "" else (totalTaxAmount/2).toString()
+                                "CGST"-> if(supplier.igst_status =="YES") "" else (totalTaxAmount/2).toString()
                                 else -> "0.0"
                             },
                             dataType = setting.dataType,
@@ -432,8 +435,29 @@ class PurchaseViewModel @Inject constructor(
                     )
                 } catch (_: Exception) { }
                 try{
-                    startingno--
                     apiService.updateBarcodeStartingNo(voucher?.voucher_id ?:0L,startingno.toString(),tenant)
+                }catch (_:Exception){}
+
+                try{
+                    val today = getCurrentDateModern()
+                    val now = getCurrentTimeModern()
+                    apiService.createVoucherDetails(
+                        TblVoucherDetailsRequest(
+                            voucher_primary = voucher?.voucher_id ?:1L,
+                            voucher_date    = today,
+                            voucher_time    = now,
+                            id              = supplier.ledger_id.toLong(),
+                            godown_id       = sessionManager.getUser()?.godown?.godown_id?:1L,
+                            counter_id      = counterId,
+                            user_id         = staffId,
+                            member          = voucher?.voucher_id.toString(),
+                            member_id       = purchaseMasterId,
+                            narration       = "PURCHASE - $purchaseMasterId",
+                            debit           = totalAmount,
+                            credit          = 0.0
+                        ),
+                        tenant
+                    )
                 }catch (_:Exception){}
 
                 // Save product master/details for items with show_product = true (product setting enabled)

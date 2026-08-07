@@ -263,7 +263,12 @@ fun PurchaseScreen(
                         viewModel.clearSelectedMenuItemResponse()
                         purchaseRate = TextFieldValue("") // Clear to allow auto-population from LaunchedEffect
 
-                        if (isBatchEnabled) viewModel.loadBatchesForItem(item.itemId?.toLong() ?: 0L)
+                        if (isBatchEnabled) {
+                            viewModel.loadBatchesForItem(item.itemId?.toLong() ?: 0L)
+                            // Generate next batch number automatically on item selection
+                            newBatchNumber = viewModel.generateNextBarcode()
+                            isNewBatch = true
+                        }
                         viewModel.loadMenuItemForSelection(item.itemId?.toLong() ?: 0L)
                         mrpRate = TextFieldValue(item.mrp?.toString() ?: "0")
                         salesRate = TextFieldValue(item.saleRate?.toString() ?: "0")
@@ -287,7 +292,15 @@ fun PurchaseScreen(
                 salesRate = TextFieldValue(batch.sales_rate.toString())
                 showBatchDialog = false
             },
-            onNewBatch = { isNewBatch = true; selectedBatch = null; showBatchDialog = false },
+            onNewBatch = { 
+                isNewBatch = true; 
+                selectedBatch = null; 
+                // Generate a number if one isn't already set
+                if (newBatchNumber.isEmpty()) {
+                    newBatchNumber = viewModel.generateNextBarcode()
+                }
+                showBatchDialog = false 
+            },
             onDismiss = { showBatchDialog = false }
         )
     }
@@ -444,7 +457,7 @@ fun PurchaseScreen(
                                         } else if (isNewBatch) {
                                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 OutlinedTextField(
-                                                    value = viewModel.generateNextBarcode(),
+                                                    value = newBatchNumber,
                                                     onValueChange = { newBatchNumber = it },
                                                     label = { Text("Batch No *", fontSize = 11.sp) },
                                                     modifier = Modifier.weight(1f),

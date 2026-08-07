@@ -606,14 +606,14 @@ interface ApiService {
         @Query("type") type: String
     ): Response<TblVoucherResponse>
 
-    @GET("settings/updateStartingNoByVoucherId/{voucher_id}")
+    @GET("settings/voucher/updateStartingNoByVoucherId/{voucher_id}")
     suspend fun updateStartingNoByVoucherId(
         @Path("voucher_id") voucherId: Long,
-        @Query("starting_no") startingNo: String,
+        @Query("startingNo") startingNo: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
-    @GET("settings/updateBarcodeStartingNoByVoucherId/{voucher_id}")
+    @GET("settings/voucher/updateBarcodeStartingNoByVoucherId/{voucher_id}")
     suspend fun updateBarcodeStartingNo(
         @Path("voucher_id") voucherId: Long,
         @Query("barcodeStartingNo") startingNo: String,
@@ -1396,7 +1396,7 @@ interface ApiService {
     suspend fun findByItemId(
         @Path("id") id: Long,
         @Header("X-Tenant-ID") tenantId: String
-    ): Response<TblItemMasterResponse>
+    ): Response<TblItemMasterResponse?>
 
     @GET("itemMaster/findAll")
     suspend fun getAllItemMaster(
