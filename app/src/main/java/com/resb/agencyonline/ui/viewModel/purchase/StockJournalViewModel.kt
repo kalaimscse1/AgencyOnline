@@ -95,16 +95,16 @@ class StockJournalViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
-                // We need to find the ItemDetails for this bill to rebuild the cart
-                // There isn't a direct "find item details by bill_no" but we can try to find them
-                // Assuming we can get all item details and filter (might be slow if too many)
-                // Or if there's a specific endpoint. Based on ApiService, we have getAllPurchaseDetails etc.
-                // Let's look for a generic one. We have getItemReport but that's for reports.
-                // In many of your screens, you use getAllInvPhysicalStocks and filter by member_id.
-                // For Stock Journal, we use createBulkItemDetails.
-                // Let's assume there's a way to get them. If not, we might need a new endpoint.
-                // Actually, I'll check if there's any search or findById for item details.
-            } catch (_: Exception) {}
+                _editingJournalItems.value = emptyList()
+
+                val response = apiService.getAllItemDetailsByMemberId(billNo, tenant)
+                if (response.isSuccessful) {
+                    _editingJournalItems.value = response.body().orEmpty()
+                }
+            } catch (_: Exception) {
+                // Keep the existing edit screen usable when item details are unavailable.
+                _editingJournalItems.value = emptyList()
+            }
         }
     }
 

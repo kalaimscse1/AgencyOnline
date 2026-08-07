@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.resb.agencyonline.model.TblItemDetailsResponse
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.StockJournalViewModel
 import kotlinx.coroutines.launch
@@ -32,6 +33,7 @@ fun StockJournalEditScreen(
     val scope = rememberCoroutineScope()
     val journalList by viewModel.journalList.collectAsState()
     val saveState by viewModel.saveState.collectAsState()
+    val journalItems by viewModel.editingJournalItems.collectAsState()
     
     var journalHeader by remember { mutableStateOf<com.resb.agencyonline.model.TblVoucherDetailsResponse?>(null) }
     var remarks by remember { mutableStateOf("") }
@@ -39,6 +41,7 @@ fun StockJournalEditScreen(
 
     LaunchedEffect(Unit) {
         viewModel.loadJournalList()
+        viewModel.loadJournalDetails(billNo)
     }
 
     LaunchedEffect(journalList) {
@@ -94,6 +97,31 @@ fun StockJournalEditScreen(
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 3
             )
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        "Items",
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryGreen
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    if (journalItems.isEmpty()) {
+                        Text(
+                            "No item details found for this bill.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        journalItems.forEach { detail ->
+                            StockJournalItemDetailRow(detail)
+                            if (detail != journalItems.last()) {
+                                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                            }
+                        }
+                    }
+                }
+            }
             
             Spacer(modifier = Modifier.weight(1f))
             
@@ -129,5 +157,34 @@ fun StockJournalEditScreen(
                 TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") }
             }
         )
+    }
+}
+
+@Composable
+private fun StockJournalItemDetailRow(detail: TblItemDetailsResponse) {
+    val itemName = detail.item.menu_item_name
+        .takeIf { it.isNotBlank() }
+        ?: "Item #${detail.item.menu_item_id}"
+    val quantityText = when {
+        detail.bag_in > 0.0 -> "In: ${detail.bag_in}"
+        detail.bag_out > 0.0 -> "Out: ${detail.bag_out}"
+        else -> "Qty: 0"
+    }
+    val amount = if (detail.amount_in > 0.0) detail.amount_in else detail.amount_out
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(itemName, fontWeight = FontWeight.SemiBold)
+        Text("Godown: ${detail.godown_id}", fontSize = 13.sp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(quantityText, fontSize = 13.sp)
+            Text(
+                "₹${String.format("%.2f", amount)}",
+                fontSize = 13.sp,
+                color = PrimaryGreen
+            )
+        }
     }
 }

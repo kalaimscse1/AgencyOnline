@@ -1375,6 +1375,12 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<TblItemDetailsResponse>>
 
+    @GET("itemDetails/getAllItemDetailsByMemberId/{memberId}")
+    suspend fun getAllItemDetailsByMemberId(
+        @Path("memberId") memberId: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TblItemDetailsResponse>>
+
     @GET("itemMaster/findByItemId/{id}")
     suspend fun getItemMasterById(
         @Path("id") id: Long,
