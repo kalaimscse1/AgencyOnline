@@ -34,11 +34,21 @@ class StockJournalViewModel @Inject constructor(
         data class Error(val message: String) : SaveState()
     }
 
+    sealed class ItemActionState {
+        object Idle : ItemActionState()
+        object Saving : ItemActionState()
+        object Success : ItemActionState()
+        data class Error(val message: String) : ItemActionState()
+    }
+
     private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
     private val _saveState = MutableStateFlow<SaveState>(SaveState.Idle)
     val saveState: StateFlow<SaveState> = _saveState.asStateFlow()
+
+    private val _itemActionState = MutableStateFlow<ItemActionState>(ItemActionState.Idle)
+    val itemActionState: StateFlow<ItemActionState> = _itemActionState.asStateFlow()
 
     private val _batches = MutableStateFlow<List<TblBatchResponse>>(emptyList())
     val batches: StateFlow<List<TblBatchResponse>> = _batches.asStateFlow()
@@ -130,6 +140,186 @@ class StockJournalViewModel @Inject constructor(
     fun clearSelectedMenuItem() { _selectedMenuItemResponse.value = null }
 
     fun resetSaveState() { _saveState.value = SaveState.Idle }
+
+    fun resetItemActionState() { _itemActionState.value = ItemActionState.Idle }
+
+    private fun itemDetailsRequest(item: TblItemDetailsResponse) =
+        TblItemDetailsRequest(
+            id = item.id,
+            item_id = item.item.menu_item_id,
+            godown_id = item.godown_id,
+            party_member = item.party_member,
+            party_id = item.party_id,
+            bill_no = item.bill_no,
+            date = item.date,
+            member = item.member,
+            member_id = item.member_id,
+            bag_per_amt = item.bag_per_amt,
+            bag_in = item.bag_in,
+            bag_out = item.bag_out,
+            weight_in = item.weight_in,
+            weight_out = item.weight_out,
+            amount_in = item.amount_in,
+            amount_out = item.amount_out
+        )
+
+    fun deleteJournalItem(item: TblItemDetailsResponse) {
+        viewModelScope.launch {
+            _itemActionState.value = ItemActionState.Saving
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val response = apiService.deleteItemDetails(item.id, tenant)
+                if (!response.isSuccessful) {
+                    throw IllegalStateException("Unable to delete item details")
+                }
+                _editingJournalItems.value =
+                    _editingJournalItems.value.filterNot { it.id == item.id }
+                _itemActionState.value = ItemActionState.Success
+            } catch (e: Exception) {
+                _itemActionState.value =
+                    ItemActionState.Error(e.message ?: "Unable to delete item")
+            }
+        }
+    }
+
+    fun deleteJournalItemPair(itemId: Long) {
+        viewModelScope.launch {
+            _itemActionState.value = ItemActionState.Saving
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val matchingItems = _editingJournalItems.value.filter {
+                    it.item.menu_item_id == itemId
+                }
+                matchingItems.forEach { item ->
+                    val response = apiService.deleteItemDetails(item.id, tenant)
+                    if (!response.isSuccessful) {
+                        throw IllegalStateException("Unable to delete item details")
+                    }
+                }
+                _editingJournalItems.value = _editingJournalItems.value.filterNot {
+                    it.item.menu_item_id == itemId
+                }
+                _itemActionState.value = ItemActionState.Success
+            } catch (e: Exception) {
+                _itemActionState.value =
+                    ItemActionState.Error(e.message ?: "Unable to delete item")
+            }
+        }
+    }
+
+    fun updateJournalItem(item: TblItemDetailsResponse) {
+        viewModelScope.launch {
+            _itemActionState.value = ItemActionState.Saving
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val response = apiService.updateItemDetails(
+                    item.id,
+                    itemDetailsRequest(item),
+                    tenant
+                )
+                if (!response.isSuccessful) {
+                    throw IllegalStateException("Unable to update item details")
+                }
+                _editingJournalItems.value = _editingJournalItems.value.map {
+                    if (it.id == item.id) item else it
+                }
+                _itemActionState.value = ItemActionState.Success
+            } catch (e: Exception) {
+                _itemActionState.value =
+                    ItemActionState.Error(e.message ?: "Unable to update item")
+            }
+        }
+    }
+
+    fun updateJournalItems(items: List<TblItemDetailsResponse>) {
+        viewModelScope.launch {
+            _itemActionState.value = ItemActionState.Saving
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                items.forEach { item ->
+                    val response = apiService.updateItemDetails(
+                        item.id,
+                        itemDetailsRequest(item),
+                        tenant
+                    )
+                    if (!response.isSuccessful) {
+                        throw IllegalStateException("Unable to update item details")
+                    }
+                }
+                _editingJournalItems.value = _editingJournalItems.value.map { current ->
+                    items.firstOrNull { it.id == current.id } ?: current
+                }
+                _itemActionState.value = ItemActionState.Success
+            } catch (e: Exception) {
+                _itemActionState.value =
+                    ItemActionState.Error(e.message ?: "Unable to update items")
+            }
+        }
+    }
+
+    fun addJournalItem(
+        billNo: String,
+        fromGodown: TblGodown,
+        toGodown: TblGodown,
+        menuItem: TblMenuItemResponse,
+        quantity: Double,
+        rate: Double,
+        voucherPrimary: String,
+        date: String
+    ) {
+        viewModelScope.launch {
+            _itemActionState.value = ItemActionState.Saving
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val amount = quantity * rate
+                val requests = listOf(
+                    TblItemDetailsRequest(
+                        item_id = menuItem.menu_item_id,
+                        godown_id = fromGodown.godown_id,
+                        party_member = billNo,
+                        party_id = fromGodown.godown_id.toString(),
+                        bill_no = billNo,
+                        date = date,
+                        member = voucherPrimary,
+                        member_id = billNo,
+                        bag_per_amt = rate,
+                        bag_in = 0.0,
+                        bag_out = quantity,
+                        weight_in = 0.0,
+                        weight_out = 0.0,
+                        amount_in = 0.0,
+                        amount_out = amount
+                    ),
+                    TblItemDetailsRequest(
+                        item_id = menuItem.menu_item_id,
+                        godown_id = toGodown.godown_id,
+                        party_member = billNo,
+                        party_id = fromGodown.godown_id.toString(),
+                        bill_no = billNo,
+                        date = date,
+                        member = voucherPrimary,
+                        member_id = billNo,
+                        bag_per_amt = rate,
+                        bag_in = quantity,
+                        bag_out = 0.0,
+                        weight_in = 0.0,
+                        weight_out = 0.0,
+                        amount_in = amount,
+                        amount_out = 0.0
+                    )
+                )
+                val response = apiService.createBulkItemDetails(requests, tenant)
+                if (!response.isSuccessful) {
+                    throw IllegalStateException("Unable to add item details")
+                }
+                loadJournalDetails(billNo)
+                _itemActionState.value = ItemActionState.Success
+            } catch (e: Exception) {
+                _itemActionState.value =
+                    ItemActionState.Error(e.message ?: "Unable to add item")
+            }
+        }
+    }
 
     /**
      * Save a Stock Journal (godown-to-godown transfer).

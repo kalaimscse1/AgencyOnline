@@ -1381,6 +1381,19 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<TblItemDetailsResponse>>
 
+    @PUT("itemDetails/update/{id}")
+    suspend fun updateItemDetails(
+        @Path("id") id: Long,
+        @Body itemDetails: TblItemDetailsRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    @DELETE("itemDetails/delete/{id}")
+    suspend fun deleteItemDetails(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
     @GET("itemMaster/findByItemId/{id}")
     suspend fun getItemMasterById(
         @Path("id") id: Long,
