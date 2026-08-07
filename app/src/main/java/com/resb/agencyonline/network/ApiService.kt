@@ -2087,6 +2087,73 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<Vehicle>>
 
+    /**
+     * Vehicle settings management
+     * These endpoints map to the separately supplied /api/vehicles controller.
+     */
+     @GET("vehicles/getAll")
+     suspend fun getVehicleSettings(
+         @Header("X-Tenant-ID") tenantId: String
+     ): Response<List<VehicleSettingsResponse>>
+
+     @GET("vehicles/getById/{id}")
+     suspend fun getVehicleSettingById(
+         @Path("id") id: Long,
+         @Header("X-Tenant-ID") tenantId: String
+     ): Response<VehicleSettingsResponse>
+
+     @POST("vehicles/add")
+     suspend fun createVehicleSetting(
+         @Body request: VehicleSettingsRequest,
+         @Header("X-Tenant-ID") tenantId: String
+     ): Response<VehicleSettingsResponse>
+
+     @PUT("vehicles/update/{id}")
+     suspend fun updateVehicleSetting(
+         @Path("id") id: Long,
+         @Body request: VehicleSettingsRequest,
+         @Header("X-Tenant-ID") tenantId: String
+     ): Response<Int>
+
+     @DELETE("vehicles/delete/{id}")
+     suspend fun deleteVehicleSetting(
+         @Path("id") id: Long,
+         @Header("X-Tenant-ID") tenantId: String
+     ): Response<Int>
+
+     /**
+      * Vehicle group settings management
+      */
+     @GET("vehicle-groups/getAll")
+     suspend fun getVehicleSettingGroups(
+         @Header("X-Tenant-ID") tenantId: String
+     ): Response<List<VehicleSettingsGroup>>
+
+     @GET("vehicle-groups/getById/{id}")
+     suspend fun getVehicleSettingGroupById(
+         @Path("id") id: Long,
+         @Header("X-Tenant-ID") tenantId: String
+     ): Response<VehicleSettingsGroup>
+
+     @POST("vehicle-groups/add")
+     suspend fun createVehicleSettingGroup(
+         @Body request: VehicleSettingsGroupRequest,
+         @Header("X-Tenant-ID") tenantId: String
+     ): Response<VehicleSettingsGroup>
+
+     @PUT("vehicle-groups/update/{id}")
+     suspend fun updateVehicleSettingGroup(
+         @Path("id") id: Long,
+         @Body request: VehicleSettingsGroupRequest,
+         @Header("X-Tenant-ID") tenantId: String
+     ): Response<Int>
+
+     @DELETE("vehicle-groups/delete/{id}")
+     suspend fun deleteVehicleSettingGroup(
+         @Path("id") id: Long,
+         @Header("X-Tenant-ID") tenantId: String
+     ): Response<Int>
+
 
     /**
      * Purchase Management

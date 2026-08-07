@@ -572,6 +572,8 @@ fun DrawerContent(
                             "scheme",
                             "scheme_details",
                             "inventory_setting",
+                            "vehicle_setting",
+                            "vehicle_group_setting",
                             "godown_setting",
                             "inv_transaction",
                             "inv_transaction_setting",
@@ -593,6 +595,22 @@ fun DrawerContent(
                                 icon = { DrawerIcon(Icons.Default.Settings, null, isCollapsed) },
                                 selected = currentDestination?.route == "inventory_setting",
                                 onClick = { onDestinationClicked("inventory_setting") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Vehicles") },
+                                icon = { DrawerIcon(Icons.Default.DirectionsCar, null, isCollapsed) },
+                                selected = currentDestination?.route == "vehicle_setting",
+                                onClick = { onDestinationClicked("vehicle_setting") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Vehicle Groups") },
+                                icon = { DrawerIcon(Icons.Default.Commute, null, isCollapsed) },
+                                selected = currentDestination?.route == "vehicle_group_setting",
+                                onClick = { onDestinationClicked("vehicle_group_setting") },
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                                 colors = subMenuColors
                             )
@@ -1146,6 +1164,22 @@ fun AppNavigation(
         }
         composable("inventory_setting") {
             InventorySettingScreen(
+                onBack = { navController.popBackStack() },
+                apiService = apiService,
+                sessionManager = sessionManager,
+                drawerState = drawerState
+            )
+        }
+        composable("vehicle_setting") {
+            VehicleSettingsScreen(
+                onBack = { navController.popBackStack() },
+                apiService = apiService,
+                sessionManager = sessionManager,
+                drawerState = drawerState
+            )
+        }
+        composable("vehicle_group_setting") {
+            VehicleGroupSettingsScreen(
                 onBack = { navController.popBackStack() },
                 apiService = apiService,
                 sessionManager = sessionManager,

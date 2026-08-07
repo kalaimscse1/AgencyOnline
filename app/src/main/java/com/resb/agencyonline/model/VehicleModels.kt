@@ -36,3 +36,45 @@ data class VehicleDetailsResponse(
     val amount_out: Double,
     val is_active: Boolean
 )
+
+/**
+ * Models for the vehicle settings API:
+ * /api/vehicles and /api/vehicle-groups
+ *
+ * These are intentionally separate from the existing sales vehicle models.
+ * The settings API returns vehicle_no and embeds the vehicle group in its
+ * response, while the older sales API uses a different shape.
+ */
+data class VehicleSettingsGroup(
+    val vehicle_group_id: Long = 0L,
+    val group_name: String = "",
+    val full_name: String = "",
+    val tamil_text: String = "",
+    val display_order: Int = 0,
+    val is_active: Boolean = true
+)
+
+data class VehicleSettingsResponse(
+    val vehicle_id: Long = 0L,
+    val vehicle_name: String = "",
+    val vehicle_no: String = "",
+    val vehicle_group: VehicleSettingsGroup? = null,
+    val is_active: Boolean = true
+)
+
+data class VehicleSettingsRequest(
+    val vehicle_id: Long = 0L,
+    val vehicle_name: String = "",
+    val vehicle_no: String = "",
+    val vehicle_group_id: Long = 0L,
+    val is_active: Boolean = true
+)
+
+data class VehicleSettingsGroupRequest(
+    val vehicle_group_id: Long = 0L,
+    val group_name: String = "",
+    val full_name: String = "",
+    val tamil_text: String = "",
+    val display_order: Int = 0,
+    val is_active: Boolean = true
+)
