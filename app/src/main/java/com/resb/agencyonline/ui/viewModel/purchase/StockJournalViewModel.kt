@@ -438,7 +438,7 @@ class StockJournalViewModel @Inject constructor(
                         member       = voucher.voucher_id.toString(),
                         member_id    = billNo,
                         narration    = voucherNarration,
-                        credit       = totalAmount,
+                        credit       = 0.0,
                         debit        = totalAmount
                     ),
                     tenant

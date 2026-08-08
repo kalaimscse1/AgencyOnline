@@ -4,7 +4,9 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -165,16 +167,58 @@ fun GodownScreen(
     }
 
     if (showDialog) {
+        var underByExpanded by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { showDialog = false },
             title = { Text(if (editingGodown == null) "Add Godown" else "Edit Godown") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     OutlinedTextField(value = godownName, onValueChange = { godownName = it }, label = { Text("Godown Name") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = fullName, onValueChange = { fullName = it }, label = { Text("Full Name") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = displayOrder, onValueChange = { displayOrder = it }, label = { Text("Order By") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = tamilText, onValueChange = { tamilText = it }, label = { Text("Tamil Text") }, modifier = Modifier.fillMaxWidth())
                     
+                    // Under By Dropdown
+                    ExposedDropdownMenuBox(
+                        expanded = underByExpanded,
+                        onExpandedChange = { underByExpanded = !underByExpanded }
+                    ) {
+                        val selectedParentName = if (underBy == 0) "Primary" else godowns.find { it.godown_id.toInt() == underBy }?.godown_name ?: "Primary"
+                        OutlinedTextField(
+                            value = selectedParentName,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Under By") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = underByExpanded) },
+                            modifier = Modifier.menuAnchor().fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = underByExpanded,
+                            onDismissRequest = { underByExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Primary") },
+                                onClick = {
+                                    underBy = 0
+                                    underByExpanded = false
+                                }
+                            )
+                            // Filter out the godown currently being edited
+                            godowns.filter { editingGodown == null || it.godown_id != editingGodown?.godown_id }.forEach { g ->
+                                DropdownMenuItem(
+                                    text = { Text(g.godown_name) },
+                                    onClick = {
+                                        underBy = g.godown_id.toInt()
+                                        underByExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = isActive, onCheckedChange = { isActive = it })
                         Text("Active")
