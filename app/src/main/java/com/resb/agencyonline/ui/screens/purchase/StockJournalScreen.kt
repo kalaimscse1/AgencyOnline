@@ -33,6 +33,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
+import com.resb.agencyonline.ui.components.ProductEntryDialogs
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.StockJournalViewModel
 import kotlinx.coroutines.launch
@@ -50,6 +51,7 @@ fun StockJournalScreen(
     val scope = rememberCoroutineScope()
 
     val isBatchEnabled = viewModel.sessionManager.getInventorySetting()?.batch ?: false
+    val isProductEnabled = viewModel.sessionManager.getInventorySetting()?.product ?: false
 
     val uiState by viewModel.uiState.collectAsState()
     val saveState by viewModel.saveState.collectAsState()
@@ -82,6 +84,7 @@ fun StockJournalScreen(
     var showBatchDialog by remember { mutableStateOf(false) }
     var showSuccessDialog by remember { mutableStateOf(false) }
     var showJournalListDialog by remember { mutableStateOf(false) }
+    var showProductEntryDialog by remember { mutableStateOf(false) }
     var successBillNo by remember { mutableStateOf("") }
 
     var godownSearch by remember { mutableStateOf("") }
@@ -114,7 +117,7 @@ fun StockJournalScreen(
         }
     }
 
-    fun addItemToCart() {
+    fun addItemToCart(productEntries: List<ProductEntry> = emptyList()) {
         val item = selectedItem ?: return
         val menu = selectedMenuItemResp ?: return
         val batchNo = if (!isBatchEnabled) "" else selectedBatch?.batch_number ?: ""
@@ -140,7 +143,8 @@ fun StockJournalScreen(
             nos = nos,
             totalQty = totalQty,
             rate = rate,
-            amount = amount
+            amount = amount,
+            productEntries = productEntries
         )
 
         selectedItem = null
@@ -289,6 +293,19 @@ fun StockJournalScreen(
                 }
             }
         }
+    }
+
+    if (showProductEntryDialog) {
+        val qty = (nosQty.text.toDoubleOrNull() ?: 0.0) + (boxQty.text.toDoubleOrNull() ?: 0.0)
+        ProductEntryDialogs(
+            itemName = selectedItem?.itemName ?: "",
+            count = qty.toInt(),
+            onConfirm = { entries ->
+                addItemToCart(entries)
+                showProductEntryDialog = false
+            },
+            onDismiss = { showProductEntryDialog = false }
+        )
     }
 
     // ── Main Scaffold ───────────────────────────────────────────────────────
@@ -515,7 +532,13 @@ fun StockJournalScreen(
 
                                         // Add button
                                         FilledIconButton(
-                                            onClick = { addItemToCart() },
+                                            onClick = { 
+                                                if (isProductEnabled && selectedMenuItemResp?.show_product == true) {
+                                                    showProductEntryDialog = true
+                                                } else {
+                                                    addItemToCart()
+                                                }
+                                            },
                                             colors = IconButtonDefaults.filledIconButtonColors(containerColor = PrimaryGreen),
                                             modifier = Modifier.size(48.dp)
                                         ) {

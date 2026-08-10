@@ -32,6 +32,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
+import com.resb.agencyonline.ui.components.ProductEntryDialogs
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.PhysicalStockViewModel
 import kotlinx.coroutines.launch
@@ -49,6 +50,7 @@ fun PhysicalStockScreen(
     val scope = rememberCoroutineScope()
 
     val isBatchEnabled = viewModel.sessionManager.getInventorySetting()?.batch ?: false
+    val isProductEnabled = viewModel.sessionManager.getInventorySetting()?.product ?: false
 
     val uiState by viewModel.uiState.collectAsState()
     val saveState by viewModel.saveState.collectAsState()
@@ -156,6 +158,7 @@ fun PhysicalStockScreen(
     var showBatchDialog by remember { mutableStateOf(false) }
     var showSuccessDialog by remember { mutableStateOf(false) }
     var showEditBillDialog by remember { mutableStateOf(false) }
+    var showProductEntryDialog by remember { mutableStateOf(false) }
     var successBillNo by remember { mutableStateOf("") }
 
     var ledgerSearch by remember { mutableStateOf("") }
@@ -181,7 +184,7 @@ fun PhysicalStockScreen(
         }
     }
 
-    fun addItemToCart() {
+    fun addItemToCart(productEntries: List<ProductEntry> = emptyList()) {
         val item = selectedItem ?: return
         val menu = selectedMenuItemResp ?: return
         val batchNo = if (!isBatchEnabled) "" else selectedBatch?.batch_number ?: ""
@@ -207,7 +210,8 @@ fun PhysicalStockScreen(
             rate = rate,
             salesRate = salesRate,
             taxAmount = taxAmount,
-            amount = baseAmount
+            amount = baseAmount,
+            productEntries = productEntries
         )
 
         selectedItem = null
@@ -365,6 +369,19 @@ fun PhysicalStockScreen(
                 }
             }
         }
+    }
+
+    if (showProductEntryDialog) {
+        val qty = actualQty.text.toDoubleOrNull()?.toInt() ?: 0
+        ProductEntryDialogs(
+            itemName = selectedItem?.itemName ?: "",
+            count = qty,
+            onConfirm = { entries ->
+                addItemToCart(entries)
+                showProductEntryDialog = false
+            },
+            onDismiss = { showProductEntryDialog = false }
+        )
     }
 
     Scaffold(
@@ -548,7 +565,13 @@ fun PhysicalStockScreen(
                                                 )
 
                                                 FilledIconButton(
-                                                    onClick = { addItemToCart() },
+                                                    onClick = { 
+                                                        if (isProductEnabled && selectedMenuItemResp?.show_product == true) {
+                                                            showProductEntryDialog = true
+                                                        } else {
+                                                            addItemToCart()
+                                                        }
+                                                    },
                                                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = PrimaryGreen),
                                                     modifier = Modifier.size(48.dp)
                                                 ) {

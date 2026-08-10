@@ -144,6 +144,7 @@ class PhysicalStockViewModel @Inject constructor(
                 val staffId = sessionManager.getUser()?.staff_id ?: 0L
                 val counterId = sessionManager.getUser()?.counter_id ?: 0L
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
+                val isProductEnabled = sessionManager.getInventorySetting()?.product ?: false
 
                 // ── 1. Generate bill number ────────────────────────────────
                 val billNo: String = try {
@@ -199,6 +200,48 @@ class PhysicalStockViewModel @Inject constructor(
                             tenant
                         )
                     } catch (_: Exception) { }
+
+                    // 3b. Handle Serialized Products (IMEI/Serial No)
+                    if (isProductEnabled && menu.show_product && cartItem.productEntries.isNotEmpty()) {
+                        for (entry in cartItem.productEntries) {
+                            try {
+                                // Insert into product master (defines the unique item)
+                                val masterResp = apiService.createInvProductMaster(
+                                    InvProductMasterRequest(
+                                        product_no = entry.imeiOrSerial,
+                                        model = entry.model,
+                                        color = entry.color,
+                                        description = entry.description,
+                                        item_id = itemId,
+                                        is_active = true
+                                    ), tenant
+                                )
+                                
+                                val productMasterId = if (masterResp.isSuccessful) masterResp.body()?.product_master_id ?: 0L else 0L
+                                
+                                if (productMasterId > 0L) {
+                                    // Insert into product details (records the movement/session)
+                                    apiService.createInvProductDetails(
+                                        InvProductDetailsRequest(
+                                            product_master_id = productMasterId,
+                                            ledger_id = partyId,
+                                            godown_id = 1L,
+                                            product_date = today,
+                                            member = voucher.voucher_name,
+                                            member_id = billNo,
+                                            bill_no = billNo,
+                                            purpose = "PHYSICAL STOCK",
+                                            bagin = 1.0, // Treat as addition to stock
+                                            bagout = 0.0,
+                                            is_active = true,
+                                            batch_id = cartItem.batchId,
+                                            row = itemId
+                                        ), tenant
+                                    )
+                                }
+                            } catch (_: Exception) { }
+                        }
+                    }
 
                     // 3c. Adjust item master stock (actual - book)
                     val stockDiff = cartItem.actualQty - cartItem.stockQty

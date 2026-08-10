@@ -12,5 +12,6 @@ data class StockJournalCartItem(
     val nos: Double,            // number of pieces
     val totalQty: Double,       // effective qty (nos + box conversion)
     val rate: Double,           // cost / purchase rate
-    val amount: Double          // totalQty * rate
+    val amount: Double,         // totalQty * rate
+    val productEntries: List<ProductEntry> = emptyList()
 )

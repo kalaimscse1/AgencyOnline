@@ -16,5 +16,6 @@ data class PhysicalStockCartItem(
     val rate: Double,           // purchase / cost rate
     val salesRate: Double,
     val taxAmount: Double,
-    val amount: Double          // actualQty * rate (before tax)
+    val amount: Double,          // actualQty * rate (before tax)
+    val productEntries: List<ProductEntry> = emptyList()
 )

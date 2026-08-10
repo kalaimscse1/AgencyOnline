@@ -93,6 +93,7 @@ class StockJournalViewModel @Inject constructor(
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val resp = apiService.getAllVoucherDetails(tenant)
                 if (resp.isSuccessful) {
+                    // Filter by narration to find Stock Journals
                     _journalList.value = resp.body()?.filter { 
                         it.narration.contains("STOCK JOURNAL", ignoreCase = true) 
                     }?.distinctBy { it.member_id } ?: emptyList()
@@ -112,7 +113,6 @@ class StockJournalViewModel @Inject constructor(
                     _editingJournalItems.value = response.body().orEmpty()
                 }
             } catch (_: Exception) {
-                // Keep the existing edit screen usable when item details are unavailable.
                 _editingJournalItems.value = emptyList()
             }
         }
@@ -336,6 +336,7 @@ class StockJournalViewModel @Inject constructor(
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val staffId = sessionManager.getUser()?.staff_id ?: 0L
                 val counterId = sessionManager.getUser()?.counter_id ?: 0L
+                val isProductEnabled = sessionManager.getInventorySetting()?.product ?: false
 
                 val today = getCurrentDateModern()
                 val now = getCurrentTimeModern()
@@ -353,7 +354,7 @@ class StockJournalViewModel @Inject constructor(
                 val itemDetailRequests = cartItems.flatMap { ci ->
                     listOf(
                         TblItemDetailsRequest(
-                            item_id      = ci.menuItemResponse.menu_item_id,
+                            item_id      = ci.item.itemId?.toLong() ?: ci.menuItemResponse.menu_item_id,
                             godown_id    = fromGodown.godown_id,
                             party_member = billNo,
                             party_id     = fromGodownLedger.ledger_id.toString(),
@@ -370,7 +371,7 @@ class StockJournalViewModel @Inject constructor(
                             amount_out   = ci.amount
                         ),
                         TblItemDetailsRequest(
-                            item_id      = ci.menuItemResponse.menu_item_id,
+                            item_id      = ci.item.itemId?.toLong() ?: ci.menuItemResponse.menu_item_id,
                             godown_id    = toGodown.godown_id,
                             party_member = billNo,
                             party_id     = fromGodownLedger.ledger_id.toString(),
@@ -389,6 +390,77 @@ class StockJournalViewModel @Inject constructor(
                     )
                 }
                 apiService.createBulkItemDetails(itemDetailRequests, tenant)
+
+                // Insert Product details for movements
+                if (isProductEnabled) {
+                    for (ci in cartItems) {
+                        if (ci.menuItemResponse.show_product && ci.productEntries.isNotEmpty()) {
+                            for (entry in ci.productEntries) {
+                                try {
+                                    // We assume the master already exists for Stock Journal (Transfer).
+                                    // If it doesn't, we'd need to fetch or create it.
+                                    // Fetch by product_no
+                                    val masterResponse = apiService.getInvProductMasterByProductNo(entry.imeiOrSerial, tenant)
+                                    val masterList = masterResponse.body()
+                                    val masterId = if (!masterList.isNullOrEmpty()) {
+                                        masterList.first().productMaster.product_master_id
+                                    } else {
+                                        // Fallback: Create if it doesn't exist (e.g. initial setup)
+                                        val createResp = apiService.createInvProductMaster(
+                                            InvProductMasterRequest(
+                                                product_no = entry.imeiOrSerial,
+                                                model = entry.model,
+                                                description = entry.description,
+                                                color = entry.color,
+                                                item_id = ci.item.itemId?.toLong() ?: ci.menuItemResponse.menu_item_id
+                                            ), tenant
+                                        )
+                                        if (createResp.isSuccessful) createResp.body()?.product_master_id ?: 0L else 0L
+                                    }
+
+                                    if (masterId > 0L) {
+                                        // OUT from source
+                                        apiService.createInvProductDetails(
+                                            InvProductDetailsRequest(
+                                                product_master_id = masterId,
+                                                ledger_id = fromGodownLedger.ledger_id.toLong(),
+                                                godown_id = fromGodown.godown_id,
+                                                product_date = today,
+                                                member = voucher.voucher_name,
+                                                member_id = billNo,
+                                                bill_no = billNo,
+                                                purpose = "STOCK JOURNAL (OUT)",
+                                                bagin = 0.0,
+                                                bagout = 1.0,
+                                                is_active = true,
+                                                batch_id = ci.batchNumber,
+                                                row = ci.item.itemId?.toLong() ?: ci.menuItemResponse.menu_item_id
+                                            ), tenant
+                                        )
+                                        // IN to destination
+                                        apiService.createInvProductDetails(
+                                            InvProductDetailsRequest(
+                                                product_master_id = masterId,
+                                                ledger_id = fromGodownLedger.ledger_id.toLong(),
+                                                godown_id = toGodown.godown_id,
+                                                product_date = today,
+                                                member = voucher.voucher_name,
+                                                member_id = billNo,
+                                                bill_no = billNo,
+                                                purpose = "STOCK JOURNAL (IN)",
+                                                bagin = 1.0,
+                                                bagout = 0.0,
+                                                is_active = true,
+                                                batch_id = ci.batchNumber,
+                                                row = ci.item.itemId?.toLong() ?: ci.menuItemResponse.menu_item_id
+                                            ), tenant
+                                        )
+                                    }
+                                } catch (_: Exception) {}
+                            }
+                        }
+                    }
+                }
 
                 val voucherNarration = remarks.ifBlank { "STOCK JOURNAL - $billNo" }
                 apiService.createVoucherDetails(
