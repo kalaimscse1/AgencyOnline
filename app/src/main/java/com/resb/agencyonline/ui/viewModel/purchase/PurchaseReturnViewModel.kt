@@ -56,6 +56,10 @@ class PurchaseReturnViewModel @Inject constructor(
     private val _purchaseDetails = MutableStateFlow<List<PurchaseDetailsResponse>>(emptyList())
     val purchaseDetails: StateFlow<List<PurchaseDetailsResponse>> = _purchaseDetails.asStateFlow()
 
+    private val _existingProductDetails = MutableStateFlow<List<InvProductDetailsResponse>>(emptyList())
+    val existingProductDetails: StateFlow<List<InvProductDetailsResponse>> =
+        _existingProductDetails.asStateFlow()
+
     private val _generalSettings = MutableStateFlow<GeneralSettings?>(null)
 
     val ledgers = _uiState.map { s -> if (s is UiState.Success) s.ledgers else emptyList() }
@@ -84,6 +88,7 @@ class PurchaseReturnViewModel @Inject constructor(
         viewModelScope.launch {
             _purchaseMasters.value = emptyList()
             _purchaseDetails.value = emptyList()
+            _existingProductDetails.value = emptyList()
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val result = try {
@@ -102,6 +107,7 @@ class PurchaseReturnViewModel @Inject constructor(
     fun loadPurchaseDetails(masterId: String) {
         viewModelScope.launch {
             _purchaseDetails.value = emptyList()
+            _existingProductDetails.value = emptyList()
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val result = try {
@@ -111,8 +117,16 @@ class PurchaseReturnViewModel @Inject constructor(
                         ?.filter { it.purchase_master.purchase_master_id == masterId } ?: emptyList()
                 }
                 _purchaseDetails.value = result
+                if (sessionManager.getInventorySetting()?.product == true) {
+                    _existingProductDetails.value = try {
+                        apiService.getInvProductDetailsByMemberId(masterId, tenant).body() ?: emptyList()
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                }
             } catch (_: Exception) {
                 _purchaseDetails.value = emptyList()
+                _existingProductDetails.value = emptyList()
             }
         }
     }
@@ -272,6 +286,7 @@ class PurchaseReturnViewModel @Inject constructor(
                                     product_date = getCurrentDateModern(),
                                     member = supplier.ledger_name,
                                     member_id = returnMasterId,
+                                    row = reqDetail.menu_item_id,
                                     bill_no = returnMasterId,
                                     purpose = "PURCHASE RETURN",
                                     bagin = 0.0,

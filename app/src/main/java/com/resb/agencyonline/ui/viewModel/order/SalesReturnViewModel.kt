@@ -54,6 +54,10 @@ class SalesReturnViewModel @Inject constructor(
     private val _salesDetails = MutableStateFlow<List<SalesDetailsResponse>>(emptyList())
     val salesDetails: StateFlow<List<SalesDetailsResponse>> = _salesDetails.asStateFlow()
 
+    private val _existingProductDetails = MutableStateFlow<List<InvProductDetailsResponse>>(emptyList())
+    val existingProductDetails: StateFlow<List<InvProductDetailsResponse>> =
+        _existingProductDetails.asStateFlow()
+
     private val _generalSettings = MutableStateFlow<GeneralSettings?>(null)
 
     val ledgers = _uiState.map { s -> if (s is UiState.Success) s.ledgers else emptyList() }
@@ -82,6 +86,7 @@ class SalesReturnViewModel @Inject constructor(
         viewModelScope.launch {
             _salesMasters.value = emptyList()
             _salesDetails.value = emptyList()
+            _existingProductDetails.value = emptyList()
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val result = try {
@@ -100,6 +105,7 @@ class SalesReturnViewModel @Inject constructor(
     fun loadSalesDetails(masterId: String) {
         viewModelScope.launch {
             _salesDetails.value = emptyList()
+            _existingProductDetails.value = emptyList()
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val result = try {
@@ -109,8 +115,16 @@ class SalesReturnViewModel @Inject constructor(
                         ?.filter { it.sales_master.sales_master_id == masterId } ?: emptyList()
                 }
                 _salesDetails.value = result
+                if (sessionManager.getInventorySetting()?.product == true) {
+                    _existingProductDetails.value = try {
+                        apiService.getInvProductDetailsByMemberId(masterId, tenant).body() ?: emptyList()
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                }
             } catch (_: Exception) {
                 _salesDetails.value = emptyList()
+                _existingProductDetails.value = emptyList()
             }
         }
     }
@@ -273,6 +287,7 @@ class SalesReturnViewModel @Inject constructor(
                                     product_date = getCurrentDateModern(),
                                     member = customer.ledger_name,
                                     member_id = returnMasterId,
+                                    row = reqDetail.menu_item_id,
                                     bill_no = returnMasterId,
                                     purpose = "SALES RETURN",
                                     bagin = 1.0,

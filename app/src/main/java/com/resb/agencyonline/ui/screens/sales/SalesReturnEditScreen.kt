@@ -120,9 +120,13 @@ fun SalesReturnEditScreen(
                     returnDetails = state.returnDetails,
                     ledgers = state.ledgers,
                     availableItems = state.availableItems,
+                    existingProductDetails = state.existingProductDetails,
                     isProductEnabled = viewModel.sessionManager.getInventorySetting()?.product ?: false,
                     saveState = saveState,
                     paddingValues = paddingValues,
+                    onDeleteProductEntry = { detail ->
+                        viewModel.deleteProductEntry(returnMasterId, detail)
+                    },
                     onSave = { customer, cartItems, discount, remarks ->
                         viewModel.updateSalesReturn(
                             returnMasterId = returnMasterId,
@@ -148,9 +152,11 @@ private fun SalesReturnEditContent(
     returnDetails: List<SalesReturnDetailsResponse>,
     ledgers: List<TblLedgerDetails>,
     availableItems: List<TblMenuItemResponse>,
+    existingProductDetails: List<InvProductDetailsResponse>,
     isProductEnabled: Boolean,
     saveState: SalesReturnEditViewModel.SaveState,
     paddingValues: PaddingValues,
+    onDeleteProductEntry: (InvProductDetailsResponse) -> Unit,
     onSave: (
         customer: TblLedgerDetails,
         cartItems: List<SalesReturnEditCartItem>,
@@ -167,6 +173,26 @@ private fun SalesReturnEditContent(
     }
     var overDiscount by remember { mutableStateOf(TextFieldValue(returnMaster.discount.toString())) }
     var remarks by remember { mutableStateOf(returnMaster.remarks) }
+    var deletedProductDetailIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+
+    val existingEntriesByItem = remember(existingProductDetails, deletedProductDetailIds) {
+        existingProductDetails
+            .filter {
+                it.is_active &&
+                    it.productMaster.product_master_id !in deletedProductDetailIds
+            }
+            .groupBy { it.row }
+            .mapValues { (_, details) ->
+                details.distinctBy { it.productMaster.product_master_id }.map { detail ->
+                    ProductEntry(
+                        imeiOrSerial = detail.productMaster.product_no,
+                        model = detail.productMaster.model,
+                        description = detail.productMaster.description,
+                        color = detail.productMaster.color
+                    )
+                }
+            }
+    }
 
     // Build editable cart items from existing return details
     var cartItems by remember {
@@ -186,7 +212,8 @@ private fun SalesReturnEditContent(
                     total = d.total,
                     salQty = d.sal_qty,
                     salBox = d.sal_box,
-                    freeQty = d.free_qty
+                    freeQty = d.free_qty,
+                    productEntries = existingEntriesByItem[d.menu_item.menu_item_id].orEmpty()
                 )
             }
         )
@@ -328,11 +355,35 @@ private fun SalesReturnEditContent(
 
     if (showProductEntryDialog) {
         val itemName = tempProductItem?.menu_item_name ?: ""
-        val initialEntries = cartItems.find { it.detailId == activeProductEntryId }?.productEntries ?: emptyList()
+        val itemId = tempProductItem?.menu_item_id
+        val matchingExistingDetails = existingProductDetails.filter {
+            (it.row == itemId || it.productMaster.item.menu_item_id == itemId) &&
+                it.is_active &&
+                it.productMaster.product_master_id !in deletedProductDetailIds
+        }
+        val existingEntries = matchingExistingDetails
+            .distinctBy { it.productMaster.product_master_id }
+            .map {
+                ProductEntry(
+                    imeiOrSerial = it.productMaster.product_no,
+                    model = it.productMaster.model,
+                    description = it.productMaster.description,
+                    color = it.productMaster.color
+                )
+            }
+        val initialEntries = cartItems.find { it.detailId == activeProductEntryId }
+            ?.productEntries
+            ?.ifEmpty { existingEntries }
+            ?: existingEntries
         ProductEntryDialogs(
             itemName = itemName,
             count = tempProductQty,
             initialEntries = initialEntries,
+            existingProductDetails = matchingExistingDetails,
+            onDeleteExisting = { detail ->
+                deletedProductDetailIds = deletedProductDetailIds + detail.productMaster.product_master_id
+                onDeleteProductEntry(detail)
+            },
             onConfirm = { entries ->
                 if (isAddingNewItem) {
                     val item = tempProductItem!!

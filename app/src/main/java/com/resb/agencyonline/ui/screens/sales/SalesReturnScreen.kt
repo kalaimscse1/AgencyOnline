@@ -61,6 +61,7 @@ fun SalesReturnScreen(
     val saveState by viewModel.saveState.collectAsState()
     val salesMasters by viewModel.salesMasters.collectAsState()
     val salesDetails by viewModel.salesDetails.collectAsState()
+    val existingProductDetails by viewModel.existingProductDetails.collectAsState()
     val ledgers by viewModel.ledgers.collectAsState()
 
     var selectedCustomer by remember { mutableStateOf<TblLedgerDetails?>(null) }
@@ -92,6 +93,7 @@ fun SalesReturnScreen(
     var tempProductItem by remember { mutableStateOf<TblMenuItemResponse?>(null) }
     var tempProductQty by remember { mutableIntStateOf(0) }
     var pendingDetailToAdd by remember { mutableStateOf<SalesDetailsResponse?>(null) }
+    var deletedProductDetailIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
 
     val totalReturnAmount = cartItems.sumOf { it.returnAmount }
     val totalReturnTax = cartItems.sumOf { it.returnTaxAmount }
@@ -246,11 +248,34 @@ fun SalesReturnScreen(
 
     if (showProductEntryDialog) {
         val itemName = tempProductItem?.menu_item_name ?: ""
-        val initialEntries = cartItems.find { it.detail.sales_details_id == activeProductEntryId }?.productEntries ?: emptyList()
+        val matchingExistingDetails = existingProductDetails
+            .filter {
+                (it.row == tempProductItem?.menu_item_id ||
+                    it.productMaster.item.menu_item_id == tempProductItem?.menu_item_id) &&
+                    it.product_details_id !in deletedProductDetailIds
+            }
+        val existingEntries = matchingExistingDetails
+            .distinctBy { it.productMaster.product_master_id }
+            .map {
+                ProductEntry(
+                    imeiOrSerial = it.productMaster.product_no,
+                    model = it.productMaster.model,
+                    description = it.productMaster.description,
+                    color = it.productMaster.color
+                )
+            }
+        val initialEntries = cartItems.find { it.detail.sales_details_id == activeProductEntryId }
+            ?.productEntries
+            ?.ifEmpty { existingEntries }
+            ?: existingEntries
         ProductEntryDialogs(
             itemName = itemName,
             count = tempProductQty,
             initialEntries = initialEntries,
+            existingProductDetails = matchingExistingDetails,
+            onDeleteExisting = { detail ->
+                deletedProductDetailIds = deletedProductDetailIds + detail.product_details_id
+            },
             onConfirm = { entries ->
                 if (pendingDetailToAdd != null) {
                     addToCart(pendingDetailToAdd!!, entries)

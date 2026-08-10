@@ -96,6 +96,21 @@ class PurchaseReturnEditViewModel @Inject constructor(
 
     fun resetSaveState() { _saveState.value = SaveState.Idle }
 
+    fun deleteProductEntry(returnMasterId: String, detail: InvProductDetailsResponse) {
+        viewModelScope.launch {
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                apiService.updateInvProductDetailsByActive(
+                    id = detail.product_details_id,
+                    productMasterId = detail.productMaster.product_master_id,
+                    tenantId = tenant
+                )
+            } catch (_: Exception) {
+                // Keep the edit flow usable if product-entry cleanup fails.
+            }
+        }
+    }
+
     fun updatePurchaseReturn(
         returnMasterId: String, originalMaster: TblPurchaseReturnMasterResponse,
         cartItems: List<PurchaseReturnEditCartItem>, originalReturnDetails: List<TblPurchaseReturnDetailsResponse>,

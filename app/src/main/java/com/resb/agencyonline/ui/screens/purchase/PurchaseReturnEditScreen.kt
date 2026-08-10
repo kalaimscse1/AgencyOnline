@@ -121,9 +121,13 @@ fun PurchaseReturnEditScreen(
                     returnDetails = state.returnDetails,
                     purchaseDetails = state.purchaseDetails,
                     availableItems = state.availableItems,
+                    existingProductDetails = state.existingProductDetails,
                     isProductEnabled = viewModel.sessionManager.getInventorySetting()?.product ?: false,
                     saveState = saveState,
                     paddingValues = paddingValues,
+                    onDeleteProductEntry = { detail ->
+                        viewModel.deleteProductEntry(returnMasterId, detail)
+                    },
                     onSave = { cartItems, invoiceNo, invoiceDate, discount, remarks ->
                         viewModel.updatePurchaseReturn(
                             returnMasterId = returnMasterId,
@@ -150,9 +154,11 @@ private fun PurchaseReturnEditContent(
     returnDetails: List<TblPurchaseReturnDetailsResponse>,
     purchaseDetails: List<PurchaseDetailsResponse>,
     availableItems: List<TblMenuItemResponse>,
+    existingProductDetails: List<InvProductDetailsResponse>,
     isProductEnabled: Boolean,
     saveState: PurchaseReturnEditViewModel.SaveState,
     paddingValues: PaddingValues,
+    onDeleteProductEntry: (InvProductDetailsResponse) -> Unit,
     onSave: (
         cartItems: List<PurchaseReturnEditCartItem>,
         invoiceNo: String,
@@ -170,6 +176,7 @@ private fun PurchaseReturnEditContent(
     var itemSearch by remember { mutableStateOf("") }
     var overDiscount by remember { mutableStateOf(TextFieldValue(returnMaster.discount.toString())) }
     var remarks by remember { mutableStateOf(returnMaster.remarks) }
+    var deletedProductDetailIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
 
     // Use purchase_details from the original purchase as the base rows
     val baseRows: List<PurchaseDetailsResponse> = remember(purchaseDetails, returnDetails) {
@@ -214,6 +221,25 @@ private fun PurchaseReturnEditContent(
         }
     }
 
+    val existingEntriesByItem = remember(existingProductDetails, deletedProductDetailIds) {
+        existingProductDetails
+            .filter {
+                it.is_active &&
+                    it.productMaster.product_master_id !in deletedProductDetailIds
+            }
+            .groupBy { it.row }
+            .mapValues { (_, details) ->
+                details.distinctBy { it.productMaster.product_master_id }.map { detail ->
+                    ProductEntry(
+                        imeiOrSerial = detail.productMaster.product_no,
+                        model = detail.productMaster.model,
+                        description = detail.productMaster.description,
+                        color = detail.productMaster.color
+                    )
+                }
+            }
+    }
+
     var returnQtyMap by remember { 
         mutableStateOf(baseRows.associate { pd -> 
             val matchedRd = returnDetails.find { it.menu_item.menu_item_id == pd.menu_item.menu_item_id }
@@ -248,7 +274,7 @@ private fun PurchaseReturnEditContent(
                     discount = rd.discount,
                     purQty = rd.pur_qty,
                     purBox = rd.pur_box,
-                    productEntries = emptyList() // Initialize empty, will be populated if exists
+                    productEntries = existingEntriesByItem[rd.menu_item.menu_item_id].orEmpty()
                 )
             }
         )
@@ -369,11 +395,35 @@ private fun PurchaseReturnEditContent(
 
     if (showProductEntryDialog) {
         val itemName = tempProductItem?.menu_item_name ?: ""
-        val initialEntries = cartItems.find { it.menuItemResponse.menu_item_id == tempProductItem?.menu_item_id }?.productEntries ?: emptyList()
+        val itemId = tempProductItem?.menu_item_id
+        val matchingExistingDetails = existingProductDetails.filter {
+            (it.row == itemId || it.productMaster.item.menu_item_id == itemId) &&
+                it.is_active &&
+                it.productMaster.product_master_id !in deletedProductDetailIds
+        }
+        val existingEntries = matchingExistingDetails
+            .distinctBy { it.productMaster.product_master_id }
+            .map {
+                ProductEntry(
+                    imeiOrSerial = it.productMaster.product_no,
+                    model = it.productMaster.model,
+                    description = it.productMaster.description,
+                    color = it.productMaster.color
+                )
+            }
+        val initialEntries = cartItems.find { it.menuItemResponse.menu_item_id == itemId }
+            ?.productEntries
+            ?.ifEmpty { existingEntries }
+            ?: existingEntries
         ProductEntryDialogs(
             itemName = itemName,
             count = tempProductQty,
             initialEntries = initialEntries,
+            existingProductDetails = matchingExistingDetails,
+            onDeleteExisting = { detail ->
+                deletedProductDetailIds = deletedProductDetailIds + detail.productMaster.product_master_id
+                onDeleteProductEntry(detail)
+            },
             onConfirm = { entries ->
                 if (isAddingNewItem) {
                     val item = tempProductItem!!
