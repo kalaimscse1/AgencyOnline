@@ -108,6 +108,21 @@ class PurchaseEditViewModel @Inject constructor(
         _saveState.value = SaveState.Idle
     }
 
+    fun deleteProductEntry(purchaseMasterId: String, detail: InvProductDetailsResponse) {
+        viewModelScope.launch {
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                apiService.updateInvProductDetailsByActive(
+                    id = detail.product_details_id,
+                    productMasterId = detail.productMaster.product_master_id,
+                    tenantId = tenant
+                )
+            } catch (_: Exception) {
+                // Keep the edit flow usable if product-entry cleanup fails.
+            }
+        }
+    }
+
     fun updatePurchase(
         purchaseMasterId: String,
         supplier: TblLedgerDetails,
@@ -245,6 +260,90 @@ class PurchaseEditViewModel @Inject constructor(
                             apiService.createPurchaseDetails(detailRequest, tenant)
                         }
                     }
+
+                    // Product-enabled rows keep existing product codes untouched. Only
+                    // entries that are new in the edit dialog are staged and persisted.
+                    if (isProductEnabled) {
+                        val existingProductDetails = try {
+                            apiService.getInvProductDetailsByMemberId(purchaseMasterId, tenant)
+                                .body()
+                                .orEmpty()
+                                .filter { it.is_active }
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
+
+                        for (cartItem in cartItems) {
+                            if (!cartItem.menuItemResponse.show_product) continue
+
+                            val existingProductNos = existingProductDetails
+                                .filter { it.row == cartItem.menuItemResponse.menu_item_id }
+                                .map { it.productMaster.product_no }
+                                .toSet()
+
+                            for (entry in cartItem.productEntries) {
+                                if (entry.imeiOrSerial.isBlank() || entry.imeiOrSerial in existingProductNos) continue
+
+                                try {
+                                    apiService.createTmpProduct(
+                                        TmpProductRequest(
+                                            purchase_master_id = purchaseMasterId,
+                                            menu_item_id = cartItem.menuItemResponse.menu_item_id,
+                                            product_no = entry.imeiOrSerial,
+                                            model = entry.model,
+                                            description = entry.description
+                                        ),
+                                        tenant
+                                    )
+
+                                    val masterResponse = apiService.createInvProductMaster(
+                                        InvProductMasterRequest(
+                                            product_no = entry.imeiOrSerial,
+                                            model = entry.model,
+                                            color = entry.color,
+                                            description = entry.description,
+                                            item_id = cartItem.menuItemResponse.menu_item_id
+                                        ),
+                                        tenant
+                                    )
+
+                                    val productMasterId = if (masterResponse.isSuccessful) {
+                                        masterResponse.body()?.product_master_id ?: 0L
+                                    } else {
+                                        0L
+                                    }
+
+                                    if (productMasterId > 0L) {
+                                        apiService.createInvProductDetails(
+                                            InvProductDetailsRequest(
+                                                product_master_id = productMasterId,
+                                                ledger_id = supplier.ledger_id.toLong(),
+                                                godown_id = originalMaster.godown_id,
+                                                product_date = getCurrentDateModern(),
+                                                member = originalMaster.transaction.transactionId?.toString() ?: "",
+                                                member_id = purchaseMasterId,
+                                                row = cartItem.menuItemResponse.menu_item_id,
+                                                bill_no = purchaseMasterId,
+                                                purpose = "PURCHASE",
+                                                bagin = 1.0,
+                                                batch_id = cartItem.batchNumber
+                                            ),
+                                            tenant
+                                        )
+                                    }
+                                } catch (_: Exception) {
+                                    // Product tracking must not invalidate the purchase update.
+                                }
+                            }
+                        }
+
+                        try {
+                            apiService.deleteTmpProductsByPurchaseMasterId(purchaseMasterId, tenant)
+                        } catch (_: Exception) {
+                            // Best-effort staging cleanup.
+                        }
+                    }
+
                     _saveState.value = SaveState.Success(purchaseMasterId)
                 } else {
                     _saveState.value = SaveState.Error("Failed to update purchase master")
