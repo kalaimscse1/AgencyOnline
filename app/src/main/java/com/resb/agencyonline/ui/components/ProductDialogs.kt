@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.resb.agencyonline.model.InvProductDetailsResponse
 import com.resb.agencyonline.model.ProductEntry
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 
@@ -26,6 +28,8 @@ fun ProductEntryDialogs(
     itemName: String,
     count: Int,
     initialEntries: List<ProductEntry> = emptyList(),
+    existingProductDetails: List<InvProductDetailsResponse> = emptyList(),
+    onDeleteExisting: (InvProductDetailsResponse) -> Unit = {},
     onConfirm: (List<ProductEntry>) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -92,6 +96,69 @@ fun ProductEntryDialogs(
                     contentPadding = PaddingValues(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (existingProductDetails.isNotEmpty()) {
+                        item {
+                            Text(
+                                "Existing Product Entries",
+                                fontWeight = FontWeight.SemiBold,
+                                color = PrimaryGreen,
+                                modifier = Modifier.padding(bottom = 2.dp)
+                            )
+                        }
+                        itemsIndexed(
+                            existingProductDetails.distinctBy {
+                                it.productMaster.product_master_id
+                            },
+                            key = { _, detail -> detail.productMaster.product_master_id }
+                        ) { _, detail ->
+                            Card(
+                                shape = RoundedCornerShape(8.dp),
+                                elevation = CardDefaults.cardElevation(1.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 10.dp, top = 8.dp, bottom = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            detail.productMaster.product_no,
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 13.sp
+                                        )
+                                        Text(
+                                            listOf(
+                                                detail.productMaster.model,
+                                                detail.productMaster.description
+                                            ).filter { it.isNotBlank() }.joinToString(" · "),
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { onDeleteExisting(detail) },
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.DeleteOutline,
+                                            contentDescription = "Delete product entry",
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        item {
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                            Text(
+                                "Edit or add entries for the selected quantity",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
                     itemsIndexed(imeis) { index, imei ->
                         Card(
                             shape = RoundedCornerShape(8.dp),

@@ -27,9 +27,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.resb.agencyonline.model.InvItemMaster
+import com.resb.agencyonline.model.InvProductDetailsResponse
+import com.resb.agencyonline.model.ProductEntry
 import com.resb.agencyonline.model.TblGodown
 import com.resb.agencyonline.model.TblItemDetailsResponse
 import com.resb.agencyonline.model.TblMenuItemResponse
+import com.resb.agencyonline.ui.components.ProductEntryDialogs
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.StockJournalViewModel
 import com.resb.agencyonline.util.getCurrentDateModern
@@ -61,7 +64,9 @@ fun StockJournalEditScreen(
     val itemMasters by viewModel.itemMasters.collectAsState()
     val menuItemResponse by viewModel.selectedMenuItemResponse.collectAsState()
     val itemActionState by viewModel.itemActionState.collectAsState()
+    val existingProductDetails by viewModel.editingProductDetails.collectAsState()
     val saveState by viewModel.saveState.collectAsState()
+    val isProductEnabled = viewModel.sessionManager.getInventorySetting()?.product == true
 
     var journalHeader by remember { mutableStateOf<com.resb.agencyonline.model.TblVoucherDetailsResponse?>(null) }
     var remarks by remember { mutableStateOf("") }
@@ -73,10 +78,15 @@ fun StockJournalEditScreen(
     var selectedMenuItem by remember { mutableStateOf<TblMenuItemResponse?>(null) }
     var quantity by remember { mutableStateOf(TextFieldValue("0")) }
     var rate by remember { mutableStateOf(TextFieldValue("0")) }
+    var productEntriesByItem by remember { mutableStateOf<Map<Long, List<ProductEntry>>>(emptyMap()) }
 
     var showFromGodownDialog by remember { mutableStateOf(false) }
     var showToGodownDialog by remember { mutableStateOf(false) }
     var showItemDialog by remember { mutableStateOf(false) }
+    var showProductEntryDialog by remember { mutableStateOf(false) }
+    var activeProductItemId by remember { mutableStateOf<Long?>(null) }
+    var activeProductItemName by remember { mutableStateOf("") }
+    var activeProductQuantity by remember { mutableStateOf(0) }
     var showDeleteItemDialog by remember { mutableStateOf<Long?>(null) }
     var godownSearch by remember { mutableStateOf("") }
     var itemSearch by remember { mutableStateOf("") }
@@ -84,6 +94,22 @@ fun StockJournalEditScreen(
     LaunchedEffect(Unit) {
         viewModel.loadJournalList()
         viewModel.loadJournalDetails(billNo)
+        if (isProductEnabled) viewModel.loadProductDetails(billNo)
+    }
+
+    LaunchedEffect(existingProductDetails) {
+        productEntriesByItem = existingProductDetails
+            .groupBy { it.row }
+            .mapValues { (_, details) ->
+                details.distinctBy { it.productMaster.product_master_id }.map { detail ->
+                    ProductEntry(
+                        imeiOrSerial = detail.productMaster.product_no,
+                        model = detail.productMaster.model,
+                        description = detail.productMaster.description,
+                        color = detail.productMaster.color
+                    )
+                }
+            }
     }
 
     LaunchedEffect(journalList) {
@@ -195,6 +221,14 @@ fun StockJournalEditScreen(
             )
         }
         if (updates.isNotEmpty()) viewModel.updateJournalItems(updates)
+    }
+
+    fun openProductDialog(item: JournalItemEdit, quantity: Int = item.quantity.toInt()) {
+        if (!isProductEnabled || item.fromDetail?.item?.show_product != true || quantity <= 0) return
+        activeProductItemId = item.itemId
+        activeProductItemName = item.itemName
+        activeProductQuantity = quantity
+        showProductEntryDialog = true
     }
 
     val isSaving = itemActionState is StockJournalViewModel.ItemActionState.Saving ||
@@ -398,7 +432,23 @@ fun StockJournalEditScreen(
                     EditableJournalItemRow(
                         item = item,
                         isSaving = isSaving,
+                        showProductButton = isProductEnabled &&
+                            item.fromDetail?.item?.show_product == true,
+                        onProductEntries = {
+                            openProductDialog(
+                                item,
+                                item.quantity.toInt().coerceAtLeast(1)
+                            )
+                        },
                         onChange = { qty, itemRate -> updateItem(item.itemId, qty, itemRate) },
+                        onQuantityChange = { quantityText ->
+                            val quantity = quantityText.toDoubleOrNull()?.toInt() ?: 0
+                            if (quantity > 0 &&
+                                productEntriesByItem[item.itemId].orEmpty().size != quantity
+                            ) {
+                                openProductDialog(item, quantity)
+                            }
+                        },
                         onDelete = { showDeleteItemDialog = item.itemId }
                     )
                 }
@@ -501,6 +551,27 @@ fun StockJournalEditScreen(
         }
     }
 
+    if (showProductEntryDialog) {
+        val itemId = activeProductItemId
+        val existingEntries = productEntriesByItem[itemId].orEmpty()
+        ProductEntryDialogs(
+            itemName = activeProductItemName,
+            count = activeProductQuantity,
+            initialEntries = existingEntries,
+            existingProductDetails = existingProductDetails.filter { it.row == itemId },
+            onDeleteExisting = { detail ->
+                viewModel.deleteProductEntry(billNo, detail.productMaster.product_master_id)
+            },
+            onConfirm = { entries ->
+                if (itemId != null) {
+                    productEntriesByItem = productEntriesByItem + (itemId to entries)
+                }
+                showProductEntryDialog = false
+            },
+            onDismiss = { showProductEntryDialog = false }
+        )
+    }
+
     showDeleteItemDialog?.let { itemId ->
         val isWholeJournalDelete = itemId == -1L
         AlertDialog(
@@ -544,7 +615,10 @@ fun StockJournalEditScreen(
 private fun EditableJournalItemRow(
     item: JournalItemEdit,
     isSaving: Boolean,
+    showProductButton: Boolean,
+    onProductEntries: () -> Unit,
     onChange: (String, String) -> Unit,
+    onQuantityChange: (String) -> Unit,
     onDelete: () -> Unit
 ) {
     var quantity by remember(item.itemId, item.quantity) {
@@ -565,6 +639,15 @@ private fun EditableJournalItemRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                if (showProductButton) {
+                    IconButton(onClick = onProductEntries, enabled = !isSaving) {
+                        Icon(
+                            Icons.Default.FormatListBulleted,
+                            contentDescription = "Product entries",
+                            tint = PrimaryGreen
+                        )
+                    }
+                }
                 IconButton(onClick = onDelete, enabled = !isSaving) {
                     Icon(
                         Icons.Default.DeleteOutline,
@@ -584,6 +667,7 @@ private fun EditableJournalItemRow(
                     onValueChange = {
                         quantity = it
                         onChange(it.text, rate.text)
+                        onQuantityChange(it.text)
                     },
                     modifier = Modifier.weight(1f)
                 )

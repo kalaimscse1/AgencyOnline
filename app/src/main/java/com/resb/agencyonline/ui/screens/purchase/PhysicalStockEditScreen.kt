@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.resb.agencyonline.model.*
+import com.resb.agencyonline.ui.components.ProductEntryDialogs
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.PhysicalStockViewModel
 import kotlinx.coroutines.launch
@@ -47,10 +48,12 @@ fun PhysicalStockEditScreen(
     val scope = rememberCoroutineScope()
 
     val isBatchEnabled = viewModel.sessionManager.getInventorySetting()?.batch ?: false
+    val isProductEnabled = viewModel.sessionManager.getInventorySetting()?.product ?: false
 
     val uiState by viewModel.uiState.collectAsState()
     val saveState by viewModel.saveState.collectAsState()
     val physicalStockList by viewModel.physicalStockList.collectAsState()
+    val existingProductDetails by viewModel.editingProductDetails.collectAsState()
     
     val items = viewModel.itemMasters.collectAsState().value
     val ledgers = viewModel.ledgerMasters.collectAsState().value
@@ -61,6 +64,7 @@ fun PhysicalStockEditScreen(
 
     // Cart (loaded from billNo)
     var cartItems by remember { mutableStateOf<List<PhysicalStockCartItem>>(emptyList()) }
+    var productEntriesByItem by remember { mutableStateOf<Map<Long, List<ProductEntry>>>(emptyMap()) }
 
     // Share scroll state between header and rows
     val tableScrollState = rememberScrollState()
@@ -68,15 +72,35 @@ fun PhysicalStockEditScreen(
     // Dialog flags
     var showLedgerDialog by remember { mutableStateOf(false) }
     var ledgerSearch by remember { mutableStateOf("") }
+    var showProductEntryDialog by remember { mutableStateOf(false) }
+    var activeProductItemId by remember { mutableStateOf<Long?>(null) }
+    var activeProductItemName by remember { mutableStateOf("") }
+    var activeProductQuantity by remember { mutableStateOf(0) }
 
     // Load existing data
     LaunchedEffect(billNo, uiState) {
         if (uiState is PhysicalStockViewModel.UiState.Success) {
             viewModel.loadPhysicalStockList()
+            if (isProductEnabled) viewModel.loadProductDetails(billNo)
         }
     }
 
-    LaunchedEffect(physicalStockList) {
+    LaunchedEffect(existingProductDetails) {
+        productEntriesByItem = existingProductDetails
+            .groupBy { it.row }
+            .mapValues { (_, details) ->
+                details.distinctBy { it.productMaster.product_master_id }.map { detail ->
+                    ProductEntry(
+                        imeiOrSerial = detail.productMaster.product_no,
+                        model = detail.productMaster.model,
+                        description = detail.productMaster.description,
+                        color = detail.productMaster.color
+                    )
+                }
+            }
+    }
+
+    LaunchedEffect(physicalStockList, productEntriesByItem) {
         val stockEntries = physicalStockList.filter { it.member_id == billNo }
         if (stockEntries.isNotEmpty()) {
             val first = stockEntries.first()
@@ -112,10 +136,19 @@ fun PhysicalStockEditScreen(
                     rate = entry.rate,
                     salesRate = entry.sales,
                     taxAmount = entry.tax,
-                    amount = entry.amount
+                    amount = entry.amount,
+                    productEntries = productEntriesByItem[entry.item.menu_item_id].orEmpty()
                 )
             }
         }
+    }
+
+    fun openProductDialog(item: PhysicalStockCartItem, quantity: Int = item.actualQty.toInt()) {
+        if (!isProductEnabled || !item.menuItemResponse.show_product || quantity <= 0) return
+        activeProductItemId = item.menuItemResponse.menu_item_id
+        activeProductItemName = item.menuItemResponse.menu_item_name
+        activeProductQuantity = quantity
+        showProductEntryDialog = true
     }
 
     LaunchedEffect(saveState) {
@@ -165,6 +198,33 @@ fun PhysicalStockEditScreen(
                 }
             }
         }
+    }
+
+    if (showProductEntryDialog) {
+        val itemId = activeProductItemId
+        ProductEntryDialogs(
+            itemName = activeProductItemName,
+            count = activeProductQuantity,
+            initialEntries = productEntriesByItem[itemId].orEmpty(),
+            existingProductDetails = existingProductDetails.filter { it.row == itemId },
+            onDeleteExisting = { detail ->
+                viewModel.deleteProductEntry(billNo, detail.productMaster.product_master_id)
+            },
+            onConfirm = { entries ->
+                if (itemId != null) {
+                    productEntriesByItem = productEntriesByItem + (itemId to entries)
+                    cartItems = cartItems.map { cartItem ->
+                        if (cartItem.menuItemResponse.menu_item_id == itemId) {
+                            cartItem.copy(productEntries = entries)
+                        } else {
+                            cartItem
+                        }
+                    }
+                }
+                showProductEntryDialog = false
+            },
+            onDismiss = { showProductEntryDialog = false }
+        )
     }
 
     Scaffold(
@@ -244,6 +304,9 @@ fun PhysicalStockEditScreen(
                             Text("Stock", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
                             Text("Actual", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(90.dp), textAlign = TextAlign.End)
                             Text("Amt", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
+                            if (isProductEnabled) {
+                                Spacer(Modifier.width(42.dp))
+                            }
                         }
                     }
 
@@ -275,6 +338,14 @@ fun PhysicalStockEditScreen(
                                             cartItems = cartItems.toMutableList().also {
                                                 it[index] = ci.copy(actualQty = qty, salesRate = salesRate, amount = baseAmount, taxAmount = taxAmount)
                                             }
+                                             if (
+                                                 isProductEnabled &&
+                                                 ci.menuItemResponse.show_product &&
+                                                 qty > 0.0 &&
+                                                 productEntriesByItem[ci.menuItemResponse.menu_item_id].orEmpty().size != qty.toInt()
+                                             ) {
+                                                 openProductDialog(ci.copy(actualQty = qty), qty.toInt())
+                                             }
                                         }
                                     },
                                     modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -285,6 +356,19 @@ fun PhysicalStockEditScreen(
                                 )
                             }
                             Text(String.format("%.2f", ci.amount), fontSize = 10.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
+                            if (isProductEnabled && ci.menuItemResponse.show_product) {
+                                IconButton(
+                                    onClick = { openProductDialog(ci) },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.FormatListBulleted,
+                                        contentDescription = "Product Entries",
+                                        tint = PrimaryGreen,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
                         }
                         if (index < cartItems.size - 1) HorizontalDivider(thickness = 0.5.dp)
                     }

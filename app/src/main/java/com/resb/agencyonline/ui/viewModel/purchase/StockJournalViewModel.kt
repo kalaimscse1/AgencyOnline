@@ -63,6 +63,11 @@ class StockJournalViewModel @Inject constructor(
     private val _editingJournalItems = MutableStateFlow<List<TblItemDetailsResponse>>(emptyList())
     val editingJournalItems: StateFlow<List<TblItemDetailsResponse>> = _editingJournalItems.asStateFlow()
 
+    private val _editingProductDetails =
+        MutableStateFlow<List<InvProductDetailsResponse>>(emptyList())
+    val editingProductDetails: StateFlow<List<InvProductDetailsResponse>> =
+        _editingProductDetails.asStateFlow()
+
     val itemMasters = _uiState.map { s -> if (s is UiState.Success) s.items else emptyList() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -114,6 +119,43 @@ class StockJournalViewModel @Inject constructor(
                 }
             } catch (_: Exception) {
                 _editingJournalItems.value = emptyList()
+            }
+        }
+    }
+
+    fun loadProductDetails(billNo: String) {
+        viewModelScope.launch {
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val response = apiService.getInvProductDetailsByMemberId(billNo, tenant)
+                _editingProductDetails.value =
+                    if (response.isSuccessful) response.body().orEmpty() else emptyList()
+            } catch (_: Exception) {
+                _editingProductDetails.value = emptyList()
+            }
+        }
+    }
+
+    fun deleteProductEntry(billNo: String, productMasterId: Long) {
+        viewModelScope.launch {
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val matching = _editingProductDetails.value.filter {
+                    it.member_id == billNo &&
+                        it.productMaster.product_master_id == productMasterId
+                }
+                matching.forEach { detail ->
+                    apiService.updateInvProductDetailsByActive(
+                        detail.product_details_id,
+                        productMasterId,
+                        tenant
+                    )
+                }
+                _editingProductDetails.value = _editingProductDetails.value.filterNot {
+                    it.productMaster.product_master_id == productMasterId
+                }
+            } catch (_: Exception) {
+                // Keep the existing edit screen state if the soft-delete request fails.
             }
         }
     }
