@@ -209,7 +209,8 @@ class SaleOrderViewModel @Inject constructor(
                             weight_in = 0.0,
                             weight_out = 0.0,
                             amount_in = it.total,
-                            amount_out = 0.0
+                            amount_out = 0.0,
+                            transaction_id = transactionId
                         )
                     }
                     apiService.createBulkItemDetails(itemDetails, tenant)

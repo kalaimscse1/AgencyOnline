@@ -251,7 +251,8 @@ class BillRepository @Inject constructor(
                             weight_in = 0.0,
                             weight_out = 0.0,
                             amount_in = 0.0,
-                            amount_out = it.total
+                            amount_out = it.total,
+                            transaction_id = 1L
                         )
                     }else{
                         TblItemDetailsRequest(
@@ -275,7 +276,8 @@ class BillRepository @Inject constructor(
                             weight_in = 0.0,
                             weight_out = 0.0,
                             amount_in = 0.0,
-                            amount_out = it.total
+                            amount_out = it.total,
+                            transaction_id = 1L
                         )
                     }
                 }

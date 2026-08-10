@@ -202,7 +202,8 @@ class StockJournalViewModel @Inject constructor(
             weight_in = item.weight_in,
             weight_out = item.weight_out,
             amount_in = item.amount_in,
-            amount_out = item.amount_out
+            amount_out = item.amount_out,
+            transaction_id = 7L
         )
 
     fun deleteJournalItem(item: TblItemDetailsResponse) {
@@ -312,6 +313,11 @@ class StockJournalViewModel @Inject constructor(
         viewModelScope.launch {
             _itemActionState.value = ItemActionState.Saving
             try {
+                val transactionId = try {
+                    val allTransactions = apiService.getAllInvTransactions(sessionManager.getCompanyCode()?:"")
+                    allTransactions.find { it.transactionName?.contains("STOCK JOURNAL", ignoreCase = true) == true }
+                        ?.transactionId ?: 33L
+                } catch (_: Exception) { 33L }
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val amount = quantity * rate
                 val requests = listOf(
@@ -330,7 +336,8 @@ class StockJournalViewModel @Inject constructor(
                         weight_in = 0.0,
                         weight_out = 0.0,
                         amount_in = 0.0,
-                        amount_out = amount
+                        amount_out = amount,
+                        transaction_id = transactionId
                     ),
                     TblItemDetailsRequest(
                         item_id = menuItem.menu_item_id,
@@ -347,8 +354,8 @@ class StockJournalViewModel @Inject constructor(
                         weight_in = 0.0,
                         weight_out = 0.0,
                         amount_in = amount,
-                        amount_out = 0.0
-                    )
+                        amount_out = 0.0,
+                        transaction_id = transactionId                    )
                 )
                 val response = apiService.createBulkItemDetails(requests, tenant)
                 if (!response.isSuccessful) {
@@ -387,6 +394,11 @@ class StockJournalViewModel @Inject constructor(
                     val map = apiService.getOrderNo(tenant, counterId, "STOCK_JOURNAL")
                     map["order_master_id"] ?: "SJ-${System.currentTimeMillis()}"
                 } catch (_: Exception) { "SJ-${System.currentTimeMillis()}" }
+                val transactionId = try {
+                    val allTransactions = apiService.getAllInvTransactions(tenant)
+                    allTransactions.find { it.transactionName?.contains("STOCK JOURNAL", ignoreCase = true) == true }
+                        ?.transactionId ?: 33L
+                } catch (_: Exception) { 33L }
 
                 val voucher = apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id?:0L,sessionManager.getCompanyCode()?:"","STOCK_JOURNAL").body()!!
                 val totalAmount = cartItems.sumOf { it.amount }
@@ -410,7 +422,8 @@ class StockJournalViewModel @Inject constructor(
                             weight_in    = 0.0,
                             weight_out   = 0.0,
                             amount_in    = 0.0,
-                            amount_out   = ci.amount
+                            amount_out   = ci.amount,
+                            transaction_id = transactionId
                         ),
                         TblItemDetailsRequest(
                             item_id      = ci.item.itemId?.toLong() ?: ci.menuItemResponse.menu_item_id,
@@ -427,7 +440,8 @@ class StockJournalViewModel @Inject constructor(
                             weight_in    = 0.0,
                             weight_out   = 0.0,
                             amount_in    = ci.amount,
-                            amount_out   = 0.0
+                            amount_out   = 0.0,
+                            transaction_id = transactionId
                         )
                     )
                 }

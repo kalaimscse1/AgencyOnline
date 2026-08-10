@@ -325,7 +325,8 @@ class PhysicalStockViewModel @Inject constructor(
                                     weight_in    = if (stockDiff > 0) stockDiff else 0.0,
                                     weight_out   = if (stockDiff < 0) -stockDiff else 0.0,
                                     amount_in    = if (stockDiff > 0) cartItem.amount else 0.0,
-                                    amount_out   = if (stockDiff < 0) cartItem.amount else 0.0
+                                    amount_out   = if (stockDiff < 0) cartItem.amount else 0.0,
+                                    transaction_id = transactionId
                                 )
                             ),
                             tenant

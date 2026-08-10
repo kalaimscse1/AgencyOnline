@@ -332,7 +332,8 @@ class PurchaseViewModel @Inject constructor(
                         weight_in = detail.qty + (unitConversion * detail.box),
                         weight_out = 0.0,
                         amount_in = detail.total,
-                        amount_out = 0.0
+                        amount_out = 0.0,
+                        transaction_id = transactionId
                     )
                 }
                 try { apiService.createBulkItemDetails(itemDetailsList, tenant) } catch (_: Exception) { }

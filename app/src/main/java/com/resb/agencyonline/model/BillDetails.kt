@@ -125,7 +125,8 @@ data class TblItemDetailsRequest(
     var weight_in:Double,
     var weight_out:Double,
     var amount_in:Double,
-    var amount_out:Double
+    var amount_out:Double,
+    var transaction_id:Long
 )
 
 data class TblItemDetailsResponse(
@@ -144,7 +145,8 @@ data class TblItemDetailsResponse(
     var weight_in:Double,
     var weight_out:Double,
     var amount_in:Double,
-    var amount_out:Double
+    var amount_out:Double,
+    var transaction: InvTransactionResponse,
 )
 
 data class TblItemMasterResponse(
