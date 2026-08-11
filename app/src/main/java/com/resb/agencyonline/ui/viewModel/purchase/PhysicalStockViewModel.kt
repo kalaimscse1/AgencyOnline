@@ -321,9 +321,9 @@ class PhysicalStockViewModel @Inject constructor(
                                     member_id    = billNo,
                                     bag_per_amt  = 0.0,
                                     bag_in       = if (stockDiff > 0) stockDiff else 0.0,
-                                    bag_out      = if (stockDiff < 0) -stockDiff else 0.0,
+                                    bag_out      = if (stockDiff < 0) stockDiff else 0.0,
                                     weight_in    = if (stockDiff > 0) stockDiff else 0.0,
-                                    weight_out   = if (stockDiff < 0) -stockDiff else 0.0,
+                                    weight_out   = if (stockDiff < 0) stockDiff else 0.0,
                                     amount_in    = if (stockDiff > 0) cartItem.amount else 0.0,
                                     amount_out   = if (stockDiff < 0) cartItem.amount else 0.0,
                                     transaction_id = transactionId
@@ -454,7 +454,7 @@ class PhysicalStockViewModel @Inject constructor(
                                 if (actualDiff > 0) {
                                     apiService.updateStockPlus(itemId, actualDiff, tenant)
                                 } else {
-                                    apiService.updateStockMinus(itemId, -actualDiff, tenant)
+                                    apiService.updateStockMinus(itemId, actualDiff, tenant)
                                 }
                             } catch (_: Exception) { }
                             
