@@ -220,7 +220,21 @@ fun StockJournalEditScreen(
                 )
             )
         }
-        if (updates.isNotEmpty()) viewModel.updateJournalItems(updates)
+        if (updates.isNotEmpty()) {
+            viewModel.updateJournalItemsWithProductDetails(
+                billNo = billNo,
+                items = updates,
+                productEntriesByItem = productEntriesByItem,
+                productItemIds = editableItems
+                    .filter { it.fromDetail?.item?.show_product == true }
+                    .map { it.itemId }
+                    .toSet(),
+                fromGodown = fromGodown,
+                toGodown = toGodown,
+                date = journalHeader?.voucher_date ?: getCurrentDateModern(),
+                member = journalItems.firstOrNull()?.member ?: ""
+            )
+        }
     }
 
     fun openProductDialog(item: JournalItemEdit, quantity: Int = item.quantity.toInt()) {
@@ -593,7 +607,7 @@ fun StockJournalEditScreen(
                         if (isWholeJournalDelete) {
                             viewModel.deleteStockJournal(billNo)
                         } else {
-                            viewModel.deleteJournalItemPair(itemId)
+                            viewModel.deleteJournalItemPair(billNo, itemId)
                         }
                     },
                     enabled = !isSaving,

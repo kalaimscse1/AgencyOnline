@@ -152,7 +152,8 @@ class StockJournalViewModel @Inject constructor(
                     )
                 }
                 _editingProductDetails.value = _editingProductDetails.value.filterNot {
-                    it.productMaster.product_master_id == productMasterId
+                    it.member_id == billNo &&
+                        it.productMaster.product_master_id == productMasterId
                 }
             } catch (_: Exception) {
                 // Keep the existing edit screen state if the soft-delete request fails.
@@ -225,7 +226,7 @@ class StockJournalViewModel @Inject constructor(
         }
     }
 
-    fun deleteJournalItemPair(itemId: Long) {
+    fun deleteJournalItemPair(billNo: String, itemId: Long) {
         viewModelScope.launch {
             _itemActionState.value = ItemActionState.Saving
             try {
@@ -238,6 +239,18 @@ class StockJournalViewModel @Inject constructor(
                     if (!response.isSuccessful) {
                         throw IllegalStateException("Unable to delete item details")
                     }
+                }
+                _editingProductDetails.value
+                    .filter { it.member_id == billNo && it.row == itemId && it.is_active }
+                    .forEach { detail ->
+                        apiService.updateInvProductDetailsByActive(
+                            detail.product_details_id,
+                            detail.productMaster.product_master_id,
+                            tenant
+                        )
+                    }
+                _editingProductDetails.value = _editingProductDetails.value.filterNot {
+                    it.member_id == billNo && it.row == itemId
                 }
                 _editingJournalItems.value = _editingJournalItems.value.filterNot {
                     it.item.menu_item_id == itemId
@@ -298,6 +311,179 @@ class StockJournalViewModel @Inject constructor(
                     ItemActionState.Error(e.message ?: "Unable to update items")
             }
         }
+    }
+
+    /**
+     * Updates the journal item rows and reconciles serialized-product
+     * transaction rows for the same journal.
+     *
+     * Product masters are looked up by item and product number and are never
+     * recreated or changed here. This method only adds missing movement rows
+     * and soft-deletes rows that were removed from the edit dialog.
+     */
+    fun updateJournalItemsWithProductDetails(
+        billNo: String,
+        items: List<TblItemDetailsResponse>,
+        productEntriesByItem: Map<Long, List<ProductEntry>>,
+        productItemIds: Set<Long>,
+        fromGodown: TblGodown?,
+        toGodown: TblGodown?,
+        date: String,
+        member: String
+    ) {
+        viewModelScope.launch {
+            _itemActionState.value = ItemActionState.Saving
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+
+                items.forEach { item ->
+                    val response = apiService.updateItemDetails(
+                        item.id,
+                        itemDetailsRequest(item),
+                        tenant
+                    )
+                    if (!response.isSuccessful) {
+                        throw IllegalStateException("Unable to update item details")
+                    }
+                }
+
+                _editingJournalItems.value = _editingJournalItems.value.map { current ->
+                    items.firstOrNull { it.id == current.id } ?: current
+                }
+
+                if (sessionManager.getInventorySetting()?.product == true &&
+                    fromGodown != null &&
+                    toGodown != null &&
+                    productItemIds.isNotEmpty()
+                ) {
+                    reconcileJournalProductDetails(
+                        billNo = billNo,
+                        productEntriesByItem = productEntriesByItem,
+                        productItemIds = productItemIds,
+                        fromGodown = fromGodown,
+                        toGodown = toGodown,
+                        date = date,
+                        member = member,
+                        tenant = tenant
+                    )
+                }
+
+                _itemActionState.value = ItemActionState.Success
+            } catch (e: Exception) {
+                _itemActionState.value =
+                    ItemActionState.Error(e.message ?: "Unable to update items")
+            }
+        }
+    }
+
+    private suspend fun reconcileJournalProductDetails(
+        billNo: String,
+        productEntriesByItem: Map<Long, List<ProductEntry>>,
+        productItemIds: Set<Long>,
+        fromGodown: TblGodown,
+        toGodown: TblGodown,
+        date: String,
+        member: String,
+        tenant: String
+    ) {
+        val existing = apiService.getInvProductDetailsByMemberId(billNo, tenant)
+            .body()
+            .orEmpty()
+            .filter { it.is_active && it.member_id == billNo }
+        val desiredCodesByItem = productItemIds.associateWith { itemId ->
+            productEntriesByItem[itemId]
+                .orEmpty()
+                .map { it.imeiOrSerial.trim() }
+                .filter { it.isNotBlank() }
+                .toSet()
+        }
+
+        // Remove only this journal's movement rows. The product master and
+        // its product number remain intact for future transactions.
+        existing
+            .filter {
+                it.row in productItemIds &&
+                    it.productMaster.product_no !in desiredCodesByItem[it.row].orEmpty()
+            }
+            .forEach { detail ->
+                apiService.updateInvProductDetailsByActive(
+                    id = detail.product_details_id,
+                    productMasterId = detail.productMaster.product_master_id,
+                    tenantId = tenant
+                )
+            }
+
+        val remaining = existing
+            .filter {
+                it.row in productItemIds &&
+                    it.productMaster.product_no in desiredCodesByItem[it.row].orEmpty()
+            }
+            .groupBy { it.row to it.productMaster.product_master_id }
+
+        val fromLedger = apiService.getLedgerByName(fromGodown.godown_name, tenant)
+            .body() ?: return
+
+        for (itemId in productItemIds) {
+            for (entry in productEntriesByItem[itemId].orEmpty()) {
+                val productNo = entry.imeiOrSerial.trim()
+                if (productNo.isBlank()) continue
+
+                // Never create a master from the edit flow. A selected
+                // product must already have its original master/code.
+                val master = apiService
+                    .getInvProductMasterByProductNo(productNo, tenant)
+                    .body()
+                    .orEmpty()
+                    .firstOrNull {
+                        it.productMaster.item.menu_item_id == itemId &&
+                            it.productMaster.is_active
+                    }
+                    ?.productMaster ?: continue
+
+                val movementRows = remaining[itemId to master.product_master_id].orEmpty()
+                val hasOut = movementRows.any { it.purpose.contains("(OUT)", ignoreCase = true) }
+                val hasIn = movementRows.any { it.purpose.contains("(IN)", ignoreCase = true) }
+                val batchId = movementRows.firstOrNull()?.batch?.batch_number ?: ""
+
+                val common = InvProductDetailsRequest(
+                    product_master_id = master.product_master_id,
+                    ledger_id = fromLedger.ledger_id.toLong(),
+                    product_date = date,
+                    member = member,
+                    member_id = billNo,
+                    bill_no = billNo,
+                    row = itemId,
+                    batch_id = batchId,
+                    is_active = true
+                )
+
+                if (!hasOut) {
+                    apiService.createInvProductDetails(
+                        common.copy(
+                            godown_id = fromGodown.godown_id,
+                            purpose = "STOCK JOURNAL (OUT)",
+                            bagin = 0.0,
+                            bagout = 1.0
+                        ),
+                        tenant
+                    )
+                }
+                if (!hasIn) {
+                    apiService.createInvProductDetails(
+                        common.copy(
+                            godown_id = toGodown.godown_id,
+                            purpose = "STOCK JOURNAL (IN)",
+                            bagin = 1.0,
+                            bagout = 0.0
+                        ),
+                        tenant
+                    )
+                }
+            }
+        }
+
+        _editingProductDetails.value =
+            apiService.getInvProductDetailsByMemberId(billNo, tenant).body().orEmpty()
     }
 
     fun addJournalItem(
@@ -457,22 +643,15 @@ class StockJournalViewModel @Inject constructor(
                                     // If it doesn't, we'd need to fetch or create it.
                                     // Fetch by product_no
                                     val masterResponse = apiService.getInvProductMasterByProductNo(entry.imeiOrSerial, tenant)
-                                    val masterList = masterResponse.body()
-                                    val masterId = if (!masterList.isNullOrEmpty()) {
-                                        masterList.first().productMaster.product_master_id
-                                    } else {
-                                        // Fallback: Create if it doesn't exist (e.g. initial setup)
-                                        val createResp = apiService.createInvProductMaster(
-                                            InvProductMasterRequest(
-                                                product_no = entry.imeiOrSerial,
-                                                model = entry.model,
-                                                description = entry.description,
-                                                color = entry.color,
-                                                item_id = ci.item.itemId?.toLong() ?: ci.menuItemResponse.menu_item_id
-                                            ), tenant
-                                        )
-                                        if (createResp.isSuccessful) createResp.body()?.product_master_id ?: 0L else 0L
-                                    }
+                                     val itemId = ci.item.itemId?.toLong() ?: ci.menuItemResponse.menu_item_id
+                                     val masterId = masterResponse.body()
+                                         ?.firstOrNull {
+                                             it.productMaster.item.menu_item_id == itemId &&
+                                                 it.productMaster.is_active
+                                         }
+                                         ?.productMaster
+                                         ?.product_master_id
+                                         ?: 0L
 
                                     if (masterId > 0L) {
                                         // OUT from source
