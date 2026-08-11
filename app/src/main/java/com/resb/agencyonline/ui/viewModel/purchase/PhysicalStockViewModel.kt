@@ -220,7 +220,7 @@ class PhysicalStockViewModel @Inject constructor(
                             InvPhysicalStockRequest(
                                 item_id       = itemId,
                                 batch_id      = cartItem.batchId,
-                                godown_id     = 1L,
+                                godown_id     = sessionManager.getUser()?.godown?.godown_id ?: 1L,
                                 party_id      = partyId,
                                 transaction_id = transactionId,
                                 physical_date = today,
@@ -267,7 +267,7 @@ class PhysicalStockViewModel @Inject constructor(
                                         InvProductDetailsRequest(
                                             product_master_id = productMasterId,
                                             ledger_id = partyId,
-                                            godown_id = 1L,
+                                            godown_id = sessionManager.getUser()?.godown?.godown_id ?: 1L,
                                             product_date = today,
                                             member = voucher.voucher_name,
                                             member_id = billNo,
@@ -312,7 +312,7 @@ class PhysicalStockViewModel @Inject constructor(
                             listOf(
                                 TblItemDetailsRequest(
                                     item_id      = itemId,
-                                    godown_id    = 1L,
+                                    godown_id    = sessionManager.getUser()?.godown?.godown_id ?:1L,
                                     party_member = billNo,
                                     party_id     = partyId.toString(),
                                     bill_no      = billNo,
@@ -419,7 +419,7 @@ class PhysicalStockViewModel @Inject constructor(
                             physical_stock_id = cartItem.physicalStockId,
                             item_id       = itemId,
                             batch_id      = cartItem.batchId,
-                            godown_id     = 1L,
+                            godown_id     = sessionManager.getUser()?.godown?.godown_id ?:1L,
                             party_id      = partyId,
                             transaction_id = transactionId,
                             physical_date = today,

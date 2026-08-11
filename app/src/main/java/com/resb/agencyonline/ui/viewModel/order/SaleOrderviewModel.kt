@@ -82,7 +82,7 @@ class SaleOrderViewModel @Inject constructor(
                 val staffId = sessionManager.getUser()?.staff_id ?: 0L
                 val counterId = sessionManager.getUser()?.counter_id ?: 0L
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
-                val transactionId = 34L // Standard transaction ID for Sales/Bill
+                val transactionId = 2L // Standard transaction ID for Sales/Bill
 
                 val voucher = apiService.getVoucherByCounterId(
                     counterId,

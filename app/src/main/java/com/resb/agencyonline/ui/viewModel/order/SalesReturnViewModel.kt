@@ -241,7 +241,7 @@ class SalesReturnViewModel @Inject constructor(
                     discount = overDiscount,
                     net_amount = totalNetAmount,
                     remarks = remarks,
-                    godown_id = 1L,
+                    godown_id = sessionManager.getUser()?.godown?.godown_id ?:1L,
                     is_active = true,
                     transaction_id = transactionId,
                     voucher_id = selectedMaster.voucher.voucher_id,
@@ -283,7 +283,7 @@ class SalesReturnViewModel @Inject constructor(
                                 InvProductDetailsRequest(
                                     product_master_id = master.product_master_id,
                                     ledger_id = customer.ledger_id.toLong(),
-                                    godown_id = 1L,
+                                    godown_id = sessionManager.getUser()?.godown?.godown_id ?:1L,
                                     product_date = getCurrentDateModern(),
                                     member = customer.ledger_name,
                                     member_id = returnMasterId,

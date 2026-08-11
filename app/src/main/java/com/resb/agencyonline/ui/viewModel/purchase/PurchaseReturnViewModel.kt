@@ -244,7 +244,7 @@ class PurchaseReturnViewModel @Inject constructor(
                     discount = overDiscount,
                     net_amount = totalNetAmount,
                     remarks = remarks,
-                    godown_id = 1L,
+                    godown_id = sessionManager.getUser()?.godown?.godown_id ?:1L,
                     transaction_id = transactionId,
                     total_box = totalBox,
                     is_active = 1L,
@@ -282,7 +282,7 @@ class PurchaseReturnViewModel @Inject constructor(
                                 InvProductDetailsRequest(
                                     product_master_id = master.product_master_id,
                                     ledger_id = supplier.ledger_id.toLong(),
-                                    godown_id = 1L,
+                                    godown_id = sessionManager.getUser()?.godown?.godown_id ?:1L,
                                     product_date = getCurrentDateModern(),
                                     member = supplier.ledger_name,
                                     member_id = returnMasterId,
@@ -304,7 +304,7 @@ class PurchaseReturnViewModel @Inject constructor(
                 val itemDetailsList = detailsToSave.map { reqDetail ->
                     TblItemDetailsRequest(
                         item_id = reqDetail.menu_item_id,
-                        godown_id = 1,
+                        godown_id = sessionManager.getUser()?.godown?.godown_id ?:1L,
                         party_member = returnMasterId,
                         party_id = "${supplier.ledger_id}",
                         bill_no = returnMasterId,

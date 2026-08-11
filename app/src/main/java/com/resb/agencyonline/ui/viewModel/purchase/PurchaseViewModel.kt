@@ -242,7 +242,7 @@ class PurchaseViewModel @Inject constructor(
                     discount = overDiscount,
                     net_amount = totalNetAmount,
                     remarks = remarks,
-                    godown_id = 1L,
+                    godown_id = sessionManager.getUser()?.godown?.godown_id ?:1L,
                     transaction_id = transactionId,
                     is_active = 1L
                 )
@@ -500,7 +500,7 @@ class PurchaseViewModel @Inject constructor(
                                                 InvProductDetailsRequest(
                                                     product_master_id = productMasterId,
                                                     ledger_id = supplier.ledger_id?.toLong() ?: 0L,
-                                                    godown_id = 1L,
+                                                    godown_id = sessionManager.getUser()?.godown?.godown_id ?:1L,
                                                     product_date = getCurrentDateModern(),
                                                     member = voucher?.voucher_id.toString(),
                                                     member_id = purchaseMasterId,
