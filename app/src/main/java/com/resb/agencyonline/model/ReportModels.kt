@@ -142,6 +142,15 @@ data class InvItemReport(
     val is_inventory: Long
 )
 
+data class SalesDetailsReportResponse(
+    val menu_item_name: String,
+    val qty: Int,
+    val amount: Double,
+    val discount: Double,
+    val tax: Double,
+    val total: Double
+)
+
 data class InvCategoryReport(
     val item_cat_name: String,
     val unitQty: Int,

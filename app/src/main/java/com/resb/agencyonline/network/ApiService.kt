@@ -1848,6 +1848,13 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ) : Response<List<InvItemReport>>
 
+    @GET("inventory-report/getSalesDetailsByDateRange")
+    suspend fun getSalesDetailsByDateRange(
+        @Query("fromDate") fromDate: String,
+        @Query("toDate") toDate: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<SalesDetailsReportResponse>>
+
 
     @GET("inventory-report/getSalesDetailsByCategory")
     suspend fun getInvCategoryWiseReport(

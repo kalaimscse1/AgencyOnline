@@ -27,6 +27,14 @@ class SalesReportRepository @Inject constructor(
         return apiService.getInvItemWiseReport(fromDate, toDate, tenantId)
     }
 
+    suspend fun getSalesDetailsByDateRange(
+        fromDate: String,
+        toDate: String
+    ): Response<List<SalesDetailsReportResponse>> {
+        val tenantId = sessionManager.getCompanyCode() ?: ""
+        return apiService.getSalesDetailsByDateRange(fromDate, toDate, tenantId)
+    }
+
     suspend fun getInvCategoryWiseReport(fromDate: String, toDate: String): Response<List<InvCategoryReport>> {
         val tenantId = sessionManager.getCompanyCode() ?: ""
         return apiService.getInvCategoryWiseReport(fromDate, toDate, tenantId)
