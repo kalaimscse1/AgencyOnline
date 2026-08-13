@@ -151,6 +151,12 @@ data class SalesDetailsReportResponse(
     val total: Double
 )
 
+data class PurcahseReportResponse(
+    val menu_item_name: String,
+    val qty: Int,
+    val amount: Double
+)
+
 data class InvCategoryReport(
     val item_cat_name: String,
     val unitQty: Int,

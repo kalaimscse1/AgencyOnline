@@ -37,7 +37,7 @@ private enum class ReportCategory(
     Sales(
         title = "Sales",
         icon = Icons.Default.PointOfSale,
-        tabs = listOf("Sales", "Daily Sales", "Itemwise", "Categorywise")
+        tabs = listOf("Sales", "Daily Sales", "Itemwise", "Categorywise", "Daily Sales Return")
     ),
     GST(
         title = "GST",
@@ -47,7 +47,7 @@ private enum class ReportCategory(
     Purchase(
         title = "Purchase",
         icon = Icons.Default.ShoppingCart,
-        tabs = listOf("Purchase", "Purchase Return")
+        tabs = listOf("Purchase", "Purchase Return", "Daily Purchase", "Daily Purchase Return")
     ),
     Product(
         title = "Product",
@@ -262,6 +262,7 @@ private fun ReportCategoryContent(
             1 -> DailySalesReportScreen(drawerState = drawerState, showTopBar = false)
             2 -> ItemwiseReportScreen(drawerState = drawerState, showTopBar = false)
             3 -> CategorywiseReportScreen(drawerState = drawerState, showTopBar = false)
+            4 -> DailySalesReturnReportScreen(drawerState = drawerState, showTopBar = false)
         }
 
         ReportCategory.GST -> when (tab) {
@@ -274,6 +275,8 @@ private fun ReportCategoryContent(
         ReportCategory.Purchase -> when (tab) {
             0 -> PurchaseReportScreen(drawerState = drawerState, showTopBar = false)
             1 -> PurchaseReturnReportScreen(drawerState = drawerState, showTopBar = false)
+            2 -> DailyPurchaseReportScreen(drawerState = drawerState, showTopBar = false)
+            3 -> DailyPurchaseReturnReportScreen(drawerState = drawerState, showTopBar = false)
         }
 
         ReportCategory.Product -> {
