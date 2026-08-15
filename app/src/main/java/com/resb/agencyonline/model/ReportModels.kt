@@ -266,3 +266,11 @@ data class TblGodown(
     var under_by:Int,
     var is_active: Boolean = true
 )
+
+data class DailyProfitResponse(
+    val menu_item_name: String,
+    val qty: Int,
+    val samount: Double,
+    val pamount: Double,
+    val profit: Double
+)

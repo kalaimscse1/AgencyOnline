@@ -37,7 +37,7 @@ private enum class ReportCategory(
     Sales(
         title = "Sales",
         icon = Icons.Default.PointOfSale,
-        tabs = listOf("Sales", "Daily Sales", "Itemwise", "Categorywise", "Daily Sales Return")
+        tabs = listOf("Sales", "Daily Sales", "Itemwise", "Categorywise", "Daily Sales Return", "Daily Profit")
     ),
     GST(
         title = "GST",
@@ -263,6 +263,7 @@ private fun ReportCategoryContent(
             2 -> ItemwiseReportScreen(drawerState = drawerState, showTopBar = false)
             3 -> CategorywiseReportScreen(drawerState = drawerState, showTopBar = false)
             4 -> DailySalesReturnReportScreen(drawerState = drawerState, showTopBar = false)
+            5 -> DailyProfitReportScreen(drawerState = drawerState, showTopBar = false)
         }
 
         ReportCategory.GST -> when (tab) {

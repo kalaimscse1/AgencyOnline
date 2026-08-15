@@ -59,6 +59,14 @@ class SalesReportRepository @Inject constructor(
         return apiService.getSalesReturnReport(fromDate, toDate, tenantId)
     }
 
+    suspend fun getDailyProfitReport(
+        fromDate: String,
+        toDate: String
+    ): Response<List<DailyProfitResponse>> {
+        val tenantId = sessionManager.getCompanyCode() ?: ""
+        return apiService.getDailyProfitReport(fromDate, toDate, tenantId)
+    }
+
     suspend fun getInvCategoryWiseReport(fromDate: String, toDate: String): Response<List<InvCategoryReport>> {
         val tenantId = sessionManager.getCompanyCode() ?: ""
         return apiService.getInvCategoryWiseReport(fromDate, toDate, tenantId)

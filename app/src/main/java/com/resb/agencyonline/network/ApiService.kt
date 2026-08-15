@@ -1912,6 +1912,14 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ) : Response<List<InvGstB2BResponse>>
 
+    @GET("inventory-report/getDailyProfitReport")
+    suspend fun getDailyProfitReport(
+        @Query("fromDate") fromDate: String,
+        @Query("toDate") toDate: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<DailyProfitResponse>>
+
+
     /**
      * Area Management
      */
