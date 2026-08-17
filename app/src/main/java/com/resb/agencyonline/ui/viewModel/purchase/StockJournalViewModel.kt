@@ -422,6 +422,8 @@ class StockJournalViewModel @Inject constructor(
 
         val fromLedger = apiService.getLedgerByName(fromGodown.godown_name, tenant)
             .body() ?: return
+        
+        val isBatchEnabled = sessionManager.getInventorySetting()?.batch == true
 
         for (itemId in productItemIds) {
             for (entry in productEntriesByItem[itemId].orEmpty()) {
@@ -443,7 +445,8 @@ class StockJournalViewModel @Inject constructor(
                 val movementRows = remaining[itemId to master.product_master_id].orEmpty()
                 val hasOut = movementRows.any { it.purpose.contains("(OUT)", ignoreCase = true) }
                 val hasIn = movementRows.any { it.purpose.contains("(IN)", ignoreCase = true) }
-                val batchId = movementRows.firstOrNull()?.batch?.batch_number ?: ""
+                val originalBatchId = movementRows.firstOrNull()?.batch?.batch_number ?: ""
+                val effectiveBatchId = if (isBatchEnabled) originalBatchId else "B1"
 
                 val common = InvProductDetailsRequest(
                     product_master_id = master.product_master_id,
@@ -453,7 +456,7 @@ class StockJournalViewModel @Inject constructor(
                     member_id = billNo,
                     bill_no = billNo,
                     row = itemId,
-                    batch_id = batchId,
+                    batch_id = effectiveBatchId,
                     is_active = true
                 )
 
@@ -572,6 +575,7 @@ class StockJournalViewModel @Inject constructor(
                 val staffId = sessionManager.getUser()?.staff_id ?: 0L
                 val counterId = sessionManager.getUser()?.counter_id ?: 0L
                 val isProductEnabled = sessionManager.getInventorySetting()?.product ?: false
+                val isBatchEnabled = sessionManager.getInventorySetting()?.batch == true
 
                 val today = getCurrentDateModern()
                 val now = getCurrentTimeModern()
@@ -637,6 +641,7 @@ class StockJournalViewModel @Inject constructor(
                 if (isProductEnabled) {
                     for (ci in cartItems) {
                         if (ci.menuItemResponse.show_product && ci.productEntries.isNotEmpty()) {
+                            val effectiveBatchId = if (isBatchEnabled) ci.batchNumber else "B1"
                             for (entry in ci.productEntries) {
                                 try {
                                     // We assume the master already exists for Stock Journal (Transfer).
@@ -668,7 +673,7 @@ class StockJournalViewModel @Inject constructor(
                                                 bagin = 0.0,
                                                 bagout = 1.0,
                                                 is_active = true,
-                                                batch_id = ci.batchNumber,
+                                                batch_id = effectiveBatchId,
                                                 row = ci.item.itemId?.toLong() ?: ci.menuItemResponse.menu_item_id
                                             ), tenant
                                         )
@@ -686,7 +691,7 @@ class StockJournalViewModel @Inject constructor(
                                                 bagin = 1.0,
                                                 bagout = 0.0,
                                                 is_active = true,
-                                                batch_id = ci.batchNumber,
+                                                batch_id = effectiveBatchId,
                                                 row = ci.item.itemId?.toLong() ?: ci.menuItemResponse.menu_item_id
                                             ), tenant
                                         )

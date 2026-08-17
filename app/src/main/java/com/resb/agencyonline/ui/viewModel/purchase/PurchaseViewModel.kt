@@ -147,6 +147,7 @@ class PurchaseViewModel @Inject constructor(
                 val staffId = sessionManager.getUser()?.staff_id ?: 0L
                 val counterId = sessionManager.getUser()?.counter_id ?: 0L
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
+                val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
 
                 val voucher = apiService.getVoucherByCounterId(
                     counterId,
@@ -199,7 +200,7 @@ class PurchaseViewModel @Inject constructor(
                             sales_rate = cartItem.salesRate,
                             amount = gstResult.basePrice,
                             discount = cartItem.discount,
-                            batch_id = cartItem.batchNumber,
+                            batch_id = if (isBatchEnabled) cartItem.batchNumber else "B1",
                             tax_id = menu.tax_id,
                             tax_amount = gstResult.gstAmount,
                             cgst_per = if (isIgst) "0" else cgstPer.toString(),
@@ -220,7 +221,8 @@ class PurchaseViewModel @Inject constructor(
                     totalQtyCount += cartItem.unitQty
                 }
 
-                val totalNetAmount = totalAmount + totalTaxAmount - overDiscount
+                val totalNetAmount = totalAmount + totalTaxAmount
+//                - overDiscount
 
                 val transactionId = try {
                     val allTransactions = apiService.getAllInvTransactions(tenant)
@@ -278,7 +280,7 @@ class PurchaseViewModel @Inject constructor(
                     val totalPurchasedQty = detail.qty + (unitConversion * detail.box)
 
                     // Only perform batch create/update if batch is enabled in inventory settings
-                    if (sessionManager.getInventorySetting()?.batch == true) {
+                    if (isBatchEnabled) {
                         val existingBatch = try {
                             apiService.getBatchByBatchNumber(detail.batch_id, tenant).body()
                         } catch (_: Exception) { null }
@@ -463,68 +465,68 @@ class PurchaseViewModel @Inject constructor(
 
                 // Save product master/details for items with show_product = true (product setting enabled)
                 if (sessionManager.getInventorySetting()?.product == true) {
-                    for (detail in detailsToSave) {
-                        for (cartItem in cartItems) {
-                            if (cartItem.menuItemResponse.show_product && cartItem.productEntries.isNotEmpty()) {
-                                for (entry in cartItem.productEntries) {
-                                    try {
-                                        // 1. Stage in tmp_product
-                                        apiService.createTmpProduct(
-                                            TmpProductRequest(
-                                                purchase_master_id = purchaseMasterId,
-                                                menu_item_id = cartItem.menuItemResponse.menu_item_id,
-                                                product_no = entry.imeiOrSerial,
-                                                model = entry.model,
-                                                description = entry.description
-                                            ), tenant
-                                        )
-                                        // 2. Promote to permanent product_master
-                                        val masterResp = apiService.createInvProductMaster(
-                                            InvProductMasterRequest(
-                                                product_no = entry.imeiOrSerial,
-                                                model = entry.model,
-                                                description = entry.description,
-                                                color = entry.color,
-                                                item_id = cartItem.menuItemResponse.menu_item_id
-                                            ), tenant
-                                        )
-                                        // 3. Link product_master to this purchase via product_details
-                                        val productMasterId = if (masterResp.isSuccessful) {
-                                            masterResp.body()?.product_master_id ?: 0L
-                                        } else {
-                                            0L
-                                        }
-
-                                        if (productMasterId > 0L) {
-                                            apiService.createInvProductDetails(
-                                                InvProductDetailsRequest(
-                                                    product_master_id = productMasterId,
-                                                    ledger_id = supplier.ledger_id?.toLong() ?: 0L,
-                                                    godown_id = sessionManager.getUser()?.godown?.godown_id ?:1L,
-                                                    product_date = getCurrentDateModern(),
-                                                    member = voucher?.voucher_id.toString(),
-                                                    member_id = purchaseMasterId,
-                                                    bill_no = purchaseMasterId,
-                                                    purpose = "PURCHASE",
-                                                    bagin = 1.0,
-                                                    bagout = 0.0,
-                                                    is_active = true,
-                                                    batch_id = detail.batch_id,
-                                                    row = cartItem.menuItemResponse.menu_item_id
-                                                ), tenant
-                                            )
-                                        }
-                                    } catch (_: Exception) {
-                                    }
-                                }
-                                // 4. Clean up tmp_product for this purchase
+                    for (i in detailsToSave.indices) {
+                        val detail = detailsToSave[i]
+                        val cartItem = cartItems[i]
+                        if (cartItem.menuItemResponse.show_product && cartItem.productEntries.isNotEmpty()) {
+                            for (entry in cartItem.productEntries) {
                                 try {
-                                    apiService.deleteTmpProductsByPurchaseMasterId(
-                                        purchaseMasterId,
-                                        tenant
+                                    // 1. Stage in tmp_product
+                                    apiService.createTmpProduct(
+                                        TmpProductRequest(
+                                            purchase_master_id = purchaseMasterId,
+                                            menu_item_id = cartItem.menuItemResponse.menu_item_id,
+                                            product_no = entry.imeiOrSerial,
+                                            model = entry.model,
+                                            description = entry.description
+                                        ), tenant
                                     )
+                                    // 2. Promote to permanent product_master
+                                    val masterResp = apiService.createInvProductMaster(
+                                        InvProductMasterRequest(
+                                            product_no = entry.imeiOrSerial,
+                                            model = entry.model,
+                                            description = entry.description,
+                                            color = entry.color,
+                                            item_id = cartItem.menuItemResponse.menu_item_id
+                                        ), tenant
+                                    )
+                                    // 3. Link product_master to this purchase via product_details
+                                    val productMasterId = if (masterResp.isSuccessful) {
+                                        masterResp.body()?.product_master_id ?: 0L
+                                    } else {
+                                        0L
+                                    }
+
+                                    if (productMasterId > 0L) {
+                                        apiService.createInvProductDetails(
+                                            InvProductDetailsRequest(
+                                                product_master_id = productMasterId,
+                                                ledger_id = supplier.ledger_id?.toLong() ?: 0L,
+                                                godown_id = sessionManager.getUser()?.godown?.godown_id ?:1L,
+                                                product_date = getCurrentDateModern(),
+                                                member = voucher?.voucher_id.toString(),
+                                                member_id = purchaseMasterId,
+                                                bill_no = purchaseMasterId,
+                                                purpose = "PURCHASE",
+                                                bagin = 1.0,
+                                                bagout = 0.0,
+                                                is_active = true,
+                                                batch_id = detail.batch_id,
+                                                row = cartItem.menuItemResponse.menu_item_id
+                                            ), tenant
+                                        )
+                                    }
                                 } catch (_: Exception) {
                                 }
+                            }
+                            // 4. Clean up tmp_product for this purchase
+                            try {
+                                apiService.deleteTmpProductsByPurchaseMasterId(
+                                    purchaseMasterId,
+                                    tenant
+                                )
+                            } catch (_: Exception) {
                             }
                         }
                     }

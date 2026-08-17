@@ -125,6 +125,7 @@ class SalesEditViewModel @Inject constructor(
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch == true
                 val isProductEnabled = sessionManager.getInventorySetting()?.product == true
+                val isVehicleEnabled = sessionManager.getInventorySetting()?.vehicle == true
                 val isIgst = customer.igst_status == "YES"
                 val transactionId = originalMaster.transaction.transactionId ?: 34L
 
@@ -193,7 +194,7 @@ class SalesEditViewModel @Inject constructor(
                             rate = cartItem.rate,
                             amount = gstResult.basePrice,
                             discount = cartItem.discount,
-                            batch_id = cartItem.batchId,
+                            batch_id = if (isBatchEnabled) cartItem.batchId else "B1",
                             tax_id = menu.tax_id,
                             tax_amount = gstResult.gstAmount,
                             cgst_per = if (isIgst) 0.0 else cgstPer,
@@ -237,7 +238,7 @@ class SalesEditViewModel @Inject constructor(
                     is_active = originalMaster.is_active,
                     transaction_id = transactionId,
                     voucher_id = originalMaster.voucher.voucher_id,
-                    vehicle_id = originalMaster.vehicle.vehicle_id,
+                    vehicle_id = if (isVehicleEnabled) originalMaster.vehicle.vehicle_id else 1L,
                     customer_id = originalMaster.customer.customer_id,
                     sales_man_id = originalMaster.sales_man.staff_id
                 )
@@ -324,7 +325,7 @@ class SalesEditViewModel @Inject constructor(
                                     bagin = 0.0,
                                     bagout = 1.0,
                                     row = 0L,
-                                    batch_id = cartItem.batchId,
+                                    batch_id = if (isBatchEnabled) cartItem.batchId else "B1",
                                     is_active = true
                                 )
                             }

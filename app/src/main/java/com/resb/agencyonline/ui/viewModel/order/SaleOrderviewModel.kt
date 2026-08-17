@@ -102,9 +102,11 @@ class SaleOrderViewModel @Inject constructor(
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
 
                 for (salesItem in items) {
-                    val batches = if (isBatchEnabled) {
-                        apiService.getAllBatches(salesItem.item.itemId?.toLong() ?: 0L, tenant).body() ?: emptyList()
-                    } else emptyList()
+                    val batchId = if (isBatchEnabled) {
+                        val batches = apiService.getAllBatches(salesItem.item.itemId?.toLong() ?: 0L, tenant).body() ?: emptyList()
+                        batches.getOrNull(0)?.batch_number ?: ""
+                    } else "B1"
+
                     val menuRes = apiService.getMenuItemById(salesItem.item.itemId?.toLong() ?: 0L, tenant)
                     if (menuRes.isSuccessful) {
                         val menu = menuRes.body()!!
@@ -131,7 +133,7 @@ class SaleOrderViewModel @Inject constructor(
                             rate = salesItem.rate,
                             amount = gstResult.basePrice,
                             discount = salesItem.discount,
-                            batch_id = batches.getOrNull(0)?.batch_number ?: "",
+                            batch_id = batchId,
                             tax_id = menu.tax_id,
                             tax_amount = gstResult.gstAmount,
                             cgst_per = if(ledger.igstStatus == "YES") 0.00 else cgstPer,
@@ -218,7 +220,6 @@ class SaleOrderViewModel @Inject constructor(
                     try {
                         val transSettings = apiService.getInvTransactionSettingsByTransactionId(transactionId, tenant)
                         val transDetailsRequests = transSettings.map { setting ->
-                            val detailAmount = 0.0
                             when(setting.name){
                                 "SALES"->{
                                     InvTransactionDetailsRequest(
@@ -328,24 +329,6 @@ class SaleOrderViewModel @Inject constructor(
                                         isActive = true
                                     )
                                 }
-//                                "SALES MAN","SALES PERSON"->{
-//                                    InvTransactionDetailsRequest(
-//                                        transactionId = transactionId,
-//                                        transactionDate = getCurrentDateModern(),
-//                                        member = ledger.ledgerId.toString(),
-//                                        memberId = salesMasterId,
-//                                        billNo = salesMasterId,
-//                                        name = setting.name,
-//                                        percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
-//                                        amount = sessionManager.getUser()?.staff_name?:"",
-//                                        dataType = setting.dataType,
-//                                        locked = setting.locked,
-//                                        tableName = setting.tableName,
-//                                        accounts = setting.accounts,
-//                                        col_name = setting.col_name,
-//                                        isActive = true
-//                                    )
-//                                }
                                 else->{
                                     InvTransactionDetailsRequest(
                                         transactionId = transactionId,
@@ -364,9 +347,7 @@ class SaleOrderViewModel @Inject constructor(
                                         isActive = true
                                     )
                                 }
-
                             }
-
                         }
                         if (transDetailsRequests.isNotEmpty()) {
                             apiService.addAllInvTransactionDetails(transDetailsRequests, tenant)

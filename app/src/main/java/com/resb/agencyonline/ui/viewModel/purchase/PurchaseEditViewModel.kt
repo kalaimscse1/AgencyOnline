@@ -209,7 +209,7 @@ class PurchaseEditViewModel @Inject constructor(
                             sales_rate = cartItem.salesRate,
                             amount = gstResult.basePrice,
                             discount = cartItem.discount,
-                            batch_id = cartItem.batchNumber,
+                            batch_id = if (isBatchEnabled) cartItem.batchNumber else "B1",
                             tax_id = menu.tax_id,
                             tax_amount = gstResult.gstAmount,
                             cgst_per = if (isIgst) "0" else cgstPer.toString(),
@@ -326,7 +326,7 @@ class PurchaseEditViewModel @Inject constructor(
                                                 bill_no = purchaseMasterId,
                                                 purpose = "PURCHASE",
                                                 bagin = 1.0,
-                                                batch_id = cartItem.batchNumber
+                                                batch_id = if (isBatchEnabled) cartItem.batchNumber else "B1"
                                             ),
                                             tenant
                                         )

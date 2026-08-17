@@ -50,7 +50,8 @@ data class staff(
 data class LoginRequest(
     val companyCode: String,
     val user_name: String,
-    val password: String
+    val password: String,
+    val last_login: String? = null
 )
 
 data class TblStaffRequest(

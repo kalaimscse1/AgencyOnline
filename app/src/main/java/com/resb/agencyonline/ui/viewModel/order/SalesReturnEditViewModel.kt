@@ -76,7 +76,6 @@ class SalesReturnEditViewModel @Inject constructor(
                 val details = try { apiService.getSalesReturnDetailsByMasterId(returnMasterId, tenant).body() ?: emptyList() } catch (_: Exception) { emptyList() }
                 val ledgers = apiService.findByCustomer(tenant).body() ?: emptyList()
                 
-                // Fixed API call
                 val items = apiService.getAllMenuItems(tenant).body() ?: emptyList()
 
                 val settings = apiService.getGeneralSettings(tenant)
@@ -124,6 +123,7 @@ class SalesReturnEditViewModel @Inject constructor(
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch == true
                 val isProductEnabled = sessionManager.getInventorySetting()?.product == true
+                val isVehicleEnabled = sessionManager.getInventorySetting()?.vehicle == true
                 val isIgst = customer.igst_status == "YES"
 
                 val cartDetailIds = cartItems.map { it.detailId }.filter { it > 0 }.toSet()
@@ -168,7 +168,7 @@ class SalesReturnEditViewModel @Inject constructor(
                             sales_return_details_id = cartItem.detailId, sales_return_master_id = returnMasterId,
                             menu_item_id = menu.menu_item_id, unit_id = cartItem.unitId, qty = cartItem.returnQty,
                             box = cartItem.returnBox, rate = cartItem.rate, amount = taxableAmount, discount = cartItem.discount,
-                            batch_id = cartItem.batchId, tax_id = menu.tax_id, tax_amount = taxAmount,
+                            batch_id = if (isBatchEnabled) cartItem.batchId else "B1", tax_id = menu.tax_id, tax_amount = taxAmount,
                             cgst_per = if (isIgst) 0.0 else cgstPer, cgst_amt = cgstAmt, sgst_per = if (isIgst) 0.0 else sgstPer,
                             sgst_amt = sgstAmt, igst_per = if (isIgst) totalTaxPer else 0.0, igst_amt = igstAmt,
                             profit_per = 0.0, profit_amt = 0.0, total = taxableAmount + taxAmount, is_active = true,
@@ -188,7 +188,7 @@ class SalesReturnEditViewModel @Inject constructor(
                     total_box = totalBoxCount, total_qty = totalQtyCount, total_amount = totalAmount, total_tax = totalTaxAmount,
                     discount = overDiscount, net_amount = totalNetAmount, remarks = remarks, godown_id = originalMaster.godown_id,
                     is_active = originalMaster.is_active, transaction_id = originalMaster.transaction.transactionId ?: 35L,
-                    voucher_id = originalMaster.voucher.voucher_id, vehicle_id = originalMaster.vehicle.vehicle_id,
+                    voucher_id = originalMaster.voucher.voucher_id, vehicle_id = if (isVehicleEnabled) originalMaster.vehicle.vehicle_id else 1L,
                     customer_id = originalMaster.customer.customer_id, sales_man_id = originalMaster.sales_man.staff_id,
                     sales_master_id = originalMaster.sales_master.sales_master_id
                 )

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -99,6 +101,7 @@ import com.resb.agencyonline.ui.theme.ErrorRed
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.theme.lightGrey
+import com.resb.agencyonline.ui.viewModel.login.LoginViewModel
 import com.warriortech.resb.screens.settings.ChangeCompanyScreen
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -831,6 +834,16 @@ fun DrawerContent(
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                         colors = drawerItemColors
                     )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    NavigationDrawerItem(
+                        label = { Text("Reports") },
+                        icon = { DrawerIcon(Icons.Default.Assessment, null, isCollapsed) },
+                        selected = currentDestination?.route == "reports",
+                        onClick = { onDestinationClicked("reports") },
+                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                        colors = drawerItemColors
+                    )
 
                     NavigationDrawerItem(
                         label = { if (!isCollapsed) Text("Collapse Drawer") },
@@ -911,6 +924,14 @@ fun AppNavigation(
     startDestination: String = "splash",
     onLogout: () -> Unit
 ) {
+    val loginViewModel: LoginViewModel = hiltViewModel()
+
+    LaunchedEffect(Unit) {
+        if (sessionManager.getUserLogin()) {
+            loginViewModel.silentLoginUpdate()
+        }
+    }
+
     NavHost(
         navController = navController,
         startDestination = startDestination

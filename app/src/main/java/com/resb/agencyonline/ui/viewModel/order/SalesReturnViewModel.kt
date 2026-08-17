@@ -149,6 +149,8 @@ class SalesReturnViewModel @Inject constructor(
                 val staffId = sessionManager.getUser()?.staff_id ?: 0L
                 val counterId = sessionManager.getUser()?.counter_id ?: 0L
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
+                val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
+                val isVehicleEnabled = sessionManager.getInventorySetting()?.vehicle ?: false
 
                 val orderNoMap = try {
                     apiService.getOrderNo(tenant, counterId, "SALES RETURN")
@@ -196,7 +198,7 @@ class SalesReturnViewModel @Inject constructor(
                             rate = detail.rate,
                             amount = taxableAmount,
                             discount = detail.discount,
-                            batch_id = detail.batch_id,
+                            batch_id = if (isBatchEnabled) detail.batch_id else "B1",
                             tax_id = menu.tax_id,
                             tax_amount = taxAmount,
                             cgst_per = if (isIgst) 0.0 else cgstPer,
@@ -245,116 +247,116 @@ class SalesReturnViewModel @Inject constructor(
                     is_active = true,
                     transaction_id = transactionId,
                     voucher_id = selectedMaster.voucher.voucher_id,
-                    vehicle_id = selectedMaster.vehicle.vehicle_id,
+                    vehicle_id = if (isVehicleEnabled) selectedMaster.vehicle.vehicle_id else 1L,
                     customer_id = selectedMaster.customer.customer_id,
                     sales_man_id = selectedMaster.sales_man.staff_id,
                     sales_master_id = selectedMaster.sales_master_id
                 )
 
                 val masterResponse = apiService.createSalesReturnMaster(masterRequest, tenant)
-                if (!masterResponse.isSuccessful) {
-                    _saveState.value = SaveState.Error("Failed to save sales return")
-                    return@launch
-                }
+                if (masterResponse.isSuccessful) {
+                    for (i in detailsToSave.indices) {
+                        val reqDetail = detailsToSave[i]
+                        val cartItem = cartItems[i]
 
-                for (i in detailsToSave.indices) {
-                    val reqDetail = detailsToSave[i]
-                    val cartItem = cartItems[i]
+                        apiService.createSalesReturnDetails(reqDetail, tenant)
+                        apiService.updateStockPlus(reqDetail.menu_item_id, reqDetail.qty, tenant)
 
-                    apiService.createSalesReturnDetails(reqDetail, tenant)
-                    apiService.updateStockPlus(reqDetail.menu_item_id, reqDetail.qty, tenant)
+                        try {
+                            val existingBatch = apiService.getBatchByBatchNumber(reqDetail.batch_id, tenant).body()
+                            if (existingBatch != null) {
+                                val newStockQty = existingBatch.stock_qty + cartItem.returnQty
+                                apiService.updateStockQtyByBatchNumber(reqDetail.batch_id, newStockQty, tenant)
+                            }
+                        } catch (_: Exception) { }
 
-                    try {
-                        val existingBatch = apiService.getBatchByBatchNumber(reqDetail.batch_id, tenant).body()
-                        if (existingBatch != null) {
-                            val newStockQty = existingBatch.stock_qty + cartItem.returnQty
-                            apiService.updateStockQtyByBatchNumber(reqDetail.batch_id, newStockQty, tenant)
-                        }
-                    } catch (_: Exception) { }
-
-                    // Product movement tracking if enabled
-                    if (sessionManager.getInventorySetting()?.product == true && cartItem.productEntries.isNotEmpty()) {
-                        val productDetailsRequests = cartItem.productEntries.mapNotNull { entry ->
-                            // Look up existing product master by product number (serial/IMEI)
-                            val masters = apiService.getInvProductMasterByProductNo(entry.imeiOrSerial, tenant).body()
-                            val productMaster = masters?.firstOrNull { it.productMaster.item.menu_item_id == reqDetail.menu_item_id }?.productMaster
-                            
-                            productMaster?.let { master ->
-                                InvProductDetailsRequest(
-                                    product_master_id = master.product_master_id,
-                                    ledger_id = customer.ledger_id.toLong(),
-                                    godown_id = sessionManager.getUser()?.godown?.godown_id ?:1L,
-                                    product_date = getCurrentDateModern(),
-                                    member = customer.ledger_name,
-                                    member_id = returnMasterId,
-                                    row = reqDetail.menu_item_id,
-                                    bill_no = returnMasterId,
-                                    purpose = "SALES RETURN",
-                                    bagin = 1.0,
-                                    bagout = 0.0,
-                                    is_active = true
-                                )
+                        // Product movement tracking if enabled
+                        if (sessionManager.getInventorySetting()?.product == true && cartItem.productEntries.isNotEmpty()) {
+                            val productDetailsRequests = cartItem.productEntries.mapNotNull { entry ->
+                                // Look up existing product master by product number (serial/IMEI)
+                                val masters = apiService.getInvProductMasterByProductNo(entry.imeiOrSerial, tenant).body()
+                                val productMaster = masters?.firstOrNull { it.productMaster.item.menu_item_id == reqDetail.menu_item_id }?.productMaster
+                                
+                                productMaster?.let { master ->
+                                    InvProductDetailsRequest(
+                                        product_master_id = master.product_master_id,
+                                        ledger_id = customer.ledger_id.toLong(),
+                                        godown_id = sessionManager.getUser()?.godown?.godown_id ?:1L,
+                                        product_date = getCurrentDateModern(),
+                                        member = customer.ledger_name,
+                                        member_id = returnMasterId,
+                                        row = reqDetail.menu_item_id,
+                                        bill_no = returnMasterId,
+                                        purpose = "SALES RETURN",
+                                        bagin = 1.0,
+                                        bagout = 0.0,
+                                        is_active = true,
+                                        batch_id = reqDetail.batch_id
+                                    )
+                                }
+                            }
+                            if (productDetailsRequests.isNotEmpty()) {
+                                apiService.createBulkInvProductDetails(productDetailsRequests, tenant)
                             }
                         }
-                        if (productDetailsRequests.isNotEmpty()) {
-                            apiService.createBulkInvProductDetails(productDetailsRequests, tenant)
-                        }
                     }
-                }
 
-                try {
-                    val ledgerDetails = listOf(
-                        TblLedgerDetailIdRequest(
-                            id = customer.ledger_id.toLong(),
-                            bill_no = returnMasterId,
-                            date = getCurrentDateModern(),
-                            time = getCurrentTimeModern(),
-                            party_member = returnMasterId,
-                            member = returnMasterId,
-                            member_id = returnMasterId,
-                            purpose = "SALES RETURN - $returnMasterId",
-                            amount_in = totalNetAmount,
-                            amount_out = 0.0,
-                            party_id = 5L
-                        ),
-                        TblLedgerDetailIdRequest(
-                            id = 5L,
-                            bill_no = returnMasterId,
-                            date = getCurrentDateModern(),
-                            time = getCurrentTimeModern(),
-                            party_member = returnMasterId,
-                            member = returnMasterId,
-                            member_id = returnMasterId,
-                            purpose = "SALES RETURN - $returnMasterId",
-                            amount_in = 0.0,
-                            amount_out = totalNetAmount,
-                            party_id = customer.ledger_id.toLong()
+                    try {
+                        val ledgerDetails = listOf(
+                            TblLedgerDetailIdRequest(
+                                id = customer.ledger_id.toLong(),
+                                bill_no = returnMasterId,
+                                date = getCurrentDateModern(),
+                                time = getCurrentTimeModern(),
+                                party_member = returnMasterId,
+                                member = returnMasterId,
+                                member_id = returnMasterId,
+                                purpose = "SALES RETURN - $returnMasterId",
+                                amount_in = totalNetAmount,
+                                amount_out = 0.0,
+                                party_id = 5L
+                            ),
+                            TblLedgerDetailIdRequest(
+                                id = 5L,
+                                bill_no = returnMasterId,
+                                date = getCurrentDateModern(),
+                                time = getCurrentTimeModern(),
+                                party_member = returnMasterId,
+                                member = returnMasterId,
+                                member_id = returnMasterId,
+                                purpose = "SALES RETURN - $returnMasterId",
+                                amount_in = 0.0,
+                                amount_out = totalNetAmount,
+                                party_id = customer.ledger_id.toLong()
+                            )
                         )
-                    )
-                    apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
-                } catch (_: Exception) { }
+                        apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
+                    } catch (_: Exception) { }
 
-                try {
-                    apiService.createAuditing(
-                        TblAuditingRequest(
-                            id = 4L,
-                            modify_date = getCurrentDateModern(),
-                            modify_time = getCurrentTimeModern(),
-                            groups = "NEW",
-                            counter_id = counterId,
-                            user_id = staffId,
-                            created_date = getCurrentDateModern(),
-                            member = returnMasterId,
-                            member_id = returnMasterId,
-                            narration = "SALES RETURN-$returnMasterId",
-                            credit = totalNetAmount,
-                            debit = 0.0
-                        ),
-                        tenant
-                    )
-                } catch (_: Exception) { }
+                    try {
+                        apiService.createAuditing(
+                            TblAuditingRequest(
+                                id = 4L,
+                                modify_date = getCurrentDateModern(),
+                                modify_time = getCurrentTimeModern(),
+                                groups = "NEW",
+                                counter_id = counterId,
+                                user_id = staffId,
+                                created_date = getCurrentDateModern(),
+                                member = returnMasterId,
+                                member_id = returnMasterId,
+                                narration = "SALES RETURN-$returnMasterId",
+                                credit = totalNetAmount,
+                                debit = 0.0
+                            ),
+                            tenant
+                        )
+                    } catch (_: Exception) { }
 
-                _saveState.value = SaveState.Success(returnMasterId)
+                    _saveState.value = SaveState.Success(returnMasterId)
+                } else {
+                     _saveState.value = SaveState.Error("Failed to save sales return")
+                }
             } catch (e: Exception) {
                 _saveState.value = SaveState.Error(e.message ?: "Unknown error")
             }

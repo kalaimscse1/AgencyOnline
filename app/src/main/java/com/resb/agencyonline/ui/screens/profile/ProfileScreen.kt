@@ -153,7 +153,7 @@ fun InfoSection(user: TblStaff?) {
             title = "System Info",
             items = listOf(
                 InfoItem(Icons.Default.History, "Last Login", user?.last_login ?: "N/A"),
-                InfoItem(Icons.Default.VpnKey, "Staff ID", user?.staff_id?.toString() ?: "N/A")
+                InfoItem(Icons.Default.VpnKey, "Staff Name", user?.staff_name ?: "N/A")
             )
         )
     }

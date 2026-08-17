@@ -156,7 +156,10 @@ fun PurchaseScreen(
             return
         }
 
-        val amount = (qty * rate) + (box * rate) - disc
+        // Calculate amount based on conversion if box is provided
+        val conversion = item.unitConversion?.toDoubleOrNull() ?: 1.0
+        val totalQtyForCalc = qty + (box * conversion)
+        val amount = (totalQtyForCalc * rate) - disc
         
         // Calculate tax for the row
         val taxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
@@ -502,7 +505,15 @@ fun PurchaseScreen(
                                     }
 
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        PurchaseNumField("Box", purchaseBox, { purchaseBox = it }, Modifier.weight(1f))
+                                        PurchaseNumField("Box", purchaseBox, { newVal ->
+                                            purchaseBox = newVal
+                                            val boxVal = newVal.text.toDoubleOrNull() ?: 0.0
+                                            val conversion = selectedItem?.unitConversion?.toDoubleOrNull() ?: 1.0
+                                            if (boxVal > 0) {
+                                                val totalQty = boxVal * conversion
+                                                purchaseQty = TextFieldValue(totalQty.toString())
+                                            }
+                                        }, Modifier.weight(1f))
                                         PurchaseNumField("Qty", purchaseQty, { purchaseQty = it }, Modifier.weight(1f))
                                         PurchaseNumField("Rate", purchaseRate, { purchaseRate = it }, Modifier.weight(1f))
                                     }
@@ -512,11 +523,14 @@ fun PurchaseScreen(
                                         PurchaseNumField("Discount", itemDiscount, { itemDiscount = it }, Modifier.weight(1f))
                                     }
 
+                                    val conversion = selectedItem?.unitConversion?.toDoubleOrNull() ?: 1.0
                                     val qty = purchaseQty.text.toDoubleOrNull() ?: 0.0
                                     val box = if (isProductEnabled && selectedMenuItemResponse?.show_product == true) 0.0 else purchaseBox.text.toDoubleOrNull() ?: 0.0
                                     val rate = purchaseRate.text.toDoubleOrNull() ?: 0.0
                                     val disc = itemDiscount.text.toDoubleOrNull() ?: 0.0
-                                    val rowAmount = (qty * rate) + (box * rate) - disc
+                                    
+                                    val totalQtyForCalc = qty + (box * conversion)
+                                    val rowAmount = (totalQtyForCalc * rate) - disc
 
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),

@@ -213,13 +213,14 @@ class PhysicalStockViewModel @Inject constructor(
                     val sno = (index + 1).toString()
                     val menu = cartItem.menuItemResponse
                     val itemId = menu.menu_item_id
+                    val effectiveBatchId = if (isBatchEnabled) cartItem.batchId else "B1"
 
                     // 3a. Physical stock line record
                     try {
                         apiService.addInvPhysicalStock(
                             InvPhysicalStockRequest(
                                 item_id       = itemId,
-                                batch_id      = cartItem.batchId,
+                                batch_id      = effectiveBatchId,
                                 godown_id     = sessionManager.getUser()?.godown?.godown_id ?: 1L,
                                 party_id      = partyId,
                                 transaction_id = transactionId,
@@ -276,7 +277,7 @@ class PhysicalStockViewModel @Inject constructor(
                                             bagin = 1.0, // Treat as addition to stock
                                             bagout = 0.0,
                                             is_active = true,
-                                            batch_id = cartItem.batchId,
+                                            batch_id = effectiveBatchId,
                                             row = itemId
                                         ), tenant
                                     )
@@ -407,18 +408,21 @@ class PhysicalStockViewModel @Inject constructor(
                 // Fetch original records to calculate stock differences
                 val originalEntries = apiService.getAllInvPhysicalStocks(tenant).body()?.filter { it.member_id == billNo } ?: emptyList()
 
-                for ((index, cartItem) in cartItems.withValueIndexed()) {
+                for (indexedValue in cartItems.withIndex()) {
+                    val index = indexedValue.index
+                    val cartItem = indexedValue.value
                     val sno = (index + 1).toString()
                     val menu = cartItem.menuItemResponse
                     val itemId = menu.menu_item_id
                     val originalEntry = originalEntries.find { it.physical_stock_id == cartItem.physicalStockId }
+                    val effectiveBatchId = if (isBatchEnabled) cartItem.batchId else "B1"
 
                     // 1. Update Physical stock line record
                     try {
                         val request = InvPhysicalStockRequest(
                             physical_stock_id = cartItem.physicalStockId,
                             item_id       = itemId,
-                            batch_id      = cartItem.batchId,
+                            batch_id      = effectiveBatchId,
                             godown_id     = sessionManager.getUser()?.godown?.godown_id ?:1L,
                             party_id      = partyId,
                             transaction_id = transactionId,
@@ -476,6 +480,4 @@ class PhysicalStockViewModel @Inject constructor(
             }
         }
     }
-    
-    private fun <T> Iterable<T>.withValueIndexed(): Iterable<IndexedValue<T>> = this.withIndex()
 }

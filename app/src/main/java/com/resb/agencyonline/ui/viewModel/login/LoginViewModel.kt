@@ -8,6 +8,7 @@ import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.RetrofitClient
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.network.WhatsAppApi
+import com.resb.agencyonline.util.getCurrentDateTimeWithAmPm
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -190,7 +191,8 @@ class LoginViewModel @Inject constructor(
                         request = LoginRequest(
                             companyCode = uiState.value.companyCode,
                             user_name = uiState.value.username,
-                            password = uiState.value.password
+                            password = uiState.value.password,
+                            last_login = getCurrentDateTimeWithAmPm()
                         ),
                         tenantId = companyMasterCode
                     )
@@ -198,11 +200,18 @@ class LoginViewModel @Inject constructor(
                     if (response.success && response.data != null) {
                         sessionManager.saveEmail(_uiState.value.companyCode)
                         val authResponse = response.data
+                        val staff = authResponse.user
+                        
+                        // Ensure password is saved for silent login updates
+                        if (staff.password.isNullOrBlank()) {
+                            staff.password = uiState.value.password
+                        }
+
                         val general = generalSetting.body()
                         
                         sessionManager.saveUserLogin(true)
                         sessionManager.saveAuthToken(authResponse.token)
-                        sessionManager.saveUser(authResponse.user)
+                        sessionManager.saveUser(staff)
                         sessionManager.saveGeneralSetting(
                             general?.get(0) ?: throw Exception("General settings not found")
                         )
@@ -233,6 +242,36 @@ class LoginViewModel @Inject constructor(
                         isLoading = false,
                         loginError = "Error: ${e.message ?: "Unknown error"}"
                     )
+                }
+            }
+        }
+    }
+
+    /**
+     * Silently updates the last login timestamp on app reopen if the user is already logged in.
+     */
+    fun silentLoginUpdate() {
+        val user = sessionManager.getUser()
+        val companyCodeInput = sessionManager.getEmail() // Original input code
+        val tenantId = sessionManager.getCompanyCode()   // Resolved master code
+
+        if (user != null && !companyCodeInput.isNullOrBlank() && !tenantId.isNullOrBlank()) {
+            viewModelScope.launch {
+                try {
+                  val res =   RetrofitClient.apiService.login(
+                        tenantId = tenantId,
+                        request = LoginRequest(
+                            companyCode = companyCodeInput,
+                            user_name = user.user_name,
+                            password = user.password,
+                            last_login = getCurrentDateTimeWithAmPm()
+                        )
+                    )
+                    if (res.success) {
+                        sessionManager.saveUser(res.data?.user!!)
+                    }
+                } catch (_: Exception) {
+                    // Fail silently for background updates
                 }
             }
         }
