@@ -35,6 +35,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.ui.components.ProductEntryDialogs
+import com.resb.agencyonline.ui.components.TransactionSettingsCard
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.order.SalesReturnCartItem
 import com.resb.agencyonline.ui.viewModel.order.SalesReturnViewModel
@@ -63,6 +64,9 @@ fun SalesReturnScreen(
     val salesDetails by viewModel.salesDetails.collectAsState()
     val existingProductDetails by viewModel.existingProductDetails.collectAsState()
     val ledgers by viewModel.ledgers.collectAsState()
+    val transactionSettings by viewModel.transactionSettings.collectAsState()
+    val transactionValues by viewModel.transactionValues.collectAsState()
+    val extraCharges by viewModel.extraCharges.collectAsState()
 
     var selectedCustomer by remember { mutableStateOf<TblLedgerDetails?>(null) }
     var selectedMaster by remember { mutableStateOf<SalesMasterResponse?>(null) }
@@ -98,7 +102,7 @@ fun SalesReturnScreen(
     val totalReturnAmount = cartItems.sumOf { it.returnAmount }
     val totalReturnTax = cartItems.sumOf { it.returnTaxAmount }
     val discountVal = overDiscount.text.toDoubleOrNull() ?: 0.0
-    val netReturnAmount = totalReturnAmount + totalReturnTax - discountVal
+    val netReturnAmount = totalReturnAmount + totalReturnTax + extraCharges - discountVal
 
     LaunchedEffect(salesDetails) {
         val newQtyMap = mutableMapOf<Long, TextFieldValue>()
@@ -568,6 +572,14 @@ fun SalesReturnScreen(
                                     HorizontalDivider()
                                     SalesTotalRow("Taxable Amount", "₹${String.format("%.2f", totalReturnAmount)}")
                                     SalesTotalRow("Tax", "₹${String.format("%.2f", totalReturnTax)}")
+                                    TransactionSettingsCard(
+                                        settings = transactionSettings,
+                                        values = transactionValues,
+                                        onValueChange = viewModel::onTransactionValueChange
+                                    )
+                                    if (extraCharges != 0.0) {
+                                        SalesTotalRow("Extra Charges", "₹${String.format("%.2f", extraCharges)}")
+                                    }
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,

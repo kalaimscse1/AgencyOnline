@@ -35,6 +35,7 @@ import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.ui.components.ProductEntryDialog
 import com.resb.agencyonline.ui.components.ProductEntryDialogs
+import com.resb.agencyonline.ui.components.TransactionSettingsCard
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.PurchaseReturnCartItem
 import com.resb.agencyonline.ui.viewModel.purchase.PurchaseReturnViewModel
@@ -63,6 +64,9 @@ fun PurchaseReturnScreen(
     val purchaseDetails by viewModel.purchaseDetails.collectAsState()
     val existingProductDetails by viewModel.existingProductDetails.collectAsState()
     val ledgers by viewModel.ledgers.collectAsState()
+    val transactionSettings by viewModel.transactionSettings.collectAsState()
+    val transactionValues by viewModel.transactionValues.collectAsState()
+    val extraCharges by viewModel.extraCharges.collectAsState()
 
     var selectedSupplier by remember { mutableStateOf<TblLedgerDetails?>(null) }
     var selectedMaster by remember { mutableStateOf<PurchaseMasterResponse?>(null) }
@@ -100,7 +104,7 @@ fun PurchaseReturnScreen(
     val totalReturnAmount = cartItems.sumOf { it.returnAmount }
     val totalReturnTax = cartItems.sumOf { it.returnTaxAmount }
     val discountVal = overDiscount.text.toDoubleOrNull() ?: 0.0
-    val netReturnAmount = totalReturnAmount + totalReturnTax - discountVal
+    val netReturnAmount = totalReturnAmount + totalReturnTax + extraCharges - discountVal
 
     LaunchedEffect(purchaseDetails) {
         val newQtyMap = mutableMapOf<Long, TextFieldValue>()
@@ -540,6 +544,14 @@ fun PurchaseReturnScreen(
                                     HorizontalDivider()
                                     PurchaseTotalRow("Taxable Amount", "₹${String.format("%.2f", totalReturnAmount)}")
                                     PurchaseTotalRow("Tax", "₹${String.format("%.2f", totalReturnTax)}")
+                                    TransactionSettingsCard(
+                                        settings = transactionSettings,
+                                        values = transactionValues,
+                                        onValueChange = viewModel::onTransactionValueChange
+                                    )
+                                    if (extraCharges != 0.0) {
+                                        PurchaseTotalRow("Extra Charges", "₹${String.format("%.2f", extraCharges)}")
+                                    }
                                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text("Discount", fontSize = 13.sp, modifier = Modifier.weight(1f))
                                         OutlinedTextField(

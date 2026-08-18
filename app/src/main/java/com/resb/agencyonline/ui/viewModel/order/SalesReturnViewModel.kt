@@ -7,6 +7,8 @@ import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.util.getCurrentDateModern
 import com.resb.agencyonline.util.getCurrentTimeModern
+import com.resb.agencyonline.util.loadTransactionEditorData
+import com.resb.agencyonline.util.transactionDetailAmount
 import com.resb.agencyonline.util.toSafeDouble
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -59,6 +61,19 @@ class SalesReturnViewModel @Inject constructor(
         _existingProductDetails.asStateFlow()
 
     private val _generalSettings = MutableStateFlow<GeneralSettings?>(null)
+    private val _transactionId = MutableStateFlow(35L)
+    private val _allTransactionSettings = MutableStateFlow<List<InvTransactionSettingsResponse>>(emptyList())
+    val transactionSettings: StateFlow<List<InvTransactionSettingsResponse>> =
+        _allTransactionSettings.map { list -> list.filter { it.locked?.uppercase() != "HIDE" } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    private val _transactionValues = MutableStateFlow<Map<Long, String>>(emptyMap())
+    val transactionValues: StateFlow<Map<Long, String>> = _transactionValues.asStateFlow()
+    val extraCharges: StateFlow<Double> = combine(_allTransactionSettings, _transactionValues) { settings, values ->
+        settings.sumOf { setting ->
+            val value = (values[setting.id] ?: setting.defaultValue ?: "0.0").toDoubleOrNull() ?: 0.0
+            if (setting.accounts?.uppercase() == "DEBIT") -value else value
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
     val ledgers = _uiState.map { s -> if (s is UiState.Success) s.ledgers else emptyList() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -75,6 +90,12 @@ class SalesReturnViewModel @Inject constructor(
                 val ledgerList = apiService.findByCustomer(tenant).body() ?: emptyList()
                 val settings = apiService.getGeneralSettings(tenant)
                 if (settings.isSuccessful) _generalSettings.value = settings.body()?.firstOrNull()
+                val transactionData = loadTransactionEditorData(
+                    apiService, tenant, "SALES RETURN", 35L
+                )
+                _transactionId.value = transactionData.transactionId
+                _allTransactionSettings.value = transactionData.settings
+                _transactionValues.value = transactionData.values
                 _uiState.value = UiState.Success(ledgerList)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to load")
@@ -131,6 +152,10 @@ class SalesReturnViewModel @Inject constructor(
 
     fun resetSaveState() {
         _saveState.value = SaveState.Idle
+    }
+
+    fun onTransactionValueChange(settingId: Long, value: String) {
+        _transactionValues.update { it + (settingId to value) }
     }
 
     fun saveSalesReturn(
@@ -223,7 +248,8 @@ class SalesReturnViewModel @Inject constructor(
                     totalQty += cartItem.returnQty
                 }
 
-                val totalNetAmount = totalAmount + totalTaxAmount - overDiscount
+                val currentExtraCharges = extraCharges.value
+                val totalNetAmount = totalAmount + totalTaxAmount + currentExtraCharges - overDiscount
 
                 val transactionId = try {
                     val allTransactions = apiService.getAllInvTransactions(tenant)
@@ -238,7 +264,7 @@ class SalesReturnViewModel @Inject constructor(
                     ledger_id = customer.ledger_id.toLong(),
                     total_box = totalBox,
                     total_qty = totalQty,
-                    total_amount = totalAmount,
+                    total_amount = totalAmount + currentExtraCharges,
                     total_tax = totalTaxAmount,
                     discount = overDiscount,
                     net_amount = totalNetAmount,
@@ -357,6 +383,39 @@ class SalesReturnViewModel @Inject constructor(
                 } else {
                      _saveState.value = SaveState.Error("Failed to save sales return")
                 }
+
+                try {
+                    val settings = apiService.getInvTransactionSettingsByTransactionId(_transactionId.value, tenant)
+                    val transactionDetails = settings.map { setting ->
+                        InvTransactionDetailsRequest(
+                            transactionId = _transactionId.value,
+                            transactionDate = getCurrentDateModern(),
+                            member = customer.ledger_id.toString(),
+                            memberId = returnMasterId,
+                            billNo = setting.row,
+                            name = setting.name,
+                            percentage = setting.percentage?.let { java.math.BigDecimal.valueOf(it) },
+                            amount = transactionDetailAmount(
+                                setting.name,
+                                totalAmount,
+                                totalTaxAmount,
+                                currentExtraCharges,
+                                overDiscount,
+                                customer.igst_status == "YES",
+                                _transactionValues.value[setting.id] ?: setting.defaultValue ?: "0.0"
+                            ),
+                            dataType = setting.dataType,
+                            locked = setting.locked,
+                            tableName = setting.tableName,
+                            accounts = setting.accounts,
+                            col_name = setting.col_name,
+                            isActive = true
+                        )
+                    }
+                    if (transactionDetails.isNotEmpty()) {
+                        apiService.addAllInvTransactionDetails(transactionDetails, tenant)
+                    }
+                } catch (_: Exception) { }
             } catch (e: Exception) {
                 _saveState.value = SaveState.Error(e.message ?: "Unknown error")
             }

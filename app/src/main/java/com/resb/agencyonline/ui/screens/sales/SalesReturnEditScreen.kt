@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.resb.agencyonline.model.*
+import com.resb.agencyonline.ui.components.TransactionSettingsCard
 import com.resb.agencyonline.ui.components.ProductEntryDialogs
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.order.SalesReturnEditCartItem
@@ -52,6 +53,9 @@ fun SalesReturnEditScreen(
 
     val uiState by viewModel.uiState.collectAsState()
     val saveState by viewModel.saveState.collectAsState()
+    val transactionSettings by viewModel.transactionSettings.collectAsState()
+    val transactionValues by viewModel.transactionValues.collectAsState()
+    val extraCharges by viewModel.extraCharges.collectAsState()
 
     LaunchedEffect(returnMasterId) {
         viewModel.loadSalesReturn(returnMasterId)
@@ -124,6 +128,10 @@ fun SalesReturnEditScreen(
                     isProductEnabled = viewModel.sessionManager.getInventorySetting()?.product ?: false,
                     saveState = saveState,
                     paddingValues = paddingValues,
+                    transactionSettings = transactionSettings,
+                    transactionValues = transactionValues,
+                    extraCharges = extraCharges,
+                    onTransactionValueChange = viewModel::onTransactionValueChange,
                     onDeleteProductEntry = { detail ->
                         viewModel.deleteProductEntry(returnMasterId, detail)
                     },
@@ -156,6 +164,10 @@ private fun SalesReturnEditContent(
     isProductEnabled: Boolean,
     saveState: SalesReturnEditViewModel.SaveState,
     paddingValues: PaddingValues,
+    transactionSettings: List<InvTransactionSettingsResponse>,
+    transactionValues: Map<Long, String>,
+    extraCharges: Double,
+    onTransactionValueChange: (Long, String) -> Unit,
     onDeleteProductEntry: (InvProductDetailsResponse) -> Unit,
     onSave: (
         customer: TblLedgerDetails,
@@ -242,7 +254,7 @@ private fun SalesReturnEditContent(
     val totalReturnAmount = cartItems.sumOf { it.amount }
     val totalReturnTax = cartItems.sumOf { it.taxAmount }
     val discountVal = overDiscount.text.toDoubleOrNull() ?: 0.0
-    val netReturnAmount = totalReturnAmount + totalReturnTax - discountVal
+    val netReturnAmount = totalReturnAmount + totalReturnTax + extraCharges - discountVal
 
     fun rebuildCartItem(id: Long, item: TblMenuItemResponse, existing: SalesReturnEditCartItem?): SalesReturnEditCartItem {
         val qty = editQtyMap[id]?.text?.toDoubleOrNull() ?: 0.0
@@ -639,6 +651,14 @@ private fun SalesReturnEditContent(
                     HorizontalDivider()
                     SalesReturnEditTotalRow("Taxable Amount", "₹${String.format("%.2f", totalReturnAmount)}")
                     SalesReturnEditTotalRow("Tax", "₹${String.format("%.2f", totalReturnTax)}")
+                    TransactionSettingsCard(
+                        settings = transactionSettings,
+                        values = transactionValues,
+                        onValueChange = onTransactionValueChange
+                    )
+                    if (extraCharges != 0.0) {
+                        SalesReturnEditTotalRow("Extra Charges", "₹${String.format("%.2f", extraCharges)}")
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,

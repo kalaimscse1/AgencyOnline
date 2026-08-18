@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.resb.agencyonline.model.*
+import com.resb.agencyonline.ui.components.TransactionSettingsCard
 import com.resb.agencyonline.ui.components.ProductEntryDialogs
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.order.SalesEditCartItem
@@ -52,6 +53,9 @@ fun SalesEditScreen(
 
     val uiState by viewModel.uiState.collectAsState()
     val saveState by viewModel.saveState.collectAsState()
+    val transactionSettings by viewModel.transactionSettings.collectAsState()
+    val transactionValues by viewModel.transactionValues.collectAsState()
+    val extraCharges by viewModel.extraCharges.collectAsState()
 
     LaunchedEffect(salesMasterId) {
         viewModel.loadSales(salesMasterId)
@@ -123,6 +127,10 @@ fun SalesEditScreen(
                     isProductEnabled = viewModel.sessionManager.getInventorySetting()?.product ?: false,
                     saveState = saveState,
                     paddingValues = paddingValues,
+                    transactionSettings = transactionSettings,
+                    transactionValues = transactionValues,
+                    extraCharges = extraCharges,
+                    onTransactionValueChange = viewModel::onTransactionValueChange,
                     onSave = { customer, cartItems, discount, remarks ->
                         viewModel.updateSales(
                             salesMasterId = salesMasterId,
@@ -151,6 +159,10 @@ private fun SalesEditContent(
     isProductEnabled: Boolean,
     saveState: SalesEditViewModel.SaveState,
     paddingValues: PaddingValues,
+    transactionSettings: List<InvTransactionSettingsResponse>,
+    transactionValues: Map<Long, String>,
+    extraCharges: Double,
+    onTransactionValueChange: (Long, String) -> Unit,
     onSave: (
         customer: TblLedgerDetails,
         cartItems: List<SalesEditCartItem>,
@@ -220,7 +232,7 @@ private fun SalesEditContent(
     val totalAmount = cartItems.sumOf { it.amount }
     val totalTax = cartItems.sumOf { it.taxAmount }
     val discountVal = overDiscount.text.toDoubleOrNull() ?: 0.0
-    val netAmount = totalAmount + totalTax - discountVal
+    val netAmount = totalAmount + totalTax + extraCharges - discountVal
 
     fun rebuildCartItem(id: Long, item: TblMenuItemResponse, existing: SalesEditCartItem?): SalesEditCartItem {
         val qty = editQtyMap[id]?.text?.toDoubleOrNull() ?: 1.0
@@ -569,6 +581,14 @@ private fun SalesEditContent(
                     HorizontalDivider()
                     LocalSalesEditInternalTotalRow("Taxable Amount", "₹${String.format("%.2f", totalAmount)}")
                     LocalSalesEditInternalTotalRow("Tax", "₹${String.format("%.2f", totalTax)}")
+                        TransactionSettingsCard(
+                            settings = transactionSettings,
+                            values = transactionValues,
+                            onValueChange = onTransactionValueChange
+                        )
+                        if (extraCharges != 0.0) {
+                            LocalSalesEditInternalTotalRow("Extra Charges", "₹${String.format("%.2f", extraCharges)}")
+                        }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,

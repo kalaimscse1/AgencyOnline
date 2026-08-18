@@ -7,6 +7,8 @@ import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.util.getCurrentDateModern
 import com.resb.agencyonline.util.getCurrentTimeModern
+import com.resb.agencyonline.util.loadTransactionEditorData
+import com.resb.agencyonline.util.transactionDetailAmount
 import com.resb.agencyonline.util.toSafeDouble
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -25,6 +27,19 @@ class SaleOrderViewModel @Inject constructor(
 
     private val _generalSettings = MutableStateFlow<GeneralSettings?>(null)
     val generalSettings = _generalSettings.asStateFlow()
+    private val _transactionId = MutableStateFlow(2L)
+    private val _allTransactionSettings = MutableStateFlow<List<InvTransactionSettingsResponse>>(emptyList())
+    val transactionSettings: StateFlow<List<InvTransactionSettingsResponse>> =
+        _allTransactionSettings.map { list -> list.filter { it.locked?.uppercase() != "HIDE" } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    private val _transactionValues = MutableStateFlow<Map<Long, String>>(emptyMap())
+    val transactionValues: StateFlow<Map<Long, String>> = _transactionValues.asStateFlow()
+    val extraCharges: StateFlow<Double> = combine(_allTransactionSettings, _transactionValues) { settings, values ->
+        settings.sumOf { setting ->
+            val value = (values[setting.id] ?: setting.defaultValue ?: "0.0").toDoubleOrNull() ?: 0.0
+            if (setting.accounts?.uppercase() == "DEBIT") -value else value
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
     sealed class UiState {
         object Loading : UiState()
@@ -67,12 +82,22 @@ class SaleOrderViewModel @Inject constructor(
                 if (settingsResponse.isSuccessful) {
                     _generalSettings.value = settingsResponse.body()?.firstOrNull()
                 }
+                val transactionData = loadTransactionEditorData(
+                    apiService, companyCode, "SALES", 2L
+                )
+                _transactionId.value = transactionData.transactionId
+                _allTransactionSettings.value = transactionData.settings
+                _transactionValues.value = transactionData.values
 
                 _uiState.value = UiState.Success(items, ledgers)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Unknown error")
             }
         }
+    }
+
+    fun onTransactionValueChange(settingId: Long, value: String) {
+        _transactionValues.update { it + (settingId to value) }
     }
 
     fun saveNewSalesReceipt(ledger: InvLedgerMaster, items: List<SalesOrderItem>, overDiscount: Double) {
@@ -82,7 +107,7 @@ class SaleOrderViewModel @Inject constructor(
                 val staffId = sessionManager.getUser()?.staff_id ?: 0L
                 val counterId = sessionManager.getUser()?.counter_id ?: 0L
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
-                val transactionId = 2L // Standard transaction ID for Sales/Bill
+                val transactionId = _transactionId.value
 
                 val voucher = apiService.getVoucherByCounterId(
                     counterId,
@@ -156,7 +181,8 @@ class SaleOrderViewModel @Inject constructor(
                     }
                 }
 
-                val totalNetAmount = (totalAmount + totalTaxAmount - overDiscount)
+                val currentExtraCharges = extraCharges.value
+                val totalNetAmount = (totalAmount + totalTaxAmount + currentExtraCharges - overDiscount)
                 val masterRequest = SalesMasterRequest(
                     sales_master_id = salesMasterId,
                     sales_date = getCurrentDateModern(),
@@ -164,7 +190,7 @@ class SaleOrderViewModel @Inject constructor(
                     ledger_id = ledger.ledgerId?.toLong() ?: 0L,
                     total_box = totalBox,
                     total_qty = totalQtyCount,
-                    total_amount = totalAmount,
+                    total_amount = totalAmount + currentExtraCharges,
                     total_tax = totalTaxAmount,
                     discount = overDiscount,
                     net_amount = totalNetAmount,
@@ -230,7 +256,7 @@ class SaleOrderViewModel @Inject constructor(
                                         billNo = salesMasterId,
                                         name = setting.name,
                                         percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
-                                        amount = totalAmount.toString(),
+                                        amount = (totalAmount + currentExtraCharges).toString(),
                                         dataType = setting.dataType,
                                         locked = setting.locked,
                                         tableName = setting.tableName,
@@ -338,7 +364,7 @@ class SaleOrderViewModel @Inject constructor(
                                         billNo = salesMasterId,
                                         name = setting.name,
                                         percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
-                                        amount = "",
+                                        amount = _transactionValues.value[setting.id] ?: setting.defaultValue ?: "0.0",
                                         dataType = setting.dataType,
                                         locked = setting.locked,
                                         tableName = setting.tableName,

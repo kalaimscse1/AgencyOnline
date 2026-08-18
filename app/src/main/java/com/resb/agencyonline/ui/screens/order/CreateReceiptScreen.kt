@@ -29,6 +29,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.network.SessionManager
+import com.resb.agencyonline.ui.components.TransactionSettingsCard
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SuccessGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
@@ -110,6 +111,9 @@ fun CreateReceiptScreen(
     val areas by viewModel.distinctPlaces.collectAsState()
     val categories by viewModel.distinctCategories.collectAsState()
     val generalSettings by viewModel.generalSettings.collectAsState()
+    val transactionSettings by viewModel.transactionSettings.collectAsState()
+    val transactionValues by viewModel.transactionValues.collectAsState()
+    val extraCharges by viewModel.extraCharges.collectAsState()
 
     // Read batch setting from session inventory settings each recomposition so it stays current
     val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
@@ -643,7 +647,7 @@ fun CreateReceiptScreen(
                             }
                             val overallDiscVal = overallDiscount.text.toDoubleOrNull() ?: 0.0
                             val outstandingAmt = selectedLedger?.outstanding.toSafeDouble()
-                            val grandTotal = totalAmount + outstandingAmt - overallDiscVal
+                            val grandTotal = totalAmount + extraCharges + outstandingAmt - overallDiscVal
 
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Card(
@@ -658,6 +662,23 @@ fun CreateReceiptScreen(
                                         ) {
                                             Text("Sub Total:", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                             Text("₹ " + String.format(Locale.getDefault(), "%.2f", totalAmount), style = MaterialTheme.typography.titleSmall)
+                                        }
+                                        TransactionSettingsCard(
+                                            settings = transactionSettings,
+                                            values = transactionValues,
+                                            onValueChange = viewModel::onTransactionValueChange
+                                        )
+                                        if (extraCharges != 0.0) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text("Extra Charges:", style = MaterialTheme.typography.titleSmall)
+                                                Text(
+                                                    "₹ " + String.format(Locale.getDefault(), "%.2f", extraCharges),
+                                                    style = MaterialTheme.typography.titleSmall
+                                                )
+                                            }
                                         }
                                         
                                         Row(

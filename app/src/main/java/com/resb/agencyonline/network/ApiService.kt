@@ -2132,6 +2132,11 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Boolean>
 
+    @GET("inv-transaction-details/getAll")
+    suspend fun getAllInvTransactionDetails(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<InvTransactionDetailsResponse>>
+
 
     /**
      * Vehicle Management

@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.resb.agencyonline.model.*
+import com.resb.agencyonline.ui.components.TransactionSettingsCard
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.PurchaseReturnEditCartItem
 import com.resb.agencyonline.ui.viewModel.purchase.PurchaseReturnEditViewModel
@@ -53,6 +54,9 @@ fun PurchaseReturnEditScreen(
 
     val uiState by viewModel.uiState.collectAsState()
     val saveState by viewModel.saveState.collectAsState()
+    val transactionSettings by viewModel.transactionSettings.collectAsState()
+    val transactionValues by viewModel.transactionValues.collectAsState()
+    val extraCharges by viewModel.extraCharges.collectAsState()
 
     LaunchedEffect(returnMasterId) {
         viewModel.loadPurchaseReturn(returnMasterId)
@@ -125,6 +129,10 @@ fun PurchaseReturnEditScreen(
                     isProductEnabled = viewModel.sessionManager.getInventorySetting()?.product ?: false,
                     saveState = saveState,
                     paddingValues = paddingValues,
+                    transactionSettings = transactionSettings,
+                    transactionValues = transactionValues,
+                    extraCharges = extraCharges,
+                    onTransactionValueChange = viewModel::onTransactionValueChange,
                     onDeleteProductEntry = { detail ->
                         viewModel.deleteProductEntry(returnMasterId, detail)
                     },
@@ -158,6 +166,10 @@ private fun PurchaseReturnEditContent(
     isProductEnabled: Boolean,
     saveState: PurchaseReturnEditViewModel.SaveState,
     paddingValues: PaddingValues,
+    transactionSettings: List<InvTransactionSettingsResponse>,
+    transactionValues: Map<Long, String>,
+    extraCharges: Double,
+    onTransactionValueChange: (Long, String) -> Unit,
     onDeleteProductEntry: (InvProductDetailsResponse) -> Unit,
     onSave: (
         cartItems: List<PurchaseReturnEditCartItem>,
@@ -323,7 +335,7 @@ private fun PurchaseReturnEditContent(
     val totalReturnAmount = cartItems.sumOf { it.returnAmount }
     val totalReturnTax = cartItems.sumOf { it.returnTaxAmount }
     val discountVal = overDiscount.text.toDoubleOrNull() ?: 0.0
-    val netReturnAmount = totalReturnAmount + totalReturnTax - discountVal
+    val netReturnAmount = totalReturnAmount + totalReturnTax + extraCharges - discountVal
 
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState()
@@ -652,6 +664,14 @@ private fun PurchaseReturnEditContent(
                     HorizontalDivider()
                     PurchaseReturnTotalRow("Taxable Amount", "₹${String.format("%.2f", totalReturnAmount)}")
                     PurchaseReturnTotalRow("Tax", "₹${String.format("%.2f", totalReturnTax)}")
+                    TransactionSettingsCard(
+                        settings = transactionSettings,
+                        values = transactionValues,
+                        onValueChange = onTransactionValueChange
+                    )
+                    if (extraCharges != 0.0) {
+                        PurchaseReturnTotalRow("Extra Charges", "₹${String.format("%.2f", extraCharges)}")
+                    }
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Discount", fontSize = 13.sp, modifier = Modifier.weight(1f))
                         OutlinedTextField(

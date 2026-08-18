@@ -7,6 +7,8 @@ import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.util.getCurrentDateModern
 import com.resb.agencyonline.util.getCurrentTimeModern
+import com.resb.agencyonline.util.loadTransactionEditorData
+import com.resb.agencyonline.util.transactionDetailAmount
 import com.resb.agencyonline.util.toSafeDouble
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -62,6 +64,19 @@ class SalesEditViewModel @Inject constructor(
     val saveState: StateFlow<SaveState> = _saveState.asStateFlow()
 
     private val _generalSettings = MutableStateFlow<GeneralSettings?>(null)
+    private val _transactionId = MutableStateFlow(34L)
+    private val _allTransactionSettings = MutableStateFlow<List<InvTransactionSettingsResponse>>(emptyList())
+    val transactionSettings: StateFlow<List<InvTransactionSettingsResponse>> =
+        _allTransactionSettings.map { list -> list.filter { it.locked?.uppercase() != "HIDE" } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    private val _transactionValues = MutableStateFlow<Map<Long, String>>(emptyMap())
+    val transactionValues: StateFlow<Map<Long, String>> = _transactionValues.asStateFlow()
+    val extraCharges: StateFlow<Double> = combine(_allTransactionSettings, _transactionValues) { settings, values ->
+        settings.sumOf { setting ->
+            val value = (values[setting.id] ?: setting.defaultValue ?: "0.0").toDoubleOrNull() ?: 0.0
+            if (setting.accounts?.uppercase() == "DEBIT") -value else value
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
     fun loadSales(salesMasterId: String) {
         viewModelScope.launch {
@@ -96,6 +111,17 @@ class SalesEditViewModel @Inject constructor(
                     apiService.getInvProductDetailsByMemberId(salesMasterId, tenant).body() ?: emptyList()
                 } else emptyList()
 
+                val transactionData = loadTransactionEditorData(
+                    apiService,
+                    tenant,
+                    "SALES",
+                    master.transaction.transactionId ?: 34L,
+                    salesMasterId
+                )
+                _transactionId.value = transactionData.transactionId
+                _allTransactionSettings.value = transactionData.settings
+                _transactionValues.value = transactionData.values
+
                 _uiState.value = UiState.Success(master, details, ledgers, productMovements, items)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to load sales record")
@@ -105,6 +131,10 @@ class SalesEditViewModel @Inject constructor(
 
     fun resetSaveState() {
         _saveState.value = SaveState.Idle
+    }
+
+    fun onTransactionValueChange(settingId: Long, value: String) {
+        _transactionValues.update { it + (settingId to value) }
     }
 
     fun updateSales(
@@ -127,7 +157,7 @@ class SalesEditViewModel @Inject constructor(
                 val isProductEnabled = sessionManager.getInventorySetting()?.product == true
                 val isVehicleEnabled = sessionManager.getInventorySetting()?.vehicle == true
                 val isIgst = customer.igst_status == "YES"
-                val transactionId = originalMaster.transaction.transactionId ?: 34L
+                val transactionId = _transactionId.value
 
                 // ----------------------------------------------------------------
                 // 1. Identify and Delete Removed Items
@@ -217,7 +247,8 @@ class SalesEditViewModel @Inject constructor(
                     totalQtyCount += cartItem.unitQty
                 }
 
-                val totalNetAmount = totalAmount + totalTaxAmount - overDiscount
+                val currentExtraCharges = extraCharges.value
+                val totalNetAmount = totalAmount + totalTaxAmount + currentExtraCharges - overDiscount
 
                 // ----------------------------------------------------------------
                 // 3. Update sales master
@@ -229,7 +260,7 @@ class SalesEditViewModel @Inject constructor(
                     ledger_id = customer.ledger_id.toLong(),
                     total_box = totalBox,
                     total_qty = totalQtyCount,
-                    total_amount = totalAmount,
+                    total_amount = totalAmount + currentExtraCharges,
                     total_tax = totalTaxAmount,
                     discount = overDiscount,
                     net_amount = totalNetAmount,

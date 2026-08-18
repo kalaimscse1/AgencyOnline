@@ -8,6 +8,8 @@ import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.viewModel.order.calculateGst
 import com.resb.agencyonline.util.getCurrentDateModern
 import com.resb.agencyonline.util.getCurrentTimeModern
+import com.resb.agencyonline.util.loadTransactionEditorData
+import com.resb.agencyonline.util.transactionDetailAmount
 import com.resb.agencyonline.util.toSafeDouble
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -65,6 +67,19 @@ class PurchaseReturnEditViewModel @Inject constructor(
     val saveState: StateFlow<SaveState> = _saveState.asStateFlow()
 
     private val _generalSettings = MutableStateFlow<GeneralSettings?>(null)
+    private val _transactionId = MutableStateFlow(34L)
+    private val _allTransactionSettings = MutableStateFlow<List<InvTransactionSettingsResponse>>(emptyList())
+    val transactionSettings: StateFlow<List<InvTransactionSettingsResponse>> =
+        _allTransactionSettings.map { list -> list.filter { it.locked?.uppercase() != "HIDE" } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    private val _transactionValues = MutableStateFlow<Map<Long, String>>(emptyMap())
+    val transactionValues: StateFlow<Map<Long, String>> = _transactionValues.asStateFlow()
+    val extraCharges: StateFlow<Double> = combine(_allTransactionSettings, _transactionValues) { settings, values ->
+        settings.sumOf { setting ->
+            val value = (values[setting.id] ?: setting.defaultValue ?: "0.0").toDoubleOrNull() ?: 0.0
+            if (setting.accounts?.uppercase() == "DEBIT") -value else value
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
     fun loadPurchaseReturn(returnMasterId: String) {
         viewModelScope.launch {
@@ -82,6 +97,16 @@ class PurchaseReturnEditViewModel @Inject constructor(
 
                 val settings = apiService.getGeneralSettings(tenant)
                 if (settings.isSuccessful) _generalSettings.value = settings.body()?.firstOrNull()
+                val transactionData = loadTransactionEditorData(
+                    apiService,
+                    tenant,
+                    "PURCHASE RETURN",
+                    returnMaster.transaction.transactionId ?: 34L,
+                    returnMasterId
+                )
+                _transactionId.value = transactionData.transactionId
+                _allTransactionSettings.value = transactionData.settings
+                _transactionValues.value = transactionData.values
 
                 val productMovements = if (sessionManager.getInventorySetting()?.product == true) {
                     apiService.getInvProductDetailsByMemberId(returnMasterId, tenant).body() ?: emptyList()
@@ -95,6 +120,10 @@ class PurchaseReturnEditViewModel @Inject constructor(
     }
 
     fun resetSaveState() { _saveState.value = SaveState.Idle }
+
+    fun onTransactionValueChange(settingId: Long, value: String) {
+        _transactionValues.update { it + (settingId to value) }
+    }
 
     fun deleteProductEntry(returnMasterId: String, detail: InvProductDetailsResponse) {
         viewModelScope.launch {
@@ -188,13 +217,14 @@ class PurchaseReturnEditViewModel @Inject constructor(
                     totalQtyCount += cartItem.returnQty
                 }
 
+                val currentExtraCharges = extraCharges.value
                 val masterRequest = TblPurchaseReturnMasterRequest(
                     purchase_return_master_id = returnMasterId, purchase_return_date = originalMaster.purchase_return_date,
                     purchase_return_time = originalMaster.purchase_return_time, ledger_id = supplier.ledger_id.toLong(),
                     invoice_no = invoiceNo, invoice_date = invoiceDate.ifBlank { originalMaster.invoice_date },
-                    total_qty = totalQtyCount, total_amount = totalAmount, total_tax = totalTaxAmount,
-                    discount = overDiscount, net_amount = totalAmount + totalTaxAmount - overDiscount,
-                    remarks = remarks, godown_id = originalMaster.godown_id, transaction_id = 34L, total_box = totalBoxCount,
+                    total_qty = totalQtyCount, total_amount = totalAmount + currentExtraCharges, total_tax = totalTaxAmount,
+                    discount = overDiscount, net_amount = totalAmount + totalTaxAmount + currentExtraCharges - overDiscount,
+                    remarks = remarks, godown_id = originalMaster.godown_id, transaction_id = _transactionId.value, total_box = totalBoxCount,
                     is_active = 1L, purchase_master_id = originalMaster.purchase_master.purchase_master_id
                 )
 
@@ -202,6 +232,38 @@ class PurchaseReturnEditViewModel @Inject constructor(
                     for ((detailId, detailReq) in updatedDetails) {
                         if (detailId > 0) apiService.updatePurchaseReturnDetails(detailId, detailReq, tenant) else apiService.createPurchaseReturnDetails(detailReq, tenant)
                     }
+                    try {
+                        val transactionSettings = apiService.getInvTransactionSettingsByTransactionId(_transactionId.value, tenant)
+                        val transactionDetails = transactionSettings.map { setting ->
+                            InvTransactionDetailsRequest(
+                                transactionId = _transactionId.value,
+                                transactionDate = getCurrentDateModern(),
+                                member = supplier.ledger_id.toString(),
+                                memberId = returnMasterId,
+                                billNo = setting.row,
+                                name = setting.name,
+                                percentage = setting.percentage?.let { java.math.BigDecimal.valueOf(it) },
+                                amount = transactionDetailAmount(
+                                    setting.name,
+                                    totalAmount,
+                                    totalTaxAmount,
+                                    currentExtraCharges,
+                                    overDiscount,
+                                    supplier.igst_status == "YES",
+                                    _transactionValues.value[setting.id] ?: setting.defaultValue ?: "0.0"
+                                ),
+                                dataType = setting.dataType,
+                                locked = setting.locked,
+                                tableName = setting.tableName,
+                                accounts = setting.accounts,
+                                col_name = setting.col_name,
+                                isActive = true
+                            )
+                        }
+                        if (transactionDetails.isNotEmpty()) {
+                            apiService.addAllInvTransactionDetails(transactionDetails, tenant)
+                        }
+                    } catch (_: Exception) { }
                     _saveState.value = SaveState.Success(returnMasterId)
                 } else {
                     _saveState.value = SaveState.Error("Update failed")
