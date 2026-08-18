@@ -192,7 +192,6 @@ class PurchaseEditViewModel @Inject constructor(
             _saveState.value = SaveState.Saving
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
-                val staffId = sessionManager.getUser()?.staff_id ?: 0L
                 val counterId = sessionManager.getUser()?.counter_id ?: 0L
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch == true
@@ -201,7 +200,11 @@ class PurchaseEditViewModel @Inject constructor(
                 // 1. Identify and Delete Removed Items
                 val cartDetailIds = cartItems.map { it.detailId }.filter { it > 0 }.toSet()
                 val removedDetails = originalDetails.filter { it.purchase_details_id !in cartDetailIds }
-                
+                val voucher = apiService.getVoucherByCounterId(
+                    counterId,
+                    tenant,
+                    "PURCHASE"
+                ).body()
                 for (removed in removedDetails) {
                     apiService.deletePurchaseDetails(removed.purchase_details_id, tenant)
                     val unitConversion = try {
@@ -292,7 +295,7 @@ class PurchaseEditViewModel @Inject constructor(
                     purchase_master_id = purchaseMasterId,
                     purchase_date = originalMaster.purchase_date,
                     purchase_time = originalMaster.purchase_time,
-                    ledger_id = supplier.ledger_id?.toLong() ?: 0L,
+                    ledger_id = supplier.ledger_id.toLong(),
                     invoice_no = invoiceNo,
                     invoice_date = invoiceDate.ifBlank { originalMaster.invoice_date },
                     total_box = totalBox,
@@ -337,7 +340,7 @@ class PurchaseEditViewModel @Inject constructor(
                             InvTransactionDetailsRequest(
                                 transactionId = transactionId,
                                 transactionDate = getCurrentDateModern(),
-                                member = originalMaster.voucher.voucher_id.toString(),
+                                member = voucher?.voucher_id.toString(),
                                 memberId = purchaseMasterId,
                                 billNo = setting.row,
                                 name = setting.name,

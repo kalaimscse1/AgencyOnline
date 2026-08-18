@@ -30,12 +30,12 @@ suspend fun loadTransactionEditorData(
     fallbackTransactionId: Long,
     billId: String? = null
 ): TransactionEditorData {
-    val transactionId = try {
+    val transactionId: Long = try {
         val transactions = apiService.getAllInvTransactions(tenant)
-        transactions
-            .find { it.transactionName?.equals(transactionName, ignoreCase = true) == true }
+        val transaction = transactions.find { it.transactionName?.equals(transactionName, ignoreCase = true) == true }
             ?: transactions.find { it.transactionName?.contains(transactionName, ignoreCase = true) == true }
-            ?.transactionId ?: fallbackTransactionId
+        
+        transaction?.transactionId ?: fallbackTransactionId
     } catch (_: Exception) {
         fallbackTransactionId
     }
@@ -62,7 +62,8 @@ suspend fun loadTransactionEditorData(
                     detail.memberId == billId &&
                         detail.name?.equals(setting.name, ignoreCase = true) == true
                 }?.amount
-                if (setting.id != null && amount != null) setting.id to amount else null
+                val settingId = setting.id
+                if (settingId != null && amount != null) settingId to amount else null
             }.toMap()
         } catch (_: Exception) {
             emptyMap()
@@ -92,5 +93,8 @@ fun transactionDetailAmount(
     }
 }
 
-fun InvTransactionSettingsResponse.valueOrDefault(values: Map<Long, String>): String =
-    values[id] ?: defaultValue ?: "0.0"
+fun InvTransactionSettingsResponse.valueOrDefault(values: Map<Long, String>): String {
+    val settingId = id
+    return if (settingId != null) values[settingId] ?: defaultValue ?: "0.0"
+    else defaultValue ?: "0.0"
+}
