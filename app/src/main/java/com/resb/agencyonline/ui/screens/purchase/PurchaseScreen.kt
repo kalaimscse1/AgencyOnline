@@ -61,6 +61,9 @@ fun PurchaseScreen(
     val saveState by viewModel.saveState.collectAsState()
     val batchList by viewModel.batches.collectAsState()
     val menuItemResponse by viewModel.selectedMenuItemResponse.collectAsState()
+    val transactionSettings by viewModel.transactionSettings.collectAsState()
+    val transactionValues by viewModel.transactionValues.collectAsState()
+    val extraCharges by viewModel.extraCharges.collectAsState()
 
     val items = viewModel.itemMasters.collectAsState().value
     val ledgers = viewModel.ledgerMasters.collectAsState().value
@@ -104,7 +107,9 @@ fun PurchaseScreen(
     val totalBox = cartItems.sumOf { it.boxQty }
     val totalQty = cartItems.sumOf { it.unitQty }
     val discountVal = overDiscount.text.toDoubleOrNull() ?: 0.0
-    val netAmount = totalAmount + totalTax - discountVal
+    
+    // extraCharges already calculated in ViewModel respecting Credit/Debit
+    val netAmount = totalAmount + totalTax + extraCharges - discountVal
 
     LaunchedEffect(menuItemResponse) {
         selectedMenuItemResponse = menuItemResponse
@@ -609,6 +614,34 @@ fun PurchaseScreen(
                             }
                         }
 
+                        // Transaction Settings card
+                        // Filter out HIDE fields from being displayed in the screen
+                        val visibleSettings = transactionSettings.filter { it.locked?.uppercase() != "HIDE" }
+                        if (visibleSettings.isNotEmpty()) {
+                            Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(2.dp), shape = RoundedCornerShape(10.dp)) {
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Extra Charges / Adjustments", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
+                                    visibleSettings.forEach { setting ->
+                                        val value = transactionValues[setting.id] ?: setting.defaultValue ?: "0.0"
+                                        OutlinedTextField(
+                                            value = value,
+                                            onValueChange = { newVal ->
+                                                if (newVal.isEmpty() || newVal.matches(Regex("^\\d*\\.?\\d*$"))) {
+                                                    viewModel.onTransactionValueChange(setting.id ?: 0L, newVal)
+                                                }
+                                            },
+                                            label = { Text(setting.displayName ?: setting.name ?: "", fontSize = 11.sp) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            singleLine = true,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                            textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.End),
+                                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         // Totals card
                         Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(2.dp), shape = RoundedCornerShape(10.dp)) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -618,6 +651,9 @@ fun PurchaseScreen(
                                 PurchaseTotalRow("Total Box", String.format("%.2f", totalBox))
                                 PurchaseTotalRow("Taxable Amount", "₹${String.format("%.2f", totalAmount)}")
                                 PurchaseTotalRow("Tax", "₹${String.format("%.2f", totalTax)}")
+                                if (extraCharges != 0.0) {
+                                    PurchaseTotalRow("Extra Charges", "₹${String.format("%.2f", extraCharges)}")
+                                }
                                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("Discount", fontSize = 13.sp, modifier = Modifier.weight(1f))
                                     OutlinedTextField(

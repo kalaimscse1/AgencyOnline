@@ -54,6 +54,9 @@ fun PurchaseEditScreen(
 
     val uiState by viewModel.uiState.collectAsState()
     val saveState by viewModel.saveState.collectAsState()
+    val transactionSettings by viewModel.transactionSettings.collectAsState()
+    val transactionValues by viewModel.transactionValues.collectAsState()
+    val extraCharges by viewModel.extraCharges.collectAsState()
 
     LaunchedEffect(purchaseMasterId) {
         viewModel.loadPurchase(purchaseMasterId)
@@ -126,6 +129,10 @@ fun PurchaseEditScreen(
                     isProductEnabled = viewModel.sessionManager.getInventorySetting()?.product == true,
                     saveState = saveState,
                     paddingValues = paddingValues,
+                    transactionSettings = transactionSettings,
+                    transactionValues = transactionValues,
+                    extraCharges = extraCharges,
+                    onTransactionValueChange = { id, value -> viewModel.onTransactionValueChange(id, value) },
                     onDeleteProductEntry = { detail ->
                         viewModel.deleteProductEntry(purchaseMasterId, detail)
                     },
@@ -160,6 +167,10 @@ private fun PurchaseEditContent(
     isProductEnabled: Boolean,
     saveState: PurchaseEditViewModel.SaveState,
     paddingValues: PaddingValues,
+    transactionSettings: List<InvTransactionSettingsResponse>,
+    transactionValues: Map<Long, String>,
+    extraCharges: Double,
+    onTransactionValueChange: (Long, String) -> Unit,
     onDeleteProductEntry: (InvProductDetailsResponse) -> Unit,
     onSave: (
         supplier: TblLedgerDetails,
@@ -248,7 +259,9 @@ private fun PurchaseEditContent(
     val totalAmount = cartItems.sumOf { it.amount }
     val totalTax = cartItems.sumOf { it.taxAmount }
     val discountVal = overDiscount.text.toDoubleOrNull() ?: 0.0
-    val netAmount = totalAmount + totalTax - discountVal
+    
+    // Calculate Net Amount including extra charges from transaction settings
+    val netAmount = totalAmount + totalTax + extraCharges - discountVal
 
     fun rebuildCartItem(id: Long, item: TblMenuItemResponse, existing: PurchaseEditCartItem?): PurchaseEditCartItem {
         val qty = editQtyMap[id]?.text?.toDoubleOrNull() ?: 1.0
@@ -654,6 +667,32 @@ private fun PurchaseEditContent(
                 }
             }
 
+            // Transaction Settings card
+            if (transactionSettings.isNotEmpty()) {
+                Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(2.dp), shape = RoundedCornerShape(10.dp)) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Extra Charges / Adjustments", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
+                        transactionSettings.forEach { setting ->
+                            val value = transactionValues[setting.id] ?: setting.defaultValue ?: "0.0"
+                            OutlinedTextField(
+                                value = value,
+                                onValueChange = { newVal ->
+                                    if (newVal.isEmpty() || newVal.matches(Regex("^\\d*\\.?\\d*$"))) {
+                                        onTransactionValueChange(setting.id ?: 0L, newVal)
+                                    }
+                                },
+                                label = { Text(setting.displayName ?: setting.name ?: "", fontSize = 11.sp) },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.End),
+                                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+                            )
+                        }
+                    }
+                }
+            }
+
             // Totals card
             Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(2.dp), shape = RoundedCornerShape(10.dp)) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -661,6 +700,9 @@ private fun PurchaseEditContent(
                     HorizontalDivider()
                     PE_TotalRow("Taxable Amount", "₹${String.format("%.2f", totalAmount)}")
                     PE_TotalRow("Tax", "₹${String.format("%.2f", totalTax)}")
+                    if (extraCharges != 0.0) {
+                        PE_TotalRow("Extra Charges", "₹${String.format("%.2f", extraCharges)}")
+                    }
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Discount", fontSize = 13.sp, modifier = Modifier.weight(1f))
                         OutlinedTextField(

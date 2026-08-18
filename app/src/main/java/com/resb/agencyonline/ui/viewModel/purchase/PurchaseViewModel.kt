@@ -53,6 +53,31 @@ class PurchaseViewModel @Inject constructor(
     private val _generalSettings = MutableStateFlow<GeneralSettings?>(null)
     private val _voucher = MutableStateFlow<TblVoucherResponse?>(null)
 
+    // Holds all applicable transaction settings (active, non-reserved, including HIDE)
+    private val _allTransactionSettings = MutableStateFlow<List<InvTransactionSettingsResponse>>(emptyList())
+    
+    // Exposed for UI - filters out HIDE fields
+    val transactionSettings: StateFlow<List<InvTransactionSettingsResponse>> = _allTransactionSettings.map { list ->
+        list.filter { it.locked?.uppercase() != "HIDE" }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _transactionValues = MutableStateFlow<Map<Long, String>>(emptyMap())
+    val transactionValues: StateFlow<Map<Long, String>> = _transactionValues.asStateFlow()
+
+    /**
+     * Calculated extra charges based on all applicable transaction settings.
+     * Respects the Credit/Debit logic:
+     * - Credit: Adds to the taxable amount (positive)
+     * - Debit: Subtracts from the taxable amount (negative)
+     */
+    val extraCharges: StateFlow<Double> = combine(_allTransactionSettings, _transactionValues) { settings, values ->
+        settings.sumOf { setting ->
+            val valueStr = values[setting.id] ?: setting.defaultValue ?: "0.0"
+            val value = valueStr.toDoubleOrNull() ?: 0.0
+            if (setting.accounts?.uppercase() == "DEBIT") -value else value
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
+
     var newBatchNumber = MutableStateFlow<String>("")
 
     val itemMasters = _uiState.map { state ->
@@ -78,6 +103,7 @@ class PurchaseViewModel @Inject constructor(
                 val ledgers = apiService.findBySupplier(tenant).body() ?: emptyList()
                 val settingsResponse = apiService.getGeneralSettings(tenant)
                 val voucherResponse = apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id ?: 0L, tenant, "PURCHASE")
+                
                 if (settingsResponse.isSuccessful) {
                     _generalSettings.value = settingsResponse.body()?.firstOrNull()
                 }
@@ -85,11 +111,36 @@ class PurchaseViewModel @Inject constructor(
                     _voucher.value = voucherResponse.body()!!
                 }
                 startingno = _voucher.value?.barcode_starting_no?.toInt()?:0
+                
+                // Load Transaction Settings for PURCHASE
+                val transactionId = try {
+                    val allTransactions = apiService.getAllInvTransactions(tenant)
+                    allTransactions.find { it.transactionName?.contains("PURCHASE", ignoreCase = true) == true }
+                        ?.transactionId ?: 33L
+                } catch (_: Exception) { 33L }
+                
+                val transSettings = try {
+                    apiService.getInvTransactionSettingsByTransactionId(transactionId, tenant)
+                } catch (_: Exception) { emptyList() }
+                
+                // Filter out standard fields and calculation fields. 
+                // Note: "HIDE" settings are kept in _allTransactionSettings for background calculation.
+                val reservedNames = listOf("PURCHASE", "TAX", "DISCOUNT RECEIVED", "IGST", "SGST", "CGST")
+                _allTransactionSettings.value = transSettings.filter { 
+                    it.dataType != "CALCULATION" && 
+                    it.name?.uppercase() !in reservedNames && 
+                    it.isActive == true
+                }
+                
                 _uiState.value = UiState.Success(items, ledgers)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to load data")
             }
         }
+    }
+
+    fun onTransactionValueChange(settingId: Long, value: String) {
+        _transactionValues.update { it + (settingId to value) }
     }
 
     fun loadBatchesForItem(itemId: Long) {
@@ -218,28 +269,33 @@ class PurchaseViewModel @Inject constructor(
                     totalTaxAmount += gstResult.gstAmount
                     totalAmount += gstResult.basePrice
                     totalBox += cartItem.boxQty
-                    totalQtyCount += cartItem.unitQty
+                    
+                    val unitConversion = try {
+                        apiService.getUnitById(menu.unit_id.toInt(), tenant).body()?.conversion ?: 1L
+                    } catch (_: Exception) { 1L }
+                    totalQtyCount += cartItem.unitQty + (cartItem.boxQty * unitConversion)
                 }
-
-                val totalNetAmount = totalAmount + totalTaxAmount
-//                - overDiscount
 
                 val transactionId = try {
                     val allTransactions = apiService.getAllInvTransactions(tenant)
                     allTransactions.find { it.transactionName?.contains("PURCHASE", ignoreCase = true) == true }
                         ?.transactionId ?: 33L
                 } catch (_: Exception) { 33L }
+                
+                // Use the latest extra charges (sum of adjustments respecting Credit/Debit)
+                val currentExtraCharges = extraCharges.value
+                val totalNetAmount = totalAmount + totalTaxAmount + currentExtraCharges - overDiscount
 
                 val masterRequest = PurchaseMasterRequest(
                     purchase_master_id = purchaseMasterId,
                     purchase_date = getCurrentDateModern(),
                     purchase_time = getCurrentTimeModern(),
-                    ledger_id = supplier.ledger_id?.toLong() ?: 0L,
+                    ledger_id = supplier.ledger_id.toLong(),
                     invoice_no = invoiceNo,
                     invoice_date = invoiceDate.ifBlank { getCurrentDateModern() },
                     total_box = totalBox,
                     total_qty = totalQtyCount,
-                    total_amount = totalAmount,
+                    total_amount = totalAmount + currentExtraCharges, // Adjusted Taxable Amount
                     total_tax = totalTaxAmount,
                     discount = overDiscount,
                     net_amount = totalNetAmount,
@@ -263,7 +319,7 @@ class PurchaseViewModel @Inject constructor(
                     apiService.createPurchaseDetails(detail, tenant)
                     val stock = apiService.findByItemId(detail.menu_item_id, tenant).body()
                     if (stock.isNotNull())
-                    apiService.updateStockPlus(detail.menu_item_id, detail.qty, tenant)
+                        apiService.updateStockPlus(detail.menu_item_id, detail.qty + (detail.box * (apiService.getUnitById(menu.unit_id.toInt(), tenant).body()?.conversion ?: 1L)), tenant)
                     else
                         apiService.createItemMaster(TblItemMasterRequest(
                             item_id = detail.menu_item_id,
@@ -303,7 +359,7 @@ class PurchaseViewModel @Inject constructor(
                                         purchase_tax = detail.tax_amount,
                                         complement = "",
                                         design = 0.0,
-                                        ledger_id = supplier.ledger_id?.toLong() ?: 0L,
+                                        ledger_id = supplier.ledger_id.toLong(),
                                         stock_qty = totalPurchasedQty,
                                         is_active = true
                                     ),
@@ -319,19 +375,20 @@ class PurchaseViewModel @Inject constructor(
                     val unitConversion = try {
                         apiService.getUnitById(cartItem.menuItemResponse.unit_id.toInt(), tenant).body()?.conversion ?: 1L
                     } catch (_: Exception) { 1L }
+                    val totalQty = detail.qty + (unitConversion * detail.box)
                     TblItemDetailsRequest(
                         item_id = detail.menu_item_id,
                         godown_id = sessionManager.getUser()?.godown?.godown_id?:1L,
                         party_member = purchaseMasterId,
-                        party_id = "${supplier.ledger_id ?: 0}",
+                        party_id = "${supplier.ledger_id}",
                         bill_no = purchaseMasterId,
                         date = getCurrentDateModern(),
                         member = voucher?.voucher_id.toString(),
                         member_id = purchaseMasterId,
                         bag_per_amt = 0.0,
-                        bag_in = detail.qty + (unitConversion * detail.box),
+                        bag_in = totalQty,
                         bag_out = 0.0,
-                        weight_in = detail.qty + (unitConversion * detail.box),
+                        weight_in = totalQty,
                         weight_out = 0.0,
                         amount_in = detail.total,
                         amount_out = 0.0,
@@ -341,8 +398,18 @@ class PurchaseViewModel @Inject constructor(
                 try { apiService.createBulkItemDetails(itemDetailsList, tenant) } catch (_: Exception) { }
 
                 try {
-                    val transSettings = apiService.getInvTransactionSettingsByTransactionId(transactionId, tenant)
-                    val transDetailsRequests = transSettings.map { setting ->
+                    val allTransSettings = apiService.getInvTransactionSettingsByTransactionId(transactionId, tenant)
+                    val transDetailsRequests = allTransSettings.map { setting ->
+                        val amount = when (setting.name?.uppercase()) {
+                            "PURCHASE" -> (totalAmount + currentExtraCharges).toString()
+                            "TAX" -> totalTaxAmount.toString()
+                            "DISCOUNT RECEIVED" -> overDiscount.toString()
+                            "IGST" -> if(supplier.igst_status =="YES") totalTaxAmount.toString() else ""
+                            "SGST"-> if(supplier.igst_status =="YES") "" else (totalTaxAmount/2).toString()
+                            "CGST"-> if(supplier.igst_status =="YES") "" else (totalTaxAmount/2).toString()
+                            else -> _transactionValues.value[setting.id] ?: setting.defaultValue ?: "0.0"
+                        }
+                        
                         InvTransactionDetailsRequest(
                             transactionId = transactionId,
                             transactionDate = getCurrentDateModern(),
@@ -351,15 +418,7 @@ class PurchaseViewModel @Inject constructor(
                             billNo = setting.row,
                             name = setting.name,
                             percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
-                            amount = when (setting.name?.uppercase()) {
-                                "PURCHASE" -> totalAmount.toString()
-                                "TAX" -> totalTaxAmount.toString()
-                                "DISCOUNT RECEIVED" -> overDiscount.toString()
-                                "IGST" -> if(supplier.igst_status =="YES") totalTaxAmount.toString() else ""
-                                "SGST"-> if(supplier.igst_status =="YES") "" else (totalTaxAmount/2).toString()
-                                "CGST"-> if(supplier.igst_status =="YES") "" else (totalTaxAmount/2).toString()
-                                else -> "0.0"
-                            },
+                            amount = amount,
                             dataType = setting.dataType,
                             locked = setting.locked,
                             tableName = setting.tableName,
@@ -377,9 +436,9 @@ class PurchaseViewModel @Inject constructor(
                     val currentOutstanding = supplier.opening_balance.toSafeDouble()
                     val newBalance = currentOutstanding + totalNetAmount
                     apiService.updateLedgerBalance(
-                        id = supplier.ledger_id?.toLong() ?: 0L,
+                        id = supplier.ledger_id.toLong(),
                         request = TblInvLedgerBalance(
-                            ledger_id = supplier.ledger_id?.toLong() ?: 0L,
+                            ledger_id = supplier.ledger_id.toLong(),
                             balance = newBalance
                         ),
                         tenantId = tenant
@@ -399,10 +458,10 @@ class PurchaseViewModel @Inject constructor(
                             purpose = "PURCHASE - $purchaseMasterId",
                             amount_in = 0.0,
                             amount_out = totalNetAmount,
-                            party_id = supplier.ledger_id?.toLong() ?: 0L
+                            party_id = supplier.ledger_id.toLong()
                         ),
                         TblLedgerDetailIdRequest(
-                            id = supplier.ledger_id?.toLong() ?: 0L,
+                            id = supplier.ledger_id.toLong(),
                             bill_no = purchaseMasterId,
                             date = getCurrentDateModern(),
                             time = getCurrentTimeModern(),
@@ -456,7 +515,7 @@ class PurchaseViewModel @Inject constructor(
                             member          = voucher?.voucher_id.toString(),
                             member_id       = purchaseMasterId,
                             narration       = "PURCHASE - $purchaseMasterId",
-                            debit           = totalAmount,
+                            debit           = totalAmount + currentExtraCharges,
                             credit          = 0.0
                         ),
                         tenant
@@ -502,7 +561,7 @@ class PurchaseViewModel @Inject constructor(
                                         apiService.createInvProductDetails(
                                             InvProductDetailsRequest(
                                                 product_master_id = productMasterId,
-                                                ledger_id = supplier.ledger_id?.toLong() ?: 0L,
+                                                ledger_id = supplier.ledger_id.toLong(),
                                                 godown_id = sessionManager.getUser()?.godown?.godown_id ?:1L,
                                                 product_date = getCurrentDateModern(),
                                                 member = voucher?.voucher_id.toString(),

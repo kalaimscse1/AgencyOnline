@@ -65,6 +65,31 @@ class PurchaseEditViewModel @Inject constructor(
 
     private val _generalSettings = MutableStateFlow<GeneralSettings?>(null)
 
+    // Holds all applicable transaction settings
+    private val _allTransactionSettings = MutableStateFlow<List<InvTransactionSettingsResponse>>(emptyList())
+    
+    // Exposed for UI - filters out HIDE fields
+    val transactionSettings: StateFlow<List<InvTransactionSettingsResponse>> = _allTransactionSettings.map { list ->
+        list.filter { it.locked?.uppercase() != "HIDE" }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _transactionValues = MutableStateFlow<Map<Long, String>>(emptyMap())
+    val transactionValues: StateFlow<Map<Long, String>> = _transactionValues.asStateFlow()
+
+    /**
+     * Calculated extra charges based on all applicable transaction settings.
+     * Respects the Credit/Debit logic:
+     * - Credit: Adds to the taxable amount (positive)
+     * - Debit: Subtracts from the taxable amount (negative)
+     */
+    val extraCharges: StateFlow<Double> = combine(_allTransactionSettings, _transactionValues) { settings, values ->
+        settings.sumOf { setting ->
+            val valueStr = values[setting.id] ?: setting.defaultValue ?: "0.0"
+            val value = valueStr.toDoubleOrNull() ?: 0.0
+            if (setting.accounts?.uppercase() == "DEBIT") -value else value
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
+
     fun loadPurchase(purchaseMasterId: String) {
         viewModelScope.launch {
             _uiState.value = UiState.Loading
@@ -86,8 +111,6 @@ class PurchaseEditViewModel @Inject constructor(
                 }
 
                 val ledgers = apiService.findBySupplier(tenant).body() ?: emptyList()
-                
-                // Fixed: use getAllMenuItems
                 val items = apiService.getAllMenuItems(tenant).body() ?: emptyList()
 
                 val settings = apiService.getGeneralSettings(tenant)
@@ -97,11 +120,42 @@ class PurchaseEditViewModel @Inject constructor(
                     apiService.getInvProductDetailsByMemberId(purchaseMasterId, tenant).body() ?: emptyList()
                 } else emptyList()
 
+                // 1. Load Transaction Settings for PURCHASE
+                val transactionId = master.transaction.transactionId ?: 33L
+                val transSettings = try {
+                    apiService.getInvTransactionSettingsByTransactionId(transactionId, tenant)
+                } catch (_: Exception) { emptyList() }
+
+                val reservedNames = listOf("PURCHASE", "TAX", "DISCOUNT RECEIVED", "IGST", "SGST", "CGST")
+                _allTransactionSettings.value = transSettings.filter { 
+                    it.dataType != "CALCULATION" && 
+                    it.name?.uppercase() !in reservedNames && 
+                    it.isActive == true
+                }
+
+                // 2. Load existing transaction detail values for this bill
+                try {
+                    val allDetails = apiService.getAllInvTransactionDetails(tenant).body() ?: emptyList()
+                    val billDetails = allDetails.filter { it.memberId == purchaseMasterId }
+                    val valueMap = mutableMapOf<Long, String>()
+                    _allTransactionSettings.value.forEach { setting ->
+                        val detail = billDetails.find { it.name?.uppercase() == setting.name?.uppercase() }
+                        if (detail != null) {
+                            valueMap[setting.id ?: 0L] = detail.amount ?: "0.0"
+                        }
+                    }
+                    _transactionValues.value = valueMap
+                } catch (_: Exception) {}
+
                 _uiState.value = UiState.Success(master, details, ledgers, productMovements, items)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to load purchase")
             }
         }
+    }
+
+    fun onTransactionValueChange(settingId: Long, value: String) {
+        _transactionValues.update { it + (settingId to value) }
     }
 
     fun resetSaveState() {
@@ -230,7 +284,10 @@ class PurchaseEditViewModel @Inject constructor(
                     totalQtyCount += cartItem.unitQty
                 }
 
-                val totalNetAmount = totalAmount + totalTaxAmount - overDiscount
+                // 3. Handle Transaction Details and Extra Charges
+                val currentExtraCharges = extraCharges.value
+                val totalNetAmount = totalAmount + totalTaxAmount + currentExtraCharges - overDiscount
+                
                 val masterRequest = PurchaseMasterRequest(
                     purchase_master_id = purchaseMasterId,
                     purchase_date = originalMaster.purchase_date,
@@ -240,13 +297,13 @@ class PurchaseEditViewModel @Inject constructor(
                     invoice_date = invoiceDate.ifBlank { originalMaster.invoice_date },
                     total_box = totalBox,
                     total_qty = totalQtyCount,
-                    total_amount = totalAmount,
+                    total_amount = totalAmount + currentExtraCharges, // Store adjusted taxable amount
                     total_tax = totalTaxAmount,
                     discount = overDiscount,
                     net_amount = totalNetAmount,
                     remarks = remarks,
-                    godown_id = 1L,
-                    transaction_id = 33L,
+                    godown_id = originalMaster.godown_id,
+                    transaction_id = originalMaster.transaction.transactionId ?: 33L,
                     is_active = 1L
                 )
 
@@ -261,8 +318,45 @@ class PurchaseEditViewModel @Inject constructor(
                         }
                     }
 
-                    // Product-enabled rows keep existing product codes untouched. Only
-                    // entries that are new in the edit dialog are staged and persisted.
+                    // Update Transaction Details
+                    try {
+                        val transactionId = masterRequest.transaction_id
+                        val allTransSettings = apiService.getInvTransactionSettingsByTransactionId(transactionId, tenant)
+                        
+                        val transDetailsRequests = allTransSettings.map { setting ->
+                            val amountValue = when (setting.name?.uppercase()) {
+                                "PURCHASE" -> (totalAmount + currentExtraCharges).toString()
+                                "TAX" -> totalTaxAmount.toString()
+                                "DISCOUNT RECEIVED" -> overDiscount.toString()
+                                "IGST" -> if(supplier.igst_status =="YES") totalTaxAmount.toString() else ""
+                                "SGST"-> if(supplier.igst_status =="YES") "" else (totalTaxAmount/2).toString()
+                                "CGST"-> if(supplier.igst_status =="YES") "" else (totalTaxAmount/2).toString()
+                                else -> _transactionValues.value[setting.id] ?: setting.defaultValue ?: "0.0"
+                            }
+                            
+                            InvTransactionDetailsRequest(
+                                transactionId = transactionId,
+                                transactionDate = getCurrentDateModern(),
+                                member = originalMaster.voucher.voucher_id.toString(),
+                                memberId = purchaseMasterId,
+                                billNo = setting.row,
+                                name = setting.name,
+                                percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
+                                amount = amountValue,
+                                dataType = setting.dataType,
+                                locked = setting.locked,
+                                tableName = setting.tableName,
+                                accounts = setting.accounts,
+                                col_name = setting.col_name,
+                                isActive = true
+                            )
+                        }
+                        if (transDetailsRequests.isNotEmpty()) {
+                            apiService.addAllInvTransactionDetails(transDetailsRequests, tenant)
+                        }
+                    } catch (_: Exception) {}
+
+                    // Product movements update if enabled
                     if (isProductEnabled) {
                         val existingProductDetails = try {
                             apiService.getInvProductDetailsByMemberId(purchaseMasterId, tenant)
@@ -296,7 +390,7 @@ class PurchaseEditViewModel @Inject constructor(
                                         tenant
                                     )
 
-                                    val masterResponse = apiService.createInvProductMaster(
+                                    val mResp = apiService.createInvProductMaster(
                                         InvProductMasterRequest(
                                             product_no = entry.imeiOrSerial,
                                             model = entry.model,
@@ -307,8 +401,8 @@ class PurchaseEditViewModel @Inject constructor(
                                         tenant
                                     )
 
-                                    val productMasterId = if (masterResponse.isSuccessful) {
-                                        masterResponse.body()?.product_master_id ?: 0L
+                                    val productMasterId = if (mResp.isSuccessful) {
+                                        mResp.body()?.product_master_id ?: 0L
                                     } else {
                                         0L
                                     }
@@ -331,17 +425,13 @@ class PurchaseEditViewModel @Inject constructor(
                                             tenant
                                         )
                                     }
-                                } catch (_: Exception) {
-                                    // Product tracking must not invalidate the purchase update.
-                                }
+                                } catch (_: Exception) {}
                             }
                         }
 
                         try {
                             apiService.deleteTmpProductsByPurchaseMasterId(purchaseMasterId, tenant)
-                        } catch (_: Exception) {
-                            // Best-effort staging cleanup.
-                        }
+                        } catch (_: Exception) {}
                     }
 
                     _saveState.value = SaveState.Success(purchaseMasterId)
