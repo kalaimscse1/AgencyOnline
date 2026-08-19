@@ -33,6 +33,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.ui.components.ProductEntryDialogs
+import com.resb.agencyonline.ui.components.TransactionSettingsCard
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.PhysicalStockViewModel
 import kotlinx.coroutines.launch
@@ -57,6 +58,7 @@ fun PhysicalStockScreen(
     val batchList by viewModel.batches.collectAsState()
     val menuItemResponse by viewModel.selectedMenuItemResponse.collectAsState()
     val physicalStockList by viewModel.physicalStockList.collectAsState()
+    val transactionEditorData by viewModel.transactionEditorData.collectAsState()
 
     val items = viewModel.itemMasters.collectAsState().value
     val ledgers = viewModel.ledgerMasters.collectAsState().value
@@ -235,6 +237,7 @@ fun PhysicalStockScreen(
                         actualQtyMap = emptyMap()
                         selectedLedger = null
                         remarks = ""
+                        viewModel.loadDetails()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
                 ) { Text("New Entry") }
@@ -706,6 +709,17 @@ fun PhysicalStockScreen(
                                 }
                             }
                         }
+                        
+                        item {
+                            transactionEditorData?.let { editorData ->
+                                TransactionSettingsCard(
+                                    settings = editorData.settings,
+                                    values = editorData.values,
+                                    onValueChange = { id, value -> viewModel.updateTransactionSetting(id, value) }
+                                )
+                            }
+                        }
+
                         item{
                             OutlinedTextField(
                                 value = remarks,

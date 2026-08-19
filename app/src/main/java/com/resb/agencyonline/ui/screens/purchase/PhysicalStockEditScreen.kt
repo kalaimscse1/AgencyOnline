@@ -32,6 +32,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.ui.components.ProductEntryDialogs
+import com.resb.agencyonline.ui.components.TransactionSettingsCard
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.PhysicalStockViewModel
 import kotlinx.coroutines.launch
@@ -54,6 +55,7 @@ fun PhysicalStockEditScreen(
     val saveState by viewModel.saveState.collectAsState()
     val physicalStockList by viewModel.physicalStockList.collectAsState()
     val existingProductDetails by viewModel.editingProductDetails.collectAsState()
+    val transactionEditorData by viewModel.transactionEditorData.collectAsState()
     
     val items = viewModel.itemMasters.collectAsState().value
     val ledgers = viewModel.ledgerMasters.collectAsState().value
@@ -82,6 +84,7 @@ fun PhysicalStockEditScreen(
         if (uiState is PhysicalStockViewModel.UiState.Success) {
             viewModel.loadPhysicalStockList()
             if (isProductEnabled) viewModel.loadProductDetails(billNo)
+            viewModel.loadDetails(billNo)
         }
     }
 
@@ -394,6 +397,17 @@ fun PhysicalStockEditScreen(
                         }
                     }
                 }
+                
+                item {
+                    transactionEditorData?.let { editorData ->
+                        TransactionSettingsCard(
+                            settings = editorData.settings,
+                            values = editorData.values,
+                            onValueChange = { id, value -> viewModel.updateTransactionSetting(id, value) }
+                        )
+                    }
+                }
+
                 item{
                     OutlinedTextField(
                         value = remarks,

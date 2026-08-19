@@ -33,6 +33,7 @@ import com.resb.agencyonline.model.TblGodown
 import com.resb.agencyonline.model.TblItemDetailsResponse
 import com.resb.agencyonline.model.TblMenuItemResponse
 import com.resb.agencyonline.ui.components.ProductEntryDialogs
+import com.resb.agencyonline.ui.components.TransactionSettingsCard
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.StockJournalViewModel
 import com.resb.agencyonline.util.getCurrentDateModern
@@ -66,6 +67,7 @@ fun StockJournalEditScreen(
     val itemActionState by viewModel.itemActionState.collectAsState()
     val existingProductDetails by viewModel.editingProductDetails.collectAsState()
     val saveState by viewModel.saveState.collectAsState()
+    val transactionEditorData by viewModel.transactionEditorData.collectAsState()
     val isProductEnabled = viewModel.sessionManager.getInventorySetting()?.product == true
 
     var journalHeader by remember { mutableStateOf<com.resb.agencyonline.model.TblVoucherDetailsResponse?>(null) }
@@ -91,10 +93,11 @@ fun StockJournalEditScreen(
     var godownSearch by remember { mutableStateOf("") }
     var itemSearch by remember { mutableStateOf("") }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(billNo) {
         viewModel.loadJournalList()
         viewModel.loadJournalDetails(billNo)
         if (isProductEnabled) viewModel.loadProductDetails(billNo)
+        viewModel.loadDetails(billNo)
     }
 
     LaunchedEffect(existingProductDetails) {
@@ -465,6 +468,16 @@ fun StockJournalEditScreen(
                         },
                         onDelete = { showDeleteItemDialog = item.itemId }
                     )
+                }
+
+                item {
+                    transactionEditorData?.let { editorData ->
+                        TransactionSettingsCard(
+                            settings = editorData.settings,
+                            values = editorData.values,
+                            onValueChange = { id, value -> viewModel.updateTransactionSetting(id, value) }
+                        )
+                    }
                 }
 
                 item {

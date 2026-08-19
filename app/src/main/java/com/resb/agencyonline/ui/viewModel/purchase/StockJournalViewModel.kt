@@ -5,8 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
-import com.resb.agencyonline.util.getCurrentDateModern
-import com.resb.agencyonline.util.getCurrentTimeModern
+import com.resb.agencyonline.util.*
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -68,6 +67,9 @@ class StockJournalViewModel @Inject constructor(
     val editingProductDetails: StateFlow<List<InvProductDetailsResponse>> =
         _editingProductDetails.asStateFlow()
 
+    private val _transactionEditorData = MutableStateFlow<TransactionEditorData?>(null)
+    val transactionEditorData: StateFlow<TransactionEditorData?> = _transactionEditorData.asStateFlow()
+
     val itemMasters = _uiState.map { s -> if (s is UiState.Success) s.items else emptyList() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -76,7 +78,7 @@ class StockJournalViewModel @Inject constructor(
 
     init { loadDetails() }
 
-    fun loadDetails() {
+    fun loadDetails(billId: String? = null) {
         viewModelScope.launch {
             _uiState.value = UiState.Loading
             try {
@@ -85,11 +87,27 @@ class StockJournalViewModel @Inject constructor(
                 val godowns = try {
                     apiService.getAllGodowns(tenant).body()?.filter { it.is_active } ?: emptyList()
                 } catch (_: Exception) { emptyList() }
+
+                _transactionEditorData.value = loadTransactionEditorData(
+                    apiService = apiService,
+                    tenant = tenant,
+                    transactionName = "STOCK JOURNAL",
+                    fallbackTransactionId = 0L,
+                    billId = billId
+                )
+
                 _uiState.value = UiState.Success(items, godowns)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to load data")
             }
         }
+    }
+
+    fun updateTransactionSetting(settingId: Long, value: String) {
+        val current = _transactionEditorData.value ?: return
+        _transactionEditorData.value = current.copy(
+            values = current.values + (settingId to value)
+        )
     }
 
     fun loadJournalList() {
@@ -366,6 +384,34 @@ class StockJournalViewModel @Inject constructor(
                         member = member,
                         tenant = tenant
                     )
+                }
+
+                // Update Transaction Settings
+                _transactionEditorData.value?.let { editorData ->
+                    val settingDetails = editorData.settings.mapNotNull { setting ->
+                        val value = editorData.values[setting.id]
+                        if (value != null && setting.id != null) {
+                            InvTransactionDetailsRequest(
+                                transactionId = editorData.transactionId,
+                                transactionDate = date,
+                                member = member,
+                                memberId = billNo,
+                                billNo = billNo,
+                                name = setting.name,
+                                percentage = java.math.BigDecimal.ZERO,
+                                amount = value,
+                                dataType = setting.dataType,
+                                locked = setting.locked,
+                                tableName = setting.tableName,
+                                accounts = setting.accounts,
+                                col_name = setting.col_name,
+                                isActive = true
+                            )
+                        } else null
+                    }
+                    if (settingDetails.isNotEmpty()) {
+                        apiService.addAllInvTransactionDetails(settingDetails, tenant)
+                    }
                 }
 
                 _itemActionState.value = ItemActionState.Success
@@ -699,6 +745,34 @@ class StockJournalViewModel @Inject constructor(
                                 } catch (_: Exception) {}
                             }
                         }
+                    }
+                }
+
+                // Save Transaction Settings
+                _transactionEditorData.value?.let { editorData ->
+                    val settingDetails = editorData.settings.mapNotNull { setting ->
+                        val value = editorData.values[setting.id]
+                        if (value != null && setting.id != null) {
+                            InvTransactionDetailsRequest(
+                                transactionId = editorData.transactionId,
+                                transactionDate = today,
+                                member = voucher.voucher_name,
+                                memberId = billNo,
+                                billNo = billNo,
+                                name = setting.name,
+                                percentage = java.math.BigDecimal.ZERO,
+                                amount = value,
+                                dataType = setting.dataType,
+                                locked = setting.locked,
+                                tableName = setting.tableName,
+                                accounts = setting.accounts,
+                                col_name = setting.col_name,
+                                isActive = true
+                            )
+                        } else null
+                    }
+                    if (settingDetails.isNotEmpty()) {
+                        apiService.addAllInvTransactionDetails(settingDetails, tenant)
                     }
                 }
 

@@ -5,9 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
-import com.resb.agencyonline.util.getCurrentDateModern
-import com.resb.agencyonline.util.getCurrentTimeModern
-import com.resb.agencyonline.util.toSafeDouble
+import com.resb.agencyonline.util.*
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -56,6 +54,9 @@ class PhysicalStockViewModel @Inject constructor(
     val editingProductDetails: StateFlow<List<InvProductDetailsResponse>> =
         _editingProductDetails.asStateFlow()
 
+    private val _transactionEditorData = MutableStateFlow<TransactionEditorData?>(null)
+    val transactionEditorData: StateFlow<TransactionEditorData?> = _transactionEditorData.asStateFlow()
+
     val itemMasters = _uiState.map { state ->
         if (state is UiState.Success) state.items else emptyList()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -68,7 +69,7 @@ class PhysicalStockViewModel @Inject constructor(
         loadDetails()
     }
 
-    fun loadDetails() {
+    fun loadDetails(billId: String? = null) {
         viewModelScope.launch {
             _uiState.value = UiState.Loading
             try {
@@ -82,11 +83,26 @@ class PhysicalStockViewModel @Inject constructor(
                     apiService.getMenuItemByIsInventory(tenant).body() ?: emptyList()
                 } catch (_: Exception) { emptyList() }
 
+                _transactionEditorData.value = loadTransactionEditorData(
+                    apiService = apiService,
+                    tenant = tenant,
+                    transactionName = "PHYSICAL STOCK",
+                    fallbackTransactionId = 0L,
+                    billId = billId
+                )
+
                 _uiState.value = UiState.Success(items, ledgers, allMenuItems)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to load data")
             }
         }
+    }
+
+    fun updateTransactionSetting(settingId: Long, value: String) {
+        val current = _transactionEditorData.value ?: return
+        _transactionEditorData.value = current.copy(
+            values = current.values + (settingId to value)
+        )
     }
 
     fun loadPhysicalStockList() {
@@ -217,7 +233,7 @@ class PhysicalStockViewModel @Inject constructor(
 
                     // 3a. Physical stock line record
                     try {
-                        apiService.addInvPhysicalStock(
+                         apiService.addInvPhysicalStock(
                             InvPhysicalStockRequest(
                                 item_id       = itemId,
                                 batch_id      = effectiveBatchId,
@@ -337,9 +353,37 @@ class PhysicalStockViewModel @Inject constructor(
 
                 val totalNetAmount = cartItems.sumOf { it.amount + it.taxAmount }
 
-                // ── 4. Ledger details ──────────────────────────────────────
+                // ── 4. Save Transaction Settings ───────────────────────────
+                _transactionEditorData.value?.let { editorData ->
+                    val settingDetails = editorData.settings.mapNotNull { setting ->
+                        val value = editorData.values[setting.id]
+                        if (value != null && setting.id != null) {
+                            InvTransactionDetailsRequest(
+                                transactionId = editorData.transactionId,
+                                transactionDate = today,
+                                member = voucher.voucher_name,
+                                memberId = billNo,
+                                billNo = billNo,
+                                name = setting.name,
+                                percentage = java.math.BigDecimal.ZERO,
+                                amount = value,
+                                dataType = setting.dataType,
+                                locked = setting.locked,
+                                tableName = setting.tableName,
+                                accounts = setting.accounts,
+                                col_name = setting.col_name,
+                                isActive = true
+                            )
+                        } else null
+                    }
+                    if (settingDetails.isNotEmpty()) {
+                        apiService.addAllInvTransactionDetails(settingDetails, tenant)
+                    }
+                }
+
+                // ── 5. Ledger details ──────────────────────────────────────
                 if (ledger != null) {
-                    // ── 5. Update ledger balance ───────────────────────────
+                    // ── 6. Update ledger balance ───────────────────────────
                     try {
                         val currentBalance = ledger.opening_balance.toSafeDouble()
                         apiService.updateLedgerBalance(
@@ -353,7 +397,7 @@ class PhysicalStockViewModel @Inject constructor(
                     } catch (_: Exception) { }
                 }
 
-                // ── 6. Auditing ────────────────────────────────────────────
+                // ── 7. Auditing ────────────────────────────────────────────
                 try {
                     apiService.createAuditing(
                         TblAuditingRequest(
@@ -404,6 +448,7 @@ class PhysicalStockViewModel @Inject constructor(
 
                 val partyId = ledger?.ledger_id?.toLong() ?: 0L
                 val today = getCurrentDateModern()
+                val voucher = apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id?:0L,sessionManager.getCompanyCode()?:"","PHYSICAL_STOCK").body()!!
 
                 // Fetch original records to calculate stock differences
                 val originalEntries = apiService.getAllInvPhysicalStocks(tenant).body()?.filter { it.member_id == billNo } ?: emptyList()
@@ -474,10 +519,64 @@ class PhysicalStockViewModel @Inject constructor(
                     }
                 }
 
+                // Update Transaction Settings
+                _transactionEditorData.value?.let { editorData ->
+                    val settingDetails = editorData.settings.mapNotNull { setting ->
+                        val value = editorData.values[setting.id]
+                        if (value != null && setting.id != null) {
+                            InvTransactionDetailsRequest(
+                                transactionId = editorData.transactionId,
+                                transactionDate = today,
+                                member = voucher.voucher_name,
+                                memberId = billNo,
+                                billNo = billNo,
+                                name = setting.name,
+                                percentage = java.math.BigDecimal.ZERO,
+                                amount = value,
+                                dataType = setting.dataType,
+                                locked = setting.locked,
+                                tableName = setting.tableName,
+                                accounts = setting.accounts,
+                                col_name = setting.col_name,
+                                isActive = true
+                            )
+                        } else null
+                    }
+                    if (settingDetails.isNotEmpty()) {
+                        apiService.addAllInvTransactionDetails(settingDetails, tenant)
+                    }
+                }
+
                 _saveState.value = SaveState.Success(billNo)
             } catch (e: Exception) {
                 _saveState.value = SaveState.Error(e.message ?: "Unknown error occurred")
             }
         }
     }
+}
+
+private fun InvPhysicalStockResponse.toRequest(): InvPhysicalStockRequest {
+    return InvPhysicalStockRequest(
+        physical_stock_id = physical_stock_id,
+        item_id = item.menu_item_id,
+        batch_id = batch.batch_id,
+        godown_id = godown.godown_id,
+        party_id = party.ledger_id.toLong(),
+        transaction_id = transaction.transactionId ?: 0L,
+        physical_date = physical_date,
+        member = member,
+        member_id = member_id,
+        bill = bill,
+        purpose = purpose,
+        rate = rate,
+        stock = stock,
+        actual = actual,
+        sales = sales,
+        stock_weight = stock_weight,
+        actual_weight = actual_weight,
+        sales_weight = sales_weight,
+        tax = tax,
+        amount = amount,
+        is_active = is_active
+    )
 }

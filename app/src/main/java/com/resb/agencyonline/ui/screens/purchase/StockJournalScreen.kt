@@ -34,6 +34,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.ui.components.ProductEntryDialogs
+import com.resb.agencyonline.ui.components.TransactionSettingsCard
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.StockJournalViewModel
 import kotlinx.coroutines.launch
@@ -58,6 +59,7 @@ fun StockJournalScreen(
     val batchList by viewModel.batches.collectAsState()
     val menuItemResp by viewModel.selectedMenuItemResponse.collectAsState()
     val journalList by viewModel.journalList.collectAsState()
+    val transactionEditorData by viewModel.transactionEditorData.collectAsState()
 
     val items = viewModel.itemMasters.collectAsState().value
     val godowns = viewModel.godowns.collectAsState().value
@@ -179,6 +181,7 @@ fun StockJournalScreen(
                         fromGodown = null
                         toGodown = null
                         remarks = ""
+                        viewModel.loadDetails()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
                 ) { Text("New Entry") }
@@ -367,7 +370,7 @@ fun StockJournalScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
 
-                        // ── From / To Godown ───────────────────────────────
+                        // ── Transfer Details ───────────────────────────────
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             elevation = CardDefaults.cardElevation(2.dp),
@@ -699,6 +702,16 @@ fun StockJournalScreen(
                                         )
                                     }
                                 }
+                            }
+                        }
+
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            transactionEditorData?.let { editorData ->
+                                TransactionSettingsCard(
+                                    settings = editorData.settings,
+                                    values = editorData.values,
+                                    onValueChange = { id, value -> viewModel.updateTransactionSetting(id, value) }
+                                )
                             }
                         }
 
