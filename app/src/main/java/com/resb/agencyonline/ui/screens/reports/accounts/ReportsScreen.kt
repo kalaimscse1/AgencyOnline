@@ -42,7 +42,7 @@ private enum class ReportCategory(
     GST(
         title = "GST",
         icon = Icons.Default.Receipt,
-        tabs = listOf("GST", "GST B2C", "GST B2B", "HSN")
+        tabs = listOf("GST", "GST B2C", "GST B2B", "HSN", "GST DOCS")
     ),
     Purchase(
         title = "Purchase",
@@ -271,6 +271,7 @@ private fun ReportCategoryContent(
             1 -> InvGstB2CReportScreen(drawerState = drawerState, showTopBar = false)
             2 -> InvGstB2BReportScreen(drawerState = drawerState, showTopBar = false)
             3 -> InvHsnReportScreen(drawerState = drawerState, showTopBar = false)
+            4 -> GstDocsReportScreen(drawerState = drawerState, showTopBar = false)
         }
 
         ReportCategory.Purchase -> when (tab) {
