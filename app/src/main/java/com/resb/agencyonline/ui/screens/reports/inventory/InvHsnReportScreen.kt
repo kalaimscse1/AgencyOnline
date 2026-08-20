@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -99,8 +100,8 @@ fun InvHsnReportScreen(
                                         ReportTextCell(item.hsn_code, 100.dp)
                                         ReportTextCell(item.item_cat_name, 140.dp)
                                         ReportTextCell(item.unit_name, 80.dp)
-                                        ReportTextCell(item.unitQty.toString(), 80.dp)
-                                        ReportTextCell(item.boxQty.toString(), 80.dp)
+                                        ReportTextCell(item.unitQty.toString(), 80.dp, textAlign = TextAlign.End)
+                                        ReportTextCell(item.boxQty.toString(), 80.dp, textAlign = TextAlign.End)
                                         ReportTextCell("${item.tax_percentage}%", 80.dp)
                                         ReportTextCell(CurrencySettings.formatPlain(item.taxable_value), 120.dp)
                                         ReportTextCell(CurrencySettings.formatPlain(item.sgst), 100.dp)

@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -207,9 +208,9 @@ fun CategorywiseReportScreen(
                                             .padding(vertical = 4.dp, horizontal = 8.dp)
                                     ) {
                                         Text(category.item_cat_name, modifier = Modifier.width(200.dp))
-                                        Text(category.unitQty.toString(), modifier = Modifier.width(100.dp))
-                                        Text(category.boxQty.toString(), modifier = Modifier.width(100.dp))
-                                        Text(CurrencySettings.formatPlain(category.grand_total), modifier = Modifier.width(150.dp), fontWeight = FontWeight.Bold)
+                                        Text(category.unitQty.toString(), modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                        Text(category.boxQty.toString(), modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                        Text(CurrencySettings.formatPlain(category.grand_total), modifier = Modifier.width(150.dp), textAlign = TextAlign.End, fontWeight = FontWeight.Bold)
                                     }
                                     HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
                                 }

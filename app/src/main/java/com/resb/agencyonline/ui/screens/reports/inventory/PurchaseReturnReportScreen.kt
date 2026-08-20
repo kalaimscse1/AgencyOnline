@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -119,13 +120,14 @@ fun PurchaseReturnReportScreen(
                                     Text(ret.ledger.ledger_name, modifier = Modifier.width(160.dp))
                                     Text(ret.purchase_master.purchase_master_id, modifier = Modifier.width(130.dp))
                                     Text(ret.purchase_return_date, modifier = Modifier.width(110.dp))
-                                    Text(ret.total_qty.toString(), modifier = Modifier.width(70.dp))
-                                    Text(ret.total_box.toString(), modifier = Modifier.width(70.dp))
-                                    Text(CurrencySettings.formatPlain(ret.total_amount), modifier = Modifier.width(100.dp))
-                                    Text(CurrencySettings.formatPlain(ret.total_tax), modifier = Modifier.width(100.dp))
+                                    Text(ret.total_qty.toString(), modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
+                                    Text(ret.total_box.toString(), modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
+                                    Text(CurrencySettings.formatPlain(ret.total_amount), modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                    Text(CurrencySettings.formatPlain(ret.total_tax), modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
                                     Text(
                                         CurrencySettings.formatPlain(ret.net_amount),
                                         modifier = Modifier.width(120.dp),
+                                        textAlign = TextAlign.End,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }

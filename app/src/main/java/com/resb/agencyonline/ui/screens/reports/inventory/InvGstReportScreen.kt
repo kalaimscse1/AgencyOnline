@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -164,8 +165,20 @@ fun ReportHeaderCell(text: String, width: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
-fun ReportTextCell(text: String?, width: androidx.compose.ui.unit.Dp, fontWeight: FontWeight? = null) {
-    Text(text ?: "", modifier = Modifier.width(width), fontWeight = fontWeight)
+fun ReportTextCell(
+    text: String?,
+    width: androidx.compose.ui.unit.Dp,
+    fontWeight: FontWeight? = null,
+    textAlign: TextAlign? = null
+) {
+    val value = text ?: ""
+    val isNumeric = value.replace(",", "").replace("₹", "").trim().toDoubleOrNull() != null
+    Text(
+        value,
+        modifier = Modifier.width(width),
+        textAlign = textAlign ?: if (isNumeric) TextAlign.End else TextAlign.Start,
+        fontWeight = fontWeight
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

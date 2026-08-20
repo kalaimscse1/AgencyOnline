@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -151,19 +152,23 @@ fun DailyProfitReportScreen(
                                         )
                                         Text(
                                             row.qty.toString(),
-                                            modifier = Modifier.width(70.dp)
+                                            modifier = Modifier.width(70.dp),
+                                            textAlign = TextAlign.End
                                         )
                                         Text(
                                             CurrencySettings.formatPlain(row.samount),
-                                            modifier = Modifier.width(110.dp)
+                                            modifier = Modifier.width(110.dp),
+                                            textAlign = TextAlign.End
                                         )
                                         Text(
                                             CurrencySettings.formatPlain(row.pamount),
-                                            modifier = Modifier.width(110.dp)
+                                            modifier = Modifier.width(110.dp),
+                                            textAlign = TextAlign.End
                                         )
                                         Text(
                                             CurrencySettings.formatPlain(row.profit),
                                             modifier = Modifier.width(110.dp),
+                                            textAlign = TextAlign.End,
                                             fontWeight = FontWeight.SemiBold,
                                             color = if (row.profit >= 0) PrimaryGreen else Color.Red
                                         )

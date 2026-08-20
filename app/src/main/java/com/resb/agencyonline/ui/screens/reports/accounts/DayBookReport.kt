@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -306,6 +307,7 @@ fun DayBookReportScreen(
                                 Text(
                                     CurrencySettings.formatPlain(bal),
                                     modifier = Modifier.width(120.dp),
+                                    textAlign = TextAlign.End,
                                     color = SecondaryGreen
                                 )
                             }
@@ -330,11 +332,13 @@ fun DayBookReportScreen(
                                 Text(
                                     CurrencySettings.formatPlain(ledger.amount_out),
                                     modifier = Modifier.width(120.dp),
+                                    textAlign = TextAlign.End,
                                     color = if (ledger.amount_out > 0) Color.Red else Color.Black
                                 )
                                 Text(
                                     CurrencySettings.formatPlain(ledger.amount_in),
                                     modifier = Modifier.width(120.dp),
+                                    textAlign = TextAlign.End,
                                     color = if (ledger.amount_in > 0) SecondaryGreen else Color.Black
                                 )
                             }
@@ -360,6 +364,7 @@ fun DayBookReportScreen(
                                 Text(
                                     CurrencySettings.formatPlain(close),
                                     modifier = Modifier.width(120.dp),
+                                    textAlign = TextAlign.End,
                                     color = SecondaryGreen
                                 )
                             }

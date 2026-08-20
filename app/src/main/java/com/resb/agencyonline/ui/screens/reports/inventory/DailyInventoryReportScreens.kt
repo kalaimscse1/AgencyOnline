@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -198,11 +199,13 @@ private fun DailyInventoryReportContent(
                                         )
                                         Text(
                                             row.qty.toString(),
-                                            modifier = Modifier.width(90.dp)
+                                            modifier = Modifier.width(90.dp),
+                                            textAlign = TextAlign.End
                                         )
                                         Text(
                                             CurrencySettings.formatPlain(row.amount),
                                             modifier = Modifier.width(140.dp),
+                                            textAlign = TextAlign.End,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }

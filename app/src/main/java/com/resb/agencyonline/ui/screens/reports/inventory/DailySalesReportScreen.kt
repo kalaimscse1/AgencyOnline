@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -155,19 +156,23 @@ fun DailySalesReportScreen(
                                         )
                                         Text(
                                             CurrencySettings.formatPlain(sale.amount),
-                                            modifier = Modifier.width(120.dp)
+                                            modifier = Modifier.width(120.dp),
+                                            textAlign = TextAlign.End
                                         )
                                         Text(
                                             CurrencySettings.formatPlain(sale.discount),
-                                            modifier = Modifier.width(120.dp)
+                                            modifier = Modifier.width(120.dp),
+                                            textAlign = TextAlign.End
                                         )
                                         Text(
                                             CurrencySettings.formatPlain(sale.tax),
-                                            modifier = Modifier.width(120.dp)
+                                            modifier = Modifier.width(120.dp),
+                                            textAlign = TextAlign.End
                                         )
                                         Text(
                                             CurrencySettings.formatPlain(sale.total),
                                             modifier = Modifier.width(120.dp),
+                                            textAlign = TextAlign.End,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -195,21 +200,25 @@ fun DailySalesReportScreen(
                                         Text(
                                             CurrencySettings.formatPlain(totalAmount),
                                             modifier = Modifier.width(120.dp),
+                                            textAlign = TextAlign.End,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
                                             CurrencySettings.formatPlain(totalDiscount),
                                             modifier = Modifier.width(120.dp),
+                                            textAlign = TextAlign.End,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
                                             CurrencySettings.formatPlain(totalTax),
                                             modifier = Modifier.width(120.dp),
+                                            textAlign = TextAlign.End,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
                                             CurrencySettings.formatPlain(grandTotal),
                                             modifier = Modifier.width(120.dp),
+                                            textAlign = TextAlign.End,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }

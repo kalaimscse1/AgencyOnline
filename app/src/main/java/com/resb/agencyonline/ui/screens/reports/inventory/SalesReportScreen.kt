@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -115,11 +116,11 @@ fun SalesReportScreen(
                                 ) {
                                     Text(sale.sales_master_id, modifier = Modifier.width(120.dp))
                                     Text(sale.ledger.ledger_name, modifier = Modifier.width(180.dp))
-                                    Text(sale.total_qty.toString(), modifier = Modifier.width(80.dp))
-                                    Text(sale.total_box.toString(), modifier = Modifier.width(80.dp))
-                                    Text(CurrencySettings.formatPlain(sale.total_amount), modifier = Modifier.width(100.dp))
-                                    Text(CurrencySettings.formatPlain(sale.total_tax), modifier = Modifier.width(100.dp))
-                                    Text(CurrencySettings.formatPlain(sale.net_amount), modifier = Modifier.width(120.dp), fontWeight = FontWeight.Bold)
+                                    Text(sale.total_qty.toString(), modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
+                                    Text(sale.total_box.toString(), modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
+                                    Text(CurrencySettings.formatPlain(sale.total_amount), modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                    Text(CurrencySettings.formatPlain(sale.total_tax), modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                    Text(CurrencySettings.formatPlain(sale.net_amount), modifier = Modifier.width(120.dp), textAlign = TextAlign.End, fontWeight = FontWeight.Bold)
                                     Text(sale.sales_date, modifier = Modifier.width(120.dp))
                                 }
                                 HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
