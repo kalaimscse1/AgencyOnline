@@ -29,7 +29,7 @@ object ReportExport {
         val height = 595
         val margin = 28f
         val rowHeight = 22f
-        val columnWidth = ((width - margin * 2) / data.columns.coerceAtLeast(1).size).coerceAtLeast(70f)
+        val columnWidth = ((width - margin * 2) / data.columns.size.coerceAtLeast(1)).coerceAtLeast(70f)
         var pageNumber = 1
         var page = document.startPage(PdfDocument.PageInfo.Builder(width, height, pageNumber).create())
         var canvas = page.canvas
@@ -77,7 +77,19 @@ object ReportExport {
                 val excelRow = sheet.createRow(rowIndex + 1)
                 row.forEachIndexed { columnIndex, value -> excelRow.createCell(columnIndex).setCellValue(value) }
             }
-            data.columns.indices.forEach { sheet.autoSizeColumn(it) }
+            
+            // autoSizeColumn is not supported on Android as it depends on AWT (FontRenderContext)
+            // We implement a simple manual column width estimation instead.
+            data.columns.indices.forEach { index ->
+                var maxLength = data.columns[index].length
+                for (row in data.rows) {
+                    val cellText = row.getOrNull(index) ?: ""
+                    if (cellText.length > maxLength) maxLength = cellText.length
+                }
+                val width = ((maxLength + 2) * 256).coerceAtMost(255 * 256)
+                sheet.setColumnWidth(index, width)
+            }
+
             FileOutputStream(file).use { workbook.write(it) }
         }
         return file

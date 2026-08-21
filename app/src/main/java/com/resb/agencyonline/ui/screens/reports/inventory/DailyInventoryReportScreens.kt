@@ -182,7 +182,7 @@ private fun DailyInventoryReportContent(
                             Column(modifier = Modifier.fillMaxSize()) {
                                 ReportExportActions(
                                     ReportExportData(
-                                        title = "${reportType.title} Report",
+                                        title = "${reportType.name} Report",
                                         columns = listOf("Item", "Qty", "Amount"),
                                         rows = state.report.map { row ->
                                             listOf(row.menu_item_name, row.qty.toString(), row.amount.toString())
