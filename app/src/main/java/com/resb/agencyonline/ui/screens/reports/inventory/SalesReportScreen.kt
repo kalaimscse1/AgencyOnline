@@ -98,11 +98,11 @@ fun SalesReportScreen(
                                 ) {
                                     Text("BILL NO", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(120.dp))
                                     Text("LEDGER", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(180.dp))
-                                    Text("QTY", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(80.dp))
-                                    Text("BOX QTY", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(80.dp))
-                                    Text("AMOUNT", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp))
-                                    Text("TAX", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp))
-                                    Text("NET AMOUNT", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(120.dp))
+                                    Text("QTY", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
+                                    Text("BOX QTY", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
+                                    Text("AMOUNT", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                    Text("TAX", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                    Text("NET AMOUNT", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(120.dp), textAlign = TextAlign.End)
                                     Text("DATE", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(120.dp))
                                 }
                             }

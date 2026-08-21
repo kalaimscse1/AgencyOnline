@@ -194,9 +194,9 @@ fun CategorywiseReportScreen(
                                             .padding(8.dp)
                                     ) {
                                         Text("CATEGORY NAME", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(200.dp))
-                                        Text("UNIT QTY", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp))
-                                        Text("BOX QTY", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp))
-                                        Text("GRAND TOTAL", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(150.dp))
+                                        Text("UNIT QTY", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                        Text("BOX QTY", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                        Text("GRAND TOTAL", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(150.dp), textAlign = TextAlign.End)
                                     }
                                 }
 

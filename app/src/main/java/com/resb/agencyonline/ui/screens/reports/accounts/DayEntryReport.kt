@@ -292,13 +292,13 @@ fun DayEntryReportScreen(
                                     "DEBIT",
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
-                                    modifier = Modifier.width(120.dp)
+                                    modifier = Modifier.width(120.dp), textAlign = TextAlign.End
                                 )
                                 Text(
                                     "CREDIT",
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
-                                    modifier = Modifier.width(120.dp)
+                                    modifier = Modifier.width(120.dp), textAlign = TextAlign.End
                                 )
                             }
                         }

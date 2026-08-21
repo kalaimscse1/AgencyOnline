@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -121,10 +122,10 @@ fun InvGstB2BReportScreen(
                                         Text("INV NO", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(110.dp))
                                         Text("DATE", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp))
                                         Text("INV VALUE", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(110.dp))
-                                        Text("TAXABLE", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(110.dp))
-                                        Text("SGST", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp))
-                                        Text("CGST", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp))
-                                        Text("IGST", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp))
+                                        Text("TAXABLE", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(110.dp), textAlign = TextAlign.End)
+                                        Text("SGST", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                        Text("CGST", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                        Text("IGST", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
                                     }
                                 }
                                 items(state.report) { item ->
@@ -134,10 +135,10 @@ fun InvGstB2BReportScreen(
                                         Text(item.invoice_number, modifier = Modifier.width(110.dp))
                                         Text(item.invoice_date, modifier = Modifier.width(100.dp))
                                         Text(CurrencySettings.formatPlain(item.invoice_value), modifier = Modifier.width(110.dp))
-                                        Text(CurrencySettings.formatPlain(item.taxable_value), modifier = Modifier.width(110.dp))
-                                        Text(CurrencySettings.formatPlain(item.sgst), modifier = Modifier.width(100.dp))
-                                        Text(CurrencySettings.formatPlain(item.cgst), modifier = Modifier.width(100.dp))
-                                        Text(CurrencySettings.formatPlain(item.igst), modifier = Modifier.width(100.dp))
+                                        Text(CurrencySettings.formatPlain(item.taxable_value), modifier = Modifier.width(110.dp), textAlign = TextAlign.End)
+                                        Text(CurrencySettings.formatPlain(item.sgst), modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                        Text(CurrencySettings.formatPlain(item.cgst), modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                        Text(CurrencySettings.formatPlain(item.igst), modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
                                     }
                                     HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
                                 }

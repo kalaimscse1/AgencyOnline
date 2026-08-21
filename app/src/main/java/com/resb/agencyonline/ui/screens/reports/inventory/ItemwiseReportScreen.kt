@@ -196,12 +196,12 @@ fun ItemwiseReportScreen(
                                     ) {
                                         Text("ITEM NAME", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(180.dp))
                                         Text("CATEGORY", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(140.dp))
-                                        Text("UNIT QTY", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp))
-                                        Text("BOX QTY", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp))
-                                        Text("RATE", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp))
-                                        Text("TAX", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp))
-                                        Text("TOTAL", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(120.dp))
-                                        Text("GRAND TOTAL", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(140.dp))
+                                        Text("UNIT QTY", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                        Text("BOX QTY", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                        Text("RATE", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                        Text("TAX", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                        Text("TOTAL", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(120.dp), textAlign = TextAlign.End)
+                                        Text("GRAND TOTAL", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(140.dp), textAlign = TextAlign.End)
                                     }
                                 }
 

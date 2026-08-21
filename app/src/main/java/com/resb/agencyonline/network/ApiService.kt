@@ -1030,7 +1030,7 @@ interface ApiService {
         @Query("toDate") toDate: String
     ): Response<List<HsnReport>>
 
-    @GET("report/getGstDocs")
+    @GET("inventory-report/getGstDocs")
     suspend fun getGstDocs(
         @Header("X-Tenant-ID") tenantId: String,
         @Query("fromDate") fromDate: String,

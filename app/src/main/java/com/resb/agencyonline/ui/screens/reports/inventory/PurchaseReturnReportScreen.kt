@@ -101,11 +101,11 @@ fun PurchaseReturnReportScreen(
                                     Text("SUPPLIER", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(160.dp))
                                     Text("ORIG BILL NO", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(130.dp))
                                     Text("DATE", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(110.dp))
-                                    Text("QTY", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(70.dp))
-                                    Text("BOX", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(70.dp))
-                                    Text("AMOUNT", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp))
-                                    Text("TAX", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp))
-                                    Text("NET AMOUNT", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(120.dp))
+                                    Text("QTY", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
+                                    Text("BOX", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
+                                    Text("AMOUNT", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                    Text("TAX", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                    Text("NET AMOUNT", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(120.dp), textAlign = TextAlign.End)
                                 }
                             }
 

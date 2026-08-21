@@ -380,31 +380,31 @@ private fun DailySalesHeader(horizontalScrollState: androidx.compose.foundation.
             "QTY",
             fontWeight = FontWeight.Bold,
             color = Color.White,
-            modifier = Modifier.width(80.dp)
+            modifier = Modifier.width(80.dp), textAlign = TextAlign.End
         )
         Text(
             "AMOUNT",
             fontWeight = FontWeight.Bold,
             color = Color.White,
-            modifier = Modifier.width(120.dp)
+            modifier = Modifier.width(120.dp), textAlign = TextAlign.End
         )
         Text(
             "DISCOUNT",
             fontWeight = FontWeight.Bold,
             color = Color.White,
-            modifier = Modifier.width(120.dp)
+            modifier = Modifier.width(120.dp), textAlign = TextAlign.End
         )
         Text(
             "TAX",
             fontWeight = FontWeight.Bold,
             color = Color.White,
-            modifier = Modifier.width(120.dp)
+            modifier = Modifier.width(120.dp), textAlign = TextAlign.End
         )
         Text(
             "TOTAL",
             fontWeight = FontWeight.Bold,
             color = Color.White,
-            modifier = Modifier.width(120.dp)
+            modifier = Modifier.width(120.dp), textAlign = TextAlign.End
         )
     }
 }

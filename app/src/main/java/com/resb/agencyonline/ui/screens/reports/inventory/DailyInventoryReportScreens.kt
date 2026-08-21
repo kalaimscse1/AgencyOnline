@@ -394,13 +394,15 @@ private fun DailyInventoryReportHeader(horizontalScrollState: ScrollState) {
             "QTY",
             fontWeight = FontWeight.Bold,
             color = Color.White,
-            modifier = Modifier.width(90.dp)
+            modifier = Modifier.width(90.dp),
+            textAlign = TextAlign.End
         )
         Text(
             "AMOUNT",
             fontWeight = FontWeight.Bold,
             color = Color.White,
-            modifier = Modifier.width(140.dp)
+            modifier = Modifier.width(140.dp),
+            textAlign = TextAlign.End
         )
     }
 }

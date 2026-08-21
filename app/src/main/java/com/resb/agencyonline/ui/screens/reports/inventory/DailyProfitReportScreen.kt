@@ -361,25 +361,25 @@ private fun DailyProfitHeader(horizontalScrollState: androidx.compose.foundation
             "QTY",
             fontWeight = FontWeight.Bold,
             color = Color.White,
-            modifier = Modifier.width(70.dp)
+            modifier = Modifier.width(70.dp), textAlign = TextAlign.End
         )
         Text(
             "SALES AMT",
             fontWeight = FontWeight.Bold,
             color = Color.White,
-            modifier = Modifier.width(110.dp)
+            modifier = Modifier.width(110.dp), textAlign = TextAlign.End
         )
         Text(
             "PURCH AMT",
             fontWeight = FontWeight.Bold,
             color = Color.White,
-            modifier = Modifier.width(110.dp)
+            modifier = Modifier.width(110.dp), textAlign = TextAlign.End
         )
         Text(
             "PROFIT",
             fontWeight = FontWeight.Bold,
             color = Color.White,
-            modifier = Modifier.width(110.dp)
+            modifier = Modifier.width(110.dp), textAlign = TextAlign.End
         )
     }
 }
