@@ -20,8 +20,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SecondaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
+import com.resb.agencyonline.ui.components.ReportExportActions
 import com.resb.agencyonline.ui.viewModel.accounts.InvGstB2CReportViewModel
 import com.resb.agencyonline.util.CurrencySettings
+import com.resb.agencyonline.util.ReportExportData
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -78,7 +80,18 @@ fun InvGstB2CReportScreen(
                         if (state.report.isEmpty()) {
                             Text("No data found", modifier = Modifier.align(Alignment.Center))
                         } else {
-                            LazyColumn(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                ReportExportActions(
+                                    ReportExportData(
+                                        title = "GST B2C Report",
+                                        columns = listOf("Type", "Tax %", "Tax Amount"),
+                                        rows = state.report.map { item ->
+                                            listOf(item.type ?: "B2C", item.tax_percentage.toString(), item.tax_amount.toString())
+                                        }
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
+                                LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
                                 stickyHeader {
                                     Row(modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState).background(SecondaryGreen).padding(8.dp)) {
                                         ReportHeaderCell("TYPE", 100.dp)
@@ -93,6 +106,7 @@ fun InvGstB2CReportScreen(
                                         ReportTextCell(CurrencySettings.formatPlain(item.tax_amount), 150.dp, FontWeight.Bold)
                                     }
                                     HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                                }
                                 }
                             }
                         }

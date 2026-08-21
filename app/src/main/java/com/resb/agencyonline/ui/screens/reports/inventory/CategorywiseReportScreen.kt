@@ -23,8 +23,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SecondaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
+import com.resb.agencyonline.ui.components.ReportExportActions
 import com.resb.agencyonline.ui.viewModel.accounts.CategorywiseReportViewModel
 import com.resb.agencyonline.util.CurrencySettings
+import com.resb.agencyonline.util.ReportExportData
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -180,11 +182,18 @@ fun CategorywiseReportScreen(
                                 style = MaterialTheme.typography.bodyLarge
                             )
                         } else {
-                            LazyColumn(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(8.dp)
-                            ) {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                ReportExportActions(
+                                    ReportExportData(
+                                        title = "Categorywise Report",
+                                        columns = listOf("Category", "Unit Qty", "Box Qty", "Grand Total"),
+                                        rows = state.categories.map { category ->
+                                            listOf(category.item_cat_name, category.unitQty.toString(), category.boxQty.toString(), category.grand_total.toString())
+                                        }
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
+                                LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
                                 stickyHeader {
                                     Row(
                                         modifier = Modifier
@@ -213,6 +222,7 @@ fun CategorywiseReportScreen(
                                         Text(CurrencySettings.formatPlain(category.grand_total), modifier = Modifier.width(150.dp), textAlign = TextAlign.End, fontWeight = FontWeight.Bold)
                                     }
                                     HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                                }
                                 }
                             }
                         }

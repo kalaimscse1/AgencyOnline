@@ -24,9 +24,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SecondaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
+import com.resb.agencyonline.ui.components.ReportExportActions
 import com.resb.agencyonline.ui.viewModel.accounts.DailyInventoryReportType
 import com.resb.agencyonline.ui.viewModel.accounts.DailyInventoryReportViewModel
 import com.resb.agencyonline.util.CurrencySettings
+import com.resb.agencyonline.util.ReportExportData
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -177,11 +179,18 @@ private fun DailyInventoryReportContent(
                             val totalQty = state.report.sumOf { it.qty }
                             val totalAmount = state.report.sumOf { it.amount }
 
-                            LazyColumn(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(8.dp)
-                            ) {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                ReportExportActions(
+                                    ReportExportData(
+                                        title = "${reportType.title} Report",
+                                        columns = listOf("Item", "Qty", "Amount"),
+                                        rows = state.report.map { row ->
+                                            listOf(row.menu_item_name, row.qty.toString(), row.amount.toString())
+                                        }
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
+                                LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
                                 stickyHeader {
                                     DailyInventoryReportHeader(horizontalScrollState)
                                 }
@@ -236,6 +245,7 @@ private fun DailyInventoryReportContent(
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
+                                }
                                 }
                             }
                         }

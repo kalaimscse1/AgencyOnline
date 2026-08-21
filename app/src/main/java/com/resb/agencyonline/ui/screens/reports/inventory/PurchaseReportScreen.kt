@@ -23,8 +23,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SecondaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
+import com.resb.agencyonline.ui.components.ReportExportActions
 import com.resb.agencyonline.ui.viewModel.purchase.PurchaseReportViewModel
 import com.resb.agencyonline.util.CurrencySettings
+import com.resb.agencyonline.util.ReportExportData
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,11 +86,20 @@ fun PurchaseReportScreen(
                             style = MaterialTheme.typography.bodyLarge
                         )
                     } else {
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(8.dp)
-                        ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            ReportExportActions(
+                                ReportExportData(
+                                    title = "Purchase Report",
+                                    columns = listOf("Bill No", "Supplier", "Invoice No", "Date", "Qty", "Box", "Amount", "Tax", "Net Amount"),
+                                    rows = state.purchases.map { purchase ->
+                                        listOf(purchase.purchase_master_id, purchase.ledger.ledger_name, purchase.invoice_no, purchase.purchase_date,
+                                            purchase.total_qty.toString(), purchase.total_box.toString(), purchase.total_amount.toString(),
+                                            purchase.total_tax.toString(), purchase.net_amount.toString())
+                                    }
+                                ),
+                                modifier = Modifier.padding(horizontal = 8.dp)
+                            )
+                            LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
                             stickyHeader {
                                 Row(
                                     modifier = Modifier
@@ -132,6 +143,7 @@ fun PurchaseReportScreen(
                                     )
                                 }
                                 HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                            }
                             }
                         }
                     }

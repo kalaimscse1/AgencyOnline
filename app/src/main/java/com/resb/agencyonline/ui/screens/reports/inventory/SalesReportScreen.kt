@@ -23,8 +23,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SecondaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
+import com.resb.agencyonline.ui.components.ReportExportActions
 import com.resb.agencyonline.ui.viewModel.accounts.SalesReportViewModel
 import com.resb.agencyonline.util.CurrencySettings
+import com.resb.agencyonline.util.ReportExportData
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,11 +85,19 @@ fun SalesReportScreen(
                             style = MaterialTheme.typography.bodyLarge
                         )
                     } else {
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(8.dp)
-                        ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            ReportExportActions(
+                                ReportExportData(
+                                    title = "Sales Report",
+                                    columns = listOf("Bill No", "Ledger", "Qty", "Box Qty", "Amount", "Tax", "Net Amount", "Date"),
+                                    rows = state.sales.map { sale ->
+                                        listOf(sale.sales_master_id, sale.ledger.ledger_name, sale.total_qty.toString(), sale.total_box.toString(),
+                                            sale.total_amount.toString(), sale.total_tax.toString(), sale.net_amount.toString(), sale.sales_date)
+                                    }
+                                ),
+                                modifier = Modifier.padding(horizontal = 8.dp)
+                            )
+                            LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
                             stickyHeader {
                                 Row(
                                     modifier = Modifier
@@ -124,6 +134,7 @@ fun SalesReportScreen(
                                     Text(sale.sales_date, modifier = Modifier.width(120.dp))
                                 }
                                 HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                            }
                             }
                         }
                     }

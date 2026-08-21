@@ -23,8 +23,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SecondaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
+import com.resb.agencyonline.ui.components.ReportExportActions
 import com.resb.agencyonline.ui.viewModel.accounts.DailyProfitReportViewModel
 import com.resb.agencyonline.util.CurrencySettings
+import com.resb.agencyonline.util.ReportExportData
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -130,11 +132,18 @@ fun DailyProfitReportScreen(
                             val totalPAmount = state.report.sumOf { it.pamount }
                             val totalProfit = state.report.sumOf { it.profit }
 
-                            LazyColumn(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(8.dp)
-                            ) {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                ReportExportActions(
+                                    ReportExportData(
+                                        title = "Daily Profit Report",
+                                        columns = listOf("Item", "Qty", "Sales Amount", "Purchase Amount", "Profit"),
+                                        rows = state.report.map { row ->
+                                            listOf(row.menu_item_name, row.qty.toString(), row.samount.toString(), row.pamount.toString(), row.profit.toString())
+                                        }
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
+                                LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
                                 stickyHeader {
                                     DailyProfitHeader(horizontalScrollState)
                                 }
@@ -211,6 +220,7 @@ fun DailyProfitReportScreen(
                                             color = if (totalProfit >= 0) PrimaryGreen else Color.Red
                                         )
                                     }
+                                }
                                 }
                             }
                         }

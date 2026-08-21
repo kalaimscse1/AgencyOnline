@@ -23,8 +23,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SecondaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
+import com.resb.agencyonline.ui.components.ReportExportActions
 import com.resb.agencyonline.ui.viewModel.accounts.InvGstB2BReportViewModel
 import com.resb.agencyonline.util.CurrencySettings
+import com.resb.agencyonline.util.ReportExportData
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -114,7 +116,19 @@ fun InvGstB2BReportScreen(
                         if (state.report.isEmpty()) {
                             Text("No data found", modifier = Modifier.align(Alignment.Center))
                         } else {
-                            LazyColumn(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                ReportExportActions(
+                                    ReportExportData(
+                                        title = "GST B2B Report",
+                                        columns = listOf("Customer", "GST No", "Invoice No", "Date", "Invoice Value", "Taxable", "SGST", "CGST", "IGST"),
+                                        rows = state.report.map { item ->
+                                            listOf(item.customer_name, item.gst_no, item.invoice_number, item.invoice_date, item.invoice_value.toString(),
+                                                item.taxable_value.toString(), item.sgst.toString(), item.cgst.toString(), item.igst.toString())
+                                        }
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
+                                LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
                                 stickyHeader {
                                     Row(modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState).background(SecondaryGreen).padding(8.dp)) {
                                         Text("CUSTOMER", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(180.dp))
@@ -141,6 +155,7 @@ fun InvGstB2BReportScreen(
                                         Text(CurrencySettings.formatPlain(item.igst), modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
                                     }
                                     HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                                }
                                 }
                             }
                         }

@@ -23,8 +23,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SecondaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
+import com.resb.agencyonline.ui.components.ReportExportActions
 import com.resb.agencyonline.ui.viewModel.accounts.ItemwiseReportViewModel
 import com.resb.agencyonline.util.CurrencySettings
+import com.resb.agencyonline.util.ReportExportData
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -181,11 +183,19 @@ fun ItemwiseReportScreen(
                                 style = MaterialTheme.typography.bodyLarge
                             )
                         } else {
-                            LazyColumn(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(8.dp)
-                            ) {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                ReportExportActions(
+                                    ReportExportData(
+                                        title = "Itemwise Report",
+                                        columns = listOf("Item", "Category", "Unit Qty", "Box Qty", "Rate", "Tax", "Total", "Grand Total"),
+                                        rows = state.sales.map { report ->
+                                            listOf(report.menu_item_name, report.item_cat_name, report.unitQty.toString(), report.boxQty.toString(),
+                                                report.rate.toString(), report.tax_amount.toString(), report.total.toString(), report.grand_total.toString())
+                                        }
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
+                                LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
                                 stickyHeader {
                                     Row(
                                         modifier = Modifier
@@ -222,6 +232,7 @@ fun ItemwiseReportScreen(
                                         Text(CurrencySettings.formatPlain(report.grand_total), modifier = Modifier.width(140.dp), textAlign = TextAlign.End, fontWeight = FontWeight.Bold)
                                     }
                                     HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                                }
                                 }
                             }
                         }

@@ -20,7 +20,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SecondaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
+import com.resb.agencyonline.ui.components.ReportExportActions
 import com.resb.agencyonline.ui.viewModel.accounts.GstDocsReportViewModel
+import com.resb.agencyonline.util.ReportExportData
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -77,7 +79,18 @@ fun GstDocsReportScreen(
                         if (state.report.isEmpty()) {
                             Text("No data found", modifier = Modifier.align(Alignment.Center))
                         } else {
-                            LazyColumn(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                ReportExportActions(
+                                    ReportExportData(
+                                        title = "GST Documents Report",
+                                        columns = listOf("Description", "From", "To", "Nos", "Cancelled"),
+                                        rows = state.report.map { item ->
+                                            listOf(item.description, item.billFrom, item.billTo, item.nos.toString(), item.cancelled.toString())
+                                        }
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
+                                LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
                                 stickyHeader {
                                     Row(modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState).background(SecondaryGreen).padding(8.dp)) {
                                         ReportHeaderCell("DESCRIPTION", 180.dp)
@@ -96,6 +109,7 @@ fun GstDocsReportScreen(
                                         ReportTextCell(item.cancelled.toString(), 100.dp)
                                     }
                                     HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                                }
                                 }
                             }
                         }

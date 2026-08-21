@@ -23,8 +23,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SecondaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
+import com.resb.agencyonline.ui.components.ReportExportActions
 import com.resb.agencyonline.ui.viewModel.accounts.DailySalesReportViewModel
 import com.resb.agencyonline.util.CurrencySettings
+import com.resb.agencyonline.util.ReportExportData
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -130,11 +132,18 @@ fun DailySalesReportScreen(
                             val totalTax = state.sales.sumOf { it.tax }
                             val grandTotal = state.sales.sumOf { it.total }
 
-                            LazyColumn(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(8.dp)
-                            ) {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                ReportExportActions(
+                                    ReportExportData(
+                                        title = "Daily Sales Report",
+                                        columns = listOf("Item", "Qty", "Amount", "Discount", "Tax", "Total"),
+                                        rows = state.sales.map { sale ->
+                                            listOf(sale.menu_item_name, sale.qty.toString(), sale.amount.toString(), sale.discount.toString(), sale.tax.toString(), sale.total.toString())
+                                        }
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
+                                LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
                                 stickyHeader {
                                     DailySalesHeader(horizontalScrollState)
                                 }
@@ -222,6 +231,7 @@ fun DailySalesReportScreen(
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
+                                }
                                 }
                             }
                         }
