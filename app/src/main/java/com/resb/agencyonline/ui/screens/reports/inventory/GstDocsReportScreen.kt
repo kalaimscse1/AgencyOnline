@@ -43,6 +43,7 @@ fun GstDocsReportScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var isFromDatePicker by remember { mutableStateOf(true) }
     val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+    val companyProfile by viewModel.companyProfile.collectAsStateWithLifecycle()
 
     LaunchedEffect(fromDate, toDate) {
         viewModel.loadReport(fromDate.format(formatter), toDate.format(formatter))
@@ -86,7 +87,8 @@ fun GstDocsReportScreen(
                                         columns = listOf("Description", "From", "To", "Nos", "Cancelled"),
                                         rows = state.report.map { item ->
                                             listOf(item.description, item.billFrom, item.billTo, item.nos.toString(), item.cancelled.toString())
-                                        }
+                                        },
+                                        restaurantProfile = companyProfile
                                     ),
                                     modifier = Modifier.padding(horizontal = 8.dp)
                                 )

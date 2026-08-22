@@ -44,6 +44,7 @@ fun InvGstB2CReportScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var isFromDatePicker by remember { mutableStateOf(true) }
     val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+    val companyProfile by viewModel.companyProfile.collectAsStateWithLifecycle()
 
     LaunchedEffect(fromDate, toDate) {
         viewModel.loadReport(fromDate.format(formatter), toDate.format(formatter))
@@ -87,7 +88,8 @@ fun InvGstB2CReportScreen(
                                         columns = listOf("Type", "Tax %", "Tax Amount"),
                                         rows = state.report.map { item ->
                                             listOf(item.type ?: "B2C", item.tax_percentage.toString(), item.tax_amount.toString())
-                                        }
+                                        },
+                                        restaurantProfile = companyProfile
                                     ),
                                     modifier = Modifier.padding(horizontal = 8.dp)
                                 )

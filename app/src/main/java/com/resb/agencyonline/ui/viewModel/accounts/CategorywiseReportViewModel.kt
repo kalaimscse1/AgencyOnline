@@ -3,7 +3,9 @@ package com.resb.agencyonline.ui.viewModel.accounts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.resb.agencyonline.model.InvCategoryReport
+import com.resb.agencyonline.model.RestaurantProfile
 import com.resb.agencyonline.ui.repository.order.SalesReportRepository
+import com.resb.agencyonline.ui.repository.settings.RestaurantProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,7 +17,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class CategorywiseReportViewModel @Inject constructor(
-    private val repository: SalesReportRepository
+    private val repository: SalesReportRepository,
+    private val company: RestaurantProfileRepository
 ) : ViewModel() {
 
     sealed class CategorywiseReportUiState {
@@ -26,6 +29,9 @@ class CategorywiseReportViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow<CategorywiseReportUiState>(CategorywiseReportUiState.Loading)
     val uiState: StateFlow<CategorywiseReportUiState> = _uiState.asStateFlow()
+
+    private val _companyProfile = MutableStateFlow<RestaurantProfile?>(null)
+    val companyProfile: StateFlow<RestaurantProfile?> = _companyProfile.asStateFlow()
 
     private val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
@@ -40,6 +46,8 @@ class CategorywiseReportViewModel @Inject constructor(
             _uiState.value = CategorywiseReportUiState.Loading
             try {
                 val response = repository.getInvCategoryWiseReport(fromDate, toDate)
+                val company = company.getRestaurantProfile()
+                _companyProfile.value = company
                 if (response.isSuccessful && response.body() != null) {
                     _uiState.value = CategorywiseReportUiState.Success(response.body()!!)
                 } else {

@@ -3,7 +3,9 @@ package com.resb.agencyonline.ui.viewModel.accounts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.resb.agencyonline.model.InvReportGstB2CResponse
+import com.resb.agencyonline.model.RestaurantProfile
 import com.resb.agencyonline.ui.repository.order.SalesReportRepository
+import com.resb.agencyonline.ui.repository.settings.RestaurantProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,7 +17,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class InvGstB2CReportViewModel @Inject constructor(
-    private val repository: SalesReportRepository
+    private val repository: SalesReportRepository,
+    private val company: RestaurantProfileRepository
 ) : ViewModel() {
 
     sealed class InvGstB2CReportUiState {
@@ -27,6 +30,8 @@ class InvGstB2CReportViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<InvGstB2CReportUiState>(InvGstB2CReportUiState.Loading)
     val uiState: StateFlow<InvGstB2CReportUiState> = _uiState.asStateFlow()
 
+    private val _companyProfile = MutableStateFlow<RestaurantProfile?>(null)
+    val companyProfile: StateFlow<RestaurantProfile?> = _companyProfile.asStateFlow()
     private val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
     init {
@@ -40,6 +45,8 @@ class InvGstB2CReportViewModel @Inject constructor(
             _uiState.value = InvGstB2CReportUiState.Loading
             try {
                 val response = repository.getInvGstB2CReport(fromDate, toDate)
+                val company = company.getRestaurantProfile()
+                _companyProfile.value = company
                 if (response.isSuccessful && response.body() != null) {
                     _uiState.value = InvGstB2CReportUiState.Success(response.body()!!)
                 } else {

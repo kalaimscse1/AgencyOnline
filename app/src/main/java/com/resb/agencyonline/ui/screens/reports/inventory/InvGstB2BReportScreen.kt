@@ -47,6 +47,7 @@ fun InvGstB2BReportScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var isFromDatePicker by remember { mutableStateOf(true) }
     val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+    val companyProfile by viewModel.companyProfile.collectAsStateWithLifecycle()
 
     LaunchedEffect(fromDate, toDate) {
         viewModel.loadReport(fromDate.format(formatter), toDate.format(formatter))
@@ -124,7 +125,8 @@ fun InvGstB2BReportScreen(
                                         rows = state.report.map { item ->
                                             listOf(item.customer_name, item.gst_no, item.invoice_number, item.invoice_date, item.invoice_value.toString(),
                                                 item.taxable_value.toString(), item.sgst.toString(), item.cgst.toString(), item.igst.toString())
-                                        }
+                                        },
+                                        restaurantProfile = companyProfile
                                     ),
                                     modifier = Modifier.padding(horizontal = 8.dp)
                                 )

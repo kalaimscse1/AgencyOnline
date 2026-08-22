@@ -39,6 +39,7 @@ fun PurchaseReturnReportScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
+    val companyProfile by viewModel.companyProfile.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -95,7 +96,8 @@ fun PurchaseReturnReportScreen(
                                         listOf(ret.purchase_return_master_id, ret.ledger.ledger_name, ret.purchase_master.purchase_master_id, ret.purchase_return_date,
                                             ret.total_qty.toString(), ret.total_box.toString(), ret.total_amount.toString(),
                                             ret.total_tax.toString(), ret.net_amount.toString())
-                                    }
+                                    },
+                                    restaurantProfile = companyProfile
                                 ),
                                 modifier = Modifier.padding(horizontal = 8.dp)
                             )

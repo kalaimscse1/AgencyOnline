@@ -39,6 +39,7 @@ fun SalesReportScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
+    val companyProfile by viewModel.companyProfile.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -93,7 +94,8 @@ fun SalesReportScreen(
                                     rows = state.sales.map { sale ->
                                         listOf(sale.sales_master_id, sale.ledger.ledger_name, sale.total_qty.toString(), sale.total_box.toString(),
                                             sale.total_amount.toString(), sale.total_tax.toString(), sale.net_amount.toString(), sale.sales_date)
-                                    }
+                                    },
+                                    restaurantProfile = companyProfile
                                 ),
                                 modifier = Modifier.padding(horizontal = 8.dp)
                             )

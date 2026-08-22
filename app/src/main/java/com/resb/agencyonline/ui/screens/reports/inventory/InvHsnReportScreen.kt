@@ -45,6 +45,7 @@ fun InvHsnReportScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var isFromDatePicker by remember { mutableStateOf(true) }
     val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+    val companyProfile by viewModel.companyProfile.collectAsStateWithLifecycle()
 
     LaunchedEffect(fromDate, toDate) {
         viewModel.loadReport(fromDate.format(formatter), toDate.format(formatter))
@@ -90,7 +91,8 @@ fun InvHsnReportScreen(
                                             listOf(item.hsn_code, item.item_cat_name, item.unit_name, item.unitQty.toString(), item.boxQty.toString(),
                                                 item.tax_percentage.toString(), item.taxable_value.toString(), item.sgst.toString(), item.cgst.toString(),
                                                 item.igst.toString(), item.total.toString())
-                                        }
+                                        },
+                                        restaurantProfile = companyProfile
                                     ),
                                     modifier = Modifier.padding(horizontal = 8.dp)
                                 )

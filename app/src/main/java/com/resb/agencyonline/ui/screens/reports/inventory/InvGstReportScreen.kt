@@ -47,6 +47,7 @@ fun InvGstReportScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var isFromDatePicker by remember { mutableStateOf(true) }
     val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+    val companyProfile by viewModel.companyProfile.collectAsStateWithLifecycle()
 
     LaunchedEffect(fromDate, toDate) {
         viewModel.loadReport(fromDate.format(formatter), toDate.format(formatter))
@@ -92,7 +93,8 @@ fun InvGstReportScreen(
                                             listOf(item.menu_item_name, item.unitQty.toString(), item.boxQty.toString(), item.total.toString(),
                                                 item.tax_percentage.toString(), item.tax_amount.toString(), item.sgst.toString(), item.cgst.toString(),
                                                 item.igst.toString(), item.grand_total.toString())
-                                        }
+                                        },
+                                        restaurantProfile = companyProfile
                                     ),
                                     modifier = Modifier.padding(horizontal = 8.dp)
                                 )
@@ -149,8 +151,8 @@ fun InvGstReportScreen(
 
 @Composable
 fun DateRangeHeader(fromDate: LocalDate, toDate: LocalDate, onFromClick: () -> Unit, onToClick: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth().padding(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    Card(modifier = Modifier.fillMaxWidth().padding(14.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
+        Column(modifier = Modifier.padding(14.dp)) {
             Text("Date Range", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -3,7 +3,9 @@ package com.resb.agencyonline.ui.viewModel.accounts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.resb.agencyonline.model.PurcahseReportResponse
+import com.resb.agencyonline.model.RestaurantProfile
 import com.resb.agencyonline.ui.repository.order.SalesReportRepository
+import com.resb.agencyonline.ui.repository.settings.RestaurantProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,7 +21,8 @@ enum class DailyInventoryReportType {
 
 @HiltViewModel
 class DailyInventoryReportViewModel @Inject constructor(
-    private val repository: SalesReportRepository
+    private val repository: SalesReportRepository,
+    private val company: RestaurantProfileRepository
 ) : ViewModel() {
 
     sealed class UiState {
@@ -30,6 +33,10 @@ class DailyInventoryReportViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
+
+    private val _companyProfile = MutableStateFlow<RestaurantProfile?>(null)
+    val companyProfile: StateFlow<RestaurantProfile?> = _companyProfile.asStateFlow()
+
 
     fun loadReport(
         reportType: DailyInventoryReportType,
@@ -47,7 +54,8 @@ class DailyInventoryReportViewModel @Inject constructor(
                     DailyInventoryReportType.SALES_RETURN ->
                         repository.getSalesReturnReport(fromDate, toDate)
                 }
-
+                val company = company.getRestaurantProfile()
+                _companyProfile.value = company
                 if (response.isSuccessful && response.body() != null) {
                     _uiState.value = UiState.Success(response.body().orEmpty())
                 } else {

@@ -39,6 +39,7 @@ fun PurchaseReportScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
+    val companyProfile by viewModel.companyProfile.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -95,7 +96,8 @@ fun PurchaseReportScreen(
                                         listOf(purchase.purchase_master_id, purchase.ledger.ledger_name, purchase.invoice_no, purchase.purchase_date,
                                             purchase.total_qty.toString(), purchase.total_box.toString(), purchase.total_amount.toString(),
                                             purchase.total_tax.toString(), purchase.net_amount.toString())
-                                    }
+                                    },
+                                    restaurantProfile = companyProfile
                                 ),
                                 modifier = Modifier.padding(horizontal = 8.dp)
                             )

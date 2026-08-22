@@ -3,7 +3,9 @@ package com.resb.agencyonline.ui.viewModel.accounts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.resb.agencyonline.model.InvGstB2BResponse
+import com.resb.agencyonline.model.RestaurantProfile
 import com.resb.agencyonline.ui.repository.order.SalesReportRepository
+import com.resb.agencyonline.ui.repository.settings.RestaurantProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,7 +17,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class InvGstB2BReportViewModel @Inject constructor(
-    private val repository: SalesReportRepository
+    private val repository: SalesReportRepository,
+    private val company: RestaurantProfileRepository
 ) : ViewModel() {
 
     sealed class InvGstB2BReportUiState {
@@ -26,6 +29,9 @@ class InvGstB2BReportViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow<InvGstB2BReportUiState>(InvGstB2BReportUiState.Loading)
     val uiState: StateFlow<InvGstB2BReportUiState> = _uiState.asStateFlow()
+
+    private val _companyProfile = MutableStateFlow<RestaurantProfile?>(null)
+    val companyProfile: StateFlow<RestaurantProfile?> = _companyProfile.asStateFlow()
 
     private val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
@@ -43,6 +49,8 @@ class InvGstB2BReportViewModel @Inject constructor(
                 // Wait, I missed adding it to the repository in the previous turn? 
                 // Let me check SalesReportRepository.kt content.
                 val response = repository.getInvGstB2BReport(fromDate, toDate)
+                val company = company.getRestaurantProfile()
+                _companyProfile.value = company
                 if (response.isSuccessful && response.body() != null) {
                     _uiState.value = InvGstB2BReportUiState.Success(response.body()!!)
                 } else {

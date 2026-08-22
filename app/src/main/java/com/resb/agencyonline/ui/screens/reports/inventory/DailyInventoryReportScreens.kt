@@ -97,6 +97,7 @@ private fun DailyInventoryReportContent(
     var toDate by remember(reportType) { mutableStateOf(LocalDate.now()) }
     var showDatePicker by remember { mutableStateOf(false) }
     var isFromDatePicker by remember { mutableStateOf(true) }
+    val companyProfile by viewModel.companyProfile.collectAsStateWithLifecycle()
 
     LaunchedEffect(reportType, fromDate, toDate) {
         if (!fromDate.isAfter(toDate)) {
@@ -186,7 +187,8 @@ private fun DailyInventoryReportContent(
                                         columns = listOf("Item", "Qty", "Amount"),
                                         rows = state.report.map { row ->
                                             listOf(row.menu_item_name, row.qty.toString(), row.amount.toString())
-                                        }
+                                        },
+                                        restaurantProfile = companyProfile
                                     ),
                                     modifier = Modifier.padding(horizontal = 8.dp)
                                 )

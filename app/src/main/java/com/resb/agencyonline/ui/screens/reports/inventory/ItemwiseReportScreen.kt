@@ -47,6 +47,7 @@ fun ItemwiseReportScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var isFromDatePicker by remember { mutableStateOf(true) }
     val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+    val companyProfile by viewModel.companyProfile.collectAsStateWithLifecycle()
 
     LaunchedEffect(fromDate, toDate) {
         viewModel.loadReport(fromDate.format(formatter), toDate.format(formatter))
@@ -191,7 +192,8 @@ fun ItemwiseReportScreen(
                                         rows = state.sales.map { report ->
                                             listOf(report.menu_item_name, report.item_cat_name, report.unitQty.toString(), report.boxQty.toString(),
                                                 report.rate.toString(), report.tax_amount.toString(), report.total.toString(), report.grand_total.toString())
-                                        }
+                                        },
+                                        restaurantProfile = companyProfile
                                     ),
                                     modifier = Modifier.padding(horizontal = 8.dp)
                                 )

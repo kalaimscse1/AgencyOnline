@@ -47,6 +47,7 @@ fun CategorywiseReportScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var isFromDatePicker by remember { mutableStateOf(true) }
     val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+    val companyProfile by viewModel.companyProfile.collectAsStateWithLifecycle()
 
     LaunchedEffect(fromDate, toDate) {
         viewModel.loadReport(fromDate.format(formatter), toDate.format(formatter))
@@ -189,7 +190,8 @@ fun CategorywiseReportScreen(
                                         columns = listOf("Category", "Unit Qty", "Box Qty", "Grand Total"),
                                         rows = state.categories.map { category ->
                                             listOf(category.item_cat_name, category.unitQty.toString(), category.boxQty.toString(), category.grand_total.toString())
-                                        }
+                                        },
+                                        restaurantProfile = companyProfile
                                     ),
                                     modifier = Modifier.padding(horizontal = 8.dp)
                                 )

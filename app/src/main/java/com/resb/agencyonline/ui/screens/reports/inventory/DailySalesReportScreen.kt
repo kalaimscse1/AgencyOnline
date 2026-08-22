@@ -43,6 +43,7 @@ fun DailySalesReportScreen(
     val horizontalScrollState = rememberScrollState()
     val apiDateFormatter = remember { DateTimeFormatter.ofPattern("yyyy-MM-dd") }
     val displayDateFormatter = remember { DateTimeFormatter.ofPattern("dd MMM yyyy") }
+    val companyProfile by viewModel.companyProfile.collectAsStateWithLifecycle()
 
     var fromDate by remember { mutableStateOf(LocalDate.now()) }
     var toDate by remember { mutableStateOf(LocalDate.now()) }
@@ -139,7 +140,8 @@ fun DailySalesReportScreen(
                                         columns = listOf("Item", "Qty", "Amount", "Discount", "Tax", "Total"),
                                         rows = state.sales.map { sale ->
                                             listOf(sale.menu_item_name, sale.qty.toString(), sale.amount.toString(), sale.discount.toString(), sale.tax.toString(), sale.total.toString())
-                                        }
+                                        },
+                                        restaurantProfile = companyProfile
                                     ),
                                     modifier = Modifier.padding(horizontal = 8.dp)
                                 )

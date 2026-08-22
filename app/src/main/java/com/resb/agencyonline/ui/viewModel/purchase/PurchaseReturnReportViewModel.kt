@@ -2,9 +2,11 @@ package com.resb.agencyonline.ui.viewModel.purchase
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.resb.agencyonline.model.RestaurantProfile
 import com.resb.agencyonline.model.TblPurchaseReturnMasterResponse
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
+import com.resb.agencyonline.ui.repository.settings.RestaurantProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,7 +17,8 @@ import javax.inject.Inject
 @HiltViewModel
 class PurchaseReturnReportViewModel @Inject constructor(
     private val apiService: ApiService,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val company: RestaurantProfileRepository
 ) : ViewModel() {
 
     sealed class UiState {
@@ -27,6 +30,9 @@ class PurchaseReturnReportViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
+    private val _companyProfile = MutableStateFlow<RestaurantProfile?>(null)
+    val companyProfile: StateFlow<RestaurantProfile?> = _companyProfile.asStateFlow()
+
     init {
         loadReport()
     }
@@ -37,6 +43,8 @@ class PurchaseReturnReportViewModel @Inject constructor(
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val response = apiService.getAllPurchaseReturnMasters(tenant)
+                val company = company.getRestaurantProfile()
+                _companyProfile.value = company
                 if (response.isSuccessful && response.body() != null) {
                     _uiState.value = UiState.Success(response.body()!!)
                 } else {
