@@ -41,6 +41,9 @@ class SaleOrderViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
+    private val _currentOrderId = MutableStateFlow("TMP-${System.currentTimeMillis()}-${(100..999).random()}")
+    val currentOrderId = _currentOrderId.asStateFlow()
+
     sealed class UiState {
         object Loading : UiState()
         data class Success(
@@ -93,6 +96,71 @@ class SaleOrderViewModel @Inject constructor(
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Unknown error")
             }
+        }
+    }
+
+    fun syncTmpItem(itemId: Long, qty: Double, batchId: String) {
+        viewModelScope.launch {
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val orderId = _currentOrderId.value
+                
+                // Try to find if record already exists to get its ID for a full update
+                val existing = try { 
+                    apiService.getTmpItemByOrderAndItem(orderId, itemId.toString(), tenant) 
+                } catch (e: Exception) { null }
+
+                if (existing != null) {
+                    apiService.updateTmpItemMaster(
+                        existing.tmp_item_master_id,
+                        TblTmpItemMasterRequest(
+                            tmp_item_master_id = existing.tmp_item_master_id,
+                            order_id = orderId,
+                            item_id = itemId,
+                            tmp_qty = qty,
+                            batch_id = batchId
+                        ),
+                        tenant
+                    )
+                } else {
+                    apiService.createTmpItemMaster(
+                        TblTmpItemMasterRequest(
+                            order_id = orderId, 
+                            item_id = itemId, 
+                            tmp_qty = qty, 
+                            batch_id = batchId
+                        ),
+                        tenant
+                    )
+                }
+            } catch (_: Exception) { }
+        }
+    }
+
+    suspend fun fetchReservedQty(itemId: Long, batchId: String = ""): Double {
+        return try {
+            val response = apiService.sumTmpQtyByItemIdAndBatchId(itemId, batchId=batchId,sessionManager.getCompanyCode() ?: "")
+            val values = response.body()
+            values?.get("tmp-qty") ?:0.0
+        } catch (e: Exception) {
+            0.0
+        }
+    }
+
+    fun removeTmpItem(itemId: Long) {
+        viewModelScope.launch {
+            try {
+                apiService.deleteByOrderIdAndItemId(_currentOrderId.value, itemId, sessionManager.getCompanyCode() ?: "")
+            } catch (_: Exception) { }
+        }
+    }
+
+    fun clearTmpItems() {
+        viewModelScope.launch {
+            try {
+                apiService.deleteByOrderId(_currentOrderId.value, sessionManager.getCompanyCode() ?: "")
+                _currentOrderId.value = "TMP-${System.currentTimeMillis()}-${(100..999).random()}"
+            } catch (_: Exception) { }
         }
     }
 
@@ -206,11 +274,13 @@ class SaleOrderViewModel @Inject constructor(
 
                 val masterResponse = apiService.createSalesMaster(masterRequest, tenant)
                 if (masterResponse.isSuccessful) {
+                    apiService.deleteByOrderId(_currentOrderId.value, tenant)
+                    _currentOrderId.value = "TMP-${System.currentTimeMillis()}-${(100..999).random()}"
+
                     detailsToSave.forEach { detail ->
                         val unit = apiService.getUnitById(detail.unit_id.toInt(), tenant).body()!!
                         apiService.createSalesDetails(detail, tenant)
                         apiService.updateStockMinus(detail.menu_item_id, detail.qty, tenant)
-                        // Only update batch stock if batch is enabled in inventory settings
                         if (isBatchEnabled && detail.batch_id.isNotBlank()) {
                             val batch = try { apiService.getBatchByBatchNumber(detail.batch_id, tenant).body() } catch (_: Exception) { null }
                             if (batch != null) {
@@ -459,8 +529,6 @@ class SaleOrderViewModel @Inject constructor(
                         "Voucher details could not be saved for bill $salesMasterId"
                     }
 
-                    // Vehicle tracking is optional and follows the inventory setting.
-                    // The vehicle id stays aligned with the sales master record.
                     if (sessionManager.getInventorySetting()?.vehicle == true) {
                         val vehicleDetailsResponse = apiService.createVehicleDetails(
                             VehicleDetailsRequest(

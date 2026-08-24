@@ -215,7 +215,7 @@ class SalesReturnEditViewModel @Inject constructor(
                     sales_return_time = originalMaster.sales_return_time, ledger_id = customer.ledger_id.toLong(),
                     total_box = totalBoxCount, total_qty = totalQtyCount, total_amount = totalAmount + currentExtraCharges, total_tax = totalTaxAmount,
                     discount = overDiscount, net_amount = totalNetAmount, remarks = remarks, godown_id = originalMaster.godown_id,
-                    is_active = originalMaster.is_active, transaction_id = _transactionId.value,
+                    is_active = true, transaction_id = _transactionId.value,
                     voucher_id = originalMaster.voucher.voucher_id, vehicle_id = if (isVehicleEnabled) originalMaster.vehicle.vehicle_id else 1L,
                     customer_id = originalMaster.customer.customer_id, sales_man_id = originalMaster.sales_man.staff_id,
                     sales_master_id = originalMaster.sales_master.sales_master_id
@@ -263,6 +263,122 @@ class SalesReturnEditViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 _saveState.value = SaveState.Error(e.message ?: "Error occurred")
+            }
+        }
+    }
+
+    fun cancelSalesReturn(
+        returnMasterId: String,
+        originalMaster: SalesReturnMasterResponse,
+        originalReturnDetails: List<SalesReturnDetailsResponse>
+    ) {
+        viewModelScope.launch {
+            _saveState.value = SaveState.Saving
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val isBatchEnabled = sessionManager.getInventorySetting()?.batch == true
+                val isProductEnabled = sessionManager.getInventorySetting()?.product == true
+
+                // 1. Mark Master as inactive
+                val masterRequest = SalesReturnMasterRequest(
+                    sales_return_master_id = originalMaster.sales_return_master_id,
+                    sales_return_date = originalMaster.sales_return_date,
+                    sales_return_time = originalMaster.sales_return_time,
+                    ledger_id = originalMaster.ledger.ledger_id.toLong(),
+                    total_box = originalMaster.total_box,
+                    total_qty = originalMaster.total_qty,
+                    total_amount = originalMaster.total_amount,
+                    total_tax = originalMaster.total_tax,
+                    discount = originalMaster.discount,
+                    net_amount = originalMaster.net_amount,
+                    remarks = "CANCELLED: ${originalMaster.remarks}",
+                    godown_id = originalMaster.godown_id,
+                    is_active = false,
+                    transaction_id = originalMaster.transaction.transactionId ?: 35L,
+                    voucher_id = originalMaster.voucher.voucher_id,
+                    vehicle_id = originalMaster.vehicle.vehicle_id,
+                    customer_id = originalMaster.customer.customer_id,
+                    sales_man_id = originalMaster.sales_man.staff_id,
+                    sales_master_id = originalMaster.sales_master.sales_master_id
+                )
+                
+                apiService.updateSalesReturnMaster(returnMasterId, masterRequest, tenant)
+
+                // 2. Revert Stock for all details (Sales Return = IN, Cancel = OUT)
+                for (detail in originalReturnDetails) {
+                    val unitConversion = try {
+                        apiService.getUnitById(detail.unit.unit_id.toInt(), tenant).body()?.conversion ?: 1L
+                    } catch (_: Exception) { 1L }
+                    
+                    val qtyToRevert = detail.qty + (unitConversion * detail.box)
+                    apiService.updateStockMinus(detail.menu_item.menu_item_id, qtyToRevert, tenant)
+                    
+                    if (isBatchEnabled && detail.batch_id.isNotBlank()) {
+                        val existingBatch = apiService.getBatchByBatchNumber(detail.batch_id, tenant).body()
+                        if (existingBatch != null) {
+                            val revertedQty = (existingBatch.stock_qty - qtyToRevert).coerceAtLeast(0.0)
+                            apiService.updateStockQtyByBatchNumber(detail.batch_id, revertedQty, tenant)
+                        }
+                    }
+                    
+                    // Update details to be inactive
+                    val detailRequest = SalesReturnDetailsRequest(
+                        sales_return_details_id = detail.sales_return_details_id,
+                        sales_return_master_id = returnMasterId,
+                        menu_item_id = detail.menu_item.menu_item_id,
+                        unit_id = detail.unit.unit_id,
+                        qty = detail.qty,
+                        box = detail.box,
+                        rate = detail.rate,
+                        amount = detail.amount,
+                        discount = detail.discount,
+                        batch_id = detail.batch_id,
+                        tax_id = detail.tax.tax_id.toLong(),
+                        tax_amount = detail.tax_amount,
+                        cgst_per = detail.cgst_per,
+                        cgst_amt = detail.cgst_amt,
+                        sgst_per = detail.sgst_per,
+                        sgst_amt = detail.sgst_amt,
+                        igst_per = detail.igst_per,
+                        igst_amt = detail.igst_amt,
+                        profit_per = detail.profit_per,
+                        profit_amt = detail.profit_amt,
+                        total = detail.total,
+                        is_active = false,
+                        free_qty = detail.free_qty,
+                        sal_qty = detail.sal_qty,
+                        sal_box = detail.sal_box
+                    )
+                    apiService.updateSalesReturnDetails(detail.sales_return_details_id, detailRequest, tenant)
+                }
+
+                // 3. Reset product movements
+                if (isProductEnabled) {
+                    try {
+                        val existing = apiService.getInvProductDetailsByMemberId(returnMasterId, tenant).body() ?: emptyList()
+                        for (p in existing) {
+                            apiService.updateInvProductDetailsByActive(p.product_details_id, p.productMaster.product_master_id, tenant)
+                        }
+                    } catch (_: Exception) {}
+                }
+
+                // 4. Revert Ledger Balance (Sales Return reduces outstanding, Cancel increases it back)
+                try {
+                    val customer = originalMaster.ledger
+                    val newBalance = customer.opening_balance.toSafeDouble() + originalMaster.net_amount
+                    apiService.updateLedgerBalance(
+                        id = customer.ledger_id.toLong(),
+                        request = TblInvLedgerBalance(
+                            ledger_id = customer.ledger_id.toLong(),
+                            balance = newBalance
+                        ),
+                        tenantId = tenant
+                    )
+                } catch (_: Exception) {}
+
+                _saveState.value = SaveState.Success(returnMasterId)
+            } catch (e: Exception) {
+                _saveState.value = SaveState.Error(e.message ?: "Failed to cancel sales return")
             }
         }
     }

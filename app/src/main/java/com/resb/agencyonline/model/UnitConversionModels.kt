@@ -24,6 +24,7 @@ data class TblTmpItemMasterRequest(
     var order_id:String,
     var item_id:Long,
     var tmp_qty:Double,
+    var batch_id: String,
     var is_active:Long=1
 )
 
@@ -32,5 +33,6 @@ data class TblTmpItemMasterResponse(
     var order_id:String,
     var item:TblMenuItemResponse,
     var tmp_qty:Double,
+    var batch_id: String,
     var is_active:Long=1
 )

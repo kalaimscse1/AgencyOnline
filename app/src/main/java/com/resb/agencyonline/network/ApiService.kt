@@ -1620,11 +1620,57 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): ApiResponse<Boolean>
 
-    @GET("tmp-item-master/sumTmpQtyByItemId/item/{itemId}")
-    suspend fun sumQty(
+    @GET("tmp-item-master/checkOrderIdAndItemIdAndBatchId/order/{orderId}/item/{itemId}/batch/{batchId}")
+    suspend fun checkOrderIdAndItemIdAndBatchId(
+        @Path("orderId") orderId: String,
         @Path("itemId") itemId: Long,
+        @Path("batchId") batchId: String,
         @Header("X-Tenant-ID") tenantId: String
-    ): Map<String, Double>
+    ): Response<ApiResponse<Boolean>>
+
+
+    @GET("tmp-item-master/sumTmpQtyByItemIdAndBatchId/item/{itemId}/batch/{batchId}")
+    suspend fun sumTmpQtyByItemIdAndBatchId(
+        @Path("itemId") itemId: Long,
+        @Path("batchId") batchId: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Map<String, Double>>
+
+    @GET("tmp-item-master/getTmpItemMasterByOrderIdAndItemIdAndBatchId/order/{orderId}/item/{itemId}/batch/{batchId}")
+    suspend fun getTmpItemMasterByOrderIdAndItemIdAndBatchId(
+        @Path("orderId") orderId: String,
+        @Path("itemId") itemId: Long,
+        @Path("batchId") batchId: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblTmpItemMasterResponse>
+
+
+    @GET("tmp-item-master/getTmpItemMastersByOrderIdAndBatchId/order/{orderId}/batch/{batchId}")
+    suspend fun getTmpItemMastersByOrderIdAndBatchId(
+        @Path("orderId") orderId: String,
+        @Path("batchId") batchId: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TblTmpItemMasterResponse>>
+
+
+    @PUT("tmp-item-master/updateTmpItemMasterQtyByBatchId/order/{orderId}/item/{itemId}/batch/{batchId}/qty")
+    suspend fun updateTmpItemMasterQtyByBatchId(
+        @Path("orderId") orderId: String,
+        @Path("itemId") itemId: Long,
+        @Path("batchId") batchId: String,
+        @Query("qty") qty: Double,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+
+    @DELETE("tmp-item-master/deleteByOrderIdAndItemIdAndBatchId/order/{orderId}/item/{itemId}/batch/{batchId}")
+    suspend fun deleteByOrderIdAndItemIdAndBatchId(
+        @Path("orderId") orderId: String,
+        @Path("itemId") itemId: Long,
+        @Path("batchId") batchId: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
 
     /**
      * UPI Type Management
@@ -1741,7 +1787,7 @@ interface ApiService {
         @Path("id") id: Long,
         @Body request: SalesDetailsRequest,
         @Header("X-Tenant-ID") tenantId: String
-    ): Response<Boolean>
+    ): Response<SalesDetailsResponse>
 
     @PUT("sales-masters/update/{id}")
     suspend fun updateSalesMaster(

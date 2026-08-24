@@ -57,6 +57,8 @@ fun SalesReturnEditScreen(
     val transactionValues by viewModel.transactionValues.collectAsState()
     val extraCharges by viewModel.extraCharges.collectAsState()
 
+    var showCancelConfirmDialog by remember { mutableStateOf(false) }
+
     LaunchedEffect(returnMasterId) {
         viewModel.loadSalesReturn(returnMasterId)
     }
@@ -64,7 +66,7 @@ fun SalesReturnEditScreen(
     LaunchedEffect(saveState) {
         when (val s = saveState) {
             is SalesReturnEditViewModel.SaveState.Success -> {
-                Toast.makeText(context, "Sales return updated successfully!", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "Action completed successfully!", Toast.LENGTH_LONG).show()
                 viewModel.resetSaveState()
                 onBack()
             }
@@ -86,6 +88,11 @@ fun SalesReturnEditScreen(
                     }
                 },
                 actions = {
+                    if (uiState is SalesReturnEditViewModel.UiState.Success) {
+                        IconButton(onClick = { showCancelConfirmDialog = true }) {
+                            Icon(Icons.Default.Cancel, contentDescription = "Cancel Return", tint = Color.White)
+                        }
+                    }
                     IconButton(onClick = { scope.launch { drawerState.open() } }) {
                         Icon(Icons.Default.Menu, contentDescription = "Menu")
                     }
@@ -147,6 +154,26 @@ fun SalesReturnEditScreen(
                         )
                     }
                 )
+
+                if (showCancelConfirmDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showCancelConfirmDialog = false },
+                        title = { Text("Cancel Sales Return") },
+                        text = { Text("Are you sure you want to cancel this entire sales return? This will revert stock and ledger balances.") },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    showCancelConfirmDialog = false
+                                    viewModel.cancelSalesReturn(returnMasterId, state.returnMaster, state.returnDetails)
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                            ) { Text("Yes, Cancel") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showCancelConfirmDialog = false }) { Text("No") }
+                        }
+                    )
+                }
             }
         }
     }
