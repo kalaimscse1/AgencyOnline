@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
 @HiltViewModel
@@ -27,18 +29,22 @@ class SalesReturnListViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
+    private val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+
     init {
-        loadReport()
+        val today = LocalDate.now().format(formatter)
+        loadReport(today, today)
     }
 
-    fun loadReport() {
+    fun loadReport(fromDate: String, toDate: String) {
         viewModelScope.launch {
             _uiState.value = UiState.Loading
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val response = apiService.getAllSalesReturnMasters(tenant)
                 if (response.isSuccessful && response.body() != null) {
-                    _uiState.value = UiState.Success(response.body()!!)
+                    val filtered = response.body()!!.filter { it.sales_return_date >= fromDate && it.sales_return_date <= toDate }
+                    _uiState.value = UiState.Success(filtered)
                 } else {
                     _uiState.value = UiState.Error("Failed to load sales return report")
                 }

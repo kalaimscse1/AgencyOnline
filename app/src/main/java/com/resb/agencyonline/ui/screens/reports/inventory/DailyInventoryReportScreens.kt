@@ -135,7 +135,8 @@ private fun DailyInventoryReportContent(
                     windowInsets = WindowInsets(0.dp)
                 )
             }
-        }
+        },
+        contentWindowInsets = WindowInsets(0.dp)
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -181,17 +182,7 @@ private fun DailyInventoryReportContent(
                             val totalAmount = state.report.sumOf { it.amount }
 
                             Column(modifier = Modifier.fillMaxSize()) {
-                                ReportExportActions(
-                                    ReportExportData(
-                                        title = "${reportType.name} Report",
-                                        columns = listOf("Item", "Qty", "Amount"),
-                                        rows = state.report.map { row ->
-                                            listOf(row.menu_item_name, row.qty.toString(), row.amount.toString())
-                                        },
-                                        restaurantProfile = companyProfile
-                                    ),
-                                    modifier = Modifier.padding(horizontal = 8.dp)
-                                )
+
                                 LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
                                 stickyHeader {
                                     DailyInventoryReportHeader(horizontalScrollState)
@@ -249,6 +240,17 @@ private fun DailyInventoryReportContent(
                                     }
                                 }
                                 }
+                                ReportExportActions(
+                                    ReportExportData(
+                                        title = "${reportType.name} Report",
+                                        columns = listOf("Item", "Qty", "Amount"),
+                                        rows = state.report.map { row ->
+                                            listOf(row.menu_item_name, row.qty.toString(), row.amount.toString())
+                                        },
+                                        restaurantProfile = companyProfile
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
                             }
                         }
                     }

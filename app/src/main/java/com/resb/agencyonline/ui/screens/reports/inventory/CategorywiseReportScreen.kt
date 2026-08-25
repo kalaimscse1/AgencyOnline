@@ -79,96 +79,20 @@ fun CategorywiseReportScreen(
                     windowInsets = WindowInsets(0.dp)
                 )
             }
-        }
+        },
+        contentWindowInsets = WindowInsets(0.dp)
     ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "Date Range",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        OutlinedCard(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable {
-                                    isFromDatePicker = true
-                                    showDatePicker = true
-                                },
-                            colors = CardDefaults.outlinedCardColors(containerColor = Color.White)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    Icons.Default.DateRange,
-                                    contentDescription = null,
-                                    tint = PrimaryGreen,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column {
-                                    Text("From", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                                    Text(
-                                        fromDate.format(DateTimeFormatter.ofPattern("dd MMM yyyy")),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
-                            }
-                        }
-
-                        OutlinedCard(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable {
-                                    isFromDatePicker = false
-                                    showDatePicker = true
-                                },
-                            colors = CardDefaults.outlinedCardColors(containerColor = Color.White)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    Icons.Default.DateRange,
-                                    contentDescription = null,
-                                    tint = PrimaryGreen,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column {
-                                    Text("To", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                                    Text(
-                                        toDate.format(DateTimeFormatter.ofPattern("dd MMM yyyy")),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            DateRangeHeader(
+                fromDate = fromDate,
+                toDate = toDate,
+                onFromClick = { isFromDatePicker = true; showDatePicker = true },
+                onToClick = { isFromDatePicker = false; showDatePicker = true }
+            )
 
             Box(modifier = Modifier.fillMaxSize()) {
                 when (val state = uiState) {
@@ -184,17 +108,7 @@ fun CategorywiseReportScreen(
                             )
                         } else {
                             Column(modifier = Modifier.fillMaxSize()) {
-                                ReportExportActions(
-                                    ReportExportData(
-                                        title = "Categorywise Report",
-                                        columns = listOf("Category", "Unit Qty", "Box Qty", "Grand Total"),
-                                        rows = state.categories.map { category ->
-                                            listOf(category.item_cat_name, category.unitQty.toString(), category.boxQty.toString(), category.grand_total.toString())
-                                        },
-                                        restaurantProfile = companyProfile
-                                    ),
-                                    modifier = Modifier.padding(horizontal = 8.dp)
-                                )
+
                                 LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
                                 stickyHeader {
                                     Row(
@@ -226,6 +140,17 @@ fun CategorywiseReportScreen(
                                     HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
                                 }
                                 }
+                                ReportExportActions(
+                                    ReportExportData(
+                                        title = "Categorywise Report",
+                                        columns = listOf("Category", "Unit Qty", "Box Qty", "Grand Total"),
+                                        rows = state.categories.map { category ->
+                                            listOf(category.item_cat_name, category.unitQty.toString(), category.boxQty.toString(), category.grand_total.toString())
+                                        },
+                                        restaurantProfile = companyProfile
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
                             }
                         }
                     }

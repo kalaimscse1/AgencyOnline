@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
@@ -29,6 +30,8 @@ import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.order.SalesReturnListViewModel
 import com.resb.agencyonline.util.CurrencySettings
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,6 +45,16 @@ fun SalesReturnListScreen(
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
     var searchQuery by remember { mutableStateOf("") }
+
+    var fromDate by remember { mutableStateOf(LocalDate.now()) }
+    var toDate by remember { mutableStateOf(LocalDate.now()) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var isFromDatePicker by remember { mutableStateOf(true) }
+    val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+
+    LaunchedEffect(fromDate, toDate) {
+        viewModel.loadReport(fromDate.format(formatter), toDate.format(formatter))
+    }
 
     Scaffold(
         topBar = {
@@ -83,6 +96,13 @@ fun SalesReturnListScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
+            DateRangeHeader(
+                fromDate = fromDate,
+                toDate = toDate,
+                onFromClick = { isFromDatePicker = true; showDatePicker = true },
+                onToClick = { isFromDatePicker = false; showDatePicker = true }
+            )
+
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
@@ -126,10 +146,10 @@ fun SalesReturnListScreen(
                                             .background(SecondaryGreen)
                                             .padding(8.dp)
                                     ) {
+                                        Text("DATE", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(110.dp))
                                         Text("RETURN NO", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(130.dp))
                                         Text("CUSTOMER", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(180.dp))
                                         Text("BILL NO", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(130.dp))
-                                        Text("DATE", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(110.dp))
                                         Text("NET AMT", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(120.dp))
                                         Text("ACTION", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(60.dp))
                                     }
@@ -143,10 +163,10 @@ fun SalesReturnListScreen(
                                             .padding(vertical = 8.dp, horizontal = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        Text(ret.sales_return_date, modifier = Modifier.width(110.dp), fontSize = 13.sp)
                                         Text(ret.sales_return_master_id, modifier = Modifier.width(130.dp), fontSize = 13.sp)
                                         Text(ret.ledger.ledger_name, modifier = Modifier.width(180.dp), fontSize = 13.sp)
                                         Text(ret.sales_master.sales_master_id, modifier = Modifier.width(130.dp), fontSize = 13.sp)
-                                        Text(ret.sales_return_date, modifier = Modifier.width(110.dp), fontSize = 13.sp)
                                         Text(CurrencySettings.formatPlain(ret.net_amount), modifier = Modifier.width(120.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                         IconButton(
                                             onClick = { onEditClick(ret.sales_return_master_id) },
@@ -170,5 +190,58 @@ fun SalesReturnListScreen(
                 }
             }
         }
+    }
+
+    if (showDatePicker) {
+        DatePickerModal(
+            onDismiss = { showDatePicker = false },
+            onDateSelected = { date ->
+                if (isFromDatePicker) fromDate = date else toDate = date
+                showDatePicker = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun DateRangeHeader(fromDate: LocalDate, toDate: LocalDate, onFromClick: () -> Unit, onToClick: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth().padding(8.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
+        Row(modifier = Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DateCard("From", fromDate, Modifier.weight(1f), onFromClick)
+            DateCard("To", toDate, Modifier.weight(1f), onToClick)
+        }
+    }
+}
+
+@Composable
+private fun DateCard(label: String, date: LocalDate, modifier: Modifier, onClick: () -> Unit) {
+    OutlinedCard(modifier = modifier.clickable { onClick() }, colors = CardDefaults.outlinedCardColors(containerColor = Color.White)) {
+        Row(modifier = Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.DateRange, contentDescription = null, tint = PrimaryGreen, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(4.dp))
+            Column {
+                Text(label, style = MaterialTheme.typography.bodySmall, fontSize = 9.sp, color = Color.Gray)
+                Text(date.format(DateTimeFormatter.ofPattern("dd MMM yyyy")), style = MaterialTheme.typography.bodyMedium, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DatePickerModal(onDismiss: () -> Unit, onDateSelected: (LocalDate) -> Unit) {
+    val datePickerState = rememberDatePickerState()
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                datePickerState.selectedDateMillis?.let { millis ->
+                    onDateSelected(java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()).toLocalDate())
+                }
+            }) { Text("OK") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    ) {
+        DatePicker(state = datePickerState)
     }
 }

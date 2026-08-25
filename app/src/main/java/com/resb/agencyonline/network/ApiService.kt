@@ -1965,6 +1965,14 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<DailyProfitResponse>>
 
+    @GET("inventory-report/getStaffSalesReport")
+    suspend fun getStaffSalesReport(
+        @Query("fromDate") fromDate: String,
+        @Query("toDate") toDate: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<InvStaffSalesReportResponse>>
+
+
 
     /**
      * Area Management

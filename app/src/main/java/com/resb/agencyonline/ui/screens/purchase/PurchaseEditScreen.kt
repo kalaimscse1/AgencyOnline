@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.resb.agencyonline.model.*
+import com.resb.agencyonline.ui.components.BarcodeScannerButton
 import com.resb.agencyonline.ui.components.ProductEntryDialogs
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.PurchaseEditCartItem
@@ -519,10 +520,48 @@ private fun PurchaseEditContent(
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("Items (${cartItems.size})", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
-                        TextButton(onClick = { showItemSelectionDialog = true }) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Add Item")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            BarcodeScannerButton(
+                                onBarcodeScanned = { code ->
+                                    val item = availableItems.find { it.menu_item_code.equals(code, ignoreCase = true) }
+                                    if (item != null) {
+                                        val newId = -(System.currentTimeMillis() % 1000000)
+                                        val newCartItem = PurchaseEditCartItem(
+                                            detailId = newId,
+                                            menuItemResponse = item,
+                                            batchNumber = "",
+                                            expiryDate = "",
+                                            boxQty = 0.0,
+                                            unitQty = 1.0,
+                                            rate = item.rate,
+                                            mrpRate = item.rate,
+                                            salesRate = item.rate,
+                                            amount = item.rate,
+                                            discount = 0.0,
+                                            taxAmount = 0.0,
+                                            total = item.rate,
+                                            productEntries = emptyList()
+                                        )
+                                        cartItems = cartItems + newCartItem
+                                        editQtyMap = editQtyMap + (newId to TextFieldValue("1.0"))
+                                        editBoxMap = editBoxMap + (newId to TextFieldValue("0.0"))
+                                        editRateMap = editRateMap + (newId to TextFieldValue(item.rate.toString()))
+                                        editMrpMap = editMrpMap + (newId to TextFieldValue(item.rate.toString()))
+                                        editSaleRateMap = editSaleRateMap + (newId to TextFieldValue(item.rate.toString()))
+                                        editDiscountMap = editDiscountMap + (newId to TextFieldValue("0.0"))
+                                        Toast.makeText(context, "Item added: ${item.menu_item_name}", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        Toast.makeText(context, "Item not found for barcode: $code", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                onError = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() },
+                                tint = PrimaryGreen
+                            )
+                            TextButton(onClick = { showItemSelectionDialog = true }) {
+                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Add Item")
+                            }
                         }
                     }
                     

@@ -67,7 +67,8 @@ fun InvGstB2BReportScreen(
                     windowInsets = WindowInsets(0.dp)
                 )
             }
-        }
+        },
+        contentWindowInsets = WindowInsets(0.dp)
     ) { paddingValues ->
         Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             // Reusing Date Selection UI style
@@ -118,6 +119,36 @@ fun InvGstB2BReportScreen(
                             Text("No data found", modifier = Modifier.align(Alignment.Center))
                         } else {
                             Column(modifier = Modifier.fillMaxSize()) {
+
+                                LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
+                                stickyHeader {
+                                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState).background(SecondaryGreen).padding(8.dp)) {
+                                        Text("DATE", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp))
+                                        Text("CUSTOMER", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(180.dp))
+                                        Text("GST NO", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(130.dp))
+                                        Text("INV NO", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(110.dp))
+                                        Text("INV VALUE", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(110.dp))
+                                        Text("TAXABLE", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(110.dp), textAlign = TextAlign.End)
+                                        Text("SGST", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                        Text("CGST", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                        Text("IGST", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                    }
+                                }
+                                items(state.report) { item ->
+                                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState).padding(vertical = 4.dp, horizontal = 8.dp)) {
+                                        Text(item.invoice_date, modifier = Modifier.width(100.dp))
+                                        Text(item.customer_name, modifier = Modifier.width(180.dp))
+                                        Text(item.gst_no, modifier = Modifier.width(130.dp))
+                                        Text(item.invoice_number, modifier = Modifier.width(110.dp))
+                                        Text(CurrencySettings.formatPlain(item.invoice_value), modifier = Modifier.width(110.dp))
+                                        Text(CurrencySettings.formatPlain(item.taxable_value), modifier = Modifier.width(110.dp), textAlign = TextAlign.End)
+                                        Text(CurrencySettings.formatPlain(item.sgst), modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                        Text(CurrencySettings.formatPlain(item.cgst), modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                        Text(CurrencySettings.formatPlain(item.igst), modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
+                                    }
+                                    HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                                }
+                                }
                                 ReportExportActions(
                                     ReportExportData(
                                         title = "GST B2B Report",
@@ -130,35 +161,6 @@ fun InvGstB2BReportScreen(
                                     ),
                                     modifier = Modifier.padding(horizontal = 8.dp)
                                 )
-                                LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
-                                stickyHeader {
-                                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState).background(SecondaryGreen).padding(8.dp)) {
-                                        Text("CUSTOMER", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(180.dp))
-                                        Text("GST NO", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(130.dp))
-                                        Text("INV NO", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(110.dp))
-                                        Text("DATE", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp))
-                                        Text("INV VALUE", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(110.dp))
-                                        Text("TAXABLE", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(110.dp), textAlign = TextAlign.End)
-                                        Text("SGST", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
-                                        Text("CGST", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
-                                        Text("IGST", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
-                                    }
-                                }
-                                items(state.report) { item ->
-                                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState).padding(vertical = 4.dp, horizontal = 8.dp)) {
-                                        Text(item.customer_name, modifier = Modifier.width(180.dp))
-                                        Text(item.gst_no, modifier = Modifier.width(130.dp))
-                                        Text(item.invoice_number, modifier = Modifier.width(110.dp))
-                                        Text(item.invoice_date, modifier = Modifier.width(100.dp))
-                                        Text(CurrencySettings.formatPlain(item.invoice_value), modifier = Modifier.width(110.dp))
-                                        Text(CurrencySettings.formatPlain(item.taxable_value), modifier = Modifier.width(110.dp), textAlign = TextAlign.End)
-                                        Text(CurrencySettings.formatPlain(item.sgst), modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
-                                        Text(CurrencySettings.formatPlain(item.cgst), modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
-                                        Text(CurrencySettings.formatPlain(item.igst), modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
-                                    }
-                                    HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
-                                }
-                                }
                             }
                         }
                     }

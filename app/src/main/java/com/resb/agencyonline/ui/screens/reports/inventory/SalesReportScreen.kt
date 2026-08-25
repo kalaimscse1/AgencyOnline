@@ -67,86 +67,189 @@ fun SalesReportScreen(
                     windowInsets = WindowInsets(0.dp)
                 )
             }
-        }
+        },
+        contentWindowInsets = WindowInsets(0.dp)
     ) { paddingValues ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            when (val state = uiState) {
-                is SalesReportViewModel.SalesReportUiState.Loading -> {
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                }
-                is SalesReportViewModel.SalesReportUiState.Success -> {
-                    if (state.sales.isEmpty()) {
-                        Text(
-                            "No sales data found",
+            Box(modifier = Modifier.fillMaxSize()) {
+                when (val state = uiState) {
+                    is SalesReportViewModel.SalesReportUiState.Loading -> {
+                        CircularProgressIndicator(
                             modifier = Modifier.align(Alignment.Center),
-                            style = MaterialTheme.typography.bodyLarge
+                            color = PrimaryGreen
                         )
-                    } else {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            ReportExportActions(
-                                ReportExportData(
-                                    title = "Sales Report",
-                                    columns = listOf("Bill No", "Ledger", "Qty", "Box Qty", "Amount", "Tax", "Net Amount", "Date"),
-                                    rows = state.sales.map { sale ->
-                                        listOf(sale.sales_master_id, sale.ledger.ledger_name, sale.total_qty.toString(), sale.total_box.toString(),
-                                            sale.total_amount.toString(), sale.total_tax.toString(), sale.net_amount.toString(), sale.sales_date)
-                                    },
-                                    restaurantProfile = companyProfile
-                                ),
-                                modifier = Modifier.padding(horizontal = 8.dp)
+                    }
+
+                    is SalesReportViewModel.SalesReportUiState.Success -> {
+                        if (state.sales.isEmpty()) {
+                            Text(
+                                "No sales data found",
+                                modifier = Modifier.align(Alignment.Center),
+                                style = MaterialTheme.typography.bodyLarge
                             )
-                            LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
-                            stickyHeader {
-                                Row(
+                        } else {
+                            Column(modifier = Modifier.fillMaxSize()) {
+
+                                LazyColumn(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(scrollState)
-                                        .background(SecondaryGreen)
+                                        .fillMaxSize()
+                                        .weight(1f)
                                         .padding(8.dp)
                                 ) {
-                                    Text("BILL NO", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(120.dp))
-                                    Text("LEDGER", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(180.dp))
-                                    Text("QTY", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
-                                    Text("BOX QTY", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
-                                    Text("AMOUNT", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
-                                    Text("TAX", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
-                                    Text("NET AMOUNT", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(120.dp), textAlign = TextAlign.End)
-                                    Text("DATE", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(120.dp))
-                                }
-                            }
+                                    stickyHeader {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(scrollState)
+                                                .background(SecondaryGreen)
+                                                .padding(8.dp)
+                                        ) {
+                                            Text(
+                                                "DATE",
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                                modifier = Modifier.width(120.dp)
+                                            )
+                                            Text(
+                                                "BILL NO",
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                                modifier = Modifier.width(120.dp)
+                                            )
+                                            Text(
+                                                "LEDGER",
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                                modifier = Modifier.width(180.dp)
+                                            )
+                                            Text(
+                                                "QTY",
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                                modifier = Modifier.width(80.dp),
+                                                textAlign = TextAlign.End
+                                            )
+                                            Text(
+                                                "BOX QTY",
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                                modifier = Modifier.width(80.dp),
+                                                textAlign = TextAlign.End
+                                            )
+                                            Text(
+                                                "AMOUNT",
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                                modifier = Modifier.width(100.dp),
+                                                textAlign = TextAlign.End
+                                            )
+                                            Text(
+                                                "TAX",
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                                modifier = Modifier.width(100.dp),
+                                                textAlign = TextAlign.End
+                                            )
+                                            Text(
+                                                "NET AMOUNT",
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                                modifier = Modifier.width(120.dp),
+                                                textAlign = TextAlign.End
+                                            )
+                                        }
+                                    }
 
-                            items(state.sales) { sale ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(scrollState)
-                                        .padding(vertical = 4.dp, horizontal = 8.dp)
-                                ) {
-                                    Text(sale.sales_master_id, modifier = Modifier.width(120.dp))
-                                    Text(sale.ledger.ledger_name, modifier = Modifier.width(180.dp))
-                                    Text(sale.total_qty.toString(), modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
-                                    Text(sale.total_box.toString(), modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
-                                    Text(CurrencySettings.formatPlain(sale.total_amount), modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
-                                    Text(CurrencySettings.formatPlain(sale.total_tax), modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
-                                    Text(CurrencySettings.formatPlain(sale.net_amount), modifier = Modifier.width(120.dp), textAlign = TextAlign.End, fontWeight = FontWeight.Bold)
-                                    Text(sale.sales_date, modifier = Modifier.width(120.dp))
+                                    items(state.sales) { sale ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(scrollState)
+                                                .padding(vertical = 4.dp, horizontal = 8.dp)
+                                        ) {
+                                            Text(sale.sales_date, modifier = Modifier.width(120.dp))
+                                            Text(
+                                                sale.sales_master_id,
+                                                modifier = Modifier.width(120.dp)
+                                            )
+                                            Text(
+                                                sale.ledger.ledger_name,
+                                                modifier = Modifier.width(180.dp)
+                                            )
+                                            Text(
+                                                sale.total_qty.toString(),
+                                                modifier = Modifier.width(80.dp),
+                                                textAlign = TextAlign.End
+                                            )
+                                            Text(
+                                                sale.total_box.toString(),
+                                                modifier = Modifier.width(80.dp),
+                                                textAlign = TextAlign.End
+                                            )
+                                            Text(
+                                                CurrencySettings.formatPlain(sale.total_amount),
+                                                modifier = Modifier.width(100.dp),
+                                                textAlign = TextAlign.End
+                                            )
+                                            Text(
+                                                CurrencySettings.formatPlain(sale.total_tax),
+                                                modifier = Modifier.width(100.dp),
+                                                textAlign = TextAlign.End
+                                            )
+                                            Text(
+                                                CurrencySettings.formatPlain(sale.net_amount),
+                                                modifier = Modifier.width(120.dp),
+                                                textAlign = TextAlign.End,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                        HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
+                                    }
                                 }
-                                HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
-                            }
+                                ReportExportActions(
+                                    ReportExportData(
+                                        title = "Sales Report",
+                                        columns = listOf(
+                                            "Date",
+                                            "Bill No",
+                                            "Ledger",
+                                            "Qty",
+                                            "Box Qty",
+                                            "Amount",
+                                            "Tax",
+                                            "Net Amount"
+                                        ),
+                                        rows = state.sales.map { sale ->
+                                            listOf(
+                                                sale.sales_date,
+                                                sale.sales_master_id,
+                                                sale.ledger.ledger_name,
+                                                sale.total_qty.toString(),
+                                                sale.total_box.toString(),
+                                                sale.total_amount.toString(),
+                                                sale.total_tax.toString(),
+                                                sale.net_amount.toString()
+                                            )
+                                        },
+                                        restaurantProfile = companyProfile
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
                             }
                         }
                     }
-                }
-                is SalesReportViewModel.SalesReportUiState.Error -> {
-                    Text(
-                        "Error: ${state.message}",
-                        color = Color.Red,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
+
+                    is SalesReportViewModel.SalesReportUiState.Error -> {
+                        Text(
+                            "Error: ${state.message}",
+                            color = Color.Red,
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
                 }
             }
         }

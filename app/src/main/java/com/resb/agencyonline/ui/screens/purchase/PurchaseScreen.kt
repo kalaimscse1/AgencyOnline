@@ -34,6 +34,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
+import com.resb.agencyonline.ui.components.BarcodeScannerButton
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.PurchaseViewModel
 import kotlinx.coroutines.launch
@@ -444,13 +445,39 @@ fun PurchaseScreen(
                         Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(2.dp), shape = RoundedCornerShape(10.dp)) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Add Item", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
-                                PurchaseDropdownField(
-                                    label = "Item *",
-                                    value = selectedItem?.itemName ?: "",
-                                    placeholder = "Select Item",
-                                    onClick = { showItemDialog = true },
-                                    icon = Icons.Default.Inventory2
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    PurchaseDropdownField(
+                                        label = "Item *",
+                                        value = selectedItem?.itemName ?: "",
+                                        placeholder = "Select Item",
+                                        onClick = { showItemDialog = true },
+                                        icon = Icons.Default.Inventory2,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    BarcodeScannerButton(
+                                        onBarcodeScanned = { code ->
+                                            val foundItem = items.find { it.itemCode?.equals(code, ignoreCase = true) == true }
+                                            if (foundItem != null) {
+                                                selectedItem = foundItem
+                                                selectedMenuItemResponse = null
+                                                viewModel.clearSelectedMenuItemResponse()
+                                                purchaseRate = TextFieldValue("")
+                                                if (isBatchEnabled) {
+                                                    viewModel.loadBatchesForItem(foundItem.itemId?.toLong() ?: 0L)
+                                                    newBatchNumber = viewModel.generateNextBarcode()
+                                                    isNewBatch = true
+                                                }
+                                                viewModel.loadMenuItemForSelection(foundItem.itemId?.toLong() ?: 0L)
+                                                mrpRate = TextFieldValue(foundItem.mrp?.toString() ?: "0")
+                                                salesRate = TextFieldValue(foundItem.saleRate?.toString() ?: "0")
+                                            } else {
+                                                Toast.makeText(context, "Item not found for barcode: $code", Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        onError = { error -> Toast.makeText(context, error, Toast.LENGTH_SHORT).show() },
+                                        tint = PrimaryGreen
+                                    )
+                                }
                                 if (selectedItem != null) {
                                     // Show batch UI only when batch is enabled in inventory settings
                                     if (isBatchEnabled) {

@@ -37,7 +37,7 @@ private enum class ReportCategory(
     Sales(
         title = "Sales",
         icon = Icons.Default.PointOfSale,
-        tabs = listOf("Sales", "Daily Sales", "Itemwise", "Categorywise", "Daily Sales Return", "Daily Profit")
+        tabs = listOf("Sales", "Daily Sales", "Itemwise", "Categorywise", "Daily Sales Return", "Daily Profit", "Staff Sales")
     ),
     GST(
         title = "GST",
@@ -143,6 +143,7 @@ fun ReportsScreen(
                         selected = selectedCategory == category,
                         onClick = {
                             selectedCategory = category
+                            selectedTab = 0
                             scope.launch { reportDrawerState.close() }
                         },
                         colors = NavigationDrawerItemDefaults.colors(
@@ -201,20 +202,24 @@ fun ReportsScreen(
                     .padding(paddingValues)
             ) {
                 // Tab row — only shown for categories that have tabs
-                if (selectedCategory.tabs.isNotEmpty()) {
+                val currentTabs = selectedCategory.tabs
+                if (currentTabs.isNotEmpty()) {
                     ScrollableTabRow(
-                        selectedTabIndex = selectedTab,
+                        selectedTabIndex = selectedTab.coerceIn(0, currentTabs.size - 1),
                         containerColor = PrimaryGreen,
                         contentColor = SurfaceLight,
                         indicator = { tabPositions ->
-                            TabRowDefaults.SecondaryIndicator(
-                                modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                                color = SurfaceLight
-                            )
+                            val safeIndex = selectedTab.coerceIn(0, tabPositions.size - 1)
+                            if (tabPositions.isNotEmpty()) {
+                                TabRowDefaults.SecondaryIndicator(
+                                    modifier = Modifier.tabIndicatorOffset(tabPositions[safeIndex]),
+                                    color = SurfaceLight
+                                )
+                            }
                         },
                         edgePadding = 16.dp
                     ) {
-                        selectedCategory.tabs.forEachIndexed { index, title ->
+                        currentTabs.forEachIndexed { index, title ->
                             Tab(
                                 selected = selectedTab == index,
                                 onClick = { selectedTab = index },
@@ -251,22 +256,26 @@ private fun ReportCategoryContent(
     tab: Int,
     drawerState: DrawerState
 ) {
+    val currentTabs = category.tabs
+    val safeTab = if (currentTabs.isEmpty()) 0 else tab.coerceIn(0, currentTabs.size - 1)
+
     when (category) {
-        ReportCategory.Accounts -> when (tab) {
+        ReportCategory.Accounts -> when (safeTab) {
             0 -> DayBookReportScreen(drawerState = drawerState, showTopBar = false)
             1 -> DayEntryReportScreen(drawerState = drawerState, showTopBar = false)
         }
 
-        ReportCategory.Sales -> when (tab) {
+        ReportCategory.Sales -> when (safeTab) {
             0 -> SalesReportScreen(drawerState = drawerState, showTopBar = false)
             1 -> DailySalesReportScreen(drawerState = drawerState, showTopBar = false)
             2 -> ItemwiseReportScreen(drawerState = drawerState, showTopBar = false)
             3 -> CategorywiseReportScreen(drawerState = drawerState, showTopBar = false)
             4 -> DailySalesReturnReportScreen(drawerState = drawerState, showTopBar = false)
             5 -> DailyProfitReportScreen(drawerState = drawerState, showTopBar = false)
+            6 -> StaffSalesReportScreen(drawerState = drawerState, showTopBar = false)
         }
 
-        ReportCategory.GST -> when (tab) {
+        ReportCategory.GST -> when (safeTab) {
             0 -> InvGstReportScreen(drawerState = drawerState, showTopBar = false)
             1 -> InvGstB2CReportScreen(drawerState = drawerState, showTopBar = false)
             2 -> InvGstB2BReportScreen(drawerState = drawerState, showTopBar = false)
@@ -274,7 +283,7 @@ private fun ReportCategoryContent(
             4 -> GstDocsReportScreen(drawerState = drawerState, showTopBar = false)
         }
 
-        ReportCategory.Purchase -> when (tab) {
+        ReportCategory.Purchase -> when (safeTab) {
             0 -> PurchaseReportScreen(drawerState = drawerState, showTopBar = false)
             1 -> PurchaseReturnReportScreen(drawerState = drawerState, showTopBar = false)
             2 -> DailyPurchaseReportScreen(drawerState = drawerState, showTopBar = false)

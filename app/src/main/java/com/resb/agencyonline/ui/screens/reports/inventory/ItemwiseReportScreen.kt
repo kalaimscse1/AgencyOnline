@@ -79,7 +79,8 @@ fun ItemwiseReportScreen(
                     windowInsets = WindowInsets(0.dp)
                 )
             }
-        }
+        },
+        contentWindowInsets = WindowInsets(0.dp)
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -185,18 +186,7 @@ fun ItemwiseReportScreen(
                             )
                         } else {
                             Column(modifier = Modifier.fillMaxSize()) {
-                                ReportExportActions(
-                                    ReportExportData(
-                                        title = "Itemwise Report",
-                                        columns = listOf("Item", "Category", "Unit Qty", "Box Qty", "Rate", "Tax", "Total", "Grand Total"),
-                                        rows = state.sales.map { report ->
-                                            listOf(report.menu_item_name, report.item_cat_name, report.unitQty.toString(), report.boxQty.toString(),
-                                                report.rate.toString(), report.tax_amount.toString(), report.total.toString(), report.grand_total.toString())
-                                        },
-                                        restaurantProfile = companyProfile
-                                    ),
-                                    modifier = Modifier.padding(horizontal = 8.dp)
-                                )
+
                                 LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
                                 stickyHeader {
                                     Row(
@@ -236,6 +226,18 @@ fun ItemwiseReportScreen(
                                     HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
                                 }
                                 }
+                                ReportExportActions(
+                                    ReportExportData(
+                                        title = "Itemwise Report",
+                                        columns = listOf("Item", "Category", "Unit Qty", "Box Qty", "Rate", "Tax", "Total", "Grand Total"),
+                                        rows = state.sales.map { report ->
+                                            listOf(report.menu_item_name, report.item_cat_name, report.unitQty.toString(), report.boxQty.toString(),
+                                                report.rate.toString(), report.tax_amount.toString(), report.total.toString(), report.grand_total.toString())
+                                        },
+                                        restaurantProfile = companyProfile
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
                             }
                         }
                     }

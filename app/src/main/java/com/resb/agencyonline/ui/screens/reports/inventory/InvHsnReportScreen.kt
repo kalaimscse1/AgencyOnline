@@ -65,7 +65,8 @@ fun InvHsnReportScreen(
                     windowInsets = WindowInsets(0.dp)
                 )
             }
-        }
+        },
+        contentWindowInsets = WindowInsets(0.dp)
     ) { paddingValues ->
         Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             DateRangeHeader(
@@ -83,19 +84,7 @@ fun InvHsnReportScreen(
                             Text("No data found", modifier = Modifier.align(Alignment.Center))
                         } else {
                             Column(modifier = Modifier.fillMaxSize()) {
-                                ReportExportActions(
-                                    ReportExportData(
-                                        title = "HSN Report",
-                                        columns = listOf("HSN Code", "Category", "Unit", "Unit Qty", "Box Qty", "Tax %", "Taxable Value", "SGST", "CGST", "IGST", "Total"),
-                                        rows = state.report.map { item ->
-                                            listOf(item.hsn_code, item.item_cat_name, item.unit_name, item.unitQty.toString(), item.boxQty.toString(),
-                                                item.tax_percentage.toString(), item.taxable_value.toString(), item.sgst.toString(), item.cgst.toString(),
-                                                item.igst.toString(), item.total.toString())
-                                        },
-                                        restaurantProfile = companyProfile
-                                    ),
-                                    modifier = Modifier.padding(horizontal = 8.dp)
-                                )
+
                                 LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
                                 stickyHeader {
                                     Row(modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState).background(SecondaryGreen).padding(8.dp)) {
@@ -129,6 +118,19 @@ fun InvHsnReportScreen(
                                     HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
                                 }
                                 }
+                                ReportExportActions(
+                                    ReportExportData(
+                                        title = "HSN Report",
+                                        columns = listOf("HSN Code", "Category", "Unit", "Unit Qty", "Box Qty", "Tax %", "Taxable Value", "SGST", "CGST", "IGST", "Total"),
+                                        rows = state.report.map { item ->
+                                            listOf(item.hsn_code, item.item_cat_name, item.unit_name, item.unitQty.toString(), item.boxQty.toString(),
+                                                item.tax_percentage.toString(), item.taxable_value.toString(), item.sgst.toString(), item.cgst.toString(),
+                                                item.igst.toString(), item.total.toString())
+                                        },
+                                        restaurantProfile = companyProfile
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
                             }
                         }
                     }

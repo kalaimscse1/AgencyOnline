@@ -65,7 +65,8 @@ fun PurchaseReturnReportScreen(
                     windowInsets = WindowInsets(0.dp)
                 )
             }
-        }
+        },
+        contentWindowInsets = WindowInsets(0.dp)
     ) { paddingValues ->
         Box(
             modifier = Modifier
@@ -88,19 +89,7 @@ fun PurchaseReturnReportScreen(
                         )
                     } else {
                         Column(modifier = Modifier.fillMaxSize()) {
-                            ReportExportActions(
-                                ReportExportData(
-                                    title = "Purchase Return Report",
-                                    columns = listOf("Return No", "Supplier", "Orig Bill No", "Date", "Qty", "Box", "Amount", "Tax", "Net Amount"),
-                                    rows = state.returns.map { ret ->
-                                        listOf(ret.purchase_return_master_id, ret.ledger.ledger_name, ret.purchase_master.purchase_master_id, ret.purchase_return_date,
-                                            ret.total_qty.toString(), ret.total_box.toString(), ret.total_amount.toString(),
-                                            ret.total_tax.toString(), ret.net_amount.toString())
-                                    },
-                                    restaurantProfile = companyProfile
-                                ),
-                                modifier = Modifier.padding(horizontal = 8.dp)
-                            )
+
                             LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
                             stickyHeader {
                                 Row(
@@ -147,6 +136,19 @@ fun PurchaseReturnReportScreen(
                                 HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
                             }
                             }
+                            ReportExportActions(
+                                ReportExportData(
+                                    title = "Purchase Return Report",
+                                    columns = listOf("Return No", "Supplier", "Orig Bill No", "Date", "Qty", "Box", "Amount", "Tax", "Net Amount"),
+                                    rows = state.returns.map { ret ->
+                                        listOf(ret.purchase_return_master_id, ret.ledger.ledger_name, ret.purchase_master.purchase_master_id, ret.purchase_return_date,
+                                            ret.total_qty.toString(), ret.total_box.toString(), ret.total_amount.toString(),
+                                            ret.total_tax.toString(), ret.net_amount.toString())
+                                    },
+                                    restaurantProfile = companyProfile
+                                ),
+                                modifier = Modifier.padding(horizontal = 8.dp)
+                            )
                         }
                     }
                 }

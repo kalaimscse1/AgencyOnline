@@ -72,83 +72,111 @@ fun AdminDashboardContent(
         modifier = Modifier
             .fillMaxSize()
             .padding(paddingValues)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        val metrics = state.metrics
-
-        // Metric Cards — 2x2 grid
+        // Refresh Header
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            AdminMetricCard(
-                modifier = Modifier.weight(1f),
-                title = "Total Sales",
-                value = "₹${String.format("%.0f", metrics?.total_sales ?: 0.0)}",
-                icon = Icons.Default.TrendingUp,
-                gradientStart = Color(0xFF1E81CE),
-                gradientEnd = Color(0xFF084473)
+            Text(
+                text = "Dashboard Overview",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
             )
-            AdminMetricCard(
-                modifier = Modifier.weight(1f),
-                title = "Total Purchase",
-                value = "₹${String.format("%.0f", metrics?.total_purchase ?: 0.0)}",
-                icon = Icons.Default.ShoppingCart,
-                gradientStart = Color(0xFF388E3C),
-                gradientEnd = Color(0xFF1B5E20)
-            )
+            IconButton(onClick = { viewModel.load() }) {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = "Refresh",
+                    tint = PrimaryGreen
+                )
+            }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            AdminMetricCard(
-                modifier = Modifier.weight(1f),
-                title = "Cust. Outstanding",
-                value = "₹${String.format("%.0f", metrics?.cust_outstanding ?: 0.0)}",
-                icon = Icons.Default.Person,
-                gradientStart = Color(0xFFFF9800),
-                gradientEnd = Color(0xFFE65100)
-            )
-            AdminMetricCard(
-                modifier = Modifier.weight(1f),
-                title = "Supp. Outstanding",
-                value = "₹${String.format("%.0f", metrics?.supp_outstanding ?: 0.0)}",
-                icon = Icons.Default.LocalShipping,
-                gradientStart = Color(0xFF9C27B0),
-                gradientEnd = Color(0xFF4A148C)
-            )
-        }
+            val metrics = state.metrics
 
-        // Payment Mode Pie Chart
-        if (state.payModeData.isNotEmpty()) {
-            PaymentModePieChart(
-                data = state.payModeData,
-                modifier = Modifier.fillMaxWidth()
-            )
-        } else {
-            AdminEmptyCard(
-                icon = Icons.Default.PieChart,
-                label = "No payment mode data available"
-            )
-        }
+            // Metric Cards — 2x2 grid
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                AdminMetricCard(
+                    modifier = Modifier.weight(1f),
+                    title = "Total Sales",
+                    value = "₹${String.format("%.0f", metrics?.total_sales ?: 0.0)}",
+                    icon = Icons.Default.TrendingUp,
+                    gradientStart = Color(0xFF1E81CE),
+                    gradientEnd = Color(0xFF084473)
+                )
+                AdminMetricCard(
+                    modifier = Modifier.weight(1f),
+                    title = "Total Purchase",
+                    value = "₹${String.format("%.0f", metrics?.total_purchase ?: 0.0)}",
+                    icon = Icons.Default.ShoppingCart,
+                    gradientStart = Color(0xFF388E3C),
+                    gradientEnd = Color(0xFF1B5E20)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                AdminMetricCard(
+                    modifier = Modifier.weight(1f),
+                    title = "Cust. Outstanding",
+                    value = "₹${String.format("%.0f", metrics?.cust_outstanding ?: 0.0)}",
+                    icon = Icons.Default.Person,
+                    gradientStart = Color(0xFFFF9800),
+                    gradientEnd = Color(0xFFE65100)
+                )
+                AdminMetricCard(
+                    modifier = Modifier.weight(1f),
+                    title = "Supp. Outstanding",
+                    value = "₹${String.format("%.0f", metrics?.supp_outstanding ?: 0.0)}",
+                    icon = Icons.Default.LocalShipping,
+                    gradientStart = Color(0xFF9C27B0),
+                    gradientEnd = Color(0xFF4A148C)
+                )
+            }
 
-        // Weekly Sales Bar Chart
-        if (state.weeklySales.isNotEmpty()) {
-            WeeklySalesBarChart(
-                data = state.weeklySales,
-                modifier = Modifier.fillMaxWidth()
-            )
-        } else {
-            AdminEmptyCard(
-                icon = Icons.Default.BarChart,
-                label = "No weekly sales data available"
-            )
-        }
+            // Payment Mode Pie Chart
+            if (state.payModeData.isNotEmpty()) {
+                PaymentModePieChart(
+                    data = state.payModeData,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                AdminEmptyCard(
+                    icon = Icons.Default.PieChart,
+                    label = "No payment mode data available"
+                )
+            }
 
-        Spacer(Modifier.height(8.dp))
+            // Weekly Sales Bar Chart
+            if (state.weeklySales.isNotEmpty()) {
+                WeeklySalesBarChart(
+                    data = state.weeklySales,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                AdminEmptyCard(
+                    icon = Icons.Default.BarChart,
+                    label = "No weekly sales data available"
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
+        }
     }
 }
 

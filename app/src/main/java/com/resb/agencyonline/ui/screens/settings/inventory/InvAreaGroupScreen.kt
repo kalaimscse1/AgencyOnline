@@ -72,7 +72,8 @@ fun InvAreaGroupScreen(
                         Icon(Icons.Default.Menu, contentDescription = "Menu", tint = SurfaceLight)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen),
+                windowInsets = WindowInsets(0.dp)
             )
         },
         floatingActionButton = {

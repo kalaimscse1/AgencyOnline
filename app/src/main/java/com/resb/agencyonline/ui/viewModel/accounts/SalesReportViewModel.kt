@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
 @HiltViewModel
@@ -31,19 +33,34 @@ class SalesReportViewModel @Inject constructor(
     private val _companyProfile = MutableStateFlow<RestaurantProfile?>(null)
     val companyProfile: StateFlow<RestaurantProfile?> = _companyProfile.asStateFlow()
 
+    private val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+
     init {
-        loadReport()
+        val today = LocalDate.now().format(formatter)
+        loadReport(today, today)
     }
 
-    fun loadReport() {
+    fun loadReport(fromDate: String, toDate: String) {
         viewModelScope.launch {
             _uiState.value = SalesReportUiState.Loading
             try {
-                val response = repository.getAllSalesMasters()
-                val company = company.getRestaurantProfile()
-                _companyProfile.value = company
-                if (response.isSuccessful && response.body() != null) {
-                    _uiState.value = SalesReportUiState.Success(response.body()!!)
+                val response = repository.getSalesDetailsByDateRange(fromDate, toDate)
+                val companyProfile = company.getRestaurantProfile()
+                _companyProfile.value = companyProfile
+                
+                // Note: SalesReportRepository.getSalesDetailsByDateRange returns List<SalesDetailsReportResponse>
+                // but the existing UI expects List<SalesMasterResponse>. 
+                // However, looking at SalesListScreen.kt, it uses SalesMasterResponse.
+                // Let's check if apiService.getAllSalesMasters can be filtered or if there's a date-range master endpoint.
+                // Based on ApiService.kt, there is no direct date-range endpoint for SalesMaster.
+                // We'll fetch all and filter by date locally to avoid breaking existing code structures if a specific master-date-range API isn't available.
+                
+                val allMastersResponse = repository.getAllSalesMasters()
+                if (allMastersResponse.isSuccessful && allMastersResponse.body() != null) {
+                    val filtered = allMastersResponse.body()!!.filter { master ->
+                        master.sales_date >= fromDate && master.sales_date <= toDate
+                    }
+                    _uiState.value = SalesReportUiState.Success(filtered)
                 } else {
                     _uiState.value = SalesReportUiState.Error("Failed to load sales report")
                 }

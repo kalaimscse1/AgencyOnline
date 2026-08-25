@@ -64,7 +64,8 @@ fun InvGstB2CReportScreen(
                     windowInsets = WindowInsets(0.dp)
                 )
             }
-        }
+        },
+        contentWindowInsets = WindowInsets(0.dp)
     ) { paddingValues ->
         Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             DateRangeHeader(
@@ -82,17 +83,7 @@ fun InvGstB2CReportScreen(
                             Text("No data found", modifier = Modifier.align(Alignment.Center))
                         } else {
                             Column(modifier = Modifier.fillMaxSize()) {
-                                ReportExportActions(
-                                    ReportExportData(
-                                        title = "GST B2C Report",
-                                        columns = listOf("Type", "Tax %", "Tax Amount"),
-                                        rows = state.report.map { item ->
-                                            listOf(item.type ?: "B2C", item.tax_percentage.toString(), item.tax_amount.toString())
-                                        },
-                                        restaurantProfile = companyProfile
-                                    ),
-                                    modifier = Modifier.padding(horizontal = 8.dp)
-                                )
+
                                 LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
                                 stickyHeader {
                                     Row(modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState).background(SecondaryGreen).padding(8.dp)) {
@@ -110,6 +101,17 @@ fun InvGstB2CReportScreen(
                                     HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
                                 }
                                 }
+                                ReportExportActions(
+                                    ReportExportData(
+                                        title = "GST B2C Report",
+                                        columns = listOf("Type", "Tax %", "Tax Amount"),
+                                        rows = state.report.map { item ->
+                                            listOf(item.type ?: "B2C", item.tax_percentage.toString(), item.tax_amount.toString())
+                                        },
+                                        restaurantProfile = companyProfile
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
                             }
                         }
                     }

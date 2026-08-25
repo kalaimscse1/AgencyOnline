@@ -221,3 +221,14 @@ data class SalesReturnDetailsRequest(
     val sal_box: Double,
     val product_sno: Int = 0
 )
+
+data class InvStaffSalesReportResponse(
+    val staff_name: String,
+    val nos: Int,
+    val amount: Double,
+    val discount: Double,
+    val tax_amount: Double,
+    val total: Double,
+    val sales_return: Double,
+    val net_amount: Double
+)

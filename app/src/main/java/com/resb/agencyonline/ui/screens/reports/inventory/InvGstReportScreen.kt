@@ -67,7 +67,8 @@ fun InvGstReportScreen(
                     windowInsets = WindowInsets(0.dp)
                 )
             }
-        }
+        },
+        contentWindowInsets = WindowInsets(0.dp)
     ) { paddingValues ->
         Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             DateRangeHeader(
@@ -85,19 +86,7 @@ fun InvGstReportScreen(
                             Text("No data found", modifier = Modifier.align(Alignment.Center))
                         } else {
                             Column(modifier = Modifier.fillMaxSize()) {
-                                ReportExportActions(
-                                    ReportExportData(
-                                        title = "GST Report",
-                                        columns = listOf("Item", "Unit Qty", "Box Qty", "Total", "Tax %", "Tax Amount", "SGST", "CGST", "IGST", "Grand Total"),
-                                        rows = state.report.map { item ->
-                                            listOf(item.menu_item_name, item.unitQty.toString(), item.boxQty.toString(), item.total.toString(),
-                                                item.tax_percentage.toString(), item.tax_amount.toString(), item.sgst.toString(), item.cgst.toString(),
-                                                item.igst.toString(), item.grand_total.toString())
-                                        },
-                                        restaurantProfile = companyProfile
-                                    ),
-                                    modifier = Modifier.padding(horizontal = 8.dp)
-                                )
+
                                 LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
                                 stickyHeader {
                                     Row(modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState).background(SecondaryGreen).padding(8.dp)) {
@@ -129,6 +118,19 @@ fun InvGstReportScreen(
                                     HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
                                 }
                                 }
+                                ReportExportActions(
+                                    ReportExportData(
+                                        title = "GST Report",
+                                        columns = listOf("Item", "Unit Qty", "Box Qty", "Total", "Tax %", "Tax Amount", "SGST", "CGST", "IGST", "Grand Total"),
+                                        rows = state.report.map { item ->
+                                            listOf(item.menu_item_name, item.unitQty.toString(), item.boxQty.toString(), item.total.toString(),
+                                                item.tax_percentage.toString(), item.tax_amount.toString(), item.sgst.toString(), item.cgst.toString(),
+                                                item.igst.toString(), item.grand_total.toString())
+                                        },
+                                        restaurantProfile = companyProfile
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
                             }
                         }
                     }

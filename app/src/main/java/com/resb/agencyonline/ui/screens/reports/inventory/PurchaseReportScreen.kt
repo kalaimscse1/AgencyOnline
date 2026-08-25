@@ -65,7 +65,8 @@ fun PurchaseReportScreen(
                     windowInsets = WindowInsets(0.dp)
                 )
             }
-        }
+        },
+        contentWindowInsets = WindowInsets(0.dp)
     ) { paddingValues ->
         Box(
             modifier = Modifier
@@ -88,19 +89,7 @@ fun PurchaseReportScreen(
                         )
                     } else {
                         Column(modifier = Modifier.fillMaxSize()) {
-                            ReportExportActions(
-                                ReportExportData(
-                                    title = "Purchase Report",
-                                    columns = listOf("Bill No", "Supplier", "Invoice No", "Date", "Qty", "Box", "Amount", "Tax", "Net Amount"),
-                                    rows = state.purchases.map { purchase ->
-                                        listOf(purchase.purchase_master_id, purchase.ledger.ledger_name, purchase.invoice_no, purchase.purchase_date,
-                                            purchase.total_qty.toString(), purchase.total_box.toString(), purchase.total_amount.toString(),
-                                            purchase.total_tax.toString(), purchase.net_amount.toString())
-                                    },
-                                    restaurantProfile = companyProfile
-                                ),
-                                modifier = Modifier.padding(horizontal = 8.dp)
-                            )
+
                             LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
                             stickyHeader {
                                 Row(
@@ -110,10 +99,10 @@ fun PurchaseReportScreen(
                                         .background(SecondaryGreen)
                                         .padding(8.dp)
                                 ) {
+                                    Text("DATE", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(110.dp))
                                     Text("BILL NO", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(130.dp))
                                     Text("SUPPLIER", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(160.dp))
                                     Text("INVOICE NO", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(120.dp))
-                                    Text("DATE", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(110.dp))
                                     Text("QTY", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
                                     Text("BOX", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
                                     Text("AMOUNT", fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
@@ -129,10 +118,10 @@ fun PurchaseReportScreen(
                                         .horizontalScroll(scrollState)
                                         .padding(vertical = 4.dp, horizontal = 8.dp)
                                 ) {
+                                    Text(purchase.purchase_date, modifier = Modifier.width(110.dp))
                                     Text(purchase.purchase_master_id, modifier = Modifier.width(130.dp))
                                     Text(purchase.ledger.ledger_name, modifier = Modifier.width(160.dp))
                                     Text(purchase.invoice_no, modifier = Modifier.width(120.dp))
-                                    Text(purchase.purchase_date, modifier = Modifier.width(110.dp))
                                     Text(purchase.total_qty.toString(), modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
                                     Text(purchase.total_box.toString(), modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
                                     Text(CurrencySettings.formatPlain(purchase.total_amount), modifier = Modifier.width(100.dp), textAlign = TextAlign.End)
@@ -147,6 +136,19 @@ fun PurchaseReportScreen(
                                 HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
                             }
                             }
+                            ReportExportActions(
+                                ReportExportData(
+                                    title = "Purchase Report",
+                                    columns = listOf( "Date","Bill No", "Supplier", "Invoice No", "Qty", "Box", "Amount", "Tax", "Net Amount"),
+                                    rows = state.purchases.map { purchase ->
+                                        listOf(purchase.purchase_date,purchase.purchase_master_id, purchase.ledger.ledger_name, purchase.invoice_no,
+                                            purchase.total_qty.toString(), purchase.total_box.toString(), purchase.total_amount.toString(),
+                                            purchase.total_tax.toString(), purchase.net_amount.toString())
+                                    },
+                                    restaurantProfile = companyProfile
+                                ),
+                                modifier = Modifier.padding(horizontal = 8.dp)
+                            )
                         }
                     }
                 }

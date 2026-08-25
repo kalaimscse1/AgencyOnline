@@ -29,6 +29,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.network.SessionManager
+import com.resb.agencyonline.ui.components.BarcodeScannerButton
 import com.resb.agencyonline.ui.components.TransactionSettingsCard
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SuccessGreen
@@ -223,12 +224,31 @@ fun CreateReceiptScreen(
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
-                                OutlinedButton(
-                                    onClick = { if (selectedLedger == null) Toast.makeText(context, "Select ledger before select item", Toast.LENGTH_SHORT).show() else showItemDialog = true },
-                                    modifier = Modifier.fillMaxWidth().height(60.dp),
-                                    shape = MaterialTheme.shapes.small
-                                ) {
-                                    Row { Text(selectedItem?.itemName ?: "Select Item"); if (selectedItem == null) Text(" *", color = Color.Red) }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        onClick = { if (selectedLedger == null) Toast.makeText(context, "Select ledger before select item", Toast.LENGTH_SHORT).show() else showItemDialog = true },
+                                        modifier = Modifier.weight(1f).height(60.dp),
+                                        shape = MaterialTheme.shapes.small
+                                    ) {
+                                        Row { Text(selectedItem?.itemName ?: "Select Item"); if (selectedItem == null) Text(" *", color = Color.Red) }
+                                    }
+                                    BarcodeScannerButton(
+                                        onBarcodeScanned = { code ->
+                                            if (selectedLedger == null) {
+                                                Toast.makeText(context, "Select ledger before scan item", Toast.LENGTH_SHORT).show()
+                                                return@BarcodeScannerButton
+                                            }
+                                            val foundItem = allItems.find { it.itemCode?.equals(code, ignoreCase = true) == true }
+                                            if (foundItem != null) {
+                                                selectedItem = foundItem
+                                                Toast.makeText(context, "Item found: ${foundItem.itemName}", Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                Toast.makeText(context, "Item not found for barcode: $code", Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        onError = { error -> Toast.makeText(context, error, Toast.LENGTH_SHORT).show() },
+                                        tint = PrimaryGreen
+                                    )
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Row(verticalAlignment = Alignment.Bottom) {

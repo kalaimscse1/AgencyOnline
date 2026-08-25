@@ -91,4 +91,9 @@ class SalesReportRepository @Inject constructor(
         val tenantId = sessionManager.getCompanyCode() ?: ""
         return apiService.getInvGstB2BReport(fromDate, toDate, tenantId)
     }
+
+    suspend fun getStaffSalesReport(fromDate: String, toDate: String): Response<List<InvStaffSalesReportResponse>> {
+        val tenantId = sessionManager.getCompanyCode() ?: ""
+        return apiService.getStaffSalesReport(fromDate, toDate, tenantId)
+    }
 }

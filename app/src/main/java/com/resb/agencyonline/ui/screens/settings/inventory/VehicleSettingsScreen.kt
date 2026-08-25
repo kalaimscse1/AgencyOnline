@@ -84,7 +84,8 @@ fun VehicleSettingsScreen(
                         Icon(Icons.Default.Menu, "Menu", tint = SurfaceLight)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen),
+                windowInsets = WindowInsets(0.dp)
             )
         },
         floatingActionButton = {

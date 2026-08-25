@@ -85,7 +85,8 @@ fun DailySalesReportScreen(
                     windowInsets = WindowInsets(0.dp)
                 )
             }
-        }
+        },
+        contentWindowInsets = WindowInsets(0.dp)
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -134,17 +135,7 @@ fun DailySalesReportScreen(
                             val grandTotal = state.sales.sumOf { it.total }
 
                             Column(modifier = Modifier.fillMaxSize()) {
-                                ReportExportActions(
-                                    ReportExportData(
-                                        title = "Daily Sales Report",
-                                        columns = listOf("Item", "Qty", "Amount", "Discount", "Tax", "Total"),
-                                        rows = state.sales.map { sale ->
-                                            listOf(sale.menu_item_name, sale.qty.toString(), sale.amount.toString(), sale.discount.toString(), sale.tax.toString(), sale.total.toString())
-                                        },
-                                        restaurantProfile = companyProfile
-                                    ),
-                                    modifier = Modifier.padding(horizontal = 8.dp)
-                                )
+
                                 LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
                                 stickyHeader {
                                     DailySalesHeader(horizontalScrollState)
@@ -235,6 +226,17 @@ fun DailySalesReportScreen(
                                     }
                                 }
                                 }
+                                ReportExportActions(
+                                    ReportExportData(
+                                        title = "Daily Sales Report",
+                                        columns = listOf("Item", "Qty", "Amount", "Discount", "Tax", "Total"),
+                                        rows = state.sales.map { sale ->
+                                            listOf(sale.menu_item_name, sale.qty.toString(), sale.amount.toString(), sale.discount.toString(), sale.tax.toString(), sale.total.toString())
+                                        },
+                                        restaurantProfile = companyProfile
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
                             }
                         }
                     }

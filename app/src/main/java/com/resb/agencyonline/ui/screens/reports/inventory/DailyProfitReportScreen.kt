@@ -86,7 +86,8 @@ fun DailyProfitReportScreen(
                     windowInsets = WindowInsets(0.dp)
                 )
             }
-        }
+        },
+        contentWindowInsets = WindowInsets(0.dp)
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -134,17 +135,7 @@ fun DailyProfitReportScreen(
                             val totalProfit = state.report.sumOf { it.profit }
 
                             Column(modifier = Modifier.fillMaxSize()) {
-                                ReportExportActions(
-                                    ReportExportData(
-                                        title = "Daily Profit Report",
-                                        columns = listOf("Item", "Qty", "Sales Amount", "Purchase Amount", "Profit"),
-                                        rows = state.report.map { row ->
-                                            listOf(row.menu_item_name, row.qty.toString(), row.samount.toString(), row.pamount.toString(), row.profit.toString())
-                                        },
-                                        restaurantProfile = companyProfile
-                                    ),
-                                    modifier = Modifier.padding(horizontal = 8.dp)
-                                )
+
                                 LazyColumn(modifier = Modifier.fillMaxSize().weight(1f).padding(8.dp)) {
                                 stickyHeader {
                                     DailyProfitHeader(horizontalScrollState)
@@ -224,6 +215,17 @@ fun DailyProfitReportScreen(
                                     }
                                 }
                                 }
+                                ReportExportActions(
+                                    ReportExportData(
+                                        title = "Daily Profit Report",
+                                        columns = listOf("Item", "Qty", "Sales Amount", "Purchase Amount", "Profit"),
+                                        rows = state.report.map { row ->
+                                            listOf(row.menu_item_name, row.qty.toString(), row.samount.toString(), row.pamount.toString(), row.profit.toString())
+                                        },
+                                        restaurantProfile = companyProfile
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
                             }
                         }
                     }
