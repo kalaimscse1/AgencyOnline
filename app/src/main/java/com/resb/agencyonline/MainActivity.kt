@@ -500,6 +500,7 @@ fun DrawerContent(
                             "group",
                             "menu_settings",
                             "menu_category_settings",
+                            "item_category_group_settings",
                             "menu_item_settings"
                         ),
                         onClick = {
@@ -528,7 +529,15 @@ fun DrawerContent(
                                 colors = subMenuColors
                             )
                             NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Menu ") },
+                                label = { if (!isCollapsed) Text("Item Category Group") },
+                                icon = { DrawerIcon(Icons.Default.Folder, null, isCollapsed) },
+                                selected = currentDestination?.route == "item_category_group_settings",
+                                onClick = { onDestinationClicked("item_category_group_settings") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Item Group") },
                                 icon = {
                                     DrawerIcon(
                                         Icons.Default.RestaurantMenu,
@@ -1170,6 +1179,13 @@ fun AppNavigation(
         }
         composable("menu_category_settings") {
             MenuCategorySettingsScreen(
+                onBackPressed = { navController.popBackStack() },
+                drawerState = drawerState,
+                navController = navController
+            )
+        }
+        composable("item_category_group_settings") {
+            ItemCategoryGroupScreen(
                 onBackPressed = { navController.popBackStack() },
                 drawerState = drawerState,
                 navController = navController

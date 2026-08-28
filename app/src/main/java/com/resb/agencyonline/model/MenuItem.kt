@@ -120,10 +120,32 @@ data class MenuItem(
  * MenuCategory model for grouping menu items
  * Updated to use Int for id to match backend
  */
-data class MenuCategory(
+data class MenuCategoryRequest(
+    val item_cat_id: Long=0,
+    val item_cat_name: String,
+    val order_by: String,
+    val fullname: String,
+    val tamil_text: String,
+    val item_cat_group_id: Long,
+    val is_active: Boolean
+)
+
+data class TblInvItemCategoryGroup(
+    var item_cat_group_id: Long=0,
+    var item_cat_group_name:String,
+    var order_by:Long,
+    var fullname:String,
+    var tamil_text:String,
+    var is_active:Boolean=true
+)
+
+data class MenuCategoryResponse(
     val item_cat_id: Long,
     val item_cat_name: String,
     val order_by: String,
+    val fullname: String,
+    val tamil_text: String,
+    val item_cat_group: TblInvItemCategoryGroup,
     val is_active: Boolean
 )
 
@@ -154,7 +176,9 @@ data class TblMenuItemRequest(
     var is_raw: String,
     var cess_specific: Double,
     var is_active: Long,
-    var show_product: Boolean
+    var show_product: Boolean,
+    var expiry_lock:Boolean,
+    var mrp_rate:Double,
 )
 
 data class TblMenuItemResponse(
@@ -188,12 +212,14 @@ data class TblMenuItemResponse(
     var order_by: Long,
     var is_inventory: Long,
     var is_raw: String,
-    val cess_per: String,
-    val cess_specific: Double,
+    var cess_per: String,
+    var cess_specific: Double,
     var is_active: Long,
     var qty: Int = 0,
     var actual_rate: Double = 0.0,
-    var show_product: Boolean
+    var show_product: Boolean,
+    var expiry_lock:Boolean,
+    var mrp_rate:Double,
 )
 
 data class TblUnit(

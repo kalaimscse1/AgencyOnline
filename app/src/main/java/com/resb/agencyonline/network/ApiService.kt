@@ -124,18 +124,18 @@ interface ApiService {
      */
 
     @GET("menu/itemCategory/getItemCategoryByIsActive")
-    suspend fun getAllMenuCategories(@Header("X-Tenant-ID") tenantId: String): Response<List<MenuCategory>>
+    suspend fun getAllMenuCategories(@Header("X-Tenant-ID") tenantId: String): Response<List<MenuCategoryResponse>>
 
     @POST("menu/itemCategory/addItemCategory")
     suspend fun createMenuCategory(
-        @Body category: MenuCategory,
+        @Body category: MenuCategoryRequest,
         @Header("X-Tenant-ID") tenantId: String
-    ): Response<MenuCategory>
+    ): Response<MenuCategoryResponse>
 
     @PUT("menu/itemCategory/updateItemCategory/{item_cat_id}")
     suspend fun updateMenuCategory(
         @Path("item_cat_id") id: Long,
-        @Body category: MenuCategory,
+        @Body category: MenuCategoryRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
@@ -195,6 +195,69 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<TblMenuItemResponse>
 
+    /**
+     * ItemCategoryGroup Management
+     */
+
+    @POST("menu/itemCategoryGroup/addItemCategoryGroup")
+    suspend fun createItemCategoryGroup(
+        @Body itemCategoryGroup: TblInvItemCategoryGroup,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblInvItemCategoryGroup>
+
+
+    // Get active Item Category Groups
+    @GET("menu/itemCategoryGroup/getItemCategoryByIsActive")
+    suspend fun getItemCategoryByIsActive(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TblInvItemCategoryGroup>>
+
+
+    // Get all Item Category Groups
+    @GET("menu/itemCategoryGroup/getItemCategories")
+    suspend fun getItemCategories(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TblInvItemCategoryGroup>>
+
+
+    // Get single Item Category Group
+    @GET("menu/itemCategoryGroup/getItemCategory/{item_cat_id}")
+    suspend fun getItemCategory(
+        @Path("item_cat_id") itemCatId: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblInvItemCategoryGroup>
+
+
+    // Update Item Category Group
+    @PUT("menu/itemCategoryGroup/updateItemCategory/{item_cat_id}")
+    suspend fun updateItemCategory(
+        @Path("item_cat_id") itemCatId: Long,
+        @Body itemCategory: TblInvItemCategoryGroup,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+
+    // Delete Item Category Group
+    @DELETE("menu/itemCategoryGroup/deleteItemCategoryById/{item_cat_group_id}")
+    suspend fun deleteItemCategory(
+        @Path("item_cat_group_id") itemCatGroupId: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Any>
+
+
+    // Check whether Item Category Group exists
+    @GET("menu/itemCategoryGroup/checkExistsOrNot/{item_cat_name}")
+    suspend fun checkExistsOrNotItemCategoryGroup(
+        @Path("item_cat_name") itemCatName: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
+
+
+    // Get maximum order by
+    @GET("menu/itemCategoryGroup/getMaxOrderBy")
+    suspend fun getMaxOrderByItemCategoryGroup(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Map<String, Long>>
 
     /**
      * Order Management

@@ -38,7 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.KitchenCategory
 import com.resb.agencyonline.model.Menu
-import com.resb.agencyonline.model.MenuCategory
+import com.resb.agencyonline.model.MenuCategoryResponse
 import com.resb.agencyonline.model.Tax
 import com.resb.agencyonline.model.TblMenuItemRequest
 import com.resb.agencyonline.model.TblMenuItemResponse
@@ -401,9 +401,11 @@ fun MenuItemCard(
 
             Row {
                 IconButton(onClick = onEdit) {
-                    Icon(Icons.Default.Edit,
+                    Icon(
+                        Icons.Default.Edit,
                         contentDescription = "Edit",
-                        tint = BluePrimary)
+                        tint = BluePrimary
+                    )
                 }
                 IconButton(onClick = onDelete) {
                     Icon(
@@ -424,7 +426,7 @@ fun MenuItemDialog(
     onDismiss: () -> Unit,
     onSave: (TblMenuItemRequest) -> Unit,
     menus: List<Menu>,
-    menuCategories: List<MenuCategory>,
+    menuCategories: List<MenuCategoryResponse>,
     kitchenCategories: List<KitchenCategory>,
     taxes: List<Tax>,
     units: List<TblUnit>,
@@ -439,6 +441,7 @@ fun MenuItemDialog(
         mapOf(
             "name" to FocusRequester(),
             "nameTamil" to FocusRequester(),
+            "mrpRate" to FocusRequester(),
             "rate" to FocusRequester(),
             "acRate" to FocusRequester(),
             "parcelRate" to FocusRequester(),
@@ -469,7 +472,7 @@ fun MenuItemDialog(
     var isFavourite by remember { mutableStateOf(menuItem?.is_favourite == true) }
 
     // Inventory fields
-    var isInventory by remember { mutableLongStateOf(menuItem?.is_inventory ?: 0L) }
+    var isInventory by remember { mutableLongStateOf(menuItem?.is_inventory ?: 1L) }
     var hsnCode by remember { mutableStateOf(menuItem?.hsn_code ?: "") }
     var minStock by remember { mutableStateOf(menuItem?.min_stock?.toString() ?: "") }
     var isRaw by remember { mutableStateOf(menuItem?.is_raw ?: "NO") }
@@ -479,6 +482,8 @@ fun MenuItemDialog(
     var barcode by remember { mutableStateOf(menuItem?.menu_item_code ?: "") }
     var showScanner by remember { mutableStateOf(false) }
     var showProduct by remember { mutableStateOf(menuItem?.show_product == true) }
+    var mrpRate by remember { mutableStateOf(menuItem?.mrp_rate.toString() ?: "") }
+    var expiryLock by remember { mutableStateOf(menuItem?.expiry_lock == true) }
 
     // Validation States
     var nameError by remember { mutableStateOf<String?>(null) }
@@ -497,17 +502,12 @@ fun MenuItemDialog(
             return "rate"
         } else rateError = null
 
-        if (parcelRate.isBlank() || parcelRate.toDoubleOrNull() == null) {
-            parcelRateError = "Valid Parcel Rate is required"
-            return "parcelRate"
-        } else parcelRateError = null
-
         return null
     }
 
     ReusableBottomSheet(
         onDismiss = onDismiss,
-        title = if (menuItem != null) "Edit Menu Item" else "Add Menu Item",
+        title = if (menuItem != null) "Edit Item" else "Add Item",
         onSave = {
             val errorField = validate()
             if (errorField == null) {
@@ -517,8 +517,8 @@ fun MenuItemDialog(
                     menu_item_name_tamil = nameTamil,
                     item_cat_id = menuItemCatId,
                     rate = rate.toDoubleOrNull() ?: 0.0,
-                    ac_rate = acRate.toDoubleOrNull() ?: 0.0,
-                    parcel_rate = parcelRate.toDoubleOrNull() ?: 0.0,
+                    ac_rate = 0.0,
+                    parcel_rate = 0.0,
                     parcel_charge = 0.0,
                     tax_id = taxId,
                     cess_specific = 0.0,
@@ -538,7 +538,9 @@ fun MenuItemDialog(
                     is_active = isActive,
                     image = "",
                     preparation_time = preparationTime.toLongOrNull() ?: 0L,
-                    show_product = showProduct
+                    show_product = showProduct,
+                    mrp_rate = mrpRate.toDoubleOrNull() ?: 0.0,
+                    expiry_lock = expiryLock
                 )
                 onSave(newMenuItem)
             } else {
@@ -572,7 +574,10 @@ fun MenuItemDialog(
                 nextFocusRequester = focusRequesters["nameTamil"],
                 isError = nameError != null,
                 errorMessage = nameError,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Next),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Characters,
+                    imeAction = ImeAction.Next
+                ),
                 scrollState = scrollState,
                 scope = scope
             )
@@ -582,8 +587,22 @@ fun MenuItemDialog(
                 onValueChange = { nameTamil = it },
                 label = "Name (Tamil)",
                 focusRequester = focusRequesters["nameTamil"]!!,
-                nextFocusRequester = focusRequesters["rate"],
+                nextFocusRequester = focusRequesters["mrpRate"],
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            FormTextField(
+                value = mrpRate,
+                onValueChange = { mrpRate = it },
+                label = "MRP Rate",
+                focusRequester = focusRequesters["mrpRate"]!!,
+                nextFocusRequester = focusRequesters["rate"],
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Decimal,
+                    imeAction = ImeAction.Next
+                ),
                 scrollState = scrollState,
                 scope = scope
             )
@@ -593,94 +612,61 @@ fun MenuItemDialog(
                 onValueChange = { rate = it },
                 label = "Rate *",
                 focusRequester = focusRequesters["rate"]!!,
-                nextFocusRequester = focusRequesters["acRate"],
+                nextFocusRequester = focusRequesters["hsnCode"],
                 isError = rateError != null,
                 errorMessage = rateError,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Decimal,
+                    imeAction = ImeAction.Next
+                ),
                 scrollState = scrollState,
                 scope = scope
             )
 
             FormTextField(
-                value = acRate,
-                onValueChange = { acRate = it },
-                label = "AC Rate",
-                focusRequester = focusRequesters["acRate"]!!,
-                nextFocusRequester = focusRequesters["parcelRate"],
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                value = hsnCode,
+                onValueChange = { hsnCode = it },
+                label = "HSN Code",
+                focusRequester = focusRequesters["hsnCode"]!!,
+                nextFocusRequester = focusRequesters["minStock"],
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 scrollState = scrollState,
                 scope = scope
             )
 
             FormTextField(
-                value = parcelRate,
-                onValueChange = { parcelRate = it },
-                label = "Parcel Rate *",
-                focusRequester = focusRequesters["parcelRate"]!!,
-                nextFocusRequester = focusRequesters["preparationTime"],
-                isError = parcelRateError != null,
-                errorMessage = parcelRateError,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                value = minStock,
+                onValueChange = { minStock = it },
+                label = "Min Stock",
+                focusRequester = focusRequesters["minStock"]!!,
+                nextFocusRequester = focusRequesters["orderBy"],
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Next
+                ),
                 scrollState = scrollState,
                 scope = scope
             )
-
-//            FormTextField(
-//                value = parcelCharge,
-//                onValueChange = { parcelCharge = it },
-//                label = "Parcel Charge",
-//                focusRequester = focusRequesters["parcelCharge"]!!,
-//                nextFocusRequester = focusRequesters["preparationTime"],
-//                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-//                scrollState = scrollState,
-//                scope = scope
-//            )
-
-            FormTextField(
-                value = preparationTime,
-                onValueChange = { preparationTime = it },
-                label = "Preparation Time (min)",
-                focusRequester = focusRequesters["preparationTime"]!!,
-                nextFocusRequester = if (isInventory == 1L) focusRequesters["hsnCode"] else focusRequesters["orderBy"],
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            if (isInventory == 1L) {
-                FormTextField(
-                    value = hsnCode,
-                    onValueChange = { hsnCode = it },
-                    label = "HSN Code",
-                    focusRequester = focusRequesters["hsnCode"]!!,
-                    nextFocusRequester = focusRequesters["minStock"],
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    scrollState = scrollState,
-                    scope = scope
-                )
-
-                FormTextField(
-                    value = minStock,
-                    onValueChange = { minStock = it },
-                    label = "Min Stock",
-                    focusRequester = focusRequesters["minStock"]!!,
-                    nextFocusRequester = focusRequesters["orderBy"],
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                    scrollState = scrollState,
-                    scope = scope
-                )
-            }
-
 
             FormTextField(
                 value = orderBy.toString(),
                 onValueChange = { orderBy = it.toLongOrNull() ?: 0L },
                 label = "Order By",
                 focusRequester = focusRequesters["orderBy"]!!,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done
+                ),
                 onImeAction = { focusManager.clearFocus() },
                 scrollState = scrollState,
                 scope = scope
+            )
+            UnitDropdown(
+                menus = units,
+                onUnitSelected = { unitId = it.unit_id },
+                label = "Select Unit",
+                modifier = Modifier.fillMaxWidth(),
+                selectedUnit = units.find { it.unit_id == unitId }
             )
 
             StringDropdown(
@@ -702,7 +688,7 @@ fun MenuItemDialog(
             MenuDropdown(
                 menus = menus,
                 onMenuSelected = { menuId = it.menu_id },
-                label = "Select Menu *",
+                label = "Select Item Group*",
                 modifier = Modifier.fillMaxWidth(),
                 selectedMenu = menus.find { it.menu_id == menuId }
             )
@@ -710,18 +696,25 @@ fun MenuItemDialog(
             MenuCategoryDropdown(
                 menus = menuCategories,
                 onMenuCategorySelected = { menuItemCatId = it.item_cat_id },
-                label = "Select Menu Category *",
+                label = "Select Item Category *",
                 modifier = Modifier.fillMaxWidth(),
                 selectedMenuCategory = menuCategories.find { it.item_cat_id == menuItemCatId }
             )
-
-            KitchenGroupDropdown(
-                menus = kitchenCategories,
-                onKitchenCategorySelected = { kitchenCatId = it.kitchen_cat_id },
-                label = "Select Kitchen Category ",
-                modifier = Modifier.fillMaxWidth(),
-                selectedKitchenCategory = kitchenCategories.find { it.kitchen_cat_id == kitchenCatId }
+            StringDropdown(
+                options = listOf("YES", "NO"),
+                selectedOption = stockMaintain,
+                onOptionSelected = { stockMaintain = it },
+                label = "Stock Maintain",
+                modifier = Modifier.fillMaxWidth()
             )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Switch(checked = showProduct, onCheckedChange = { showProduct = it })
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Show Product")
+            }
 
             StringDropdown(
                 options = listOf("YES", "NO"),
@@ -731,48 +724,13 @@ fun MenuItemDialog(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Switch(checked = isFavourite, onCheckedChange = { isFavourite = it })
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Is Favourite")
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Switch(checked = showProduct, onCheckedChange = { showProduct = it })
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Show Product")
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Switch(checked = isInventory == 1L, onCheckedChange = { isInventory = if (it) 1L else 0L })
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Inventory Enabled")
-            }
-
-            if (isInventory == 1L) {
-                UnitDropdown(
-                    menus = units,
-                    onUnitSelected = { unitId = it.unit_id },
-                    label = "Select Unit",
-                    modifier = Modifier.fillMaxWidth(),
-                    selectedUnit = units.find { it.unit_id == unitId }
-                )
-
-                StringDropdown(
-                    options = listOf("YES", "NO"),
-                    selectedOption = isRaw,
-                    onOptionSelected = { isRaw = it },
-                    label = "Is Raw",
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                StringDropdown(
-                    options = listOf("YES", "NO"),
-                    selectedOption = stockMaintain,
-                    onOptionSelected = { stockMaintain = it },
-                    label = "Stock Maintain",
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            StringDropdown(
+                options = listOf("YES", "NO"),
+                selectedOption = isRaw,
+                onOptionSelected = { isRaw = it },
+                label = "Is Raw",
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 
@@ -827,8 +785,14 @@ fun FormTextField(
             },
         singleLine = true,
         isError = isError,
-        supportingText = errorMessage?.let { 
-            { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) } 
+        supportingText = errorMessage?.let {
+            {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
         },
         keyboardOptions = keyboardOptions,
         keyboardActions = KeyboardActions(

@@ -1,0 +1,142 @@
+package com.resb.agencyonline.ui.viewModel.master
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.resb.agencyonline.model.TblInvItemCategoryGroup
+import com.resb.agencyonline.ui.repository.master.ItemCategoryGroupRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class ItemCategoryGroupViewModel @Inject constructor(
+    private val repository: ItemCategoryGroupRepository
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow<ItemCategoryGroupUiState>(ItemCategoryGroupUiState.Loading)
+    val uiState: StateFlow<ItemCategoryGroupUiState> = _uiState.asStateFlow()
+
+    private val _itemCategoryGroups = MutableStateFlow<List<TblInvItemCategoryGroup>>(emptyList())
+    val itemCategoryGroups: StateFlow<List<TblInvItemCategoryGroup>> = _itemCategoryGroups.asStateFlow()
+
+    private val _filteredGroups = MutableStateFlow<List<TblInvItemCategoryGroup>>(emptyList())
+    val filteredGroups: StateFlow<List<TblInvItemCategoryGroup>> = _filteredGroups.asStateFlow()
+
+    private val _orderBy = MutableStateFlow<Long>(1L)
+    val orderBy: StateFlow<Long> = _orderBy.asStateFlow()
+
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    init {
+        loadItemCategoryGroups()
+        getMaxOrderBy()
+    }
+
+    fun clearErrorMessage() {
+        _errorMessage.value = null
+    }
+
+    fun loadItemCategoryGroups() {
+        viewModelScope.launch {
+            try {
+                _uiState.value = ItemCategoryGroupUiState.Loading
+                val response = repository.getItemCategories()
+                if (response.isSuccessful) {
+                    val groups = response.body() ?: emptyList()
+                    _itemCategoryGroups.value = groups
+                    _filteredGroups.value = groups
+                    _uiState.value = ItemCategoryGroupUiState.Success(groups)
+                } else {
+                    _uiState.value = ItemCategoryGroupUiState.Error("Failed to load groups: ${response.message()}")
+                }
+            } catch (e: Exception) {
+                _uiState.value = ItemCategoryGroupUiState.Error(e.message ?: "Unknown error")
+            }
+        }
+    }
+
+    fun searchGroups(query: String) {
+        val allGroups = _itemCategoryGroups.value
+        val filtered = if (query.isBlank()) {
+            allGroups
+        } else {
+            allGroups.filter {
+                it.item_cat_group_name.contains(query, ignoreCase = true) ||
+                        it.fullname.contains(query, ignoreCase = true)
+            }
+        }
+        _filteredGroups.value = filtered
+    }
+
+    fun addItemCategoryGroup(group: TblInvItemCategoryGroup) {
+        viewModelScope.launch {
+            try {
+                val response = repository.createItemCategoryGroup(group)
+                if (response.isSuccessful) {
+                    _errorMessage.value = "Item Category Group added successfully"
+                    loadItemCategoryGroups()
+                    getMaxOrderBy()
+                } else {
+                    _errorMessage.value = "Failed to add Item Category Group: ${response.message()}"
+                }
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Failed to add Item Category Group"
+            }
+        }
+    }
+
+    fun updateItemCategoryGroup(group: TblInvItemCategoryGroup) {
+        viewModelScope.launch {
+            try {
+                val response = repository.updateItemCategory(group.item_cat_group_id, group)
+                if (response.isSuccessful) {
+                    _errorMessage.value = "Item Category Group updated successfully"
+                    loadItemCategoryGroups()
+                } else {
+                    _errorMessage.value = "Failed to update Item Category Group: ${response.message()}"
+                }
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Failed to update Item Category Group"
+            }
+        }
+    }
+
+    fun deleteItemCategoryGroup(id: Long) {
+        viewModelScope.launch {
+            try {
+                val response = repository.deleteItemCategory(id)
+                if (response.isSuccessful) {
+                    _errorMessage.value = "Item Category Group deleted successfully"
+                    loadItemCategoryGroups()
+                } else {
+                    _errorMessage.value = "Failed to delete Item Category Group"
+                }
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Failed to delete Item Category Group"
+            }
+        }
+    }
+
+    private fun getMaxOrderBy() {
+        viewModelScope.launch {
+            try {
+                val response = repository.getMaxOrderBy()
+                if (response.isSuccessful) {
+                    _orderBy.value = response.body()?.get("maxOrderBy") ?: 1L
+                }
+            } catch (e: Exception) {
+                // Ignore
+            }
+        }
+    }
+}
+
+sealed class ItemCategoryGroupUiState {
+    object Loading : ItemCategoryGroupUiState()
+    data class Success(val groups: List<TblInvItemCategoryGroup>) : ItemCategoryGroupUiState()
+    data class Error(val message: String) : ItemCategoryGroupUiState()
+}

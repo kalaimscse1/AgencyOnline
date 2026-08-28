@@ -121,6 +121,7 @@ fun StaffSalesReportScreen(
                                             ReportHeaderCell("AMOUNT", 100.dp)
                                             ReportHeaderCell("DISCOUNT", 100.dp)
                                             ReportHeaderCell("TAX", 100.dp)
+                                            ReportHeaderCell("TOTAL", 100.dp)
                                             ReportHeaderCell("RETURN", 100.dp)
                                             ReportHeaderCell("NET AMOUNT", 120.dp)
                                         }
@@ -138,6 +139,7 @@ fun StaffSalesReportScreen(
                                             ReportTextCell(CurrencySettings.formatPlain(row.amount), 100.dp)
                                             ReportTextCell(CurrencySettings.formatPlain(row.discount), 100.dp)
                                             ReportTextCell(CurrencySettings.formatPlain(row.tax_amount), 100.dp)
+                                            ReportTextCell(CurrencySettings.formatPlain(row.total), 100.dp)
                                             ReportTextCell(CurrencySettings.formatPlain(row.sales_return), 100.dp)
                                             ReportTextCell(CurrencySettings.formatPlain(row.net_amount), 120.dp, FontWeight.Bold)
                                         }

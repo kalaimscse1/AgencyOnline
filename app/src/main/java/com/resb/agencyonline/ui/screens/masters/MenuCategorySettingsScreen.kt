@@ -27,7 +27,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
-import com.resb.agencyonline.model.MenuCategory
+import com.resb.agencyonline.model.Menu
+import com.resb.agencyonline.model.MenuCategoryRequest
+import com.resb.agencyonline.model.MenuCategoryResponse
+import com.resb.agencyonline.model.TblInvItemCategoryGroup
 import com.resb.agencyonline.ui.components.MobileOptimizedCard
 import com.resb.agencyonline.ui.theme.BluePrimary
 import com.resb.agencyonline.ui.theme.PrimaryGreen
@@ -36,6 +39,7 @@ import com.resb.agencyonline.ui.viewModel.master.MenuCategorySettingsViewModel
 import com.resb.agencyonline.util.SuccessDialogWithButton
 import kotlinx.coroutines.launch
 import com.resb.agencyonline.util.ReusableBottomSheet
+import com.resb.agencyonline.util.TblInvItemCategoryGroupDropdown
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,9 +51,10 @@ fun MenuCategorySettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val order by viewModel.orderBy.collectAsStateWithLifecycle()
+    val itemCategoryGroup by viewModel.itemCategoryGroup.collectAsStateWithLifecycle()
     var showAddDialog by remember { mutableStateOf(false) }
-    var editingCategory by remember { mutableStateOf<MenuCategory?>(null) }
-    var categoryToDelete by remember { mutableStateOf<MenuCategory?>(null) }
+    var editingCategory by remember { mutableStateOf<MenuCategoryResponse?>(null) }
+    var categoryToDelete by remember { mutableStateOf<MenuCategoryResponse?>(null) }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
@@ -59,6 +64,7 @@ fun MenuCategorySettingsScreen(
     LaunchedEffect(Unit) {
         viewModel.getOrderBy()
         viewModel.loadCategories()
+        viewModel.loadItemCategoryGroup()
     }
     BackHandler {
         navController.navigate("dashboard") {
@@ -68,7 +74,7 @@ fun MenuCategorySettingsScreen(
 
     LaunchedEffect(errorMessage) {
         if (errorMessage != null) {
-            if (errorMessage == "Menu Category deleted successfully" || errorMessage == "Menu Category updated successfully" || errorMessage == "Menu Category added successfully") {
+            if (errorMessage == "Item Category deleted successfully" || errorMessage == "Item Category updated successfully" || errorMessage == "Item Category added successfully") {
                 sucess = true
             } else {
                 failed = true
@@ -101,7 +107,7 @@ fun MenuCategorySettingsScreen(
                 actions = {
                     IconButton(onClick = { showAddDialog = true }) {
                         Icon(
-                            Icons.Default.Add, contentDescription = "Add MenuCategory",
+                            Icons.Default.Add, contentDescription = "Add ItemCategory",
                             tint = SurfaceLight
                         )
                     }
@@ -183,9 +189,10 @@ fun MenuCategorySettingsScreen(
             CategoryDialog(
                 category = null,
                 onDismiss = { showAddDialog = false },
-                onConfirm = { name, description, sortOrder ->
+                group = itemCategoryGroup,
+                onConfirm = { category ->
                     scope.launch {
-                        viewModel.addCategory(name, description, sortOrder)
+                        viewModel.addCategory(category)
                         showAddDialog = false
                     }
                 },
@@ -196,10 +203,11 @@ fun MenuCategorySettingsScreen(
         editingCategory?.let { category ->
             CategoryDialog(
                 category = category,
+                group = itemCategoryGroup,
                 onDismiss = { editingCategory = null },
-                onConfirm = { name, description, sortOrder ->
+                onConfirm = { category ->
                     scope.launch {
-                        viewModel.updateCategory(category.item_cat_id, name, description, sortOrder)
+                        viewModel.updateCategory(category)
                         editingCategory = null
                     }
                 },
@@ -263,9 +271,9 @@ fun MenuCategorySettingsScreen(
 
 @Composable
 fun CategoryCard(
-    category: MenuCategory,
-    onEdit: (MenuCategory) -> Unit,
-    onDelete: (MenuCategory) -> Unit
+    category: MenuCategoryResponse,
+    onEdit: (MenuCategoryResponse) -> Unit,
+    onDelete: (MenuCategoryResponse) -> Unit
 ) {
     MobileOptimizedCard(
         modifier = Modifier.fillMaxWidth()
@@ -309,9 +317,10 @@ fun CategoryCard(
 @SuppressLint("AutoboxingStateCreation")
 @Composable
 fun CategoryDialog(
-    category: MenuCategory?,
+    category: MenuCategoryResponse?,
     onDismiss: () -> Unit,
-    onConfirm: (String, String, Boolean) -> Unit,
+    group: List<TblInvItemCategoryGroup>,
+    onConfirm: (category: MenuCategoryRequest) -> Unit,
     order: String
 ) {
     val scrollState = rememberScrollState()
@@ -322,13 +331,18 @@ fun CategoryDialog(
     val focusRequesters = remember {
         mapOf(
             "name" to FocusRequester(),
+            "fullname" to FocusRequester(),
+            "tamilText" to FocusRequester(),
             "order" to FocusRequester()
         )
     }
 
     // State
     var name by remember { mutableStateOf(category?.item_cat_name ?: "") }
+    var fullname by remember { mutableStateOf(category?.fullname ?: "") }
+    var tamilText by remember { mutableStateOf(category?.tamil_text ?: "") }
     var orderBy by remember { mutableStateOf(category?.order_by ?: order) }
+    var groupId by remember { mutableStateOf(category?.item_cat_group?.item_cat_group_id ?: 1L) }
     var isActive by remember { mutableStateOf(category?.is_active != false) }
 
     // Validation States
@@ -359,7 +373,7 @@ fun CategoryDialog(
         onSave = {
             val errorField = validate()
             if (errorField == null) {
-                onConfirm(name, orderBy, isActive)
+                onConfirm(MenuCategoryRequest(item_cat_name = name, fullname=fullname, tamil_text=tamilText, order_by = orderBy, item_cat_group_id  = groupId, is_active = isActive))
             } else {
                 focusRequesters[errorField]?.requestFocus()
             }
@@ -382,9 +396,37 @@ fun CategoryDialog(
                 onValueChange = { name = it.uppercase() },
                 label = "Category Name *",
                 focusRequester = focusRequesters["name"]!!,
-                nextFocusRequester = focusRequesters["order"],
+                nextFocusRequester = focusRequesters["fullname"],
                 isError = nameError != null,
                 errorMessage = nameError,
+                keyboardOptions = KeyboardOptions(
+                    imeAction = ImeAction.Next,
+                    capitalization = KeyboardCapitalization.Characters
+                ),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            FormTextField(
+                value = fullname,
+                onValueChange = { fullname = it.uppercase() },
+                label = "Full Name *",
+                focusRequester = focusRequesters["fullname"]!!,
+                nextFocusRequester = focusRequesters["tamilText"],
+                keyboardOptions = KeyboardOptions(
+                    imeAction = ImeAction.Next,
+                    capitalization = KeyboardCapitalization.Characters
+                ),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            FormTextField(
+                value = tamilText,
+                onValueChange = { tamilText = it.uppercase() },
+                label = "Tamil Text *",
+                focusRequester = focusRequesters["tamilText"]!!,
+                nextFocusRequester = focusRequesters["order"],
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Next,
                     capitalization = KeyboardCapitalization.Characters
@@ -407,13 +449,20 @@ fun CategoryDialog(
                 onImeAction = {
                     val errorField = validate()
                     if (errorField == null) {
-                        onConfirm(name, orderBy, isActive)
+                        onConfirm(MenuCategoryRequest(item_cat_name = name, fullname=fullname, tamil_text=tamilText, order_by = orderBy, item_cat_group_id  = groupId, is_active = isActive))
                     } else {
                         focusRequesters[errorField]?.requestFocus()
                     }
                 },
                 scrollState = scrollState,
                 scope = scope
+            )
+
+            TblInvItemCategoryGroupDropdown(
+                menus = group,
+                selectedMenuCategory = group.find { it.item_cat_group_id == groupId } ,
+                onMenuCategorySelected = { groupId = it.item_cat_group_id },
+                modifier = Modifier.fillMaxWidth()
             )
 
             Row(

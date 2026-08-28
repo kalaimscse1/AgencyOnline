@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.resb.agencyonline.model.KitchenCategory
 import com.resb.agencyonline.model.Menu
-import com.resb.agencyonline.model.MenuCategory
+import com.resb.agencyonline.model.MenuCategoryResponse
 import com.resb.agencyonline.model.Tax
 import com.resb.agencyonline.model.TblMenuItemRequest
 import com.resb.agencyonline.model.TblUnit
@@ -41,8 +41,8 @@ class MenuItemSettingsViewModel @Inject constructor(
     private val _menus = MutableStateFlow<List<Menu>>(emptyList())
     val menus: StateFlow<List<Menu>> = _menus.asStateFlow()
 
-    private val _menuCategories = MutableStateFlow<List<MenuCategory>>(emptyList())
-    val menuCategories: StateFlow<List<MenuCategory>> = _menuCategories.asStateFlow()
+    private val _menuCategories = MutableStateFlow<List<MenuCategoryResponse>>(emptyList())
+    val menuCategories: StateFlow<List<MenuCategoryResponse>> = _menuCategories.asStateFlow()
 
     private val _kitchenCategories = MutableStateFlow<List<KitchenCategory>>(emptyList())
     val kitchenCategories: StateFlow<List<KitchenCategory>> = _kitchenCategories.asStateFlow()

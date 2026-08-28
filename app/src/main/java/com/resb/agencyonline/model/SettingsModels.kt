@@ -9,6 +9,9 @@ data class Menu(
     val start_time: Float,
     val end_time: Float,
     val is_active: Boolean,
+    val fullname: String,
+    val tamil_text: String,
+    val group_by: Long
 )
 
 data class Printer(

@@ -469,9 +469,9 @@ fun MenuDropdown(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MenuCategoryDropdown(
-    menus: List<MenuCategory>,
-    selectedMenuCategory: MenuCategory?,
-    onMenuCategorySelected: (MenuCategory) -> Unit,
+    menus: List<MenuCategoryResponse>,
+    selectedMenuCategory: MenuCategoryResponse?,
+    onMenuCategorySelected: (MenuCategoryResponse) -> Unit,
     modifier: Modifier = Modifier,
     label: String = "Select Counter"
 ) {
@@ -523,6 +523,62 @@ fun MenuCategoryDropdown(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TblInvItemCategoryGroupDropdown(
+    menus: List<TblInvItemCategoryGroup>,
+    selectedMenuCategory: TblInvItemCategoryGroup?,
+    onMenuCategorySelected: (TblInvItemCategoryGroup) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "Select Category Group"
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = !expanded },
+        modifier = modifier
+    ) {
+        OutlinedTextField( // Or TextField if you prefer a different style
+            value = selectedMenuCategory?.item_cat_group_name
+                ?: "", // Display selected area name or empty
+            onValueChange = {}, // Not directly editable, selection happens via dropdown
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = {
+                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+            },
+            modifier = Modifier
+                .menuAnchor() // Important: This anchors the dropdown menu
+                .fillMaxWidth()
+        )
+
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            if (menus.isEmpty()) {
+                DropdownMenuItem(
+                    text = { Text("No Category Group available") },
+                    onClick = {
+                        expanded = false
+                    },
+                    enabled = false // Disable if no areas
+                )
+            } else {
+                menus.forEach { counter ->
+                    DropdownMenuItem(
+                        text = { Text(counter.item_cat_group_name) },
+                        onClick = {
+                            onMenuCategorySelected(counter)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

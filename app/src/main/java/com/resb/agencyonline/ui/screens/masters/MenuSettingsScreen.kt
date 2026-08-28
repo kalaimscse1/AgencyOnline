@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+//noinspection UsingMaterialAndMaterial3Libraries
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -22,20 +23,24 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.Menu
+import com.resb.agencyonline.model.TblInvItemCategoryGroup
 import com.resb.agencyonline.ui.components.MobileOptimizedCard
 import com.resb.agencyonline.ui.theme.BluePrimary
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.master.MenuSettingsViewModel
+import com.resb.agencyonline.util.MenuDropdown
 import kotlinx.coroutines.launch
 import com.resb.agencyonline.util.SuccessDialogWithButton
 import com.resb.agencyonline.util.ReusableBottomSheet
+import com.resb.agencyonline.util.TblInvItemCategoryGroupDropdown
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,6 +52,7 @@ fun MenuSettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val order by viewModel.orderBy.collectAsStateWithLifecycle()
+    val menus by viewModel.menus.collectAsStateWithLifecycle()
     var showAddDialog by remember { mutableStateOf(false) }
     var editingMenu by remember { mutableStateOf<Menu?>(null) }
     var menuToDelete by remember { mutableStateOf<Menu?>(null) }
@@ -63,7 +69,7 @@ fun MenuSettingsScreen(
 
     LaunchedEffect(errorMessage) {
         if (errorMessage != null) {
-            if (errorMessage == "Menu Chart deleted successfully" || errorMessage == "Menu Chart updated successfully" || errorMessage == "Menu Chart added successfully") {
+            if (errorMessage == "Item Group deleted successfully" || errorMessage == "Item Group updated successfully" || errorMessage == "Item Group added successfully") {
                 sucess = true
             } else {
                 failed = true
@@ -80,7 +86,7 @@ fun MenuSettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Menu ", color = SurfaceLight) },
+                title = { Text("Item Group ", color = SurfaceLight) },
                 navigationIcon = {
                     IconButton(
                         onClick = {
@@ -91,7 +97,7 @@ fun MenuSettingsScreen(
                     ) {
                         Icon(
                             Icons.Default.Menu,
-                            contentDescription = "Menu",
+                            contentDescription = "Item Group",
                             tint = SurfaceLight
                         )
                     }
@@ -101,7 +107,7 @@ fun MenuSettingsScreen(
                         showAddDialog = true
                     }) {
                         Icon(
-                            Icons.Default.Add, contentDescription = "Add Menu",
+                            Icons.Default.Add, contentDescription = "Add Category Group",
                             tint = SurfaceLight
                         )
                     }
@@ -150,7 +156,7 @@ fun MenuSettingsScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("No menus available. Please add a menu.")
+                        Text("No category group available. Please add a category group.")
                     }
                 } else {
                     LazyColumn(
@@ -195,16 +201,13 @@ fun MenuSettingsScreen(
                 onConfirm = { menu ->
                     scope.launch {
                         viewModel.addMenu(
-                            menu.menu_name,
-                            menu.order_by,
-                            menu.is_active,
-                            menu.start_time,
-                            menu.end_time
+                            menu
                         )
                         showAddDialog = false
                     }
                 },
-                order = order
+                order = order,
+                menus = menus
             )
         }
 
@@ -215,17 +218,13 @@ fun MenuSettingsScreen(
                 onConfirm = { menu ->
                     scope.launch {
                         viewModel.updateMenu(
-                            menu.menu_id,
-                            menu.menu_name,
-                            menu.order_by,
-                            menu.is_active,
-                            menu.start_time,
-                            menu.end_time
+                            menu
                         )
                         editingMenu = null
                     }
                 },
-                order = order
+                order = order,
+                menus = menus
             )
         }
 
@@ -334,7 +333,8 @@ fun MenuDialog(
     menu: Menu?,
     onDismiss: () -> Unit,
     onConfirm: (Menu) -> Unit,
-    order: String
+    order: String,
+    menus: List<Menu>
 ) {
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -344,6 +344,8 @@ fun MenuDialog(
     val focusRequesters = remember {
         mapOf(
             "name" to FocusRequester(),
+            "fullname" to FocusRequester(),
+            "tamilText" to FocusRequester(),
             "description" to FocusRequester(),
             "startTime" to FocusRequester(),
             "endTime" to FocusRequester()
@@ -356,6 +358,9 @@ fun MenuDialog(
     var startTime by remember { mutableStateOf(menu?.start_time?.toString() ?: "") }
     var endTime by remember { mutableStateOf(menu?.end_time?.toString() ?: "") }
     var isActive by remember { mutableStateOf(menu?.is_active ?: true) }
+    var fullname by remember { mutableStateOf(menu?.fullname ?: "") }
+    var tamilText by remember { mutableStateOf(menu?.tamil_text ?: "") }
+    var groupBy by remember { mutableLongStateOf(menu?.group_by ?: 1L) }
 
     // Validation States
     var nameError by remember { mutableStateOf<String?>(null) }
@@ -381,7 +386,7 @@ fun MenuDialog(
 
     ReusableBottomSheet(
         onDismiss = onDismiss,
-        title = if (menu == null) "Add Menu" else "Edit Menu",
+        title = if (menu == null) "Add Item Group" else "Edit Item Group",
         isSaveEnabled = name.isNotBlank() && description.isNotBlank(),
         buttonText = if (menu == null) "Add" else "Update",
         onSave = {
@@ -394,7 +399,10 @@ fun MenuDialog(
                         order_by = description,
                         start_time = startTime.toFloatOrNull() ?: 0f,
                         end_time = endTime.toFloatOrNull() ?: 0f,
-                        is_active = isActive
+                        is_active = isActive,
+                        fullname = fullname,
+                        tamil_text = tamilText,
+                        group_by = groupBy
                     )
                 )
             } else {
@@ -405,7 +413,7 @@ fun MenuDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 300.dp)
+                .heightIn(max = 400.dp)
                 .verticalScroll(scrollState)
                 .imePadding()
                 .navigationBarsPadding(),
@@ -417,9 +425,31 @@ fun MenuDialog(
                 onValueChange = { name = it.uppercase() },
                 label = "Name *",
                 focusRequester = focusRequesters["name"]!!,
-                nextFocusRequester = focusRequesters["description"],
+                nextFocusRequester = focusRequesters["fullname"],
                 isError = nameError != null,
                 errorMessage = nameError,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next, capitalization = KeyboardCapitalization.Characters),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            FormTextField(
+                value = fullname,
+                onValueChange = { fullname = it.uppercase() },
+                label = "Full Name",
+                focusRequester = focusRequesters["fullname"]!!,
+                nextFocusRequester = focusRequesters["tamilText"],
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next, capitalization = KeyboardCapitalization.Characters),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            FormTextField(
+                value = tamilText,
+                onValueChange = { tamilText = it },
+                label = "Tamil Text",
+                focusRequester = focusRequesters["tamilText"]!!,
+                nextFocusRequester = focusRequesters["description"],
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 scrollState = scrollState,
                 scope = scope
@@ -438,39 +468,12 @@ fun MenuDialog(
                 scope = scope
             )
 
-            Text(
-                text = "Menu Time Settings",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            MenuDropdown(
+                menus = menus,
+                label = "Select Group",
+                selectedMenu = menus.find { it.group_by == groupBy },
+                onMenuSelected = { groupBy = it.group_by },
                 modifier = Modifier.fillMaxWidth()
-            )
-
-            FormTextField(
-                value = startTime,
-                onValueChange = { startTime = it },
-                label = "Start Time",
-                focusRequester = focusRequesters["startTime"]!!,
-                nextFocusRequester = focusRequesters["endTime"],
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
-                    imeAction = ImeAction.Next
-                ),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            FormTextField(
-                value = endTime,
-                onValueChange = { endTime = it },
-                label = "End Time",
-                focusRequester = focusRequesters["endTime"]!!,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
-                    imeAction = ImeAction.Done
-                ),
-                onImeAction = { focusManager.clearFocus() },
-                scrollState = scrollState,
-                scope = scope
             )
 
             Row(

@@ -13,7 +13,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class MenuSettingsViewModel @Inject constructor(
-    private val menuRepository: MenuRepository
+    private val menuRepository: MenuRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
@@ -24,6 +24,9 @@ class MenuSettingsViewModel @Inject constructor(
 
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _menus = MutableStateFlow<List<Menu>>(emptyList())
+    val menus: StateFlow<List<Menu>> = _menus.asStateFlow()
 
     sealed class UiState {
         object Loading : UiState()
@@ -36,66 +39,43 @@ class MenuSettingsViewModel @Inject constructor(
             try {
                 _uiState.value = UiState.Loading
                 val menus = menuRepository.getAllMenus()
-                _uiState.value = UiState.Success(menus.filter { it.menu_name != "--" })
+                _uiState.value = UiState.Success(menus)
+                _menus.value = menus
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Unknown error")
             }
         }
     }
 
+
     fun clearErrorMessage() {
         _errorMessage.value = null
     }
 
     fun addMenu(
-        name: String,
-        description: String,
-        isActive: Boolean,
-        startTime: Float,
-        endTime: Float
+        menu : Menu
     ) {
         viewModelScope.launch {
             try {
-                val menu = Menu(
-                    menu_id = 0,
-                    menu_name = name,
-                    order_by = description,
-                    start_time = startTime,
-                    end_time = endTime,
-                    is_active = isActive,
-                )
                 menuRepository.insertMenu(menu)
-                _errorMessage.value = "Menu Chart added successfully"
+                _errorMessage.value = "Item Group added successfully"
                 loadMenus()
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to add menu")
+                _uiState.value = UiState.Error(e.message ?: "Failed to add Item Group")
             }
         }
     }
 
     fun updateMenu(
-        id: Long,
-        name: String,
-        description: String,
-        isActive: Boolean,
-        startTime: Float,
-        endTime: Float
+        menu : Menu
     ) {
         viewModelScope.launch {
             try {
-                val menu = Menu(
-                    menu_id = id,
-                    menu_name = name,
-                    order_by = description,
-                    start_time = startTime,
-                    end_time = endTime,
-                    is_active = isActive,
-                )
                 menuRepository.updateMenu(menu)
-                _errorMessage.value = "Menu Chart updated successfully"
+                _errorMessage.value = "Item Group updated successfully"
                 loadMenus()
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to update menu")
+                _uiState.value = UiState.Error(e.message ?: "Failed to update Item Group")
             }
         }
     }
@@ -108,7 +88,7 @@ class MenuSettingsViewModel @Inject constructor(
                 when(response.code()){
                     in 200..299 ->{
                         loadMenus()
-                        _errorMessage.value = "Menu Chart deleted successfully"
+                        _errorMessage.value = "Item Group deleted successfully"
                     }
                     400 -> {
                         _errorMessage.value = response.errorBody()?.string()
@@ -130,7 +110,7 @@ class MenuSettingsViewModel @Inject constructor(
                     }
                 }
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to delete Menu")
+                _uiState.value = UiState.Error(e.message ?: "Failed to delete Item Group")
             }
         }
     }
