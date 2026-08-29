@@ -139,7 +139,7 @@ fun MenuSettingsScreen(
             }
         },
 
-    ) { paddingValues ->
+        ) { paddingValues ->
         when (val state = uiState) {
             is MenuSettingsViewModel.UiState.Loading -> {
                 Box(
@@ -166,8 +166,9 @@ fun MenuSettingsScreen(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        val menus = state.menus.filter { it.menu_name != "--" }
 
-                        items(state.menus) { menu ->
+                        items(menus) { menu ->
                             MenuCard(
                                 menu = menu,
                                 onEdit = { editingMenu = it },
@@ -428,7 +429,10 @@ fun MenuDialog(
                 nextFocusRequester = focusRequesters["fullname"],
                 isError = nameError != null,
                 errorMessage = nameError,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next, capitalization = KeyboardCapitalization.Characters),
+                keyboardOptions = KeyboardOptions(
+                    imeAction = ImeAction.Next,
+                    capitalization = KeyboardCapitalization.Characters
+                ),
                 scrollState = scrollState,
                 scope = scope
             )
@@ -439,7 +443,10 @@ fun MenuDialog(
                 label = "Full Name",
                 focusRequester = focusRequesters["fullname"]!!,
                 nextFocusRequester = focusRequesters["tamilText"],
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next, capitalization = KeyboardCapitalization.Characters),
+                keyboardOptions = KeyboardOptions(
+                    imeAction = ImeAction.Next,
+                    capitalization = KeyboardCapitalization.Characters
+                ),
                 scrollState = scrollState,
                 scope = scope
             )

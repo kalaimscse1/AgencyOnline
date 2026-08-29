@@ -124,7 +124,7 @@ class MenuCategorySettingsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val response = categoryRepository.getOrderBy()
-                _orderBy.value = response["order_by"].toString()
+                _orderBy.value = response["maxOrderBy"].toString()
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to getOrderBy")
             }

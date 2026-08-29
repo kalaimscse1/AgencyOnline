@@ -93,7 +93,7 @@ android {
     applicationVariants.all {
         outputs.all {
             if (this is com.android.build.gradle.internal.api.BaseVariantOutputImpl) {
-                outputFileName = "Agency.apk"
+                outputFileName = "AllBillGo Agency.apk"
             }
         }
     }
