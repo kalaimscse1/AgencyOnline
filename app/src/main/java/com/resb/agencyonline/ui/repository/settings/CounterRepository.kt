@@ -43,7 +43,7 @@ class CounterRepository @Inject constructor(
     suspend fun updateCounter(counter: TblCounter): Int {
         return try {
             apiService.updateCounter(
-                counter.counter_id,
+                counter.counter_id.toLongOrNull() ?: 0L,
                 counter,
                 sessionManager.getCompanyCode() ?: ""
             )

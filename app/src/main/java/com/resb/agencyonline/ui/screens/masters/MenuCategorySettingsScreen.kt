@@ -342,7 +342,7 @@ fun CategoryDialog(
     var fullname by remember { mutableStateOf(category?.fullname ?: "") }
     var tamilText by remember { mutableStateOf(category?.tamil_text ?: "") }
     var orderBy by remember { mutableStateOf(category?.order_by ?: order) }
-    var groupId by remember { mutableStateOf(category?.item_cat_group?.item_cat_group_id ?: 1L) }
+    var groupId by remember { mutableStateOf(category?.item_cat_group?.item_cat_group_id ?: "1") }
     var isActive by remember { mutableStateOf(category?.is_active != false) }
 
     // Validation States

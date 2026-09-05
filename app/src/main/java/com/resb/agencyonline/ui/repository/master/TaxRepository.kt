@@ -38,7 +38,7 @@ class TaxRepository @Inject constructor(
 
     suspend fun updateTax(tax: Tax): Int? {
         return try {
-            apiService.updateTax(tax.tax_id, tax,sessionManager.getCompanyCode()?:"")
+            apiService.updateTax(tax.tax_id.toLongOrNull() ?: 0L, tax,sessionManager.getCompanyCode()?:"")
         } catch (e: Exception) {
             null
         }

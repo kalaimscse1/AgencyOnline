@@ -291,10 +291,10 @@ fun DayEntryModifyScreen(
                     res.forEach { item ->
                         entriesState[item.ledger_details_id] = TblLedgerDetailIdRequest(
                             ledger_details_id = item.ledger_details_id,
-                            id = item.ledger.ledger_id.toLong(),
+                            id = item.ledger.ledger_id,
                             date = item.date,
                             party_member = item.party_member,
-                            party_id = item.party.ledger_id.toLong(),
+                            party_id = item.party.ledger_id,
                             member = item.member,
                             member_id = item.member_id,
                             purpose = item.purpose,
@@ -349,7 +349,7 @@ fun DayEntryModifyScreen(
                         items(entriesState.keys.toList(), key = { it }) { ledgerId ->
                             val entry = entriesState[ledgerId] ?: return@items
                             val ledgerName =
-                                ledgerList.find { it.ledger_id.toLong() == entry.id }?.ledger_name
+                                ledgerList.find { it.ledger_id == entry.id }?.ledger_name
                                     ?: ""
                             Row(
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -513,7 +513,7 @@ fun LedgerDetailEntryDialog(
     onAdd: (remark: String, amount: Double, isPayment: Boolean) -> Unit
 ) {
     val ledgerName =
-        ledgerList.find { it.ledger_id.toLong() == ledger.id }?.ledger_name ?: ""
+        ledgerList.find { it.ledger_id == ledger.id }?.ledger_name ?: ""
     var remark by remember { mutableStateOf(ledger.purpose) }
     var amount by remember { mutableStateOf(if (ledger.amount_in > 0) ledger.amount_in.toString() else ledger.amount_out.toString()) }
     var isPayment by remember { mutableStateOf(if (ledger.amount_in > 0) false else true) }

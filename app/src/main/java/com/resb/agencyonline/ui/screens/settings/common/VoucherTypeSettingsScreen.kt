@@ -170,7 +170,7 @@ fun VoucherTypeSettingsScreen(
                     Button(
                         onClick = {
                             scope.launch {
-                                viewModel.deleteVoucherType(voucherType.voucher_Type_id)
+                                viewModel.deleteVoucherType(voucherType.voucher_Type_id.toLongOrNull() ?: 0L)
                                 snackbarHostState.showSnackbar("Voucher type deleted")
                             }
                             voucherTypeToDelete = null
@@ -274,7 +274,7 @@ fun VoucherTypeDialog(
             TextButton(
                 onClick = {
                     val newVoucherType = TblVoucherType(
-                        voucher_Type_id = voucherType?.voucher_Type_id ?: 0,
+                        voucher_Type_id = voucherType?.voucher_Type_id ?: "0",
                         voucher_type_name = voucherTypeName,
                         is_active = isActive
                     )

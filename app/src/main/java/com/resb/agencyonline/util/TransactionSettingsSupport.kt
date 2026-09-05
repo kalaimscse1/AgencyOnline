@@ -35,7 +35,7 @@ suspend fun loadTransactionEditorData(
         val transaction = transactions.find { it.transactionName?.equals(transactionName, ignoreCase = true) == true }
             ?: transactions.find { it.transactionName?.contains(transactionName, ignoreCase = true) == true }
         
-        transaction?.transactionId ?: fallbackTransactionId
+        transaction?.transactionId?.toLongOrNull() ?: fallbackTransactionId
     } catch (_: Exception) {
         fallbackTransactionId
     }

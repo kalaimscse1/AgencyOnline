@@ -556,12 +556,12 @@ fun DayEntryScreen(
                     scope.launch { snackbarHostState.showSnackbar("Amount must be greater than zero") }
                     return@LedgerEntryDialog
                 }
-                val id = selectedLedger!!.ledger_id.toLong()
+                val id = selectedLedger!!.ledger_id
                 entriesState[id] = TblLedgerDetailIdRequest(
                     id = id,
                     date = getCurrentDateModern(),
                     party_member = voucher?.voucher_name ?: "",
-                    party_id = (otherPartyId ?: partyId).toLong(),
+                    party_id = (otherPartyId ?: partyId).toString(),
                     member = voucher?.voucher_id.toString(),
                     member_id = entryNo,
                     purpose = remark,
@@ -794,9 +794,9 @@ fun PaymentModeRow(
                             }
                             if (ledgerName != null) {
                                 val ledger = ledgerList.find { it.ledger_name == ledgerName }
-                                onPartySelected(ledger?.ledger_id ?: 1)
+                                onPartySelected(ledger?.ledger_id?.toIntOrNull() ?: 1)
                             } else {
-                                onPartySelected(party ?: 1)
+                            onPartySelected(party ?: 1)
                             }
                             onModeChange(mode)
                         }

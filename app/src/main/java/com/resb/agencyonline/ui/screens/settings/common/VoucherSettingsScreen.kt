@@ -164,7 +164,7 @@ fun VoucherSettingsScreen(
                 confirmButton = {
                     Button(
                         onClick = {
-                            viewModel.deleteVoucher(voucher.voucher_id)
+                            viewModel.deleteVoucher(voucher.voucher_id.toLongOrNull() ?: 0L)
                             voucherToDelete = null
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
@@ -255,17 +255,17 @@ fun VoucherBottomSheet(
     var voucherName by remember { mutableStateOf(initialVoucher?.voucher_name ?: "") }
     var voucherPrefix by remember { mutableStateOf(initialVoucher?.voucher_prefix ?: "") }
     var voucherSuffix by remember { mutableStateOf(initialVoucher?.voucher_suffix ?: "") }
-    var startingNo by remember { mutableStateOf(initialVoucher?.starting_no ?: 1) }
+    var startingNo by remember { mutableStateOf(initialVoucher?.starting_no ?: "1") }
     var isActive by remember { mutableStateOf(initialVoucher?.is_active ?: true) }
-    var counterId by remember { mutableStateOf(initialVoucher?.counter?.counter_id ?: 0L) }
+    var counterId by remember { mutableStateOf(initialVoucher?.counter?.counter_id ?: "0") }
     var voucherTypeId by remember {
         mutableStateOf(
-            initialVoucher?.voucherType?.voucher_Type_id ?: 1L
+            initialVoucher?.voucherType?.voucher_Type_id ?: "1"
         )
     }
     var barcodePrefix by remember { mutableStateOf(initialVoucher?.barcode_prefix ?: "") }
     var barcodeStartingNo by remember { mutableStateOf(initialVoucher?.barcode_starting_no ?: "") }
-    var barcodeSize by remember { mutableStateOf(initialVoucher?.barcode_size ?: 0) }
+    var barcodeSize by remember { mutableStateOf(initialVoucher?.barcode_size ?: 0L) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -334,7 +334,7 @@ fun VoucherBottomSheet(
             OutlinedTextField(
                 value = startingNo.toString(),
                 onValueChange = { input ->
-                    startingNo = input.toIntOrNull() ?: 1
+                    startingNo = input
                 },
                 label = { Text("Starting No") },
                 modifier = Modifier.fillMaxWidth(),
@@ -400,13 +400,13 @@ fun VoucherBottomSheet(
                             voucher_prefix = voucherPrefix,
                             voucher_suffix = voucherSuffix,
                             starting_no = startingNo.toString(),
-                            voucher_id = initialVoucher?.voucher_id ?: 0L,
+                            voucher_id = initialVoucher?.voucher_id ?: "0",
                             counter_id = counterId,
                             is_active = isActive,
                             voucher_type = voucherTypeId,
                             barcode_prefix ="",
                             barcode_starting_no = "",
-                            barcode_size = 0
+                            barcode_size = barcodeSize
                         )
                         scope.launch { sheetState.hide() }.invokeOnCompletion {
                             onConfirm(updatedVoucher)

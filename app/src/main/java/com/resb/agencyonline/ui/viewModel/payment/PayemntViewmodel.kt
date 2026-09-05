@@ -90,7 +90,7 @@ class PaymentViewModel @Inject constructor(
                     else -> 26
                 }
                 val ledgerRequest= TblLedgerDetailIdRequest(
-                    id = ledger.ledgerId?.toLong() ?: 0L,
+                    id = ledger.ledgerId?.toString() ?: "0",
                     bill_no = voucher?.voucher_id.toString(),
                     date = getCurrentDateModern(),
                     time = getCurrentTimeModern(),
@@ -100,7 +100,7 @@ class PaymentViewModel @Inject constructor(
                     purpose = remarks,
                     amount_in = amount,
                     amount_out = 0.0,
-                    party_id = partyId.toLong()
+                    party_id = partyId.toString()
                 )
                 apiService.addLedgerDetails(ledgerRequest,
                     sessionManager.getCompanyCode()?:"")
@@ -111,7 +111,7 @@ class PaymentViewModel @Inject constructor(
                 apiService.updateLedgerBalance(
                     id = ledger.ledgerId?.toLong() ?: 0L,
                     request = TblInvLedgerBalance(
-                        ledger_id = ledger.ledgerId?.toLong() ?: 0L,
+                        ledger_id = ledger.ledgerId?.toString() ?: "0",
                         balance = balance
                     ),
                     tenantId = sessionManager.getCompanyCode()?:""

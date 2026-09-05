@@ -116,11 +116,11 @@ class PurchaseViewModel @Inject constructor(
                 val transactionId = try {
                     val allTransactions = apiService.getAllInvTransactions(tenant)
                     allTransactions.find { it.transactionName?.contains("PURCHASE", ignoreCase = true) == true }
-                        ?.transactionId ?: 33L
+                        ?.transactionId?.toLongOrNull() ?: 33L
                 } catch (_: Exception) { 33L }
                 
                 val transSettings = try {
-                    apiService.getInvTransactionSettingsByTransactionId(transactionId, tenant)
+                    apiService.getInvTransactionSettingsByTransactionId(transactionId.toLongOrNull() ?: 33L, tenant)
                 } catch (_: Exception) { emptyList() }
                 
                 // Filter out standard fields and calculation fields. 
@@ -221,7 +221,7 @@ class PurchaseViewModel @Inject constructor(
                 for (cartItem in cartItems) {
                     val menu = cartItem.menuItemResponse
                     val taxSplits = try {
-                        apiService.getTaxSplit(menu.tax_id, tenant)
+                        apiService.getTaxSplit(menu.tax_id.toLong(), tenant)
                     } catch (_: Exception) { emptyList() }
 
                     val cgstPer = taxSplits.getOrNull(0)?.tax_split_percentage?.toDouble() ?: 0.0
@@ -279,7 +279,7 @@ class PurchaseViewModel @Inject constructor(
                 val transactionId = try {
                     val allTransactions = apiService.getAllInvTransactions(tenant)
                     allTransactions.find { it.transactionName?.contains("PURCHASE", ignoreCase = true) == true }
-                        ?.transactionId ?: 33L
+                        ?.transactionId?.toLongOrNull() ?: 33L
                 } catch (_: Exception) { 33L }
                 
                 // Use the latest extra charges (sum of adjustments respecting Credit/Debit)
@@ -290,7 +290,7 @@ class PurchaseViewModel @Inject constructor(
                     purchase_master_id = purchaseMasterId,
                     purchase_date = getCurrentDateModern(),
                     purchase_time = getCurrentTimeModern(),
-                    ledger_id = supplier.ledger_id.toLong(),
+                    ledger_id = supplier.ledger_id.toString(),
                     invoice_no = invoiceNo,
                     invoice_date = invoiceDate.ifBlank { getCurrentDateModern() },
                     total_box = totalBox,
@@ -300,8 +300,8 @@ class PurchaseViewModel @Inject constructor(
                     discount = overDiscount,
                     net_amount = totalNetAmount,
                     remarks = remarks,
-                    godown_id = sessionManager.getUser()?.godown?.godown_id ?:1L,
-                    transaction_id = transactionId,
+                    godown_id = (sessionManager.getUser()?.godown?.godown_id ?: 1L).toString(),
+                    transaction_id = transactionId.toString(),
                     is_active = 1L
                 )
 
@@ -317,9 +317,9 @@ class PurchaseViewModel @Inject constructor(
                     val menu = cartItem.menuItemResponse
 
                     apiService.createPurchaseDetails(detail, tenant)
-                    val stock = apiService.findByItemId(detail.menu_item_id, tenant).body()
+                    val stock = apiService.findByItemId(detail.menu_item_id.toLong(), tenant).body()
                     if (stock.isNotNull())
-                        apiService.updateStockPlus(detail.menu_item_id, detail.qty + (detail.box * (apiService.getUnitById(menu.unit_id.toInt(), tenant).body()?.conversion ?: 1L)), tenant)
+                        apiService.updateStockPlus(detail.menu_item_id.toLong(), detail.qty + (detail.box * (apiService.getUnitById(menu.unit_id.toInt(), tenant).body()?.conversion ?: 1L)), tenant)
                     else
                         apiService.createItemMaster(TblItemMasterRequest(
                             item_id = detail.menu_item_id,
@@ -359,7 +359,7 @@ class PurchaseViewModel @Inject constructor(
                                         purchase_tax = detail.tax_amount,
                                         complement = "",
                                         design = 0.0,
-                                        ledger_id = supplier.ledger_id.toLong(),
+                                         ledger_id = supplier.ledger_id.toString(),
                                         stock_qty = totalPurchasedQty,
                                         is_active = true
                                     ),
@@ -378,7 +378,7 @@ class PurchaseViewModel @Inject constructor(
                     val totalQty = detail.qty + (unitConversion * detail.box)
                     TblItemDetailsRequest(
                         item_id = detail.menu_item_id,
-                        godown_id = sessionManager.getUser()?.godown?.godown_id?:1L,
+                        godown_id = (sessionManager.getUser()?.godown?.godown_id?:1L).toString(),
                         party_member = purchaseMasterId,
                         party_id = "${supplier.ledger_id}",
                         bill_no = purchaseMasterId,
@@ -392,7 +392,7 @@ class PurchaseViewModel @Inject constructor(
                         weight_out = 0.0,
                         amount_in = detail.total,
                         amount_out = 0.0,
-                        transaction_id = transactionId
+                        transaction_id = transactionId.toString()
                     )
                 }
                 try { apiService.createBulkItemDetails(itemDetailsList, tenant) } catch (_: Exception) { }
@@ -411,7 +411,7 @@ class PurchaseViewModel @Inject constructor(
                         }
                         
                         InvTransactionDetailsRequest(
-                            transactionId = transactionId,
+                                                 transactionId = transactionId.toString(),
                             transactionDate = getCurrentDateModern(),
                             member = voucher?.voucher_id.toString(),
                             memberId = purchaseMasterId,
@@ -438,7 +438,7 @@ class PurchaseViewModel @Inject constructor(
                     apiService.updateLedgerBalance(
                         id = supplier.ledger_id.toLong(),
                         request = TblInvLedgerBalance(
-                            ledger_id = supplier.ledger_id.toLong(),
+                            ledger_id = supplier.ledger_id.toString(),
                             balance = newBalance
                         ),
                         tenantId = tenant
@@ -448,7 +448,7 @@ class PurchaseViewModel @Inject constructor(
                 try {
                     val ledgerDetails = listOf(
                         TblLedgerDetailIdRequest(
-                            id = 4L,
+                            id = "4",
                             bill_no = purchaseMasterId,
                             date = getCurrentDateModern(),
                             time = getCurrentTimeModern(),
@@ -458,10 +458,10 @@ class PurchaseViewModel @Inject constructor(
                             purpose = "PURCHASE - $purchaseMasterId",
                             amount_in = 0.0,
                             amount_out = totalNetAmount,
-                            party_id = supplier.ledger_id.toLong()
+                             party_id = supplier.ledger_id.toString()
                         ),
                         TblLedgerDetailIdRequest(
-                            id = supplier.ledger_id.toLong(),
+                             id = supplier.ledger_id.toString(),
                             bill_no = purchaseMasterId,
                             date = getCurrentDateModern(),
                             time = getCurrentTimeModern(),
@@ -471,7 +471,7 @@ class PurchaseViewModel @Inject constructor(
                             purpose = "PURCHASE - $purchaseMasterId",
                             amount_in = totalNetAmount,
                             amount_out = 0.0,
-                            party_id = 4L
+                             party_id = "4"
                         )
                     )
                     apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
@@ -505,12 +505,12 @@ class PurchaseViewModel @Inject constructor(
                     val now = getCurrentTimeModern()
                     apiService.createVoucherDetails(
                         TblVoucherDetailsRequest(
-                            voucher_primary = voucher?.voucher_id ?:1L,
+                             voucher_primary = (voucher?.voucher_id ?:1L).toString(),
                             voucher_date    = today,
                             voucher_time    = now,
-                            id              = supplier.ledger_id.toLong(),
-                            godown_id       = sessionManager.getUser()?.godown?.godown_id?:1L,
-                            counter_id      = counterId,
+                             id              = supplier.ledger_id.toString(),
+                             godown_id       = (sessionManager.getUser()?.godown?.godown_id?:1L).toString(),
+                             counter_id      = counterId.toString(),
                             user_id         = staffId,
                             member          = voucher?.voucher_id.toString(),
                             member_id       = purchaseMasterId,
@@ -542,7 +542,8 @@ class PurchaseViewModel @Inject constructor(
                                     )
                                     // 2. Promote to permanent product_master
                                     val masterResp = apiService.createInvProductMaster(
-                                        InvProductMasterRequest(
+                                         InvProductMasterRequest(
+                                             product_master_id = "",
                                             product_no = entry.imeiOrSerial,
                                             model = entry.model,
                                             description = entry.description,
@@ -552,17 +553,17 @@ class PurchaseViewModel @Inject constructor(
                                     )
                                     // 3. Link product_master to this purchase via product_details
                                     val productMasterId = if (masterResp.isSuccessful) {
-                                        masterResp.body()?.product_master_id ?: 0L
+                                         masterResp.body()?.product_master_id ?: ""
                                     } else {
                                         0L
                                     }
 
-                                    if (productMasterId > 0L) {
+                                     if (productMasterId.isNotEmpty()) {
                                         apiService.createInvProductDetails(
                                             InvProductDetailsRequest(
-                                                product_master_id = productMasterId,
-                                                ledger_id = supplier.ledger_id.toLong(),
-                                                godown_id = sessionManager.getUser()?.godown?.godown_id ?:1L,
+                                             product_master_id = productMasterId.toString(),
+                                             ledger_id = supplier.ledger_id.toString(),
+                                                 godown_id = (sessionManager.getUser()?.godown?.godown_id ?:1L).toString(),
                                                 product_date = getCurrentDateModern(),
                                                 member = voucher?.voucher_id.toString(),
                                                 member_id = purchaseMasterId,
@@ -572,7 +573,7 @@ class PurchaseViewModel @Inject constructor(
                                                 bagout = 0.0,
                                                 is_active = true,
                                                 batch_id = detail.batch_id,
-                                                row = cartItem.menuItemResponse.menu_item_id
+                                                 row = cartItem.menuItemResponse.menu_item_id.toLong()
                                             ), tenant
                                         )
                                     }

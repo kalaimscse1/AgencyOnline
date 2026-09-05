@@ -121,7 +121,7 @@ class PurchaseEditViewModel @Inject constructor(
                 } else emptyList()
 
                 // 1. Load Transaction Settings for PURCHASE
-                val transactionId = master.transaction.transactionId ?: 33L
+                val transactionId = master.transaction.transactionId?.toLongOrNull() ?: 33L
                 val transSettings = try {
                     apiService.getInvTransactionSettingsByTransactionId(transactionId, tenant)
                 } catch (_: Exception) { emptyList() }
@@ -168,7 +168,7 @@ class PurchaseEditViewModel @Inject constructor(
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 apiService.updateInvProductDetailsByActive(
                     id = detail.product_details_id,
-                    productMasterId = detail.productMaster.product_master_id,
+                        productMasterId = detail.productMaster.product_master_id.toLong(),
                     tenantId = tenant
                 )
             } catch (_: Exception) {
@@ -211,7 +211,7 @@ class PurchaseEditViewModel @Inject constructor(
                         apiService.getUnitById(removed.unit.unit_id.toInt(), tenant).body()?.conversion ?: 1L
                     } catch (_: Exception) { 1L }
                     val removedQty = removed.qty + (unitConversion * removed.box)
-                    apiService.updateStockMinus(removed.menu_item.menu_item_id, removedQty, tenant)
+                        apiService.updateStockMinus(removed.menu_item.menu_item_id.toLong(), removedQty, tenant)
                     
                     if (isBatchEnabled && removed.batch_id.isNotBlank()) {
                         val existingBatch = apiService.getBatchByBatchNumber(removed.batch_id, tenant).body()
@@ -295,7 +295,7 @@ class PurchaseEditViewModel @Inject constructor(
                     purchase_master_id = purchaseMasterId,
                     purchase_date = originalMaster.purchase_date,
                     purchase_time = originalMaster.purchase_time,
-                    ledger_id = supplier.ledger_id.toLong(),
+                    ledger_id = supplier.ledger_id.toString(),
                     invoice_no = invoiceNo,
                     invoice_date = invoiceDate.ifBlank { originalMaster.invoice_date },
                     total_box = totalBox,
@@ -306,7 +306,7 @@ class PurchaseEditViewModel @Inject constructor(
                     net_amount = totalNetAmount,
                     remarks = remarks,
                     godown_id = originalMaster.godown_id,
-                    transaction_id = originalMaster.transaction.transactionId ?: 33L,
+                    transaction_id = originalMaster.transaction.transactionId ?: "33",
                     is_active = 1L
                 )
 
@@ -323,7 +323,7 @@ class PurchaseEditViewModel @Inject constructor(
 
                     // Update Transaction Details
                     try {
-                        val transactionId = masterRequest.transaction_id
+                        val transactionId = masterRequest.transaction_id.toLongOrNull() ?: 33L
                         val allTransSettings = apiService.getInvTransactionSettingsByTransactionId(transactionId, tenant)
                         
                         val transDetailsRequests = allTransSettings.map { setting ->
@@ -338,7 +338,7 @@ class PurchaseEditViewModel @Inject constructor(
                             }
                             
                             InvTransactionDetailsRequest(
-                                transactionId = transactionId,
+                                transactionId = transactionId.toString(),
                                 transactionDate = getCurrentDateModern(),
                                 member = voucher?.voucher_id.toString(),
                                 memberId = purchaseMasterId,
@@ -374,7 +374,7 @@ class PurchaseEditViewModel @Inject constructor(
                             if (!cartItem.menuItemResponse.show_product) continue
 
                             val existingProductNos = existingProductDetails
-                                .filter { it.row == cartItem.menuItemResponse.menu_item_id }
+                                .filter { it.row == cartItem.menuItemResponse.menu_item_id.toLong() }
                                 .map { it.productMaster.product_no }
                                 .toSet()
 
@@ -395,6 +395,7 @@ class PurchaseEditViewModel @Inject constructor(
 
                                     val mResp = apiService.createInvProductMaster(
                                         InvProductMasterRequest(
+                                            product_master_id = "",
                                             product_no = entry.imeiOrSerial,
                                             model = entry.model,
                                             color = entry.color,
@@ -405,21 +406,21 @@ class PurchaseEditViewModel @Inject constructor(
                                     )
 
                                     val productMasterId = if (mResp.isSuccessful) {
-                                        mResp.body()?.product_master_id ?: 0L
+                                        mResp.body()?.product_master_id ?: ""
                                     } else {
                                         0L
                                     }
 
-                                    if (productMasterId > 0L) {
+                                    if (productMasterId.isNotEmpty()) {
                                         apiService.createInvProductDetails(
                                             InvProductDetailsRequest(
-                                                product_master_id = productMasterId,
-                                                ledger_id = supplier.ledger_id.toLong(),
+                                                 product_master_id = productMasterId.toString(),
+                                                 ledger_id = supplier.ledger_id.toString(),
                                                 godown_id = originalMaster.godown_id,
                                                 product_date = getCurrentDateModern(),
                                                 member = originalMaster.transaction.transactionId?.toString() ?: "",
                                                 member_id = purchaseMasterId,
-                                                row = cartItem.menuItemResponse.menu_item_id,
+                                                 row = cartItem.menuItemResponse.menu_item_id.toLong(),
                                                 bill_no = purchaseMasterId,
                                                 purpose = "PURCHASE",
                                                 bagin = 1.0,

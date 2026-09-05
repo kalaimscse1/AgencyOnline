@@ -49,7 +49,7 @@ class LedgerRepository @Inject constructor(
 
     suspend fun updateLedgerBalance(ledgerBalance: TblInvLedgerBalance) : Int?{
         return try {
-            apiService.updateLedgerBalance(ledgerBalance.ledger_id,ledgerBalance, sessionManager.getCompanyCode()?:"").body()
+            apiService.updateLedgerBalance(ledgerBalance.ledger_id.toLongOrNull() ?: 0L,ledgerBalance, sessionManager.getCompanyCode()?:"").body()
         } catch (e: Exception) {
             null
         }

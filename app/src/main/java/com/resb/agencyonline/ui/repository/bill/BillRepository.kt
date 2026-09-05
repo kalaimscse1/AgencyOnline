@@ -157,7 +157,7 @@ class BillRepository @Inject constructor(
                 bill_date = getCurrentDateModern(),
                 bill_create_time = getCurrentTimeModern(),
                 order_master_id = orderMasterId,
-                voucher_id = voucher?.voucher_id ?: 0L,
+                voucher_id = voucher?.voucher_id ?: "0",
                 staff_id = sessionManager.getUser()?.staff_id ?: 0L,
                 customer_id = bill?.customer?.customer_id ?: customer.customer_id,
                 cust_contact_no = bill?.cust_contact_no ?: customer.contact_no,
@@ -202,11 +202,11 @@ class BillRepository @Inject constructor(
 
             apiService.createAuditing(
                 TblAuditingRequest(
-                    id = 5,
+                    id = "5",
                     modify_date = getCurrentDateModern(),
                     modify_time = getCurrentTimeModern(),
                     groups = "NEW",
-                    counter_id = sessionManager.getUser()?.counter_id ?: 0,
+                    counter_id = (sessionManager.getUser()?.counter_id ?: 0).toString(),
                     user_id = sessionManager.getUser()?.staff_id ?: 0,
                     created_date = getCurrentDateModern(),
                     member = "${voucher?.voucher_id ?: 0L}",
@@ -221,18 +221,18 @@ class BillRepository @Inject constructor(
             if (isInventory) {
                 val led = apiService.getLedgerByName("ONLINE",sessionManager.getCompanyCode()?:"").body()
                 order.forEach { it->
-                    val conv = apiService.getUnitConversionByItemId(it.menuItem.menu_item_id, tenant).body()
+                    val conv = apiService.getUnitConversionByItemId(it.menuItem.menu_item_id.toLong(), tenant).body()
                     if (conv!= null){
-                        apiService.updateStockMinus(conv.base_item.menu_item_id,
+                        apiService.updateStockMinus(conv.base_item.menu_item_id.toLong(),
                             ((conv.conversion_no ) * it.qty), tenant)
                     }
                 }
                 val itemDetails = order.map { it->
-                    val conv = apiService.getUnitConversionByItemId(it.menuItem.menu_item_id, tenant).body()
+                    val conv = apiService.getUnitConversionByItemId(it.menuItem.menu_item_id.toLong(), tenant).body()
                     if (conv!= null){
                         TblItemDetailsRequest(
                             item_id = conv.base_item.menu_item_id,
-                            godown_id = 1, // Default godown
+                            godown_id = "1", // Default godown
                             party_member = "${voucher?.voucher_id ?: 0L}",
                             party_id = "5",
                             bill_no = result.bill_no,
@@ -252,12 +252,12 @@ class BillRepository @Inject constructor(
                             weight_out = 0.0,
                             amount_in = 0.0,
                             amount_out = it.total,
-                            transaction_id = 1L
+                            transaction_id = "1"
                         )
                     }else{
                         TblItemDetailsRequest(
                             item_id = it.menuItem.menu_item_id,
-                            godown_id = 1, // Default godown
+                            godown_id = "1", // Default godown
                             party_member = "${voucher?.voucher_id ?: 0L}",
                             party_id = "5",
                             bill_no = result.bill_no,
@@ -277,7 +277,7 @@ class BillRepository @Inject constructor(
                             weight_out = 0.0,
                             amount_in = 0.0,
                             amount_out = it.total,
-                            transaction_id = 1L
+                            transaction_id = "1"
                         )
                     }
                 }
@@ -296,6 +296,7 @@ class BillRepository @Inject constructor(
                         ledger_name = customer.customer_name,
                         ledger_fullname = customer.customer_name,
                         group_id = 17,
+                        ledger_id = "0",
                         address = customer.address,
                         contact_no = customer.contact_no,
                         email = customer.email_address,
@@ -456,12 +457,12 @@ class BillRepository @Inject constructor(
             val ledgerRequest = ledgerDetails.map {
                 TblLedgerDetailIdRequest(
                     ledger_details_id = it.ledger_details_id,
-                    id = it.ledger.ledger_id.toLong(),
+                    id = it.ledger.ledger_id,
                     bill_no = billNo,
                     date = it.date,
                     time = it.time,
                     party_member = it.party_member,
-                    party_id = it.party.ledger_id.toLong(),
+                    party_id = it.party.ledger_id,
                     member = it.member,
                     member_id = it.member_id,
                     purpose = it.purpose,
@@ -473,11 +474,11 @@ class BillRepository @Inject constructor(
         }
         apiService.createAuditing(
             TblAuditingRequest(
-                id = 5,
+                id = "5",
                 modify_date = getCurrentDateModern(),
                 modify_time = getCurrentTimeModern(),
                 groups = "MODIFY",
-                counter_id = sessionManager.getUser()?.counter_id ?: 0,
+                counter_id = (sessionManager.getUser()?.counter_id ?: 0).toString(),
                 user_id = sessionManager.getUser()?.staff_id ?: 0,
                 created_date = bill.bill_date,
                 member = "${bill.voucher.voucher_id}",
@@ -498,11 +499,11 @@ class BillRepository @Inject constructor(
         val response = apiService.deleteByBillNo(billNo, sessionManager.getCompanyCode() ?: "")
         apiService.createAuditing(
             TblAuditingRequest(
-                id = 5,
+                id = "5",
                 modify_date = getCurrentDateModern(),
                 modify_time = getCurrentTimeModern(),
                 groups = "DELETE",
-                counter_id = sessionManager.getUser()?.counter_id ?: 0,
+                counter_id = (sessionManager.getUser()?.counter_id ?: 0).toString(),
                 user_id = sessionManager.getUser()?.staff_id ?: 0,
                 created_date = bill.bill_date,
                 member = "${bill.voucher.voucher_id}",
@@ -560,7 +561,7 @@ object LedgerEntryBuilder {
     ): List<TblLedgerDetailIdRequest> {
         val (cash, card, upi) = totals
         val base = TblLedgerDetailIdRequest(
-            id = if (voucherType == "DUE") ledgerDetail?.ledger_id?.toLong() ?: 0 else 5,
+                    id = if (voucherType == "DUE") ledgerDetail?.ledger_id ?: "0" else "5",
             bill_no = billNo,
             date = getCurrentDateModern(),
             time = getCurrentTimeModern(),
@@ -570,20 +571,20 @@ object LedgerEntryBuilder {
             purpose = "",
             amount_in = 0.0,
             amount_out = 0.0,
-            party_id = 0
+            party_id = "0"
         )
         return when (paymentMethod.name) {
             "CASH" -> listOf(
                 base.copy(
-                    party_id = 1,
+                    party_id = "1",
                     purpose = if (voucherType == "DUE") "CREDIT AMOUNT TO ${ledgerDetail?.ledger_name}" else "SALES BY CASH",
                     amount_in = receivedAmt
 
                 ),
                 base.copy(
-                    id = 1,
-                    party_id = if (voucherType == "DUE") ledgerDetail?.ledger_id?.toLong()
-                        ?: 0 else 5,
+                    id = "1",
+                    party_id = if (voucherType == "DUE") ledgerDetail?.ledger_id
+                        ?: "0" else "5",
                     purpose = if (voucherType == "DUE") "CREDIT AMOUNT TO ${ledgerDetail?.ledger_name}" else "SALES BY CASH",
                     amount_out = receivedAmt
                 )
@@ -591,14 +592,14 @@ object LedgerEntryBuilder {
 
             "CARD" -> listOf(
                 base.copy(
-                    party_id = 2,
+                    party_id = "2",
                     purpose = if (voucherType == "DUE") "SALES CREDIT AMOUNT BY CARD" else "SALES BY CARD",
                     amount_in = receivedAmt
                 ),
                 base.copy(
-                    id = 2,
-                    party_id = if (voucherType == "DUE") ledgerDetail?.ledger_id?.toLong()
-                        ?: 0 else 5,
+                    id = "2",
+                    party_id = if (voucherType == "DUE") ledgerDetail?.ledger_id
+                        ?: "0" else "5",
                     purpose = if (voucherType == "DUE") "SALES CREDIT AMOUNT BY CARD" else "SALES BY CARD",
                     amount_out = receivedAmt
                 )
@@ -606,14 +607,14 @@ object LedgerEntryBuilder {
 
             "UPI" -> listOf(
                 base.copy(
-                    party_id = 3,
+                    party_id = "3",
                     purpose = if (voucherType == "DUE") "SALES CREDIT AMOUNT BY UPI" else "SALES BY UPI",
                     amount_in = receivedAmt
                 ),
                 base.copy(
-                    id = 3,
-                    party_id = if (voucherType == "DUE") ledgerDetail?.ledger_id?.toLong()
-                        ?: 0 else 5,
+                    id = "3",
+                    party_id = if (voucherType == "DUE") ledgerDetail?.ledger_id
+                        ?: "0" else "5",
                     purpose = if (voucherType == "DUE") "SALES CREDIT AMOUNT BY UPI" else "SALES BY UPI",
                     amount_out = receivedAmt
                 )
@@ -621,8 +622,7 @@ object LedgerEntryBuilder {
 
             "DUE" -> listOf(
                 base.copy(
-                    party_id = ledger?.ledger_id?.toLong() ?: (ledgerDetail?.ledger_id?.toLong()
-                        ?: 0),
+                    party_id = ledger?.ledger_id ?: (ledgerDetail?.ledger_id ?: "0"),
                     purpose = "SALES BY DUE",
                     amount_in = receivedAmt
                 )
@@ -632,28 +632,28 @@ object LedgerEntryBuilder {
                 if (voucherType == "DUE") {
                     listOfNotNull(
                         base.copy(
-                            party_id = 1,
+                            party_id = "1",
                             purpose = "SALES CREDIT AMOUNT BY CASH",
                             amount_in = cash + card + upi
                         ),
                         if (cash > 0.0)
                             base.copy(
-                                id = 1,
-                                party_id = ledger?.ledger_id?.toLong() ?: 0,
+                                id = "1",
+                                party_id = ledger?.ledger_id ?: "0",
                                 purpose = "SALES CREDIT AMOUNT BY CASH",
                                 amount_out = cash
                             ) else null,
                         if (card > 0.0)
                             base.copy(
-                                id = 2,
-                                party_id = ledger?.ledger_id?.toLong() ?: 0,
+                                id = "2",
+                                party_id = ledger?.ledger_id ?: "0",
                                 purpose = "SALES CREDIT AMOUNT BY CARD",
                                 amount_out = card
                             ) else null,
                         if (upi > 0.0)
                             base.copy(
-                                id = 3,
-                                party_id = ledger?.ledger_id?.toLong() ?: 0,
+                                id = "3",
+                                party_id = ledger?.ledger_id ?: "0",
                                 purpose = "SALES CREDIT AMOUNT BY UPI",
                                 amount_out = upi
                             ) else null
@@ -661,29 +661,29 @@ object LedgerEntryBuilder {
                 } else {
                     listOfNotNull(
                         base.copy(
-                            party_id = 1,
+                            party_id = "1",
                             purpose = "SALES BY CASH",
                             amount_in = cash + card + upi
                         ),
                         if (cash > 0.0)
                             base.copy(
-                                id = 1,
-                                party_id = 5,
+                                id = "1",
+                                party_id = "5",
                                 purpose = "SALES BY CASH",
                                 amount_out = cash
                             )
                         else null,
                         if (card > 0.0)
                             base.copy(
-                                id = 2,
-                                party_id = 5,
+                                id = "2",
+                                party_id = "5",
                                 purpose = "SALES BY CARD",
                                 amount_out = card
                             ) else null,
                         if (upi > 0.0)
                             base.copy(
-                                id = 3,
-                                party_id = 5,
+                                id = "3",
+                                party_id = "5",
                                 purpose = "SALES BY UPI",
                                 amount_out = upi
                             ) else null
@@ -691,13 +691,13 @@ object LedgerEntryBuilder {
                 }
             "ONLINE"->listOf(
                 base.copy(
-                    party_id = onlineLedger?.ledger_id?.toLong() ?: 0,
+                    party_id = onlineLedger?.ledger_id ?: "0",
                     purpose = "SALES BY ONLINE",
                     amount_in = receivedAmt
                 ),
                 base.copy(
-                    id = onlineLedger?.ledger_id?.toLong()?:0,
-                    party_id = 5,
+                    id = onlineLedger?.ledger_id ?: "0",
+                    party_id = "5",
                     purpose = "SALES BY ONLINE",
                     amount_out = receivedAmt
                 )
@@ -705,7 +705,7 @@ object LedgerEntryBuilder {
 
             else -> listOf(
                 base.copy(
-                    party_id = 1,
+                    party_id = "1",
                     purpose = "SALES BY CASH",
                     amount_in = receivedAmt
                 )

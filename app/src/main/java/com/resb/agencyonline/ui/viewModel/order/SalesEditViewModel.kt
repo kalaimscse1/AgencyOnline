@@ -173,7 +173,7 @@ class SalesEditViewModel @Inject constructor(
                         apiService.getUnitById(removed.unit.unit_id.toInt(), tenant).body()?.conversion ?: 1L
                     } catch (_: Exception) { 1L }
                     val removedQty = removed.qty + (unitConversion * removed.box)
-                    apiService.updateStockPlus(removed.menu_item.menu_item_id, removedQty, tenant)
+                    apiService.updateStockPlus(removed.menu_item.menu_item_id.toLong(), removedQty, tenant)
                     
                     if (isBatchEnabled && removed.batch_id.isNotBlank()) {
                         val existingBatch = apiService.getBatchByBatchNumber(removed.batch_id, tenant).body()
@@ -198,7 +198,7 @@ class SalesEditViewModel @Inject constructor(
                     val menu = cartItem.menuItemResponse
 
                     val taxSplits = try {
-                        apiService.getTaxSplit(menu.tax_id, tenant)
+                        apiService.getTaxSplit(menu.tax_id.toLong(), tenant)
                     } catch (_: Exception) { emptyList() }
 
                     val cgstPer = taxSplits.getOrNull(0)?.tax_split_percentage?.toDouble() ?: 0.0
@@ -217,7 +217,7 @@ class SalesEditViewModel @Inject constructor(
                         cartItem.detailId to SalesDetailsRequest(
                             sales_details_id = cartItem.detailId,
                             sales_master_id = salesMasterId,
-                            menu_item_id = menu.menu_item_id,
+                            menu_item_id = menu.menu_item_id.toLong(),
                             unit_id = cartItem.unitId,
                             qty = cartItem.unitQty,
                             box = cartItem.boxQty,
@@ -225,7 +225,7 @@ class SalesEditViewModel @Inject constructor(
                             amount = gstResult.basePrice,
                             discount = cartItem.discount,
                             batch_id = if (isBatchEnabled) cartItem.batchId else "B1",
-                            tax_id = menu.tax_id,
+                            tax_id = menu.tax_id.toLong(),
                             tax_amount = gstResult.gstAmount,
                             cgst_per = if (isIgst) 0.0 else cgstPer,
                             cgst_amt = if (isIgst) 0.0 else gstResult.cgst,
@@ -267,9 +267,9 @@ class SalesEditViewModel @Inject constructor(
                     remarks = remarks,
                     godown_id = originalMaster.godown_id,
                     is_active = true,
-                    transaction_id = transactionId,
+                    transaction_id = transactionId.toString(),
                     voucher_id = originalMaster.voucher.voucher_id,
-                    vehicle_id = if (isVehicleEnabled) originalMaster.vehicle.vehicle_id else 1L,
+                    vehicle_id = if (isVehicleEnabled) originalMaster.vehicle.vehicle_id else "1",
                     customer_id = originalMaster.customer.customer_id,
                     sales_man_id = originalMaster.sales_man.staff_id
                 )
@@ -322,8 +322,8 @@ class SalesEditViewModel @Inject constructor(
                     val qtyDelta = newTotalQty - oldTotalQty
                     try {
                         when {
-                            qtyDelta > 0.0 -> apiService.updateStockMinus(menu.menu_item_id, qtyDelta, tenant)
-                            qtyDelta < 0.0 -> apiService.updateStockPlus(menu.menu_item_id, -qtyDelta, tenant)
+                            qtyDelta > 0.0 -> apiService.updateStockMinus(menu.menu_item_id.toLong(), qtyDelta, tenant)
+                            qtyDelta < 0.0 -> apiService.updateStockPlus(menu.menu_item_id.toLong(), -qtyDelta, tenant)
                         }
                     } catch (_: Exception) { }
 
@@ -347,7 +347,7 @@ class SalesEditViewModel @Inject constructor(
                                 InvProductDetailsRequest(
                                     product_master_id = m.product_master_id,
                                     ledger_id = customer.ledger_id.toLong(),
-                                    godown_id = sessionManager.getUser()?.godown?.godown_id ?:1L,
+                                    godown_id = (sessionManager.getUser()?.godown?.godown_id ?: 1L).toString(),
                                     product_date = getCurrentDateModern(),
                                     member = customer.ledger_name,
                                     member_id = salesMasterId,
@@ -473,7 +473,7 @@ class SalesEditViewModel @Inject constructor(
                     remarks = "CANCELLED: ${originalMaster.remarks}",
                     godown_id = originalMaster.godown_id,
                     is_active = false,
-                    transaction_id = originalMaster.transaction.transactionId ?: 34L,
+                    transaction_id = (originalMaster.transaction.transactionId ?: 34L).toString(),
                     voucher_id = originalMaster.voucher.voucher_id,
                     vehicle_id = originalMaster.vehicle.vehicle_id,
                     customer_id = originalMaster.customer.customer_id,
@@ -489,7 +489,7 @@ class SalesEditViewModel @Inject constructor(
                     } catch (_: Exception) { 1L }
                     
                     val qtyToRevert = detail.qty + (unitConversion * detail.box)
-                    apiService.updateStockPlus(detail.menu_item.menu_item_id, qtyToRevert, tenant)
+                    apiService.updateStockPlus(detail.menu_item.menu_item_id.toLong(), qtyToRevert, tenant)
                     
                     if (isBatchEnabled && detail.batch_id.isNotBlank()) {
                         val existingBatch = apiService.getBatchByBatchNumber(detail.batch_id, tenant).body()
@@ -502,7 +502,7 @@ class SalesEditViewModel @Inject constructor(
                     // Update details to be inactive
                     val detailRequest = SalesDetailsRequest(
                         sales_master_id = salesMasterId,
-                        menu_item_id = detail.menu_item.menu_item_id,
+                        menu_item_id = detail.menu_item.menu_item_id.toLong(),
                         unit_id = detail.unit.unit_id,
                         qty = detail.qty,
                         box = detail.box,

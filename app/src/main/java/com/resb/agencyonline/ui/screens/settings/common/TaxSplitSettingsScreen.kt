@@ -258,7 +258,7 @@ fun TaxSplitDialog(
     onSave: (TaxSplit) -> Unit,
     taxes: List<Tax>
 ) {
-    var taxId by remember { mutableLongStateOf(taxSplit?.tax_id ?: 1) }
+    var taxId by remember { mutableLongStateOf(taxSplit?.tax_id ?: 1L) }
     var taxSplitName by remember { mutableStateOf(taxSplit?.tax_split_name ?: "") }
     var taxSplitPercentage by remember { mutableStateOf(taxSplit?.tax_split_percentage ?: "") }
     var isActive by remember { mutableStateOf(taxSplit?.is_active ?: true) }
@@ -276,9 +276,9 @@ fun TaxSplitDialog(
                 Spacer(modifier = Modifier.height(8.dp))
                 TaxDropdown(
                     taxes = taxes,
-                    selectedTax = taxes.find { it.tax_id == taxId },
+                    selectedTax = taxes.find { it.tax_id.toLongOrNull() == taxId },
                     onTaxSelected = { tax ->
-                        taxId = tax.tax_id
+                        taxId = tax.tax_id.toLongOrNull() ?: 0L
                     },
                     modifier = Modifier.fillMaxWidth(),
                     label = "Select Tax"

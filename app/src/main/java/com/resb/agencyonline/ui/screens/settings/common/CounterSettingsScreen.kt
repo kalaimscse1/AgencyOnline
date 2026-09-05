@@ -171,7 +171,7 @@ fun CounterSettingsScreen(
                     Button(
                         onClick = {
                             scope.launch {
-                                val res = viewModel.deleteCounter(counter.counter_id)
+                                val res = viewModel.deleteCounter(counter.counter_id.toLongOrNull() ?: 0L)
                                 snackbarHostState.showSnackbar(res)
                             }
                             counterToDelete = null
@@ -218,7 +218,7 @@ fun AddEditCounterDialog(
         onDismiss = onDismissRequest,
         onSave = {
             val newCounter = TblCounter(
-                counter_id = counter?.counter_id ?: 0,
+                counter_id = counter?.counter_id ?: "0",
                 counter_name = counterName,
                 ip_address = ipAddress,
                 is_active = isActive

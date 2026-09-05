@@ -101,7 +101,7 @@ class PurchaseReturnEditViewModel @Inject constructor(
                     apiService,
                     tenant,
                     "PURCHASE RETURN",
-                    returnMaster.transaction.transactionId ?: 34L,
+                    returnMaster.transaction.transactionId?.toLongOrNull() ?: 34L,
                     returnMasterId
                 )
                 _transactionId.value = transactionData.transactionId
@@ -131,7 +131,7 @@ class PurchaseReturnEditViewModel @Inject constructor(
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 apiService.updateInvProductDetailsByActive(
                     id = detail.product_details_id,
-                    productMasterId = detail.productMaster.product_master_id,
+                    productMasterId = detail.productMaster.product_master_id.toLong(),
                     tenantId = tenant
                 )
             } catch (_: Exception) {
@@ -158,7 +158,7 @@ class PurchaseReturnEditViewModel @Inject constructor(
                 for (removed in removedDetails) {
                     apiService.deletePurchaseReturnDetails(removed.purchase_return_details_id, tenant)
                     val unitConversion = try { apiService.getUnitById(removed.unit.unit_id.toInt(), tenant).body()?.conversion ?: 1L } catch (_: Exception) { 1L }
-                    apiService.updateStockPlus(removed.menu_item.menu_item_id, removed.qty + (unitConversion * removed.box), tenant)
+                    apiService.updateStockPlus(removed.menu_item.menu_item_id.toLong(), removed.qty + (unitConversion * removed.box), tenant)
                 }
 
                 var totalTaxAmount = 0.0
@@ -184,7 +184,7 @@ class PurchaseReturnEditViewModel @Inject constructor(
                             purchase_return_details_id = cartItem.returnDetailId,
                             purchase_return_master_id = returnMasterId,
                             menu_item_id = menu.menu_item_id,
-                            unit_id = cartItem.unitId,
+                             unit_id = cartItem.unitId.toString(),
                             qty = cartItem.returnQty,
                             box = cartItem.returnBox,
                             free_qty = 0.0,
@@ -220,11 +220,11 @@ class PurchaseReturnEditViewModel @Inject constructor(
                 val currentExtraCharges = extraCharges.value
                 val masterRequest = TblPurchaseReturnMasterRequest(
                     purchase_return_master_id = returnMasterId, purchase_return_date = originalMaster.purchase_return_date,
-                    purchase_return_time = originalMaster.purchase_return_time, ledger_id = supplier.ledger_id.toLong(),
+                     purchase_return_time = originalMaster.purchase_return_time, ledger_id = supplier.ledger_id.toString(),
                     invoice_no = invoiceNo, invoice_date = invoiceDate.ifBlank { originalMaster.invoice_date },
                     total_qty = totalQtyCount, total_amount = totalAmount + currentExtraCharges, total_tax = totalTaxAmount,
                     discount = overDiscount, net_amount = totalAmount + totalTaxAmount + currentExtraCharges - overDiscount,
-                    remarks = remarks, godown_id = originalMaster.godown_id, transaction_id = _transactionId.value, total_box = totalBoxCount,
+                     remarks = remarks, godown_id = originalMaster.godown_id, transaction_id = _transactionId.value.toString(), total_box = totalBoxCount,
                     is_active = 1L, purchase_master_id = originalMaster.purchase_master.purchase_master_id
                 )
 
@@ -236,7 +236,7 @@ class PurchaseReturnEditViewModel @Inject constructor(
                         val transactionSettings = apiService.getInvTransactionSettingsByTransactionId(_transactionId.value, tenant)
                         val transactionDetails = transactionSettings.map { setting ->
                             InvTransactionDetailsRequest(
-                                transactionId = _transactionId.value,
+                                 transactionId = _transactionId.value.toString(),
                                 transactionDate = getCurrentDateModern(),
                                 member = supplier.ledger_id.toString(),
                                 memberId = returnMasterId,

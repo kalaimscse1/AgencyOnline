@@ -105,7 +105,7 @@ class MenuItemRepository @Inject constructor(
     }
 
     suspend fun updateMenuItem(menuItem: TblMenuItemRequest): Int {
-        val response = apiService.updateMenuItem(menuItem.menu_item_id, menuItem, sessionManager.getCompanyCode() ?: "")
+        val response = apiService.updateMenuItem(menuItem.menu_item_id.toLongOrNull() ?: 0L, menuItem, sessionManager.getCompanyCode() ?: "")
         if (response.isSuccessful) {
             return response.body() ?: throw Exception("Failed to update menu item")
         } else {

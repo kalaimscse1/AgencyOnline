@@ -40,7 +40,7 @@ class VoucherRepository @Inject constructor(
 
     suspend fun updateVoucher(voucher: TblVoucherRequest): Int? {
         return try {
-            apiService.updateVoucher(voucher.voucher_id, voucher,sessionManager.getCompanyCode()?:"")
+            apiService.updateVoucher(voucher.voucher_id.toLongOrNull() ?: 0L, voucher,sessionManager.getCompanyCode()?:"")
         } catch (e: Exception) {
             null
         }

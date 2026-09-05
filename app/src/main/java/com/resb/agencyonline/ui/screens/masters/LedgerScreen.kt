@@ -205,7 +205,7 @@ fun LedgerScreen(
                     if (editingGroup == null)
                         viewModel.addLedger(it)
                     else
-                        viewModel.updateLedger(it.ledger_id, it)
+                        viewModel.updateLedger(it.ledger_id.toIntOrNull() ?: 0, it)
                     showDialog = false
                 },
                 group = groups,
@@ -234,7 +234,7 @@ fun LedgerScreen(
                 confirmButton = {
                     Button(
                         onClick = {
-                            viewModel.deleteLedger(ledger.ledger_id)
+                            viewModel.deleteLedger(ledger.ledger_id.toIntOrNull() ?: 0)
                             ledgerToDelete = null
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
@@ -299,7 +299,7 @@ fun LedgerDialog(
         title = if (ledger != null) "Edit Ledger" else "Add Ledger",
         onSave = {
             val request = TblLedgerRequest(
-                ledger_id = ledger?.ledger_id ?: 0,
+                ledger_id = ledger?.ledger_id ?: "0",
                 ledger_name = ledgerName,
                 ledger_fullname = ledgerFullName,
                 order_by = orderBy,

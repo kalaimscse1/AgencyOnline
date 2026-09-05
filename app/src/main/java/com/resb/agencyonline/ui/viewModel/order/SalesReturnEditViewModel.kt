@@ -160,7 +160,7 @@ class SalesReturnEditViewModel @Inject constructor(
                     apiService.deleteSalesReturnDetails(removed.sales_return_details_id, tenant)
                     val unitConversion = try { apiService.getUnitById(removed.unit.unit_id.toInt(), tenant).body()?.conversion ?: 1L } catch (_: Exception) { 1L }
                     val removedQty = removed.qty + (unitConversion * removed.box)
-                    apiService.updateStockMinus(removed.menu_item.menu_item_id, removedQty, tenant)
+                    apiService.updateStockMinus(removed.menu_item.menu_item_id.toLong(), removedQty, tenant)
                     if (isBatchEnabled && removed.batch_id.isNotBlank()) {
                         val existingBatch = apiService.getBatchByBatchNumber(removed.batch_id, tenant).body()
                         if (existingBatch != null) {
@@ -178,7 +178,7 @@ class SalesReturnEditViewModel @Inject constructor(
 
                 for (cartItem in cartItems) {
                     val menu = cartItem.menuItemResponse
-                    val taxSplits = try { apiService.getTaxSplit(menu.tax_id, tenant) } catch (_: Exception) { emptyList() }
+                    val taxSplits = try { apiService.getTaxSplit(menu.tax_id.toLong(), tenant) } catch (_: Exception) { emptyList() }
                     val cgstPer = taxSplits.getOrNull(0)?.tax_split_percentage?.toDouble() ?: 0.0
                     val sgstPer = taxSplits.getOrNull(1)?.tax_split_percentage?.toDouble() ?: 0.0
                     val totalTaxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
@@ -193,9 +193,9 @@ class SalesReturnEditViewModel @Inject constructor(
                     updatedDetails.add(
                         cartItem.detailId to SalesReturnDetailsRequest(
                             sales_return_details_id = cartItem.detailId, sales_return_master_id = returnMasterId,
-                            menu_item_id = menu.menu_item_id, unit_id = cartItem.unitId, qty = cartItem.returnQty,
+                            menu_item_id = menu.menu_item_id.toLong(), unit_id = cartItem.unitId, qty = cartItem.returnQty,
                             box = cartItem.returnBox, rate = cartItem.rate, amount = taxableAmount, discount = cartItem.discount,
-                            batch_id = if (isBatchEnabled) cartItem.batchId else "B1", tax_id = menu.tax_id, tax_amount = taxAmount,
+                            batch_id = if (isBatchEnabled) cartItem.batchId else "B1", tax_id = menu.tax_id.toLong(), tax_amount = taxAmount,
                             cgst_per = if (isIgst) 0.0 else cgstPer, cgst_amt = cgstAmt, sgst_per = if (isIgst) 0.0 else sgstPer,
                             sgst_amt = sgstAmt, igst_per = if (isIgst) totalTaxPer else 0.0, igst_amt = igstAmt,
                             profit_per = 0.0, profit_amt = 0.0, total = taxableAmount + taxAmount, is_active = true,
@@ -216,7 +216,7 @@ class SalesReturnEditViewModel @Inject constructor(
                     total_box = totalBoxCount, total_qty = totalQtyCount, total_amount = totalAmount + currentExtraCharges, total_tax = totalTaxAmount,
                     discount = overDiscount, net_amount = totalNetAmount, remarks = remarks, godown_id = originalMaster.godown_id,
                     is_active = true, transaction_id = _transactionId.value,
-                    voucher_id = originalMaster.voucher.voucher_id, vehicle_id = if (isVehicleEnabled) originalMaster.vehicle.vehicle_id else 1L,
+                    voucher_id = originalMaster.voucher.voucher_id.toLong(), vehicle_id = if (isVehicleEnabled) originalMaster.vehicle.vehicle_id.toLong() else 1L,
                     customer_id = originalMaster.customer.customer_id, sales_man_id = originalMaster.sales_man.staff_id,
                     sales_master_id = originalMaster.sales_master.sales_master_id
                 )
@@ -311,7 +311,7 @@ class SalesReturnEditViewModel @Inject constructor(
                     } catch (_: Exception) { 1L }
                     
                     val qtyToRevert = detail.qty + (unitConversion * detail.box)
-                    apiService.updateStockMinus(detail.menu_item.menu_item_id, qtyToRevert, tenant)
+                    apiService.updateStockMinus(detail.menu_item.menu_item_id.toLong(), qtyToRevert, tenant)
                     
                     if (isBatchEnabled && detail.batch_id.isNotBlank()) {
                         val existingBatch = apiService.getBatchByBatchNumber(detail.batch_id, tenant).body()
@@ -325,7 +325,7 @@ class SalesReturnEditViewModel @Inject constructor(
                     val detailRequest = SalesReturnDetailsRequest(
                         sales_return_details_id = detail.sales_return_details_id,
                         sales_return_master_id = returnMasterId,
-                        menu_item_id = detail.menu_item.menu_item_id,
+                        menu_item_id = detail.menu_item.menu_item_id.toLong(),
                         unit_id = detail.unit.unit_id,
                         qty = detail.qty,
                         box = detail.box,

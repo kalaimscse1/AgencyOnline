@@ -178,7 +178,7 @@ fun TaxSettingsScreen(
                     Button(
                         onClick = {
                             scope.launch {
-                                viewModel.deleteTax(tax.tax_id)
+                                viewModel.deleteTax(tax.tax_id.toLongOrNull() ?: 0L)
                                 snackbarHostState.showSnackbar("Tax deleted")
                             }
                             taxToDelete = null
@@ -221,7 +221,7 @@ fun TaxItem(
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = "Tax % : ${tax.tax_percentage} ",
+                    text = "Tax % : ${tax.tax_per} ",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -252,8 +252,8 @@ fun TaxDialog(
     onSave: (Tax) -> Unit
 ) {
     var taxName by remember { mutableStateOf(tax?.tax_name ?: "") }
-    var taxPercentage by remember { mutableStateOf(tax?.tax_percentage?.toString() ?: "") }
-    var cessPercentage by remember { mutableStateOf(tax?.cess_percentage?.toString() ?: "") }
+    var taxPercentage by remember { mutableStateOf(tax?.tax_per?.toString() ?: "") }
+    var cessPercentage by remember { mutableStateOf(tax?.sgst_per?.toString() ?: "") }
     var isActive by remember { mutableStateOf(tax?.is_active ?: true) }
     
     val focusManager = LocalFocusManager.current
@@ -341,17 +341,19 @@ fun TaxDialog(
             TextButton(
                 onClick = {
                     val newTable = Tax(
-                        tax_id = tax?.tax_id ?: 0,
+                        tax_id = tax?.tax_id ?: "0",
                         tax_name = tax?.tax_name ?: taxName,
-                        tax_percentage = tax?.tax_percentage ?: taxPercentage.toDoubleOrNull()
-                        ?: 0.0,
-                        cess_percentage = tax?.cess_percentage ?: cessPercentage.toDoubleOrNull()
-                        ?: 0.0,
+                        fullname = tax?.fullname ?: taxName,
+                        tax_per = tax?.tax_per ?: taxPercentage.toDoubleOrNull() ?: 0.0,
+                        sgst_per = tax?.sgst_per ?: cessPercentage.toDoubleOrNull() ?: 0.0,
+                        cgst_per = tax?.cgst_per ?: 0.0,
+                        igst_per = tax?.igst_per ?: 0.0,
+                        order_by = tax?.order_by ?: 0L,
                         is_active = tax?.is_active ?: isActive
                     )
                     onSave(newTable)
                 },
-                enabled = taxName.isNotBlank() && taxPercentage.isNotBlank() && cessPercentage.isNotBlank() &&
+                enabled = taxName.isNotBlank() && taxPercentage.isNotBlank() &&
                         taxPercentage.toDoubleOrNull() != null && cessPercentage.toDoubleOrNull() != null
             ) {
                 Text(if (tax != null) "Update" else "Save")

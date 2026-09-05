@@ -196,7 +196,7 @@ class SalesReturnViewModel @Inject constructor(
                     val isIgst = customer.igst_status == "YES"
 
                     val taxSplits = try {
-                        apiService.getTaxSplit(menu.tax_id, tenant)
+                        apiService.getTaxSplit(menu.tax_id.toLong(), tenant)
                     } catch (_: Exception) { emptyList() }
                     val cgstPer = taxSplits.getOrNull(0)?.tax_split_percentage?.toDouble() ?: 0.0
                     val sgstPer = taxSplits.getOrNull(1)?.tax_split_percentage?.toDouble() ?: 0.0
@@ -216,7 +216,7 @@ class SalesReturnViewModel @Inject constructor(
                     detailsToSave.add(
                         SalesReturnDetailsRequest(
                             sales_return_master_id = returnMasterId,
-                            menu_item_id = menu.menu_item_id,
+                            menu_item_id = menu.menu_item_id.toLong(),
                             unit_id = detail.unit.unit_id,
                             qty = cartItem.returnQty,
                             box = cartItem.returnBox,
@@ -224,7 +224,7 @@ class SalesReturnViewModel @Inject constructor(
                             amount = taxableAmount,
                             discount = detail.discount,
                             batch_id = if (isBatchEnabled) detail.batch_id else "B1",
-                            tax_id = menu.tax_id,
+                            tax_id = menu.tax_id.toLong(),
                             tax_amount = taxAmount,
                             cgst_per = if (isIgst) 0.0 else cgstPer,
                             cgst_amt = cgstAmt,
@@ -307,7 +307,7 @@ class SalesReturnViewModel @Inject constructor(
                                     InvProductDetailsRequest(
                                         product_master_id = master.product_master_id,
                                         ledger_id = customer.ledger_id.toLong(),
-                                        godown_id = sessionManager.getUser()?.godown?.godown_id ?:1L,
+                                        godown_id = (sessionManager.getUser()?.godown?.godown_id ?: 1L).toString(),
                                         product_date = getCurrentDateModern(),
                                         member = customer.ledger_name,
                                         member_id = returnMasterId,

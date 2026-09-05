@@ -318,7 +318,7 @@ fun MenuItemSettingsScreen(
                         onClick = {
                             menuItemToDelete?.let {
                                 scope.launch {
-                                    viewModel.deleteMenuItem(it.menu_item_id.toInt())
+                                    viewModel.deleteMenuItem(it.menu_item_id.toIntOrNull() ?: 0)
                                 }
                             }
                             menuItemToDelete = null
@@ -457,11 +457,11 @@ fun MenuItemDialog(
     // Form States
     var name by remember { mutableStateOf(menuItem?.menu_item_name ?: "") }
     var nameTamil by remember { mutableStateOf(menuItem?.menu_item_name_tamil ?: "") }
-    var menuId by remember { mutableLongStateOf(menuItem?.menu_id ?: 1L) }
-    var menuItemCatId by remember { mutableLongStateOf(menuItem?.item_cat_id ?: 1L) }
+    var menuId by remember { mutableStateOf(menuItem?.menu_id ?: "1") }
+    var menuItemCatId by remember { mutableStateOf(menuItem?.item_cat_id ?: "1") }
     var kitchenCatId by remember { mutableLongStateOf(menuItem?.kitchen_cat_id ?: 1L) }
     var isAvailable by remember { mutableStateOf(menuItem?.is_available ?: "YES") }
-    var taxId by remember { mutableLongStateOf(menuItem?.tax_id ?: 1L) }
+    var taxId by remember { mutableStateOf(menuItem?.tax_id ?: "1") }
     var rate by remember { mutableStateOf(menuItem?.rate?.toString() ?: "") }
     var rateLock by remember { mutableStateOf(menuItem?.rate_lock ?: "YES") }
     var orderBy by remember { mutableLongStateOf(menuItem?.order_by ?: order) }
@@ -477,7 +477,7 @@ fun MenuItemDialog(
     var minStock by remember { mutableStateOf(menuItem?.min_stock?.toString() ?: "") }
     var isRaw by remember { mutableStateOf(menuItem?.is_raw ?: "NO") }
     var stockMaintain by remember { mutableStateOf(menuItem?.stock_maintain ?: "NO") }
-    var unitId by remember { mutableLongStateOf(menuItem?.unit_id ?: 1L) }
+    var unitId by remember { mutableStateOf(menuItem?.unit_id ?: "1") }
     var isActive by remember { mutableLongStateOf(menuItem?.is_active ?: 1L) }
     var barcode by remember { mutableStateOf(menuItem?.menu_item_code ?: "") }
     var showScanner by remember { mutableStateOf(false) }
@@ -512,7 +512,7 @@ fun MenuItemDialog(
             val errorField = validate()
             if (errorField == null) {
                 val newMenuItem = TblMenuItemRequest(
-                    menu_item_id = menuItem?.menu_item_id ?: 0,
+                    menu_item_id = menuItem?.menu_item_id ?: "0",
                     menu_item_name = name,
                     menu_item_name_tamil = nameTamil,
                     item_cat_id = menuItemCatId,
@@ -547,7 +547,7 @@ fun MenuItemDialog(
                 focusRequesters[errorField]?.requestFocus()
             }
         },
-        isSaveEnabled = name.isNotBlank() && rate.isNotBlank() && menuItemCatId != 1L && menuId != 1L && taxId != 1L,
+        isSaveEnabled = name.isNotBlank() && rate.isNotBlank() && menuItemCatId != "1" && menuId != "1" && taxId != "1",
         buttonText = if (menuItem != null) "Update" else "Add"
     ) {
         Column(

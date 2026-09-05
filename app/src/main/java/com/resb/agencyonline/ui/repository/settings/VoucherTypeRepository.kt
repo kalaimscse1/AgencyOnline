@@ -38,7 +38,7 @@ class VoucherTypeRepository @Inject constructor(
 
     suspend fun updateVoucherType(printer: TblVoucherType): Int? {
         return try {
-            apiService.updateVoucherType(printer.voucher_Type_id, printer,sessionManager.getCompanyCode()?:"")
+            apiService.updateVoucherType(printer.voucher_Type_id.toLongOrNull() ?: 0L, printer,sessionManager.getCompanyCode()?:"")
         } catch (e: Exception) {
             null
         }
@@ -46,7 +46,7 @@ class VoucherTypeRepository @Inject constructor(
 
     suspend fun deleteVoucherType(id: Long): Boolean {
         return try {
-            apiService.deleteVoucherType(id,sessionManager.getCompanyCode()?:"")
+            apiService.deleteVoucherType(id.toLongOrNull() ?: 0L,sessionManager.getCompanyCode()?:"")
             true
         } catch (e: Exception) {
             false
