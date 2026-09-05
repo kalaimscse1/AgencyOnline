@@ -27,15 +27,15 @@ class ItemCategoryGroupRepository @Inject constructor(
         return apiService.getItemCategories(getTenantId())
     }
 
-    suspend fun getItemCategory(id: Long): Response<TblInvItemCategoryGroup> {
+    suspend fun getItemCategory(id: String): Response<TblInvItemCategoryGroup> {
         return apiService.getItemCategory(id, getTenantId())
     }
 
-    suspend fun updateItemCategory(id: Long, group: TblInvItemCategoryGroup): Response<Int> {
+    suspend fun updateItemCategory(id: String, group: TblInvItemCategoryGroup): Response<Int> {
         return apiService.updateItemCategory(id, group, getTenantId())
     }
 
-    suspend fun deleteItemCategory(id: Long): Response<Any> {
+    suspend fun deleteItemCategory(id: String): Response<Any> {
         return apiService.deleteItemCategory(id, getTenantId())
     }
 

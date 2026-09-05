@@ -105,7 +105,7 @@ class ItemCategoryGroupViewModel @Inject constructor(
         }
     }
 
-    fun deleteItemCategoryGroup(id: Long) {
+    fun deleteItemCategoryGroup(id: String) {
         viewModelScope.launch {
             try {
                 val response = repository.deleteItemCategory(id)

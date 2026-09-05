@@ -18,9 +18,9 @@ data class InvPhysicalStockProductResponse(
 
 data class InvPhysicalStockProductRequest(
     var physical_stock_product_id: Long=0,
-    var product_id:Long,
-    var ledger_id:Long,
-    var godown_id:Long,
+    var product_id: String,
+    var ledger_id:String,
+    var godown_id:String,
     var product_date:String,
     var member:String,
     var member_id:String,
@@ -58,11 +58,11 @@ data class InvPhysicalStockResponse(
 
 data class InvPhysicalStockRequest(
     var physical_stock_id: Long=0,
-    var item_id:Long,
+    var item_id:String,
     var batch_id:String,
-    var godown_id:Long,
-    var party_id:Long,
-    var transaction_id:Long,
+    var godown_id:String,
+    var party_id:String,
+    var transaction_id:String,
     var physical_date:String,
     var member:String,
     var member_id:String,

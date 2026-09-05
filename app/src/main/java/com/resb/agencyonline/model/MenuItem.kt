@@ -1,16 +1,16 @@
 package com.resb.agencyonline.model
 
 data class MenuItem(
-    val menu_item_id: Long,
+    val menu_item_id: String,
     val menu_item_name: String,
     val menu_item_name_tamil: String,
-    val item_cat_id: Long,
+    val item_cat_id: String,
     val item_cat_name: String,
     val rate: Double,
     val ac_rate: Double,
     val parcel_rate: Double,
     val parcel_charge: Double,
-    val tax_id: Long,
+    val tax_id: String,
     val tax_name: String,
     val tax_percentage: String,
     val cess_per: String,
@@ -19,7 +19,7 @@ data class MenuItem(
     val kitchen_cat_name: String,
     val stock_maintain: String,
     val rate_lock: String,
-    val unit_id: Long,
+    val unit_id: String,
     val unit_name: String,
     val min_stock: Long,
     val hsn_code: String,
@@ -121,17 +121,17 @@ data class MenuItem(
  * Updated to use Int for id to match backend
  */
 data class MenuCategoryRequest(
-    val item_cat_id: Long=0,
+    val item_cat_id: String,
     val item_cat_name: String,
     val order_by: String,
     val fullname: String,
     val tamil_text: String,
-    val item_cat_group_id: Long,
+    val item_cat_group_id: String,
     val is_active: Boolean
 )
 
 data class TblInvItemCategoryGroup(
-    var item_cat_group_id: Long=0,
+    var item_cat_group_id: String,
     var item_cat_group_name:String,
     var order_by:Long,
     var fullname:String,
@@ -140,7 +140,7 @@ data class TblInvItemCategoryGroup(
 )
 
 data class MenuCategoryResponse(
-    val item_cat_id: Long,
+    val item_cat_id: String,
     val item_cat_name: String,
     val order_by: String,
     val fullname: String,
@@ -150,25 +150,25 @@ data class MenuCategoryResponse(
 )
 
 data class TblMenuItemRequest(
-    var menu_item_id: Long,
+    var menu_item_id: String,
     var menu_item_code: String,
     var menu_item_name: String,
     var menu_item_name_tamil: String,
-    var menu_id: Long,
-    var item_cat_id: Long,
+    var menu_id: String,
+    var item_cat_id: String,
     var image: String,
     var rate: Double,
     var ac_rate: Double,
     var parcel_rate: Double,
     var parcel_charge: Double,
-    var tax_id: Long,
+    var tax_id: String,
     var kitchen_cat_id: Long,
     var is_available: String,
     var is_favourite: Boolean,
     var stock_maintain: String,
     var preparation_time: Long,
     var rate_lock: String,
-    var unit_id: Long,
+    var unit_id: String,
     var min_stock: Long,
     var hsn_code: String,
     var order_by: Long,
@@ -182,20 +182,20 @@ data class TblMenuItemRequest(
 )
 
 data class TblMenuItemResponse(
-    var menu_item_id: Long,
+    var menu_item_id: String,
     var menu_item_code: String,
     var menu_item_name: String,
     var menu_item_name_tamil: String,
-    var menu_id: Long,
+    var menu_id: String,
     var menu_name: String,
-    var item_cat_id: Long,
+    var item_cat_id: String,
     var item_cat_name: String,
     var image: String,
     var rate: Double,
     var ac_rate: Double,
     var parcel_rate: Double,
     var parcel_charge: Double,
-    var tax_id: Long,
+    var tax_id: String,
     var tax_name: String,
     var tax_percentage: String,
     var kitchen_cat_id: Long,
@@ -205,7 +205,7 @@ data class TblMenuItemResponse(
     var is_favourite: Boolean,
     var stock_maintain: String,
     var rate_lock: String,
-    var unit_id: Long,
+    var unit_id: String,
     var unit_name: String,
     var min_stock: Long,
     var hsn_code: String,
@@ -276,7 +276,7 @@ data class Batches(
 )
 
 data class SchemeRate(
-    val schemeId: Int,
+    val schemeId: String,
     val schemeName: String,
     val rate: Double
 )

@@ -84,7 +84,7 @@ data class ItemReport(
     val menu_item_name: String,
     val item_cat_name: String,
     val rate: Double,
-    val tax_id: Long,
+    val tax_id: String,
     val tax_amount: Double,
     val qty: Int,
     val total: Double,
@@ -129,11 +129,11 @@ data class BillingSummary(
 )
 
 data class InvItemReport(
-    val menu_item_id: Long,
+    val menu_item_id: String,
     val menu_item_name: String,
     val item_cat_name: String,
     val rate: Double,
-    val tax_id: Long,
+    val tax_id: String,
     val tax_amount: Double,
     val boxQty: Int,
     val unitQty: Int,
@@ -165,7 +165,7 @@ data class InvCategoryReport(
 )
 
 data class InvReportGSTResponse(
-    val menu_item_id: Long,
+    val menu_item_id: String,
     val menu_item_name: String,
     val unitQty: Int,
     val boxQty: Int,
@@ -232,7 +232,7 @@ data class ProductReportResponseWithDate(
 )
 
 data class InvProductMasterResponse(
-    var product_master_id: Long=0,
+    var product_master_id: String,
     var product_no:String,
     var model:String,
     var color:String,
@@ -258,7 +258,7 @@ data class InvProductDetailsResponse(
 )
 
 data class TblGodown(
-    var godown_id: Long=0,
+    var godown_id: String,
     var godown_name:String,
     var full_name:String,
     var order_by:Long,

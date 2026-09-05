@@ -4,7 +4,7 @@ data class PurchaseMasterRequest(
     var purchase_master_id: String,
     var purchase_date:String,
     var purchase_time :String,
-    var ledger_id:Long,
+    var ledger_id:String,
     var invoice_no:String,
     var invoice_date :String,
     var total_qty :Double,
@@ -13,8 +13,8 @@ data class PurchaseMasterRequest(
     var discount:Double,
     var net_amount:Double,
     var remarks:String,
-    var godown_id:Long,
-    var transaction_id:Long,
+    var godown_id:String,
+    var transaction_id:String,
     var total_box:Double,
     var is_active:Long=1
 )
@@ -32,7 +32,7 @@ data class PurchaseMasterResponse(
     var discount:Double,
     var net_amount:Double,
     var remarks:String,
-    var godown_id:Long,
+    var godown_id:String,
     var transaction:InvTransactionResponse,
     var total_box:Double,
     var is_active:Long=1
@@ -41,8 +41,8 @@ data class PurchaseMasterResponse(
 data class PurchaseDetailsRequest(
     var purchase_details_id: Long=0,
     var purchase_master_id:String,
-    var menu_item_id:Long,
-    var unit_id:Long,
+    var menu_item_id:String,
+    var unit_id:String,
     var qty:Double,
     var box :Double,
     var free_qty:Double,
@@ -53,7 +53,7 @@ data class PurchaseDetailsRequest(
     var amount:Double,
     var discount:Double,
     var batch_id:String,
-    var tax_id:Long,
+    var tax_id:String,
     var tax_amount:Double,
     var cgst_per:String,
     var cgst_amt:Double,
@@ -96,7 +96,7 @@ data class PurchaseDetailsResponse(
     var is_active:Long=1
 )
 data class TblTax(
-    var tax_id: Long=0,
+    var tax_id: String,
     var tax_name:String,
     var tax_percentage:String,
     var cess_percentage:String,
@@ -131,7 +131,7 @@ data class ProductEntry(
 /** Request body for the tmp_product staging table. */
 data class TmpProductRequest(
     val purchase_master_id: String,
-    val menu_item_id: Long,
+    val menu_item_id: String,
     val product_no: String,
     val model: String,
     val description: String,
@@ -140,21 +140,21 @@ data class TmpProductRequest(
 
 /** Request body for creating a permanent inv_product_master record. */
 data class InvProductMasterRequest(
-    var product_master_id: Long=0,
+    var product_master_id: String,
     var product_no:String,
     var model:String,
     var color:String,
     var description:String,
-    var item_id:Long,
+    var item_id:String,
     var is_active:Boolean=true
 )
 
 /** Request body for creating an inv_product_details record (transaction/movement). */
 data class InvProductDetailsRequest(
     var product_details_id: Long=0,
-    var product_master_id:Long=0,
-    var ledger_id:Long=0,
-    var godown_id:Long=0,
+    var product_master_id:String,
+    var ledger_id:String,
+    var godown_id:String,
     var product_date:String="",
     var member:String="",
     var member_id:String="",
@@ -180,7 +180,7 @@ data class TblPurchaseReturnMasterResponse(
     var discount:Double,
     var net_amount:Double,
     var remarks:String,
-    var godown_id:Long,
+    var godown_id:String,
     var transaction:InvTransactionResponse,
     var total_box:Double,
     var is_active:Long=1,
@@ -221,8 +221,8 @@ data class TblPurchaseReturnDetailsResponse(
 data class TblPurchaseReturnDetailsRequest(
     var purchase_return_details_id: Long=0,
     var purchase_return_master_id:String,
-    var menu_item_id:Long,
-    var unit_id:Long,
+    var menu_item_id:String,
+    var unit_id:String,
     var qty:Double,
     var box :Double,
     var free_qty:Double,
@@ -233,7 +233,7 @@ data class TblPurchaseReturnDetailsRequest(
     var amount:Double,
     var discount:Double,
     var batch_id:String,
-    var tax_id:Long,
+    var tax_id:String,
     var tax_amount:Double,
     var cgst_per:String,
     var cgst_amt:Double,
@@ -253,7 +253,7 @@ data class TblPurchaseReturnMasterRequest(
     var purchase_return_master_id: String,
     var purchase_return_date:String,
     var purchase_return_time :String,
-    var ledger_id:Long,
+    var ledger_id:String,
     var invoice_no:String,
     var invoice_date :String,
     var total_qty :Double,
@@ -262,8 +262,8 @@ data class TblPurchaseReturnMasterRequest(
     var discount:Double,
     var net_amount:Double,
     var remarks:String,
-    var godown_id:Long,
-    var transaction_id:Long,
+    var godown_id:String,
+    var transaction_id:String,
     var total_box:Double,
     var is_active:Long=1,
     var purchase_master_id:String
@@ -275,5 +275,5 @@ data class PurchaseWithDetailsRequest(
     val details: List<PurchaseDetailsRequest>,
     val ipAddress: String? = null,
     val voucherType: String? = null,
-    val counterId: Long? = null
+    val counterId: String? = null
 )

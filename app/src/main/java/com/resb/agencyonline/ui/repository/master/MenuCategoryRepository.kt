@@ -55,7 +55,7 @@ class MenuCategoryRepository @Inject constructor(
         }
     }
 
-    suspend fun deleteCategory(categoryId: Long): Response<ResponseBody> {
+    suspend fun deleteCategory(categoryId: String): Response<ResponseBody> {
         val response =
             apiService.deleteMenuCategory(categoryId, sessionManager.getCompanyCode() ?: "")
         return response

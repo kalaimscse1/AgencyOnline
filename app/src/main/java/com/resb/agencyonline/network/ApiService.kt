@@ -134,14 +134,14 @@ interface ApiService {
 
     @PUT("menu/itemCategory/updateItemCategory/{item_cat_id}")
     suspend fun updateMenuCategory(
-        @Path("item_cat_id") id: Long,
+        @Path("item_cat_id") id: String,
         @Body category: MenuCategoryRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
     @DELETE("menu/itemCategory/deleteItemCategoryById/{item_cat_id}")
     suspend fun deleteMenuCategory(
-        @Path("item_cat_id") id: Long,
+        @Path("item_cat_id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<ResponseBody>
 
@@ -223,7 +223,7 @@ interface ApiService {
     // Get single Item Category Group
     @GET("menu/itemCategoryGroup/getItemCategory/{item_cat_id}")
     suspend fun getItemCategory(
-        @Path("item_cat_id") itemCatId: Long,
+        @Path("item_cat_id") itemCatId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<TblInvItemCategoryGroup>
 
@@ -231,7 +231,7 @@ interface ApiService {
     // Update Item Category Group
     @PUT("menu/itemCategoryGroup/updateItemCategory/{item_cat_id}")
     suspend fun updateItemCategory(
-        @Path("item_cat_id") itemCatId: Long,
+        @Path("item_cat_id") itemCatId: String,
         @Body itemCategory: TblInvItemCategoryGroup,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
@@ -240,7 +240,7 @@ interface ApiService {
     // Delete Item Category Group
     @DELETE("menu/itemCategoryGroup/deleteItemCategoryById/{item_cat_group_id}")
     suspend fun deleteItemCategory(
-        @Path("item_cat_group_id") itemCatGroupId: Long,
+        @Path("item_cat_group_id") itemCatGroupId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Any>
 

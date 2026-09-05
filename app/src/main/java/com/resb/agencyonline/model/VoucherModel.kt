@@ -1,9 +1,9 @@
 package com.resb.agencyonline.model
 
 data class TblVoucherRequest(
-    var voucher_id: Long,
-    var counter_id: Long,
-    var voucher_type: Long,
+    var voucher_id: String,
+    var counter_id: String,
+    var voucher_type: String,
     var voucher_name: String,
     var voucher_prefix: String,
     var voucher_suffix: String,
@@ -15,7 +15,7 @@ data class TblVoucherRequest(
 )
 
 data class TblVoucherResponse(
-    var voucher_id: Long,
+    var voucher_id: String,
     var counter: TblCounter,
     var voucherType: TblVoucherType,
     var voucher_name: String,
@@ -29,19 +29,19 @@ data class TblVoucherResponse(
 )
 
 data class TblVoucherType(
-    var voucher_Type_id: Long,
+    var voucher_Type_id: String,
     var voucher_type_name: String,
     var is_active: Boolean,
 )
 
 data class TblVoucherDetailsRequest(
     var voucher_details_id: Long=0,
-    var voucher_primary:Long,
+    var voucher_primary:String,
     var voucher_date:String,
     var voucher_time:String,
-    var id:Long,
-    var godown_id:Long,
-    var counter_id:Long,
+    var id:String,
+    var godown_id:String,
+    var counter_id:String,
     var user_id:Long,
     var member:String,
     var member_id:String,
@@ -67,7 +67,7 @@ data class TblVoucherDetailsResponse(
 )
 
 data class TblVoucher(
-    var voucher_id: Long,
+    var voucher_id: String,
     var counter: TblCounter,
     var voucherType: TblVoucherType,
     var voucher_name: String,

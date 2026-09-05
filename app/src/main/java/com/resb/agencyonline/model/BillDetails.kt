@@ -5,7 +5,7 @@ data class TblBillingRequest(
     var bill_date: String,
     var bill_create_time: String,
     var order_master_id: String,
-    var voucher_id: Long,
+    var voucher_id: String,
     var staff_id: Long,
     var customer_id: Long,
     var cust_contact_no: String,
@@ -111,8 +111,8 @@ data class Bill(
 
 data class TblItemDetailsRequest(
     var id: Long=0,
-    var item_id:Long,
-    var godown_id:Long,
+    var item_id:String,
+    var godown_id:String,
     var party_member:String,
     var party_id:String,
     var bill_no :String,
@@ -126,12 +126,12 @@ data class TblItemDetailsRequest(
     var weight_out:Double,
     var amount_in:Double,
     var amount_out:Double,
-    var transaction_id:Long
+    var transaction_id:String
 )
 
 data class TblItemDetailsResponse(
     var id: Long,
-    var godown_id: Long,
+    var godown_id: String,
     var item:TblMenuItemResponse,
     var party_member:String,
     var party_id:String,
@@ -161,7 +161,7 @@ data class TblItemMasterResponse(
 
 data class TblItemMasterRequest(
     var slno: Long=0,
-    var item_id:Long,
+    var item_id:String,
     var box:Long,
     var qty:Double,
     var cost_rate:Double,

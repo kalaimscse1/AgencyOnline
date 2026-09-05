@@ -1,7 +1,7 @@
 package com.resb.agencyonline.model
 
 data class Scheme(
-    val scheme_id: Long = 0,
+    val scheme_id: String,
     val scheme_name: String,
     val full_name: String,
     val profit: Double,
@@ -12,13 +12,13 @@ data class Scheme(
 
 data class SchemeDetailsRequest(
     val id: Long? = null,
-    val schemeId: Long,
-    val itemId: Long,
+    val schemeId: String,
+    val itemId: String,
     val boxRate: Double,
     val itemRate: Double,
     val discount: Double,
     val freeQty: Double,
-    val freeId: Long,
+    val freeId: String,
     val costPercent: Double,
     val mrpPercent: Double,
     val isActive: Boolean = true
@@ -32,7 +32,7 @@ data class SchemeDetailsResponse(
     val itemRate: Double,
     val discount: Double,
     val freeQty: Double,
-    val freeId: Long,
+    val freeId: String,
     val costPercent: Double,
     val mrpPercent: Double,
     val isActive: Boolean

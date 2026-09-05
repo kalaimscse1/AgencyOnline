@@ -2,7 +2,7 @@ package com.resb.agencyonline.model
 
 
 data class VehicleResponse(
-    val vehicle_id: Long,
+    val vehicle_id: String,
     val vehicle_name: String,
     val vehicle_no: String,
     val vehicle_group: VehicleGroup,
@@ -11,8 +11,8 @@ data class VehicleResponse(
 
 data class VehicleDetailsRequest(
     val id: Int = 0,
-    val vehicle_id: Long,
-    val ledger_id: Long,
+    val vehicle_id: String,
+    val ledger_id: String,
     val trans_date: String,
     val member_name: String,
     val member_id: String,
@@ -46,7 +46,7 @@ data class VehicleDetailsResponse(
  * response, while the older sales API uses a different shape.
  */
 data class VehicleSettingsGroup(
-    val vehicle_group_id: Long = 0L,
+    val vehicle_group_id: String,
     val group_name: String = "",
     val full_name: String = "",
     val tamil_text: String = "",
@@ -55,7 +55,7 @@ data class VehicleSettingsGroup(
 )
 
 data class VehicleSettingsResponse(
-    val vehicle_id: Long = 0L,
+    val vehicle_id: String,
     val vehicle_name: String = "",
     val vehicle_no: String = "",
     val vehicle_group: VehicleSettingsGroup? = null,
@@ -63,7 +63,7 @@ data class VehicleSettingsResponse(
 )
 
 data class VehicleSettingsRequest(
-    val vehicle_id: Long = 0L,
+    val vehicle_id: String,
     val vehicle_name: String = "",
     val vehicle_no: String = "",
     val vehicle_group_id: Long = 0L,
@@ -71,7 +71,7 @@ data class VehicleSettingsRequest(
 )
 
 data class VehicleSettingsGroupRequest(
-    val vehicle_group_id: Long = 0L,
+    val vehicle_group_id: String,
     val group_name: String = "",
     val full_name: String = "",
     val tamil_text: String = "",

@@ -56,6 +56,7 @@ data class InventorySettings(
 )
 
 data class InvTransactionRequest(
+    val transactionId: String?,
     val transactionName: String?,
     val fullname: String?,
     val narration1: String?,
@@ -67,12 +68,12 @@ data class InvTransactionRequest(
     val vatInclude: Boolean?,
     val categoryGroup: String?,
     val status: Boolean?,
-    val transactionGroupId: Long?,
+    val transactionGroupId: String?,
     val isActive: Boolean? = true
 )
 
 data class InvTransactionResponse(
-    val transactionId: Long?,
+    val transactionId: String?,
     val transactionName: String?,
     val fullname: String?,
     val narration1: String?,
@@ -89,7 +90,7 @@ data class InvTransactionResponse(
 )
 
 data class InvTransactionSettingsRequest(
-    val transactionId: Long?,
+    val transactionId: String?,
     val name: String?,
     val tableName: String?,
     val percentage: Double?,
@@ -118,7 +119,7 @@ data class InvTransactionSettingsResponse(
 
 data class InvTransactionDetailsRequest(
     val id: Long? = 0,
-    val transactionId: Long?,
+    val transactionId: String?,
     val transactionDate: String?,
     val member: String?,
     val memberId: String?,

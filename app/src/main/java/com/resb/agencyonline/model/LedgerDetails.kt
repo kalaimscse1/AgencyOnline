@@ -16,7 +16,7 @@ data class TblLedgerDetailsIdResponse(
     var is_active:Boolean
 )
 data class TblLedgerDetailsResponse(
-    val ledger_id: Int,
+    val ledger_id: String,
     val ledger_name: String,
     val ledger_fullname: String,
     val order_by: Int,
@@ -45,12 +45,12 @@ data class TblLedgerDetailsResponse(
 
 data class TblLedgerDetailIdRequest(
     var ledger_details_id: Long=0,
-    var id:Long,
+    var id:String,
     var bill_no:String,
     var date:String,
     var time:String,
     var party_member:String,
-    var party_id:Long,
+    var party_id:String,
     var member:String,
     var member_id:String,
     var purpose: String,
@@ -61,7 +61,7 @@ data class TblLedgerDetailIdRequest(
 
 data class TblInvLedgerBalance(
     val id: Long = 0,
-    val ledger_id: Long,
+    val ledger_id: String,
     val balance: Double,
     var is_active:Boolean=true
 )

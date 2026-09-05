@@ -4,7 +4,7 @@ data class SalesMasterRequest(
     val sales_master_id: String,
     val sales_date: String,
     val sales_time: String,
-    val ledger_id: Long,
+    val ledger_id: String,
     val total_box: Double,
     val total_qty: Double,
     val total_amount: Double,
@@ -12,11 +12,11 @@ data class SalesMasterRequest(
     val discount: Double,
     val net_amount: Double,
     val remarks: String,
-    val godown_id: Long,
+    val godown_id: String,
     val is_active: Boolean,
-    val transaction_id: Long,
-    val voucher_id: Long,
-    val vehicle_id: Long,
+    val transaction_id: String,
+    val voucher_id: String,
+    val vehicle_id: String,
     val customer_id: Long,
     val sales_man_id: Long
 )
@@ -33,7 +33,7 @@ data class SalesMasterResponse(
     val discount: Double,
     val net_amount: Double,
     val remarks: String,
-    val godown_id: Long,
+    val godown_id: String,
     val transaction: InvTransactionResponse,
     val is_active: Boolean,
     val voucher: TblVoucherResponse,
@@ -43,21 +43,21 @@ data class SalesMasterResponse(
 )
 
 data class Vehicle(
-    val vehicle_id: Long = 0,
+    val vehicle_id: String,
     val vehicle_name: String,
     val full_name: String,
     val display_order: Int,
     val vehicle_group: VehicleGroup
 )
 data class VehicleRequest(
-    val vehicle_id: Long = 0,
+    val vehicle_id: String,
     val vehicle_name: String,
     val full_name: String,
     val display_order: Int,
-    val vehicle_group_id: Long
+    val vehicle_group_id: String
 )
 data class VehicleGroup(
-    val vehicle_group_id: Int = 0,
+    val vehicle_group_id: String,
     val group_name: String,
     val full_name: String,
     val tamil_text: String,

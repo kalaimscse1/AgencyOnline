@@ -23,7 +23,7 @@ data class GSTRDOCS(
 )
 
 data class ReportGSTResponse(
-    val menu_item_id: Long,
+    val menu_item_id: String,
     val menu_item_name: String,
     val qty: Int,
     val total: Double,

@@ -15,7 +15,7 @@ data class TblBankDetails(
 )
 
 data class TblLedgerDetails(
-    val ledger_id: Int,
+    val ledger_id: String,
     val ledger_name: String,
     val ledger_fullname: String,
     val order_by: Int,
@@ -44,7 +44,7 @@ data class TblLedgerDetails(
 )
 
 data class TblLedgerRequest(
-    val ledger_id: Int=0,
+    val ledger_id: String,
     val ledger_name: String,
     val ledger_fullname: String,
     val order_by: Int,
@@ -73,7 +73,7 @@ data class TblLedgerRequest(
 )
 
 data class TblGroupDetails(
-    val group_id: Int,
+    val group_id: String,
     val group_name: String,
     val group_fullname: String,
     val group_order: Int,
@@ -87,7 +87,7 @@ data class TblGroupDetails(
 )
 
 data class TblGroupRequest(
-    val group_id: Int,
+    val group_id: String,
     val group_name: String,
     val group_fullname: String,
     val group_order: Int,

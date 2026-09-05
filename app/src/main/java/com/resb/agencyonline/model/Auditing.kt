@@ -2,11 +2,11 @@ package com.resb.agencyonline.model
 
 data class TblAuditingRequest(
     var slno: Long=0,
-    var id:Long,
+    var id:String,
     var modify_date:String,
     var modify_time:String,
     var groups:String,
-    var counter_id:Long,
+    var counter_id:String,
     var user_id:Long,
     var created_date:String,
     var member:String,
@@ -18,7 +18,7 @@ data class TblAuditingRequest(
 
 data class TblAuditingResponse(
     var slno: Long=0,
-    var id:Long,
+    var id:String,
     var modify_date:String,
     var modify_time:String,
     var groups:String,

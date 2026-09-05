@@ -22,7 +22,7 @@ data class TblUnitConversionResponse(
 data class TblTmpItemMasterRequest(
     var tmp_item_master_id: Long=0,
     var order_id:String,
-    var item_id:Long,
+    var item_id:String,
     var tmp_qty:Double,
     var batch_id: String,
     var is_active:Long=1
