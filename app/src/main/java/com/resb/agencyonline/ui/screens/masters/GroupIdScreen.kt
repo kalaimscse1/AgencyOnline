@@ -270,7 +270,7 @@ fun GroupFormDialog(
     var subGroup by remember { mutableStateOf(group?.sub_group ?: "") }
     var grossProfit by remember { mutableStateOf(group?.gross_profit ?: "") }
     var tamilText by remember { mutableStateOf(group?.tamil_text ?: "") }
-    var groupBy by remember { mutableStateOf(group?.group_by ?: 1) }
+    var groupBy by remember { mutableStateOf(group?.group_by ?: "") }
     var isDefault by remember { mutableStateOf(group?.is_default ?: false) }
     var isActive by remember { mutableStateOf(group?.is_active ?: true) }
 
@@ -283,7 +283,7 @@ fun GroupFormDialog(
         title = if (group != null) "Edit Group" else "Add Group",
         onSave = {
             val updatedGroup = TblGroupRequest(
-                group_id = group?.group_id ?: 0,
+                group_id = group?.group_id ?: "0",
                 group_name = groupCode,
                 group_fullname = groupCode,
                 group_order = groupOrder.toIntOrNull() ?: 0,

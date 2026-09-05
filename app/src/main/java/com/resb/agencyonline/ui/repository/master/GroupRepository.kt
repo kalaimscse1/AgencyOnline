@@ -38,7 +38,7 @@ class GroupRepository @Inject constructor(
         }
     }
 
-    suspend fun updateGroup(groupId: Int, group: TblGroupRequest): Boolean? {
+    suspend fun updateGroup(groupId: String, group: TblGroupRequest): Boolean? {
         return try {
             apiService.updateGroup(groupId, group, sessionManager.getCompanyCode()?:"").body()
         } catch (e: Exception) {
@@ -46,7 +46,7 @@ class GroupRepository @Inject constructor(
         }
     }
 
-    suspend fun deleteGroup(groupId: Int): Boolean? {
+    suspend fun deleteGroup(groupId: String): Boolean? {
         return try {
             apiService.deleteGroup(groupId, sessionManager.getCompanyCode()?:"").body()
         } catch (e: Exception) {

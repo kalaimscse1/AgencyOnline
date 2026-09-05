@@ -135,7 +135,7 @@ fun DayEntryScreen(
     var otherPartyId by remember { mutableStateOf<Int?>(null) }
 
     // Entries
-    val entriesState = remember { mutableStateMapOf<Long, TblLedgerDetailIdRequest>() }
+    val entriesState = remember { mutableStateMapOf<String, TblLedgerDetailIdRequest>() }
 
     val totals by remember {
         derivedStateOf {
@@ -156,7 +156,7 @@ fun DayEntryScreen(
     var showLedgerDialog by remember { mutableStateOf(false) }
     var selectedLedger by remember { mutableStateOf<TblLedgerDetails?>(null) }
     val listState = rememberLazyListState()
-    var showDeleteDialog by remember { mutableStateOf<Long?>(null) }
+    var showDeleteDialog by remember { mutableStateOf<String?>(null) }
     var showLedgerDetailDialog by remember { mutableStateOf(false) }
     var selectedLedgerDetail by remember { mutableStateOf<TblLedgerDetailIdRequest?>(null) }
 
@@ -321,7 +321,7 @@ fun DayEntryScreen(
                 items(entriesState.keys.toList(), key = { it }) { ledgerId ->
                     val entry = entriesState[ledgerId] ?: return@items
                     val ledgerName =
-                        ledgerList.find { it.ledger_id.toLong() == ledgerId }?.ledger_name ?: ""
+                        ledgerList.find { it.ledger_id == ledgerId }?.ledger_name ?: ""
                     Column {
                         Row(
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -753,7 +753,7 @@ fun PaymentModeRow(
     onModeChange: (PaymentMode) -> Unit,
     ledgerList: List<TblLedgerDetails>,
     otherPartyId: Int?,
-    onOtherSelected: (Int) -> Unit,
+    onOtherSelected: (String) -> Unit,
     party: Int?,
     onPartySelected: (Int) -> Unit
 ) {

@@ -292,7 +292,7 @@ interface ApiService {
     @GET("order/getOrderNoByCounterId")
     suspend fun getOrderNo(
         @Header("X-Tenant-ID") tenantId: String,
-        @Query("counterId") counterId: Long,
+        @Query("counterId") counterId: String,
         @Query("type") type: String
     ): Map<String, String>
 
@@ -471,14 +471,14 @@ interface ApiService {
 
     @PUT("settings/tax/updateTax/{id}")
     suspend fun updateTax(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Body tax: Tax,
         @Header("X-Tenant-ID") tenantId: String
     ): Int
 
     @DELETE("settings/tax/deleteTaxById/{id}")
     suspend fun deleteTax(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     )
 
@@ -664,7 +664,7 @@ interface ApiService {
 
     @GET("settings/voucher/getVoucherByCounterId/{counter_id}")
     suspend fun getVoucherByCounterId(
-        @Path("counter_id") counterId: Long,
+        @Path("counter_id") counterId: String,
         @Header("X-Tenant-ID") tenantId: String,
         @Query("type") type: String
     ): Response<TblVoucherResponse>
@@ -1194,14 +1194,14 @@ interface ApiService {
 
     @PUT("master/group/updateGroup/{group_id}")
     suspend fun updateGroup(
-        @Path("group_id") id: Int,
+        @Path("group_id") id: String,
         @Body group: TblGroupRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Boolean>
 
     @DELETE("master/group/deleteGroupById/{group_id}")
     suspend fun deleteGroup(
-        @Path("group_id") id: Int,
+        @Path("group_id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Boolean>
 
@@ -2799,7 +2799,7 @@ interface ApiService {
     @DELETE("products/product-details/updateInvProductDetailsByActive/{id}/{productMasterId}")
     suspend fun updateInvProductDetailsByActive(
         @Path("id") id: Long,
-        @Path("productMasterId") productMasterId: Long,
+        @Path("productMasterId") productMasterId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Boolean>
 

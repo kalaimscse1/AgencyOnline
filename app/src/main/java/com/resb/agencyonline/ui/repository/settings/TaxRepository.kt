@@ -43,7 +43,7 @@ class TaxRepository @Inject constructor(
         }
     }
 
-    suspend fun deleteTax(id: Long): Boolean {
+    suspend fun deleteTax(id: String): Boolean {
         return try {
             apiService.deleteTax(id,sessionManager.getCompanyCode()?:"")
             true

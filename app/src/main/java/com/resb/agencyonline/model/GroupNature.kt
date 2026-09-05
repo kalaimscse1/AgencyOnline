@@ -83,7 +83,7 @@ data class TblGroupDetails(
     val tamil_text: String,
     val is_default: Boolean,
     val is_active: Boolean,
-    val group_by: Int
+    val group_by: String
 )
 
 data class TblGroupRequest(
@@ -97,5 +97,5 @@ data class TblGroupRequest(
     val tamil_text: String,
     val is_default: Boolean,
     val is_active: Boolean,
-    val group_by: Int
+    val group_by: String
 )

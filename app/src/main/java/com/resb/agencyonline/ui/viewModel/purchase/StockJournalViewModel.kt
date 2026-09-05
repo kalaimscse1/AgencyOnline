@@ -154,13 +154,13 @@ class StockJournalViewModel @Inject constructor(
         }
     }
 
-    fun deleteProductEntry(billNo: String, productMasterId: Long) {
+    fun deleteProductEntry(billNo: String, productMasterId: String) {
         viewModelScope.launch {
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val matching = _editingProductDetails.value.filter {
                     it.member_id == billNo &&
-                        it.productMaster.product_master_id.toLongOrNull() == productMasterId
+                        it.productMaster.product_master_id == productMasterId
                 }
                 matching.forEach { detail ->
                     apiService.updateInvProductDetailsByActive(
@@ -171,7 +171,7 @@ class StockJournalViewModel @Inject constructor(
                 }
                 _editingProductDetails.value = _editingProductDetails.value.filterNot {
                     it.member_id == billNo &&
-                        it.productMaster.product_master_id.toLongOrNull() == productMasterId
+                        it.productMaster.product_master_id == productMasterId
                 }
             } catch (_: Exception) {
                 // Keep the existing edit screen state if the soft-delete request fails.
@@ -263,7 +263,7 @@ class StockJournalViewModel @Inject constructor(
                     .forEach { detail ->
                         apiService.updateInvProductDetailsByActive(
                             detail.product_details_id,
-                            detail.productMaster.product_master_id.toLong(),
+                            detail.productMaster.product_master_id,
                             tenant
                         )
                     }
@@ -620,7 +620,7 @@ class StockJournalViewModel @Inject constructor(
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val staffId = sessionManager.getUser()?.staff_id ?: 0L
-                val counterId = sessionManager.getUser()?.counter_id ?: 0L
+                val counterId = sessionManager.getUser()?.counter_id ?:""
                 val isProductEnabled = sessionManager.getInventorySetting()?.product ?: false
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch == true
 
@@ -637,7 +637,7 @@ class StockJournalViewModel @Inject constructor(
                         ?.transactionId?.toLongOrNull() ?: 33L
                 } catch (_: Exception) { 33L }
 
-                val voucher = apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id?:0L,sessionManager.getCompanyCode()?:"","STOCK_JOURNAL").body()!!
+                val voucher = apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id?:"",sessionManager.getCompanyCode()?:"","STOCK_JOURNAL").body()!!
                 val totalAmount = cartItems.sumOf { it.amount }
                 val fromGodownLedger = apiService.getLedgerByName(fromGodown.godown_name, tenant).body()!!
                 val toGodownLedger = apiService.getLedgerByName(toGodown.godown_name, tenant).body()!!

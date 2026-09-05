@@ -64,7 +64,7 @@ class TaxSettingsViewModel @Inject constructor(
         }
     }
 
-    fun deleteTax(id: Long) {
+    fun deleteTax(id: String) {
         viewModelScope.launch {
             try {
                 val success = taxRepository.deleteTax(id)

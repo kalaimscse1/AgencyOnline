@@ -46,7 +46,7 @@ class VoucherTypeRepository @Inject constructor(
 
     suspend fun deleteVoucherType(id: Long): Boolean {
         return try {
-            apiService.deleteVoucherType(id.toLongOrNull() ?: 0L,sessionManager.getCompanyCode()?:"")
+            apiService.deleteVoucherType(id,sessionManager.getCompanyCode()?:"")
             true
         } catch (e: Exception) {
             false

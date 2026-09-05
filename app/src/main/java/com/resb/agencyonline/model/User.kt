@@ -20,7 +20,7 @@ data class TblStaff(
     var role: String,
     var last_login: String,
     var is_block: Boolean,
-    var counter_id: Long,
+    var counter_id: String,
     var counter_name: String,
     var area_id: Long,
     var area_name: String,

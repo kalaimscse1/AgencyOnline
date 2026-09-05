@@ -81,7 +81,7 @@ class GroupDetailsViewModel @Inject constructor(
         }
     }
 
-    fun updateGroup(group_id: Int, group: TblGroupRequest) {
+    fun updateGroup(group_id: String, group: TblGroupRequest) {
         viewModelScope.launch {
             val res = groupRepository.updateGroup(group_id, group)
             if (res != null)
@@ -91,7 +91,7 @@ class GroupDetailsViewModel @Inject constructor(
     fun clearMsg(){
         _msg.value = ""
     }
-    fun deleteGroup(group_id: Int) {
+    fun deleteGroup(group_id: String) {
         viewModelScope.launch {
             val res = groupRepository.deleteGroup(group_id)
             if (res != null)
