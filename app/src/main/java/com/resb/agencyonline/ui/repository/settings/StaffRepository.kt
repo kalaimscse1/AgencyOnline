@@ -42,7 +42,7 @@ class StaffRepository @Inject constructor(
         }
     }
 
-    suspend fun deleteStaff(staffId: Long) {
+    suspend fun deleteStaff(staffId: String) {
         val response = apiService.deleteStaff(staffId,sessionManager.getCompanyCode()?:"")
         if (!response.isSuccessful) {
             throw Exception("Failed to delete staff: ${response.message()}")
@@ -53,7 +53,7 @@ class StaffRepository @Inject constructor(
     suspend fun changePassword(currentPassword: String, newPassword: String): Result<String> {
         return try {
             val request = ChangePasswordRequest(currentPassword, newPassword)
-            val response = apiService.changePassword(sessionManager.getUser()?.staff_id?:0, request,sessionManager.getCompanyCode()?:"")
+            val response = apiService.changePassword(sessionManager.getUser()?.staff_id?:"", request,sessionManager.getCompanyCode()?:"")
             if (response.success) {
                 Result.success(response.message)
             } else {

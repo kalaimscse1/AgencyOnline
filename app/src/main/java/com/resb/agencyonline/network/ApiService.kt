@@ -36,7 +36,7 @@ interface ApiService {
 
     @PUT("auth/changePassword/{staff_id}")
     suspend fun changePassword(
-        @Path("staff_id") staffId: Long,
+        @Path("staff_id") staffId: String,
         @Body passwordRequest: ChangePasswordRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): ApiResponse<Boolean>
@@ -105,14 +105,14 @@ interface ApiService {
 
     @PUT("menu/updateMenus/{menu_id}")
     suspend fun updateMenu(
-        @Path("menu_id") id: Long,
+        @Path("menu_id") id: String,
         @Body menu: Menu,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
     @DELETE("menu/deleteMenuById/{menu_id}")
     suspend fun deleteMenu(
-        @Path("menu_id") id: Long,
+        @Path("menu_id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<ResponseBody>
 
@@ -516,7 +516,7 @@ interface ApiService {
 
     @GET("settings/tax/getTaxSplitByTaxId/{tax_id}")
     suspend fun getTaxSplit(
-        @Path("tax_id") taxId: Long,
+        @Path("tax_id") taxId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): List<TblTaxSplit>
 
@@ -585,14 +585,14 @@ interface ApiService {
 
     @PUT("inv-transactions/update/{id}")
     suspend fun updateInvTransaction(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Body request: InvTransactionRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<InvTransactionResponse>
 
     @DELETE("inv-transactions/delete/{id}")
     suspend fun deleteInvTransaction(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Void>
 
@@ -625,7 +625,7 @@ interface ApiService {
 
     @GET("inv-transaction-settings/getByTransactionId/{transactionId}")
     suspend fun getInvTransactionSettingsByTransactionId(
-        @Path("transactionId") transactionId: Long,
+        @Path("transactionId") transactionId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): List<InvTransactionSettingsResponse>
 
@@ -678,7 +678,7 @@ interface ApiService {
 
     @GET("settings/voucher/updateBarcodeStartingNoByVoucherId/{voucher_id}")
     suspend fun updateBarcodeStartingNo(
-        @Path("voucher_id") voucherId: Long,
+        @Path("voucher_id") voucherId: String,
         @Query("barcodeStartingNo") startingNo: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
@@ -821,7 +821,7 @@ interface ApiService {
 
     @GET("payment/getBillNoByCounterId")
     suspend fun getBillNoByCounterId(
-        @Query("counterId") counterId: Long,
+        @Query("counterId") counterId: String,
         @Query("voucherType") voucherType: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Map<String, String>
@@ -1010,14 +1010,14 @@ interface ApiService {
 
     @PUT("auth/updateStaff/{staff_id}")
     suspend fun updateStaff(
-        @Path("staff_id") id: Long,
+        @Path("staff_id") id: String,
         @Body staff: TblStaffRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
     @DELETE("auth/deleteStaffById/{staff_id}")
     suspend fun deleteStaff(
-        @Path("staff_id") id: Long,
+        @Path("staff_id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Unit>
 
@@ -1042,14 +1042,14 @@ interface ApiService {
 
     @PUT("settings/unit/updateUnit/{unit_id}")
     suspend fun updateUnit(
-        @Path("unit_id") id: Long,
+        @Path("unit_id") id: String,
         @Body unit: TblUnit,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
     @DELETE("settings/unit/deleteUnitById/{unit_id}")
     suspend fun deleteUnit(
-        @Path("unit_id") id: Long,
+        @Path("unit_id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
@@ -1135,7 +1135,7 @@ interface ApiService {
 
     @PUT("master/ledger/updateLedger/{ledger_id}")
     suspend fun updateLedger(
-        @Path("ledger_id") id: Int,
+        @Path("ledger_id") id: String,
         @Body ledger: TblLedgerRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Boolean>
@@ -1305,7 +1305,7 @@ interface ApiService {
 
     @GET("ledger/transaction/getEntryNoByCounterId/{counterId}/{voucherType}")
     suspend fun getEntryNo(
-        @Path("counterId") counterId: Long,
+        @Path("counterId") counterId: String,
         @Path("voucherType") voucherType: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Map<String, String>>
@@ -1427,7 +1427,7 @@ interface ApiService {
 
     @PUT("itemMaster/updateStockMinus/{id}/{qty}")
     suspend fun updateStockMinus(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Path("qty") qty: Double,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
@@ -1557,7 +1557,7 @@ interface ApiService {
 
     @GET("settings/unitConversion/findByUnitId/{unitId}")
     suspend fun getUnitConversionByUnitId(
-        @Path("unitId") unitId: Long,
+        @Path("unitId") unitId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<TblUnitConversionResponse>>
 
@@ -1805,7 +1805,7 @@ interface ApiService {
 
     @PUT("inv-ledger-balance/updateLedgerBalance/{id}")
     suspend fun updateLedgerBalance(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Body request: TblInvLedgerBalance,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
@@ -1905,14 +1905,14 @@ interface ApiService {
 
     @PUT("schemes/update/{id}")
     suspend fun updateScheme(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Body scheme: Scheme,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
     @DELETE("schemes/delete/{id}")
     suspend fun deleteScheme(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
@@ -2190,14 +2190,14 @@ interface ApiService {
 
     @PUT("master/invAreaGroup/updateInvAreaGroup/{id}")
     suspend fun updateInvAreaGroup(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Body tblInvAreaGroup: TblInvAreaGroup,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
     @DELETE("master/invAreaGroup/deleteInvAreaGroup/{id}")
     suspend fun deleteInvAreaGroup(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
@@ -2222,14 +2222,14 @@ interface ApiService {
 
     @PUT("master/invArea/updateInvArea/{id}")
     suspend fun updateInvArea(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Body tblInvAreaRequest: TblInvAreaRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<String>
 
     @DELETE("master/invArea/deleteInvArea/{id}")
     suspend fun deleteInvArea(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<String>
 
@@ -2326,14 +2326,14 @@ interface ApiService {
 
      @PUT("vehicles/update/{id}")
      suspend fun updateVehicleSetting(
-         @Path("id") id: Long,
+         @Path("id") id: String,
          @Body request: VehicleSettingsRequest,
          @Header("X-Tenant-ID") tenantId: String
      ): Response<Int>
 
      @DELETE("vehicles/delete/{id}")
      suspend fun deleteVehicleSetting(
-         @Path("id") id: Long,
+         @Path("id") id: String,
          @Header("X-Tenant-ID") tenantId: String
      ): Response<Int>
 
@@ -2359,14 +2359,14 @@ interface ApiService {
 
      @PUT("vehicle-groups/update/{id}")
      suspend fun updateVehicleSettingGroup(
-         @Path("id") id: Long,
+         @Path("id") id: String,
          @Body request: VehicleSettingsGroupRequest,
          @Header("X-Tenant-ID") tenantId: String
      ): Response<Int>
 
      @DELETE("vehicle-groups/delete/{id}")
      suspend fun deleteVehicleSettingGroup(
-         @Path("id") id: Long,
+         @Path("id") id: String,
          @Header("X-Tenant-ID") tenantId: String
      ): Response<Int>
 
@@ -2378,7 +2378,7 @@ interface ApiService {
     @POST("purchases/createPurchaseByCounterId")
     suspend fun createPurchaseMaster(
         @Body request: PurchaseMasterRequest,
-        @Query("counterId") counterId: Long,
+        @Query("counterId") counterId: String,
         @Query("voucherType") voucherType: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<PurchaseMasterResponse>
@@ -2418,7 +2418,7 @@ interface ApiService {
 
     @PUT("itemMaster/updateStockPlus/{id}/{qty}")
     suspend fun updateStockPlus(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Path("qty") qty: Double,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
@@ -2839,14 +2839,14 @@ interface ApiService {
 
     @PUT("godowns/update/{id}")
     suspend fun updateGodown(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Body godown: TblGodown,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<TblGodown>
 
     @DELETE("godowns/delete/{id}")
     suspend fun deleteGodown(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Unit>
 

@@ -25,7 +25,7 @@ data class PurchaseReturnEditCartItem(
     val returnTotal: Double,
     val returnTaxAmount: Double,
     val batchId: String = "",
-    val unitId: Long = 0L,
+    val unitId: String = "",
     val rate: Double = 0.0,
     val mrpRate: Double = 0.0,
     val salesRate: Double = 0.0,
@@ -67,7 +67,7 @@ class PurchaseReturnEditViewModel @Inject constructor(
     val saveState: StateFlow<SaveState> = _saveState.asStateFlow()
 
     private val _generalSettings = MutableStateFlow<GeneralSettings?>(null)
-    private val _transactionId = MutableStateFlow(34L)
+    private val _transactionId = MutableStateFlow("34L")
     private val _allTransactionSettings = MutableStateFlow<List<InvTransactionSettingsResponse>>(emptyList())
     val transactionSettings: StateFlow<List<InvTransactionSettingsResponse>> =
         _allTransactionSettings.map { list -> list.filter { it.locked?.uppercase() != "HIDE" } }
@@ -101,7 +101,7 @@ class PurchaseReturnEditViewModel @Inject constructor(
                     apiService,
                     tenant,
                     "PURCHASE RETURN",
-                    returnMaster.transaction.transactionId?.toLongOrNull() ?: 34L,
+                    returnMaster.transaction.transactionId ?: "34L",
                     returnMasterId
                 )
                 _transactionId.value = transactionData.transactionId
@@ -131,7 +131,7 @@ class PurchaseReturnEditViewModel @Inject constructor(
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 apiService.updateInvProductDetailsByActive(
                     id = detail.product_details_id,
-                    productMasterId = detail.productMaster.product_master_id.toLong(),
+                    productMasterId = detail.productMaster.product_master_id,
                     tenantId = tenant
                 )
             } catch (_: Exception) {
@@ -158,7 +158,7 @@ class PurchaseReturnEditViewModel @Inject constructor(
                 for (removed in removedDetails) {
                     apiService.deletePurchaseReturnDetails(removed.purchase_return_details_id, tenant)
                     val unitConversion = try { apiService.getUnitById(removed.unit.unit_id.toInt(), tenant).body()?.conversion ?: 1L } catch (_: Exception) { 1L }
-                    apiService.updateStockPlus(removed.menu_item.menu_item_id.toLong(), removed.qty + (unitConversion * removed.box), tenant)
+                    apiService.updateStockPlus(removed.menu_item.menu_item_id, removed.qty + (unitConversion * removed.box), tenant)
                 }
 
                 var totalTaxAmount = 0.0

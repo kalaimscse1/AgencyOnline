@@ -195,7 +195,7 @@ private fun PurchaseEditContent(
     var showInvoiceDatePicker by remember { mutableStateOf(false) }
     var overDiscount by remember { mutableStateOf(TextFieldValue(purchaseMaster.discount.toString())) }
     var remarks by remember { mutableStateOf(purchaseMaster.remarks) }
-    var deletedProductMasterIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var deletedProductMasterIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val existingEntriesByItem = remember(existingProductDetails, deletedProductMasterIds) {
         existingProductDetails
@@ -253,7 +253,7 @@ private fun PurchaseEditContent(
     var supplierSearch by remember { mutableStateOf("") }
     var itemSearch by remember { mutableStateOf("") }
     var showProductEntryDialog by remember { mutableStateOf(false) }
-    var activeProductItemId by remember { mutableStateOf<Long?>(null) }
+    var activeProductItemId by remember { mutableStateOf<String?>(null) }
     var activeProductItemName by remember { mutableStateOf("") }
     var activeProductQuantity by remember { mutableIntStateOf(0) }
 

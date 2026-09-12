@@ -1,6 +1,8 @@
 // com/warriortech/resb/model/Models.kt
 package com.resb.agencyonline.model
 
+import androidx.datastore.preferences.protobuf.Struct
+
 data class TodaySalesMetrics(
     val totalRevenue: Double,
     val totalOrders: Int,
@@ -248,7 +250,7 @@ data class InvProductDetailsResponse(
     var product_date:String,
     var member:String,
     var member_id:String,
-    var row:Long,
+    var row: String,
     var bill_no:String,
     var purpose:String,
     var bagin:Double,
@@ -263,7 +265,7 @@ data class TblGodown(
     var full_name:String,
     var order_by:Long,
     var tamil_text:String,
-    var under_by:Int,
+    var under_by:String,
     var is_active: Boolean = true
 )
 

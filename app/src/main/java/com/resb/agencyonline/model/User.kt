@@ -10,7 +10,7 @@ data class User(
 )
 
 data class TblStaff(
-    var staff_id: Long,
+    var staff_id: String,
     var staff_name: String,
     var contact_no: String,
     var address: String,
@@ -55,7 +55,7 @@ data class LoginRequest(
 )
 
 data class TblStaffRequest(
-    val staff_id: Long,
+    val staff_id: String,
     val staff_name: String,
     val contact_no: String,
     val address: String,
@@ -65,9 +65,9 @@ data class TblStaffRequest(
     val last_login: String,
     val is_block: Boolean,
     val commission: Double,
-    val counter_id: Long,
+    val counter_id: String,
     val area_id: Long,
-    val godown_id: Long,
+    val godown_id: String,
     val is_active: Long
 )
 
@@ -94,7 +94,7 @@ data class TblCompanyMaster(
     var is_active:Boolean=true
 )
 data class TblStaffResponse(
-    val staff_id:Long,
+    val staff_id:String,
     val staff_name:String,
     val contact_no:String,
     val address:String,
@@ -105,9 +105,10 @@ data class TblStaffResponse(
     val last_login:String?,
     val is_block:Boolean,
     val commission:Double,
-    val counter_id:Long,
+    val counter_id:String,
     val counter_name:String,
     val area_id:Long,
     val area_name:String,
+    val godown_id: String,
     val is_active:Long
 )

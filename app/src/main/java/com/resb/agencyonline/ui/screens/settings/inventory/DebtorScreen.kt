@@ -41,9 +41,9 @@ fun DebtorScreen(
     var editingDebtor by remember { mutableStateOf<DebtorResponse?>(null) }
 
     // Form states
-    var selectedLedgerId by remember { mutableStateOf<Long?>(null) }
-    var selectedAreaId by remember { mutableStateOf<Long?>(null) }
-    var selectedSchemeId by remember { mutableStateOf<Long?>(null) }
+    var selectedLedgerId by remember { mutableStateOf<String?>(null) }
+    var selectedAreaId by remember { mutableStateOf<String?>(null) }
+    var selectedSchemeId by remember { mutableStateOf<String?>(null) }
     var isActive by remember { mutableStateOf(true) }
 
     val tenantId = sessionManager.getCompanyCode() ?: ""
@@ -118,7 +118,7 @@ fun DebtorScreen(
                                 }
                                 IconButton(onClick = {
                                     editingDebtor = debtor
-                                    selectedLedgerId = debtor.ledger.ledger_id.toLong()
+                                    selectedLedgerId = debtor.ledger.ledger_id
                                     selectedAreaId = debtor.area.area_id
                                     selectedSchemeId = debtor.scheme.scheme_id
                                     isActive = debtor.is_active
@@ -160,7 +160,7 @@ fun DebtorScreen(
                         onExpandedChange = { ledgerExpanded = !ledgerExpanded }
                     ) {
                         OutlinedTextField(
-                            value = ledgers.find { it.ledger_id.toLong() == selectedLedgerId }?.ledger_name ?: "Select Ledger",
+                            value = ledgers.find { it.ledger_id == selectedLedgerId }?.ledger_name ?: "Select Ledger",
                             onValueChange = {},
                             readOnly = true,
                             label = { Text("Ledger") },
@@ -175,7 +175,7 @@ fun DebtorScreen(
                                 DropdownMenuItem(
                                     text = { Text(ledger.ledger_name) },
                                     onClick = {
-                                        selectedLedgerId = ledger.ledger_id.toLong()
+                                        selectedLedgerId = ledger.ledger_id
                                         ledgerExpanded = false
                                     }
                                 )

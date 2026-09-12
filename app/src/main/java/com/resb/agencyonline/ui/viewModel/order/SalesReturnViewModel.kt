@@ -61,7 +61,7 @@ class SalesReturnViewModel @Inject constructor(
         _existingProductDetails.asStateFlow()
 
     private val _generalSettings = MutableStateFlow<GeneralSettings?>(null)
-    private val _transactionId = MutableStateFlow(35L)
+    private val _transactionId = MutableStateFlow("35L")
     private val _allTransactionSettings = MutableStateFlow<List<InvTransactionSettingsResponse>>(emptyList())
     val transactionSettings: StateFlow<List<InvTransactionSettingsResponse>> =
         _allTransactionSettings.map { list -> list.filter { it.locked?.uppercase() != "HIDE" } }
@@ -91,7 +91,7 @@ class SalesReturnViewModel @Inject constructor(
                 val settings = apiService.getGeneralSettings(tenant)
                 if (settings.isSuccessful) _generalSettings.value = settings.body()?.firstOrNull()
                 val transactionData = loadTransactionEditorData(
-                    apiService, tenant, "SALES RETURN", 35L
+                    apiService, tenant, "SALES RETURN", "35L"
                 )
                 _transactionId.value = transactionData.transactionId
                 _allTransactionSettings.value = transactionData.settings
@@ -171,8 +171,8 @@ class SalesReturnViewModel @Inject constructor(
             _saveState.value = SaveState.Saving
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
-                val staffId = sessionManager.getUser()?.staff_id ?: 0L
-                val counterId = sessionManager.getUser()?.counter_id ?: 0L
+                val staffId = sessionManager.getUser()?.staff_id ?: ""
+                val counterId = sessionManager.getUser()?.counter_id ?: ""
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
                 val isVehicleEnabled = sessionManager.getInventorySetting()?.vehicle ?: false
@@ -196,7 +196,7 @@ class SalesReturnViewModel @Inject constructor(
                     val isIgst = customer.igst_status == "YES"
 
                     val taxSplits = try {
-                        apiService.getTaxSplit(menu.tax_id.toLong(), tenant)
+                        apiService.getTaxSplit(menu.tax_id, tenant)
                     } catch (_: Exception) { emptyList() }
                     val cgstPer = taxSplits.getOrNull(0)?.tax_split_percentage?.toDouble() ?: 0.0
                     val sgstPer = taxSplits.getOrNull(1)?.tax_split_percentage?.toDouble() ?: 0.0
@@ -216,7 +216,7 @@ class SalesReturnViewModel @Inject constructor(
                     detailsToSave.add(
                         SalesReturnDetailsRequest(
                             sales_return_master_id = returnMasterId,
-                            menu_item_id = menu.menu_item_id.toLong(),
+                            menu_item_id = menu.menu_item_id,
                             unit_id = detail.unit.unit_id,
                             qty = cartItem.returnQty,
                             box = cartItem.returnBox,
@@ -224,7 +224,7 @@ class SalesReturnViewModel @Inject constructor(
                             amount = taxableAmount,
                             discount = detail.discount,
                             batch_id = if (isBatchEnabled) detail.batch_id else "B1",
-                            tax_id = menu.tax_id.toLong(),
+                            tax_id = menu.tax_id,
                             tax_amount = taxAmount,
                             cgst_per = if (isIgst) 0.0 else cgstPer,
                             cgst_amt = cgstAmt,
@@ -254,14 +254,14 @@ class SalesReturnViewModel @Inject constructor(
                 val transactionId = try {
                     val allTransactions = apiService.getAllInvTransactions(tenant)
                     allTransactions.find { it.transactionName?.contains("SALES RETURN", ignoreCase = true) == true }
-                        ?.transactionId ?: 35L
-                } catch (_: Exception) { 35L }
+                        ?.transactionId ?: "35L"
+                } catch (_: Exception) { "35L" }
 
                 val masterRequest = SalesReturnMasterRequest(
                     sales_return_master_id = returnMasterId,
                     sales_return_date = getCurrentDateModern(),
                     sales_return_time = getCurrentTimeModern(),
-                    ledger_id = customer.ledger_id.toLong(),
+                    ledger_id = customer.ledger_id,
                     total_box = totalBox,
                     total_qty = totalQty,
                     total_amount = totalAmount + currentExtraCharges,
@@ -269,11 +269,11 @@ class SalesReturnViewModel @Inject constructor(
                     discount = overDiscount,
                     net_amount = totalNetAmount,
                     remarks = remarks,
-                    godown_id = sessionManager.getUser()?.godown?.godown_id ?:1L,
+                    godown_id = sessionManager.getUser()?.godown?.godown_id ?:"1L",
                     is_active = true,
                     transaction_id = transactionId,
                     voucher_id = selectedMaster.voucher.voucher_id,
-                    vehicle_id = if (isVehicleEnabled) selectedMaster.vehicle.vehicle_id else 1L,
+                    vehicle_id = if (isVehicleEnabled) selectedMaster.vehicle.vehicle_id else "1L",
                     customer_id = selectedMaster.customer.customer_id,
                     sales_man_id = selectedMaster.sales_man.staff_id,
                     sales_master_id = selectedMaster.sales_master_id
@@ -306,7 +306,7 @@ class SalesReturnViewModel @Inject constructor(
                                 productMaster?.let { master ->
                                     InvProductDetailsRequest(
                                         product_master_id = master.product_master_id,
-                                        ledger_id = customer.ledger_id.toLong(),
+                                        ledger_id = customer.ledger_id,
                                         godown_id = (sessionManager.getUser()?.godown?.godown_id ?: 1L).toString(),
                                         product_date = getCurrentDateModern(),
                                         member = customer.ledger_name,
@@ -330,7 +330,7 @@ class SalesReturnViewModel @Inject constructor(
                     try {
                         val ledgerDetails = listOf(
                             TblLedgerDetailIdRequest(
-                                id = customer.ledger_id.toLong(),
+                                id = customer.ledger_id,
                                 bill_no = returnMasterId,
                                 date = getCurrentDateModern(),
                                 time = getCurrentTimeModern(),
@@ -340,10 +340,10 @@ class SalesReturnViewModel @Inject constructor(
                                 purpose = "SALES RETURN - $returnMasterId",
                                 amount_in = totalNetAmount,
                                 amount_out = 0.0,
-                                party_id = 5L
+                                party_id = "5L"
                             ),
                             TblLedgerDetailIdRequest(
-                                id = 5L,
+                                id = "5L",
                                 bill_no = returnMasterId,
                                 date = getCurrentDateModern(),
                                 time = getCurrentTimeModern(),
@@ -353,7 +353,7 @@ class SalesReturnViewModel @Inject constructor(
                                 purpose = "SALES RETURN - $returnMasterId",
                                 amount_in = 0.0,
                                 amount_out = totalNetAmount,
-                                party_id = customer.ledger_id.toLong()
+                                party_id = customer.ledger_id
                             )
                         )
                         apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
@@ -362,7 +362,7 @@ class SalesReturnViewModel @Inject constructor(
                     try {
                         apiService.createAuditing(
                             TblAuditingRequest(
-                                id = 4L,
+                                id = "4L",
                                 modify_date = getCurrentDateModern(),
                                 modify_time = getCurrentTimeModern(),
                                 groups = "NEW",

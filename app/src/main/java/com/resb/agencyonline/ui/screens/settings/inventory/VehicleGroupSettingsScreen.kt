@@ -164,7 +164,7 @@ fun VehicleGroupSettingsScreen(
                     enabled = groupName.isNotBlank(),
                     onClick = {
                         scope.launch {
-                            val id = editingGroup?.vehicle_group_id ?: 0L
+                            val id = editingGroup?.vehicle_group_id ?: ""
                             val request = VehicleSettingsGroupRequest(
                                 vehicle_group_id = id,
                                 group_name = groupName.trim(),

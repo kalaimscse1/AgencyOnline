@@ -63,7 +63,7 @@ class UnitSettingsViewModel @Inject constructor(
         }
     }
 
-    fun deleteUnit(id: Long) {
+    fun deleteUnit(id: String) {
         viewModelScope.launch {
             try {
                 val success = unitRepository.deleteUnit(id)

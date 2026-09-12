@@ -205,7 +205,7 @@ fun LedgerScreen(
                     if (editingGroup == null)
                         viewModel.addLedger(it)
                     else
-                        viewModel.updateLedger(it.ledger_id.toIntOrNull() ?: 0, it)
+                        viewModel.updateLedger(it.ledger_id, it)
                     showDialog = false
                 },
                 group = groups,
@@ -269,7 +269,7 @@ fun LedgerDialog(
     var ledgerName by remember { mutableStateOf(ledger?.ledger_name ?: "") }
     var ledgerFullName by remember { mutableStateOf(ledger?.ledger_fullname ?: "") }
     var orderBy by remember { mutableStateOf(ledger?.order_by ?: order) }
-    var groupId by remember { mutableStateOf(ledger?.group?.group_id ?: 1) }
+    var groupId by remember { mutableStateOf(ledger?.group?.group_id ?: "") }
 
     // Ledger Other Fields
     var address by remember { mutableStateOf(ledger?.address ?: "") }

@@ -65,7 +65,7 @@ class VoucherRepository @Inject constructor(
 
     suspend fun getVoucherByCounterId(type: String): TblVoucherResponse?{
         return try {
-            apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id?:0,sessionManager.getCompanyCode()?:"",type).body()
+            apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id?:"",sessionManager.getCompanyCode()?:"",type).body()
         }catch (e: Exception){
             null
         }

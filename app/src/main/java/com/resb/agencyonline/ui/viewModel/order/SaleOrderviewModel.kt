@@ -27,7 +27,7 @@ class SaleOrderViewModel @Inject constructor(
 
     private val _generalSettings = MutableStateFlow<GeneralSettings?>(null)
     val generalSettings = _generalSettings.asStateFlow()
-    private val _transactionId = MutableStateFlow(2L)
+    private val _transactionId = MutableStateFlow("2L")
     private val _allTransactionSettings = MutableStateFlow<List<InvTransactionSettingsResponse>>(emptyList())
     val transactionSettings: StateFlow<List<InvTransactionSettingsResponse>> =
         _allTransactionSettings.map { list -> list.filter { it.locked?.uppercase() != "HIDE" } }
@@ -86,7 +86,7 @@ class SaleOrderViewModel @Inject constructor(
                     _generalSettings.value = settingsResponse.body()?.firstOrNull()
                 }
                 val transactionData = loadTransactionEditorData(
-                    apiService, companyCode, "SALES", 2L
+                    apiService, companyCode, "SALES", "2L"
                 )
                 _transactionId.value = transactionData.transactionId
                 _allTransactionSettings.value = transactionData.settings
@@ -99,7 +99,7 @@ class SaleOrderViewModel @Inject constructor(
         }
     }
 
-    fun syncTmpItem(itemId: Long, qty: Double, batchId: String) {
+    fun syncTmpItem(itemId: String, qty: Double, batchId: String) {
         viewModelScope.launch {
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
@@ -172,8 +172,8 @@ class SaleOrderViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
-                val staffId = sessionManager.getUser()?.staff_id ?: 0L
-                val counterId = sessionManager.getUser()?.counter_id ?: 0L
+                val staffId = sessionManager.getUser()?.staff_id ?:""
+                val counterId = sessionManager.getUser()?.counter_id ?: ""
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
                 val transactionId = _transactionId.value
 
@@ -204,7 +204,7 @@ class SaleOrderViewModel @Inject constructor(
                     if (menuRes.isSuccessful) {
                         val menu = menuRes.body()!!
 
-                        val taxSplits = apiService.getTaxSplit(menu.tax_id.toLong(), tenant)
+                        val taxSplits = apiService.getTaxSplit(menu.tax_id, tenant)
                         val cgstPer = taxSplits.getOrNull(0)?.tax_split_percentage?.toDouble() ?: 0.0
                         val sgstPer = taxSplits.getOrNull(1)?.tax_split_percentage?.toDouble() ?: 0.0
                         val totalTaxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
@@ -219,7 +219,7 @@ class SaleOrderViewModel @Inject constructor(
 
                         detailsToSave.add(SalesDetailsRequest(
                             sales_master_id = salesMasterId,
-                            menu_item_id = salesItem.item.itemId?.toLong() ?: 0L,
+                            menu_item_id = salesItem.item.itemId.toString(),
                             unit_id = menu.unit_id,
                             qty = salesItem.unitQty.toDouble(),
                             box = salesItem.boxQty,
@@ -227,7 +227,7 @@ class SaleOrderViewModel @Inject constructor(
                             amount = gstResult.basePrice,
                             discount = salesItem.discount,
                             batch_id = batchId,
-                            tax_id = menu.tax_id.toLong(),
+                            tax_id = menu.tax_id,
                             tax_amount = gstResult.gstAmount,
                             cgst_per = if(ledger.igstStatus == "YES") 0.00 else cgstPer,
                             cgst_amt = if(ledger.igstStatus == "YES") 0.00 else gstResult.cgst,
@@ -255,7 +255,7 @@ class SaleOrderViewModel @Inject constructor(
                     sales_master_id = salesMasterId,
                     sales_date = getCurrentDateModern(),
                     sales_time = getCurrentTimeModern(),
-                    ledger_id = ledger.ledgerId?.toLong() ?: 0L,
+                    ledger_id = ledger.ledgerId?:"",
                     total_box = totalBox,
                     total_qty = totalQtyCount,
                     total_amount = totalAmount + currentExtraCharges,
@@ -453,9 +453,9 @@ class SaleOrderViewModel @Inject constructor(
                     val currentOutstanding = ledger.outstanding.toSafeDouble()
                     val newBalance = currentOutstanding + totalNetAmount
                     apiService.updateLedgerBalance(
-                        id = ledger.ledgerId?.toLong() ?: 0L,
+                        id = ledger.ledgerId ?: "",
                         request = TblInvLedgerBalance(
-                            ledger_id = ledger.ledgerId?.toLong() ?: 0L,
+                            ledger_id = ledger.ledgerId ?: "",
                             balance = newBalance
                         ),
                         tenantId = tenant
@@ -463,7 +463,7 @@ class SaleOrderViewModel @Inject constructor(
 
                     val ledgerDetails = listOf(
                         TblLedgerDetailIdRequest(
-                            id = 5,
+                            id = "5",
                             bill_no = salesMasterId,
                             date = getCurrentDateModern(),
                             time = getCurrentTimeModern(),
@@ -473,10 +473,10 @@ class SaleOrderViewModel @Inject constructor(
                             purpose = "",
                             amount_in = totalNetAmount,
                             amount_out = 0.0,
-                            party_id = ledger.ledgerId?.toLong() ?: 0L
+                            party_id = ledger.ledgerId ?: ""
                         ),
                         TblLedgerDetailIdRequest(
-                            id = ledger.ledgerId?.toLong() ?: 0L,
+                            id = ledger.ledgerId ?: "",
                             bill_no = salesMasterId,
                             date = getCurrentDateModern(),
                             time = getCurrentTimeModern(),
@@ -486,14 +486,14 @@ class SaleOrderViewModel @Inject constructor(
                             purpose = "",
                             amount_in = 0.0,
                             amount_out = totalNetAmount,
-                            party_id = 5
+                            party_id = "5"
                         )
                     )
                     apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
 
                     apiService.createAuditing(
                         TblAuditingRequest(
-                            id = 5,
+                            id = "5",
                             modify_date = getCurrentDateModern(),
                             modify_time = getCurrentTimeModern(),
                             groups = "NEW",
@@ -510,10 +510,10 @@ class SaleOrderViewModel @Inject constructor(
                     )
                     val voucherDetailsResponse = apiService.createVoucherDetails(
                         TblVoucherDetailsRequest(
-                            voucher_primary = voucher?.voucher_id ?: 0L,
+                            voucher_primary = voucher?.voucher_id ?:"",
                             voucher_date = getCurrentDateModern(),
                             voucher_time = getCurrentTimeModern(),
-                            id = ledger.ledgerId?.toLong() ?: 5L,
+                            id = ledger.ledgerId ?: "5L",
                             godown_id = (sessionManager.getUser()?.godown?.godown_id ?: 1L).toString(),
                             counter_id = counterId,
                             user_id = staffId,

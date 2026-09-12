@@ -40,7 +40,7 @@ import com.resb.agencyonline.util.getCurrentDateModern
 import kotlinx.coroutines.launch
 
 private data class JournalItemEdit(
-    val itemId: Long,
+    val itemId: String,
     val itemName: String,
     val fromDetail: TblItemDetailsResponse?,
     val toDetail: TblItemDetailsResponse?,
@@ -80,16 +80,16 @@ fun StockJournalEditScreen(
     var selectedMenuItem by remember { mutableStateOf<TblMenuItemResponse?>(null) }
     var quantity by remember { mutableStateOf(TextFieldValue("0")) }
     var rate by remember { mutableStateOf(TextFieldValue("0")) }
-    var productEntriesByItem by remember { mutableStateOf<Map<Long, List<ProductEntry>>>(emptyMap()) }
+    var productEntriesByItem by remember { mutableStateOf<Map<String, List<ProductEntry>>>(emptyMap()) }
 
     var showFromGodownDialog by remember { mutableStateOf(false) }
     var showToGodownDialog by remember { mutableStateOf(false) }
     var showItemDialog by remember { mutableStateOf(false) }
     var showProductEntryDialog by remember { mutableStateOf(false) }
-    var activeProductItemId by remember { mutableStateOf<Long?>(null) }
+    var activeProductItemId by remember { mutableStateOf<String?>(null) }
     var activeProductItemName by remember { mutableStateOf("") }
     var activeProductQuantity by remember { mutableStateOf(0) }
-    var showDeleteItemDialog by remember { mutableStateOf<Long?>(null) }
+    var showDeleteItemDialog by remember { mutableStateOf<String?>(null) }
     var godownSearch by remember { mutableStateOf("") }
     var itemSearch by remember { mutableStateOf("") }
 
@@ -190,7 +190,7 @@ fun StockJournalEditScreen(
         }
     }
 
-    fun updateItem(itemId: Long, quantityText: String, rateText: String) {
+    fun updateItem(itemId: String, quantityText: String, rateText: String) {
         editableItems = editableItems.map { item ->
             if (item.itemId == itemId) {
                 item.copy(
@@ -262,7 +262,7 @@ fun StockJournalEditScreen(
                 },
                 actions = {
                     IconButton(
-                        onClick = { showDeleteItemDialog = -1L },
+                        onClick = { showDeleteItemDialog = "-1L" },
                         enabled = !isSaving
                     ) {
                         Icon(Icons.Default.Delete, contentDescription = "Delete journal", tint = Color.White)
@@ -600,7 +600,7 @@ fun StockJournalEditScreen(
     }
 
     showDeleteItemDialog?.let { itemId ->
-        val isWholeJournalDelete = itemId == -1L
+        val isWholeJournalDelete = itemId == "-1L"
         AlertDialog(
             onDismissRequest = { showDeleteItemDialog = null },
             title = { Text(if (isWholeJournalDelete) "Delete Journal" else "Delete Item") },

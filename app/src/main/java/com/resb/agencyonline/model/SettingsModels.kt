@@ -3,7 +3,7 @@ package com.resb.agencyonline.model
 import java.math.BigDecimal
 
 data class Menu(
-    val menu_id: Long,
+    val menu_id: String,
     val menu_name: String,
     val order_by: String,
     val start_time: Float,
@@ -11,7 +11,7 @@ data class Menu(
     val is_active: Boolean,
     val fullname: String,
     val tamil_text: String,
-    val group_by: Long
+    val group_by: String
 )
 
 data class Printer(

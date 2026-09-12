@@ -345,7 +345,7 @@ fun ItemCategoryGroupDialog(
             if (errorField == null) {
                 onConfirm(
                     TblInvItemCategoryGroup(
-                        item_cat_group_id = group?.item_cat_group_id ?: 0L,
+                        item_cat_group_id = group?.item_cat_group_id ?: "",
                         item_cat_group_name = name,
                         fullname = fullname,
                         tamil_text = tamilText,
@@ -427,7 +427,7 @@ fun ItemCategoryGroupDialog(
                     if (errorField == null) {
                         onConfirm(
                             TblInvItemCategoryGroup(
-                                item_cat_group_id = group?.item_cat_group_id ?: 0L,
+                                item_cat_group_id = group?.item_cat_group_id ?:"",
                                 item_cat_group_name = name,
                                 fullname = fullname,
                                 tamil_text = tamilText,

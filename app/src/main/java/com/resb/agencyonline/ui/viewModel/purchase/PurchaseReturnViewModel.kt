@@ -63,7 +63,7 @@ class PurchaseReturnViewModel @Inject constructor(
         _existingProductDetails.asStateFlow()
 
     private val _generalSettings = MutableStateFlow<GeneralSettings?>(null)
-    private val _transactionId = MutableStateFlow(34L)
+    private val _transactionId = MutableStateFlow("34L")
     private val _allTransactionSettings = MutableStateFlow<List<InvTransactionSettingsResponse>>(emptyList())
     val transactionSettings: StateFlow<List<InvTransactionSettingsResponse>> =
         _allTransactionSettings.map { list -> list.filter { it.locked?.uppercase() != "HIDE" } }
@@ -93,7 +93,7 @@ class PurchaseReturnViewModel @Inject constructor(
                 val settings = apiService.getGeneralSettings(tenant)
                 if (settings.isSuccessful) _generalSettings.value = settings.body()?.firstOrNull()
                 val transactionData = loadTransactionEditorData(
-                    apiService, tenant, "PURCHASE RETURN", 34L
+                    apiService, tenant, "PURCHASE RETURN", "34L"
                 )
                 _transactionId.value = transactionData.transactionId
                 _allTransactionSettings.value = transactionData.settings
@@ -173,8 +173,8 @@ class PurchaseReturnViewModel @Inject constructor(
             _saveState.value = SaveState.Saving
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
-                val staffId = sessionManager.getUser()?.staff_id ?: 0L
-                val counterId = sessionManager.getUser()?.counter_id ?: 0L
+                val staffId = sessionManager.getUser()?.staff_id ?: ""
+                val counterId = sessionManager.getUser()?.counter_id ?: ""
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
 
@@ -197,7 +197,7 @@ class PurchaseReturnViewModel @Inject constructor(
                     val isIgst = supplier.igst_status == "YES"
 
                     val taxSplits = try {
-                        apiService.getTaxSplit(menu.tax_id.toLong(), tenant)
+                        apiService.getTaxSplit(menu.tax_id, tenant)
                     } catch (_: Exception) { emptyList() }
                     val cgstPer = taxSplits.getOrNull(0)?.tax_split_percentage?.toDouble() ?: 0.0
                     val sgstPer = taxSplits.getOrNull(1)?.tax_split_percentage?.toDouble() ?: 0.0
@@ -285,7 +285,7 @@ class PurchaseReturnViewModel @Inject constructor(
                         val cartItem = cartItems[i]
 
                         apiService.createPurchaseReturnDetails(reqDetail, tenant)
-                        apiService.updateStockMinus(reqDetail.menu_item_id.toLong(), reqDetail.qty, tenant)
+                        apiService.updateStockMinus(reqDetail.menu_item_id, reqDetail.qty, tenant)
 
                         try {
                             val existingBatch = apiService.getBatchByBatchNumber(reqDetail.batch_id, tenant).body()
@@ -309,7 +309,7 @@ class PurchaseReturnViewModel @Inject constructor(
                                         product_date = getCurrentDateModern(),
                                         member = supplier.ledger_name,
                                         member_id = returnMasterId,
-                                         row = reqDetail.menu_item_id.toLong(),
+                                         row = reqDetail.menu_item_id,
                                         bill_no = returnMasterId,
                                         purpose = "PURCHASE RETURN",
                                         bagin = 0.0,
@@ -330,7 +330,7 @@ class PurchaseReturnViewModel @Inject constructor(
                             item_id = reqDetail.menu_item_id,
                              godown_id = (sessionManager.getUser()?.godown?.godown_id ?: 1L).toString(),
                             party_member = returnMasterId,
-                            party_id = "${supplier.ledger_id}",
+                            party_id = supplier.ledger_id,
                             bill_no = returnMasterId,
                             date = getCurrentDateModern(),
                             member = supplier.ledger_id.toString(),
@@ -351,7 +351,7 @@ class PurchaseReturnViewModel @Inject constructor(
                         val currentOutstanding = supplier.opening_balance.toSafeDouble()
                         val newBalance = (currentOutstanding - totalNetAmount).coerceAtLeast(0.0)
                         apiService.updateLedgerBalance(
-                            id = supplier.ledger_id.toLong(),
+                            id = supplier.ledger_id,
                             request = TblInvLedgerBalance(
                              ledger_id = supplier.ledger_id.toString(),
                                 balance = newBalance
@@ -395,7 +395,7 @@ class PurchaseReturnViewModel @Inject constructor(
                     try {
                         apiService.createAuditing(
                             TblAuditingRequest(
-                                id = 4L,
+                                id = "4L",
                                 modify_date = getCurrentDateModern(),
                                 modify_time = getCurrentTimeModern(),
                                 groups = "NEW",

@@ -6,7 +6,7 @@ data class TblBillingRequest(
     var bill_create_time: String,
     var order_master_id: String,
     var voucher_id: String,
-    var staff_id: Long,
+    var staff_id: String,
     var customer_id: Long,
     var cust_contact_no: String,
     var cust_address: String,

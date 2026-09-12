@@ -293,7 +293,7 @@ fun UnitDialog(
             TextButton(
                 onClick = {
                     val newUnit = TblUnit(
-                        unit_id = unit?.unit_id ?: 0,
+                        unit_id = unit?.unit_id ?: "",
                         unit_name = unitName,
                         is_active = if (isActive) 1L else 0L
                     )

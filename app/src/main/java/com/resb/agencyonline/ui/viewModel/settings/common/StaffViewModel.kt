@@ -122,7 +122,7 @@ class StaffViewModel @Inject constructor(
         }
     }
 
-    fun deleteStaff(staffId: Long) {
+    fun deleteStaff(staffId: String) {
         viewModelScope.launch {
             try {
                 staffRepository.deleteStaff(staffId)

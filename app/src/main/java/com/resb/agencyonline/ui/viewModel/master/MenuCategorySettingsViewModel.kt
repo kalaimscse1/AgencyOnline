@@ -86,7 +86,7 @@ class MenuCategorySettingsViewModel @Inject constructor(
         }
     }
 
-    fun deleteCategory(id: Long) {
+    fun deleteCategory(id: String) {
         viewModelScope.launch {
             try {
                val response= categoryRepository.deleteCategory(id)

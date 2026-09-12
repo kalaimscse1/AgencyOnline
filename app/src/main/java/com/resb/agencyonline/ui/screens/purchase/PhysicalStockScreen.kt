@@ -91,7 +91,9 @@ fun PhysicalStockScreen(
         } else {
             val list = mutableListOf<PhysicalStockCartItem>()
             items.forEach { master ->
-                val menu = successState.allMenuItems.find { it.menu_item_id == master.itemId?.toLong() }
+                val menu = successState.allMenuItems.find {
+                    it.menu_item_id == (master.itemId ?: "")
+                }
                 if (menu != null) {
                     if (!master.batch.isNullOrEmpty()) {
                         master.batch.forEach { b ->

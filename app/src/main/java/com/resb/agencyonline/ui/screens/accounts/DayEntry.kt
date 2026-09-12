@@ -131,8 +131,8 @@ fun DayEntryScreen(
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
 
     var paymentMode by remember { mutableStateOf(PaymentMode.CASH) }
-    var partyId by remember { mutableStateOf<Int>(1) }
-    var otherPartyId by remember { mutableStateOf<Int?>(null) }
+    var partyId by remember { mutableStateOf<String>("G1") }
+    var otherPartyId by remember { mutableStateOf<String?>(null) }
 
     // Entries
     val entriesState = remember { mutableStateMapOf<String, TblLedgerDetailIdRequest>() }
@@ -752,10 +752,10 @@ fun PaymentModeRow(
     paymentMode: PaymentMode,
     onModeChange: (PaymentMode) -> Unit,
     ledgerList: List<TblLedgerDetails>,
-    otherPartyId: Int?,
+    otherPartyId: String?,
     onOtherSelected: (String) -> Unit,
-    party: Int?,
-    onPartySelected: (Int) -> Unit
+    party: String?,
+    onPartySelected: (String) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -794,9 +794,9 @@ fun PaymentModeRow(
                             }
                             if (ledgerName != null) {
                                 val ledger = ledgerList.find { it.ledger_name == ledgerName }
-                                onPartySelected(ledger?.ledger_id?.toIntOrNull() ?: 1)
+                                onPartySelected(ledger?.ledger_id ?: "G1")
                             } else {
-                            onPartySelected(party ?: 1)
+                            onPartySelected(party ?: "G1")
                             }
                             onModeChange(mode)
                         }

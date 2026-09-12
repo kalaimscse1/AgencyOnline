@@ -107,8 +107,8 @@ fun DayEntryModifyScreen(
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
 
     var paymentMode by remember { mutableStateOf(PaymentMode.CASH) }
-    var partyId by remember { mutableStateOf<Int>(1) }
-    var otherPartyId by remember { mutableStateOf<Int?>(null) }
+    var partyId by remember { mutableStateOf<String>("G1") }
+    var otherPartyId by remember { mutableStateOf<String?>(null) }
 
     // Entries
     val entriesState = remember { mutableStateMapOf<Long, TblLedgerDetailIdRequest>() }

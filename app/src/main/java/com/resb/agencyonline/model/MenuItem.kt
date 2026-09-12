@@ -223,7 +223,7 @@ data class TblMenuItemResponse(
 )
 
 data class TblUnit(
-    var unit_id: Long,
+    var unit_id: String,
     var unit_name: String,
     var first_unit: Long =0,
     var second_unit: Long =0,
@@ -237,7 +237,7 @@ data class KitchenCategory(
 )
 
 data class InvLedgerMaster(
-    val ledgerId: Int?,
+    val ledgerId: String?,
     val ledgerCode: String?,
     val ledgerName: String?,
     val address1: String?,
@@ -253,7 +253,7 @@ data class InvLedgerMaster(
 
 
 data class InvItemMaster(
-    val itemId: Int?,
+    val itemId: String?,
     val itemCode: String?,
     val itemName: String?,
     val pkg: String?,

@@ -109,7 +109,7 @@ class PaymentViewModel @Inject constructor(
 
                 val balance = ledger.outstanding.toSafeDouble() ?: (0.0 - amount)
                 apiService.updateLedgerBalance(
-                    id = ledger.ledgerId?.toLong() ?: 0L,
+                    id = ledger.ledgerId ?: "",
                     request = TblInvLedgerBalance(
                         ledger_id = ledger.ledgerId?.toString() ?: "0",
                         balance = balance

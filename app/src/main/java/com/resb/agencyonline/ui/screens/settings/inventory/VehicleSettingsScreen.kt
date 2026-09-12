@@ -43,7 +43,7 @@ fun VehicleSettingsScreen(
     var deleteCandidate by remember { mutableStateOf<VehicleSettingsResponse?>(null) }
     var vehicleName by remember { mutableStateOf("") }
     var vehicleNo by remember { mutableStateOf("") }
-    var selectedGroupId by remember { mutableStateOf<Long?>(null) }
+    var selectedGroupId by remember { mutableStateOf<String?>(null) }
     var isActive by remember { mutableStateOf(true) }
     var groupMenuExpanded by remember { mutableStateOf(false) }
 
@@ -185,12 +185,12 @@ fun VehicleSettingsScreen(
                     enabled = vehicleName.isNotBlank() && selectedGroupId != null,
                     onClick = {
                         scope.launch {
-                            val id = editingVehicle?.vehicle_id ?: 0L
+                            val id = editingVehicle?.vehicle_id ?:""
                             val request = VehicleSettingsRequest(
                                 vehicle_id = id,
                                 vehicle_name = vehicleName.trim(),
                                 vehicle_no = vehicleNo.trim(),
-                                vehicle_group_id = selectedGroupId ?: 0L,
+                                vehicle_group_id = selectedGroupId ?: "",
                                 is_active = isActive
                             )
                             try {

@@ -127,7 +127,7 @@ fun UnitConversionSettingsScreen(
                                         showDialog = true
                                     },
                                     onDelete = {
-                                        viewModel.deleteConversion(conversion.unit_conv_id, selectedUnit?.unit_id ?: 0L)
+                                        viewModel.deleteConversion(conversion.unit_conv_id, selectedUnit?.unit_id ?: "0L")
                                         scope.launch { snackbarHostState.showSnackbar("Deleted successfully") }
                                     }
                                 )
@@ -141,7 +141,7 @@ fun UnitConversionSettingsScreen(
         if (showDialog || editingConversion != null) {
             UnitConversionDialog(
                 conversion = editingConversion,
-                unitId = selectedUnit?.unit_id ?: editingConversion?.unit?.unit_id ?: 0L,
+                unitId = selectedUnit?.unit_id ?: editingConversion?.unit?.unit_id ?: "0L",
                 menuItems = menuItems,
                 consumeItems = consumeItems,
                 onDismiss = {
@@ -267,7 +267,7 @@ fun ConversionCard(
 @Composable
 fun UnitConversionDialog(
     conversion: TblUnitConversionResponse?,
-    unitId: Long,
+    unitId: String,
     menuItems: List<TblMenuItemResponse>,
     consumeItems: List<TblMenuItemResponse>,
     onDismiss: () -> Unit,

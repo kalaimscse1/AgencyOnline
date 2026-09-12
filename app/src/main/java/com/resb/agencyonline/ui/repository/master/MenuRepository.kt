@@ -41,7 +41,7 @@ class MenuRepository @Inject constructor(
         }
     }
 
-    suspend fun deleteMenu(menuId: Long): Response<ResponseBody> {
+    suspend fun deleteMenu(menuId: String): Response<ResponseBody> {
         val response = apiService.deleteMenu(menuId,sessionManager.getCompanyCode()?:"")
        return response
     }

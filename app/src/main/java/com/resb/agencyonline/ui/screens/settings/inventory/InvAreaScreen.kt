@@ -46,7 +46,7 @@ fun InvAreaScreen(
     var fullName by remember { mutableStateOf("") }
     var displayOrder by remember { mutableStateOf("") }
     var tamilText by remember { mutableStateOf("") }
-    var selectedAreaGroupId by remember { mutableStateOf<Long?>(null) }
+    var selectedAreaGroupId by remember { mutableStateOf<String?>(null) }
     var isActive by remember { mutableStateOf(true) }
 
     val tenantId = sessionManager.getCompanyCode() ?: ""
@@ -207,7 +207,7 @@ fun InvAreaScreen(
                         }
                         scope.launch {
                             val request = TblInvAreaRequest(
-                                area_id = editingArea?.area_id ?: 0L,
+                                area_id = editingArea?.area_id ?: "",
                                 area_name = areaName,
                                 fullname = fullName,
                                 order_by = displayOrder.toLongOrNull() ?: 0L,

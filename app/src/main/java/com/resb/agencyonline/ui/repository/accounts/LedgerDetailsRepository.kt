@@ -88,7 +88,7 @@ class LedgerDetailsRepository @Inject constructor(
     suspend fun getEntryNo():Map<String, String>{
         return try {
             apiService.getEntryNo(
-                sessionManager.getUser()?.counter_id?:0,
+                sessionManager.getUser()?.counter_id?:"",
                 "ACCOUNTS",
                 sessionManager.getCompanyCode()?:"").body()!!
         }catch (e: Exception){

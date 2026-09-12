@@ -55,7 +55,7 @@ class LedgerViewModel @Inject constructor(
                 if (newLedger != null) {
                     val ledgerBalance = ledgerRepository.createLedgerBalance(
                         com.resb.agencyonline.model.TblInvLedgerBalance(
-                            ledger_id = newLedger.ledger_id.toLong(),
+                            ledger_id = newLedger.ledger_id,
                             balance = (newLedger.opening_balance).toSafeDouble(),
                     ))
 
@@ -70,13 +70,13 @@ class LedgerViewModel @Inject constructor(
         }
     }
 
-    fun updateLedger(ledgerId: Int, ledger: TblLedgerRequest) {
+    fun updateLedger(ledgerId: String, ledger: TblLedgerRequest) {
         viewModelScope.launch {
            val res =  ledgerRepository.updateLedger(ledgerId, ledger)
             if (res!=null) {
                 ledgerRepository.updateLedgerBalance(
                     com.resb.agencyonline.model.TblInvLedgerBalance(
-                        ledger_id = ledgerId.toLong(),
+                        ledger_id = ledgerId,
                         balance = (ledger.opening_balance).toSafeDouble(),
                     )
                 )

@@ -2,9 +2,9 @@ package com.resb.agencyonline.model
 
 data class TblUnitConversionRequest(
     var unit_conv_id: Long = 0,
-    var unit_id: Long,
-    var base_item_id: Long,
-    var consume_item_id: Long,
+    var unit_id: String,
+    var base_item_id: String,
+    var consume_item_id: String,
     var conversion_no: Double,
     var is_active: Boolean = true
 )

@@ -66,7 +66,7 @@ fun PhysicalStockEditScreen(
 
     // Cart (loaded from billNo)
     var cartItems by remember { mutableStateOf<List<PhysicalStockCartItem>>(emptyList()) }
-    var productEntriesByItem by remember { mutableStateOf<Map<Long, List<ProductEntry>>>(emptyMap()) }
+    var productEntriesByItem by remember { mutableStateOf<Map<String, List<ProductEntry>>>(emptyMap()) }
 
     // Share scroll state between header and rows
     val tableScrollState = rememberScrollState()
@@ -75,7 +75,7 @@ fun PhysicalStockEditScreen(
     var showLedgerDialog by remember { mutableStateOf(false) }
     var ledgerSearch by remember { mutableStateOf("") }
     var showProductEntryDialog by remember { mutableStateOf(false) }
-    var activeProductItemId by remember { mutableStateOf<Long?>(null) }
+    var activeProductItemId by remember { mutableStateOf<String?>(null) }
     var activeProductItemName by remember { mutableStateOf("") }
     var activeProductQuantity by remember { mutableStateOf(0) }
 
@@ -107,15 +107,15 @@ fun PhysicalStockEditScreen(
         val stockEntries = physicalStockList.filter { it.member_id == billNo }
         if (stockEntries.isNotEmpty()) {
             val first = stockEntries.first()
-            selectedLedger = ledgers.find { it.ledger_id == first.party.ledger_id.toInt() }
+            selectedLedger = ledgers.find { it.ledger_id == first.party.ledger_id }
             remarks = first.purpose
             
             cartItems = stockEntries.map { entry ->
-                val master = items.find { it.itemId == entry.item.menu_item_id.toInt() }
+                val master = items.find { it.itemId == entry.item.menu_item_id }
                 PhysicalStockCartItem(
                     physicalStockId = entry.physical_stock_id,
                     item = master ?: InvItemMaster(
-                        itemId = entry.item.menu_item_id.toInt(), 
+                        itemId = entry.item.menu_item_id,
                         itemCode = null,
                         itemName = entry.item.menu_item_name,
                         pkg = null,

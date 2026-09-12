@@ -74,7 +74,7 @@ class UnitConversionViewModel @Inject constructor(
         }
     }
 
-    fun loadConversions(unitId: Long) {
+    fun loadConversions(unitId: String) {
         viewModelScope.launch {
             try {
                 _conversions.value = repository.findByUnitId(unitId)
@@ -100,10 +100,10 @@ class UnitConversionViewModel @Inject constructor(
         }
     }
 
-    fun deleteConversion(id: Long, unitId: Long) {
+    fun deleteConversion(id: Long, unitId: String) {
         viewModelScope.launch {
             repository.delete(id).onSuccess {
-                if (unitId == 0L) loadAllActiveConversions() else loadConversions(unitId)
+                if (unitId == "0L") loadAllActiveConversions() else loadConversions(unitId)
             }
         }
     }

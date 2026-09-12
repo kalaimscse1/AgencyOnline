@@ -158,7 +158,7 @@ data class InvProductDetailsRequest(
     var product_date:String="",
     var member:String="",
     var member_id:String="",
-    var row:Long=0,
+    var row:String="",
     var bill_no:String="",
     var purpose:String="",
     var bagin:Double=0.0,

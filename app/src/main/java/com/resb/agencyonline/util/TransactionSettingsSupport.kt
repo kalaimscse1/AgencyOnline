@@ -5,7 +5,7 @@ import com.resb.agencyonline.model.InvTransactionSettingsResponse
 import com.resb.agencyonline.network.ApiService
 
 data class TransactionEditorData(
-    val transactionId: Long,
+    val transactionId: String,
     val settings: List<InvTransactionSettingsResponse>,
     val values: Map<Long, String>
 )
@@ -27,15 +27,15 @@ suspend fun loadTransactionEditorData(
     apiService: ApiService,
     tenant: String,
     transactionName: String,
-    fallbackTransactionId: Long,
+    fallbackTransactionId: String,
     billId: String? = null
 ): TransactionEditorData {
-    val transactionId: Long = try {
+    val transactionId: String = try {
         val transactions = apiService.getAllInvTransactions(tenant)
         val transaction = transactions.find { it.transactionName?.equals(transactionName, ignoreCase = true) == true }
             ?: transactions.find { it.transactionName?.contains(transactionName, ignoreCase = true) == true }
         
-        transaction?.transactionId?.toLongOrNull() ?: fallbackTransactionId
+        transaction?.transactionId ?: fallbackTransactionId
     } catch (_: Exception) {
         fallbackTransactionId
     }

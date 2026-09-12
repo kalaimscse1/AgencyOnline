@@ -80,7 +80,7 @@ class MenuSettingsViewModel @Inject constructor(
         }
     }
 
-    fun deleteMenu(id: Long) {
+    fun deleteMenu(id: String) {
         viewModelScope.launch {
             try {
                 val response= menuRepository.deleteMenu(id)

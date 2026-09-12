@@ -19,7 +19,7 @@ import javax.inject.Inject
 data class SalesEditCartItem(
     val detailId: Long,
     val menuItemResponse: TblMenuItemResponse,
-    val unitId: Long,
+    val unitId: String,
     val batchId: String,
     val boxQty: Double,
     val unitQty: Double,
@@ -64,7 +64,7 @@ class SalesEditViewModel @Inject constructor(
     val saveState: StateFlow<SaveState> = _saveState.asStateFlow()
 
     private val _generalSettings = MutableStateFlow<GeneralSettings?>(null)
-    private val _transactionId = MutableStateFlow(34L)
+    private val _transactionId = MutableStateFlow("34L")
     private val _allTransactionSettings = MutableStateFlow<List<InvTransactionSettingsResponse>>(emptyList())
     val transactionSettings: StateFlow<List<InvTransactionSettingsResponse>> =
         _allTransactionSettings.map { list -> list.filter { it.locked?.uppercase() != "HIDE" } }
@@ -115,7 +115,7 @@ class SalesEditViewModel @Inject constructor(
                     apiService,
                     tenant,
                     "SALES",
-                    master.transaction.transactionId ?: 34L,
+                    master.transaction.transactionId ?: "34L",
                     salesMasterId
                 )
                 _transactionId.value = transactionData.transactionId
@@ -150,8 +150,8 @@ class SalesEditViewModel @Inject constructor(
             _saveState.value = SaveState.Saving
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
-                val staffId = sessionManager.getUser()?.staff_id ?: 0L
-                val counterId = sessionManager.getUser()?.counter_id ?: 0L
+                val staffId = sessionManager.getUser()?.staff_id ?: ""
+                val counterId = sessionManager.getUser()?.counter_id ?: ""
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch == true
                 val isProductEnabled = sessionManager.getInventorySetting()?.product == true
@@ -173,7 +173,7 @@ class SalesEditViewModel @Inject constructor(
                         apiService.getUnitById(removed.unit.unit_id.toInt(), tenant).body()?.conversion ?: 1L
                     } catch (_: Exception) { 1L }
                     val removedQty = removed.qty + (unitConversion * removed.box)
-                    apiService.updateStockPlus(removed.menu_item.menu_item_id.toLong(), removedQty, tenant)
+                    apiService.updateStockPlus(removed.menu_item.menu_item_id, removedQty, tenant)
                     
                     if (isBatchEnabled && removed.batch_id.isNotBlank()) {
                         val existingBatch = apiService.getBatchByBatchNumber(removed.batch_id, tenant).body()
@@ -198,7 +198,7 @@ class SalesEditViewModel @Inject constructor(
                     val menu = cartItem.menuItemResponse
 
                     val taxSplits = try {
-                        apiService.getTaxSplit(menu.tax_id.toLong(), tenant)
+                        apiService.getTaxSplit(menu.tax_id, tenant)
                     } catch (_: Exception) { emptyList() }
 
                     val cgstPer = taxSplits.getOrNull(0)?.tax_split_percentage?.toDouble() ?: 0.0
@@ -217,7 +217,7 @@ class SalesEditViewModel @Inject constructor(
                         cartItem.detailId to SalesDetailsRequest(
                             sales_details_id = cartItem.detailId,
                             sales_master_id = salesMasterId,
-                            menu_item_id = menu.menu_item_id.toLong(),
+                            menu_item_id = menu.menu_item_id,
                             unit_id = cartItem.unitId,
                             qty = cartItem.unitQty,
                             box = cartItem.boxQty,
@@ -225,7 +225,7 @@ class SalesEditViewModel @Inject constructor(
                             amount = gstResult.basePrice,
                             discount = cartItem.discount,
                             batch_id = if (isBatchEnabled) cartItem.batchId else "B1",
-                            tax_id = menu.tax_id.toLong(),
+                            tax_id = menu.tax_id,
                             tax_amount = gstResult.gstAmount,
                             cgst_per = if (isIgst) 0.0 else cgstPer,
                             cgst_amt = if (isIgst) 0.0 else gstResult.cgst,
@@ -257,7 +257,7 @@ class SalesEditViewModel @Inject constructor(
                     sales_master_id = salesMasterId,
                     sales_date = originalMaster.sales_date,
                     sales_time = originalMaster.sales_time,
-                    ledger_id = customer.ledger_id.toLong(),
+                    ledger_id = customer.ledger_id,
                     total_box = totalBox,
                     total_qty = totalQtyCount,
                     total_amount = totalAmount + currentExtraCharges,
@@ -322,8 +322,8 @@ class SalesEditViewModel @Inject constructor(
                     val qtyDelta = newTotalQty - oldTotalQty
                     try {
                         when {
-                            qtyDelta > 0.0 -> apiService.updateStockMinus(menu.menu_item_id.toLong(), qtyDelta, tenant)
-                            qtyDelta < 0.0 -> apiService.updateStockPlus(menu.menu_item_id.toLong(), -qtyDelta, tenant)
+                            qtyDelta > 0.0 -> apiService.updateStockMinus(menu.menu_item_id, qtyDelta, tenant)
+                            qtyDelta < 0.0 -> apiService.updateStockPlus(menu.menu_item_id, -qtyDelta, tenant)
                         }
                     } catch (_: Exception) { }
 
@@ -346,7 +346,7 @@ class SalesEditViewModel @Inject constructor(
                             productMaster?.let { m ->
                                 InvProductDetailsRequest(
                                     product_master_id = m.product_master_id,
-                                    ledger_id = customer.ledger_id.toLong(),
+                                    ledger_id = customer.ledger_id,
                                     godown_id = (sessionManager.getUser()?.godown?.godown_id ?: 1L).toString(),
                                     product_date = getCurrentDateModern(),
                                     member = customer.ledger_name,
@@ -355,7 +355,7 @@ class SalesEditViewModel @Inject constructor(
                                     purpose = "SALES (EDITED)",
                                     bagin = 0.0,
                                     bagout = 1.0,
-                                    row = 0L,
+                                    row = "0L",
                                     batch_id = if (isBatchEnabled) cartItem.batchId else "B1",
                                     is_active = true
                                 )
@@ -376,9 +376,9 @@ class SalesEditViewModel @Inject constructor(
                     val balanceDelta = totalNetAmount - originalNetAmount
                     val newBalance = currentBalance + balanceDelta
                     apiService.updateLedgerBalance(
-                        id = customer.ledger_id.toLong(),
+                        id = customer.ledger_id,
                         request = TblInvLedgerBalance(
-                            ledger_id = customer.ledger_id.toLong(),
+                            ledger_id = customer.ledger_id,
                             balance = newBalance
                         ),
                         tenantId = tenant
@@ -390,7 +390,7 @@ class SalesEditViewModel @Inject constructor(
                     val voucherIdStr = originalMaster.voucher.voucher_id.toString()
                     val ledgerDetails = listOf(
                         TblLedgerDetailIdRequest(
-                            id = 5L,
+                            id = "5L",
                             bill_no = salesMasterId,
                             date = getCurrentDateModern(),
                             time = getCurrentTimeModern(),
@@ -400,10 +400,10 @@ class SalesEditViewModel @Inject constructor(
                             purpose = "SALES EDIT - $salesMasterId",
                             amount_in = totalNetAmount,
                             amount_out = 0.0,
-                            party_id = customer.ledger_id.toLong()
+                            party_id = customer.ledger_id
                         ),
                         TblLedgerDetailIdRequest(
-                            id = customer.ledger_id.toLong(),
+                            id = customer.ledger_id,
                             bill_no = salesMasterId,
                             date = getCurrentDateModern(),
                             time = getCurrentTimeModern(),
@@ -413,7 +413,7 @@ class SalesEditViewModel @Inject constructor(
                             purpose = "SALES EDIT - $salesMasterId",
                             amount_in = 0.0,
                             amount_out = totalNetAmount,
-                            party_id = 5L
+                            party_id = "5L"
                         )
                     )
                     apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
@@ -422,7 +422,7 @@ class SalesEditViewModel @Inject constructor(
                 try {
                     apiService.createAuditing(
                         TblAuditingRequest(
-                            id = 5L,
+                            id = "5L",
                             modify_date = getCurrentDateModern(),
                             modify_time = getCurrentTimeModern(),
                             groups = "MODIFIED",
@@ -463,7 +463,7 @@ class SalesEditViewModel @Inject constructor(
                     sales_master_id = originalMaster.sales_master_id,
                     sales_date = originalMaster.sales_date,
                     sales_time = originalMaster.sales_time,
-                    ledger_id = originalMaster.ledger.ledger_id.toLong(),
+                    ledger_id = originalMaster.ledger.ledger_id,
                     total_box = originalMaster.total_box,
                     total_qty = originalMaster.total_qty,
                     total_amount = originalMaster.total_amount,
@@ -489,7 +489,7 @@ class SalesEditViewModel @Inject constructor(
                     } catch (_: Exception) { 1L }
                     
                     val qtyToRevert = detail.qty + (unitConversion * detail.box)
-                    apiService.updateStockPlus(detail.menu_item.menu_item_id.toLong(), qtyToRevert, tenant)
+                    apiService.updateStockPlus(detail.menu_item.menu_item_id, qtyToRevert, tenant)
                     
                     if (isBatchEnabled && detail.batch_id.isNotBlank()) {
                         val existingBatch = apiService.getBatchByBatchNumber(detail.batch_id, tenant).body()
@@ -502,7 +502,7 @@ class SalesEditViewModel @Inject constructor(
                     // Update details to be inactive
                     val detailRequest = SalesDetailsRequest(
                         sales_master_id = salesMasterId,
-                        menu_item_id = detail.menu_item.menu_item_id.toLong(),
+                        menu_item_id = detail.menu_item.menu_item_id,
                         unit_id = detail.unit.unit_id,
                         qty = detail.qty,
                         box = detail.box,
@@ -510,7 +510,7 @@ class SalesEditViewModel @Inject constructor(
                         amount = detail.amount,
                         discount = detail.discount,
                         batch_id = detail.batch_id,
-                        tax_id = detail.tax.tax_id.toLong(),
+                        tax_id = detail.tax.tax_id,
                         tax_amount = detail.tax_amount,
                         cgst_per = detail.cgst_per,
                         cgst_amt = detail.cgst_amt,
@@ -543,9 +543,9 @@ class SalesEditViewModel @Inject constructor(
                     val customer = originalMaster.ledger
                     val newBalance = customer.opening_balance.toSafeDouble() - originalMaster.net_amount
                     apiService.updateLedgerBalance(
-                        id = customer.ledger_id.toLong(),
+                        id = customer.ledger_id,
                         request = TblInvLedgerBalance(
-                            ledger_id = customer.ledger_id.toLong(),
+                            ledger_id = customer.ledger_id,
                             balance = newBalance
                         ),
                         tenantId = tenant

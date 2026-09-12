@@ -16,7 +16,7 @@ class UnitConversionRepository @Inject constructor(
 ) {
     private fun getTenantId() = sessionManager.getCompanyCode() ?: ""
 
-    suspend fun findByUnitId(unitId: Long): List<TblUnitConversionResponse> {
+    suspend fun findByUnitId(unitId: String): List<TblUnitConversionResponse> {
         val response = apiService.getUnitConversionByUnitId(unitId, getTenantId())
         return if (response.isSuccessful) response.body() ?: emptyList() else emptyList()
     }

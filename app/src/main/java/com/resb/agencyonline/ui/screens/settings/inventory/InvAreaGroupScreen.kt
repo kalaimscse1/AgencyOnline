@@ -169,7 +169,7 @@ fun InvAreaGroupScreen(
                     onClick = {
                         scope.launch {
                             val group = TblInvAreaGroup(
-                                area_group_id = editingGroup?.area_group_id ?: 0L,
+                                area_group_id = editingGroup?.area_group_id ?: "",
                                 area_group_name = groupName,
                                 fullname = fullName,
                                 order_by = displayOrder.toLongOrNull() ?: 0L,

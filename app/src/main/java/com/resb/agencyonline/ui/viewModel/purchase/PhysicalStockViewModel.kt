@@ -87,7 +87,7 @@ class PhysicalStockViewModel @Inject constructor(
                     apiService = apiService,
                     tenant = tenant,
                     transactionName = "PHYSICAL STOCK",
-                    fallbackTransactionId = 0L,
+                    fallbackTransactionId = "0L",
                     billId = billId
                 )
 
@@ -130,13 +130,13 @@ class PhysicalStockViewModel @Inject constructor(
         }
     }
 
-    fun deleteProductEntry(billNo: String, productMasterId: Long) {
+    fun deleteProductEntry(billNo: String, productMasterId: String) {
         viewModelScope.launch {
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val matching = _editingProductDetails.value.filter {
                     it.member_id == billNo &&
-                        it.productMaster.product_master_id.toLongOrNull() == productMasterId
+                        it.productMaster.product_master_id == productMasterId
                 }
                 matching.forEach { detail ->
                     apiService.updateInvProductDetailsByActive(
@@ -146,7 +146,7 @@ class PhysicalStockViewModel @Inject constructor(
                     )
                 }
                 _editingProductDetails.value = _editingProductDetails.value.filterNot {
-                    it.productMaster.product_master_id.toLongOrNull() == productMasterId
+                    it.productMaster.product_master_id == productMasterId
                 }
             } catch (_: Exception) {
                 // Keep the existing edit screen state if the soft-delete request fails.
@@ -199,8 +199,8 @@ class PhysicalStockViewModel @Inject constructor(
             _saveState.value = SaveState.Saving
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
-                val staffId = sessionManager.getUser()?.staff_id ?: 0L
-                val counterId = sessionManager.getUser()?.counter_id ?: 0L
+                val staffId = sessionManager.getUser()?.staff_id ?: ""
+                val counterId = sessionManager.getUser()?.counter_id ?: ""
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
                 val isProductEnabled = sessionManager.getInventorySetting()?.product ?: false
 
@@ -211,7 +211,7 @@ class PhysicalStockViewModel @Inject constructor(
                 } catch (_: Exception) {
                     "PS-${System.currentTimeMillis()}"
                 }
-                val voucher = apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id?:0L,sessionManager.getCompanyCode()?:"","PHYSICAL_STOCK").body()!!
+                val voucher = apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id?:"",sessionManager.getCompanyCode()?:"","PHYSICAL_STOCK").body()!!
 
                 // ── 2. Resolve PHYSICAL_STOCK transaction ID ───────────────
                 val transactionId: Long = try {
@@ -220,7 +220,7 @@ class PhysicalStockViewModel @Inject constructor(
                         ?.transactionId?.toLongOrNull() ?: 0L
                 } catch (_: Exception) { 0L }
 
-                val partyId = ledger?.ledger_id?.toLong() ?: 0L
+                val partyId = ledger?.ledger_id ?:""
                 val today = getCurrentDateModern()
                 val now = getCurrentTimeModern()
 
@@ -295,7 +295,7 @@ class PhysicalStockViewModel @Inject constructor(
                                             bagout = 0.0,
                                             is_active = true,
                                             batch_id = effectiveBatchId,
-                                             row = itemId.toLong()
+                                             row = itemId
                                         ), tenant
                                     )
                                 }
@@ -307,9 +307,9 @@ class PhysicalStockViewModel @Inject constructor(
                     val stockDiff = cartItem.actualQty - cartItem.stockQty
                     try {
                         if (stockDiff > 0) {
-                            apiService.updateStockPlus(itemId.toLong(), stockDiff, tenant)
+                            apiService.updateStockPlus(itemId, stockDiff, tenant)
                         } else if (stockDiff < 0) {
-                            apiService.updateStockMinus(itemId.toLong(), -stockDiff, tenant)
+                            apiService.updateStockMinus(itemId, -stockDiff, tenant)
                         }
                     } catch (_: Exception) { }
 
@@ -449,7 +449,7 @@ class PhysicalStockViewModel @Inject constructor(
 
                 val partyId = ledger?.ledger_id?.toLong() ?: 0L
                 val today = getCurrentDateModern()
-                val voucher = apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id?:0L,sessionManager.getCompanyCode()?:"","PHYSICAL_STOCK").body()!!
+                val voucher = apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id?:"",sessionManager.getCompanyCode()?:"","PHYSICAL_STOCK").body()!!
 
                 // Fetch original records to calculate stock differences
                 val originalEntries = apiService.getAllInvPhysicalStocks(tenant).body()?.filter { it.member_id == billNo } ?: emptyList()
@@ -502,9 +502,9 @@ class PhysicalStockViewModel @Inject constructor(
                         if (actualDiff != 0.0) {
                             try {
                                 if (actualDiff > 0) {
-                                     apiService.updateStockPlus(itemId.toLong(), actualDiff, tenant)
+                                     apiService.updateStockPlus(itemId, actualDiff, tenant)
                                 } else {
-                                     apiService.updateStockMinus(itemId.toLong(), -actualDiff, tenant)
+                                     apiService.updateStockMinus(itemId, -actualDiff, tenant)
                                 }
                             } catch (_: Exception) { }
                             

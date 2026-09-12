@@ -250,10 +250,10 @@ fun AddStaffDialog(
     var password by remember { mutableStateOf("") }
     var commission by remember { mutableStateOf("") }
     var areaId by remember { mutableStateOf(1L) }
-    var counterId by remember { mutableStateOf(1L) }
+    var counterId by remember { mutableStateOf("") }
     var isActive by remember { mutableStateOf(1L) }
     var isBlock by remember { mutableStateOf(false) }
-    var godownId by remember { mutableStateOf(1L) }
+    var godownId by remember { mutableStateOf("") }
 
     var phoneError by remember { mutableStateOf<String?>(null) }
     var commissionError by remember { mutableStateOf<String?>(null) }
@@ -391,7 +391,7 @@ fun AddStaffDialog(
                 onClick = {
                     onAdd(
                         TblStaffRequest(
-                            1L, name, phone, address, userName,
+                            "1L", name, phone, address, userName,
                             password = password,
                             role_id = role,
                             last_login = "",
@@ -409,8 +409,8 @@ fun AddStaffDialog(
                         userName.isNotBlank() &&
                         password.isNotBlank() &&
                         role != 0L &&
-                        counterId != 0L &&
-                        godownId != 0L
+                        counterId.isNotBlank() &&
+                        godownId.isNotBlank()
             ) {
                 Text("Add")
             }

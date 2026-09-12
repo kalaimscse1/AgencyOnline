@@ -188,7 +188,7 @@ private fun PurchaseReturnEditContent(
     var itemSearch by remember { mutableStateOf("") }
     var overDiscount by remember { mutableStateOf(TextFieldValue(returnMaster.discount.toString())) }
     var remarks by remember { mutableStateOf(returnMaster.remarks) }
-    var deletedProductDetailIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var deletedProductDetailIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     // Use purchase_details from the original purchase as the base rows
     val baseRows: List<PurchaseDetailsResponse> = remember(purchaseDetails, returnDetails) {

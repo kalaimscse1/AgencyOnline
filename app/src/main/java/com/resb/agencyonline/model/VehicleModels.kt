@@ -66,7 +66,7 @@ data class VehicleSettingsRequest(
     val vehicle_id: String,
     val vehicle_name: String = "",
     val vehicle_no: String = "",
-    val vehicle_group_id: Long = 0L,
+    val vehicle_group_id: String ,
     val is_active: Boolean = true
 )
 

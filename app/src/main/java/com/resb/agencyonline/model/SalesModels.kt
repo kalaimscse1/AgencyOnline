@@ -18,7 +18,7 @@ data class SalesMasterRequest(
     val voucher_id: String,
     val vehicle_id: String,
     val customer_id: Long,
-    val sales_man_id: Long
+    val sales_man_id: String
 )
 
 data class SalesMasterResponse(
@@ -69,15 +69,15 @@ data class VehicleGroup(
 
 data class SalesDetailsRequest(
     val sales_master_id: String,
-    val menu_item_id: Long,
-    val unit_id: Long,
+    val menu_item_id: String,
+    val unit_id: String,
     val qty: Double,
     val box: Double,
     val rate: Double,
     val amount: Double,
     val discount: Double,
     val batch_id: String,
-    val tax_id: Long,
+    val tax_id: String,
     val tax_amount: Double,
     val cgst_per: Double,
     val cgst_amt: Double,
@@ -132,7 +132,7 @@ data class SalesReturnMasterResponse(
     val discount: Double,
     val net_amount: Double,
     val remarks: String,
-    val godown_id: Long,
+    val godown_id: String,
     val transaction: InvTransactionResponse,
     val is_active: Boolean,
     val voucher: TblVoucherResponse,
@@ -175,7 +175,7 @@ data class SalesReturnMasterRequest(
     val sales_return_master_id: String,
     val sales_return_date: String,
     val sales_return_time: String,
-    val ledger_id: Long,
+    val ledger_id: String,
     val total_box: Double,
     val total_qty: Double,
     val total_amount: Double,
@@ -183,28 +183,28 @@ data class SalesReturnMasterRequest(
     val discount: Double,
     val net_amount: Double,
     val remarks: String,
-    val godown_id: Long,
+    val godown_id: String,
     val is_active: Boolean,
-    val transaction_id: Long,
-    val voucher_id: Long,
-    val vehicle_id: Long,
+    val transaction_id: String,
+    val voucher_id: String,
+    val vehicle_id: String,
     val customer_id: Long,
-    val sales_man_id: Long,
+    val sales_man_id: String,
     val sales_master_id:String
 )
 
 data class SalesReturnDetailsRequest(
     val sales_return_details_id: Long=0,
     val sales_return_master_id: String,
-    val menu_item_id: Long,
-    val unit_id: Long,
+    val menu_item_id: String,
+    val unit_id: String,
     val qty: Double,
     val box: Double,
     val rate: Double,
     val amount: Double,
     val discount: Double,
     val batch_id: String,
-    val tax_id: Long,
+    val tax_id: String,
     val tax_amount: Double,
     val cgst_per: Double,
     val cgst_amt: Double,

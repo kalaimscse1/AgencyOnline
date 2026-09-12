@@ -64,7 +64,7 @@ fun getEffectiveRate(item: InvItemMaster, ledger: InvLedgerMaster?): Double {
     if (ledgerRateType.isEmpty()) return item.saleRate ?: 0.0
     val schemeRateByName = item.schemeRates?.find { it.schemeName.equals(ledgerRateType, ignoreCase = true) }?.rate
     if (schemeRateByName != null) return schemeRateByName
-    val rateId = ledgerRateType.toIntOrNull()
+    val rateId = ledgerRateType
     if (rateId != null) {
         val schemeRateById = item.schemeRates?.find { it.schemeId == rateId }?.rate
         if (schemeRateById != null) return schemeRateById
@@ -303,7 +303,7 @@ fun CreateReceiptScreen(
                                                         val disc = itemDiscountInput.text.toDoubleOrNull() ?: 0.0
                                                         receiptItems.add(ReceiptItemState(item, bQ, q, effectiveRate, mrpForItem, disc, batchId))
                                                         val conv = item.unitConversion?.toDoubleOrNull() ?: 1.0
-                                                        viewModel.syncTmpItem(item.itemId!!.toLong(), (bQ * conv) + q, batchId = batchId)
+                                                        viewModel.syncTmpItem(item.itemId!!, (bQ * conv) + q, batchId = batchId)
 
                                                         selectedItem = null; boxQuantity = TextFieldValue(""); quantity = TextFieldValue(""); itemDiscountInput = TextFieldValue("")
                                                         scope.launch { itemsVerticalScrollState.animateScrollTo(itemsVerticalScrollState.maxValue) }
@@ -355,7 +355,7 @@ fun CreateReceiptScreen(
                                                         onValueChange = { 
                                                             entry.boxQty = it 
                                                             val bQ = it.text.toDoubleOrNull() ?: 0.0; val q = entry.qty.text.toDoubleOrNull() ?: 0.0; val conv = entry.item.unitConversion?.toDoubleOrNull() ?: 1.0
-                                                            viewModel.syncTmpItem(entry.item.itemId!!.toLong(), (bQ * conv) + q, batchId = entry.selectedBatch)
+                                                            viewModel.syncTmpItem(entry.item.itemId!!, (bQ * conv) + q, batchId = entry.selectedBatch)
                                                         },
                                                         modifier = Modifier.width(60.dp).onFocusChanged { if (it.isFocused) { scope.launch { delay(50); entry.boxQty = entry.boxQty.copy(selection = TextRange(0, entry.boxQty.text.length)) } } },
                                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.Center), singleLine = true,
@@ -368,7 +368,7 @@ fun CreateReceiptScreen(
                                                         onValueChange = { 
                                                             entry.qty = it 
                                                             val bQ = entry.boxQty.text.toDoubleOrNull() ?: 0.0; val q = it.text.toDoubleOrNull() ?: 0.0; val conv = entry.item.unitConversion?.toDoubleOrNull() ?: 1.0
-                                                            viewModel.syncTmpItem(entry.item.itemId!!.toLong(), (bQ * conv) + q, batchId = entry.selectedBatch)
+                                                            viewModel.syncTmpItem(entry.item.itemId!!, (bQ * conv) + q, batchId = entry.selectedBatch)
                                                         },
                                                         modifier = Modifier.width(60.dp).onFocusChanged { if (it.isFocused) { scope.launch { delay(50); entry.qty = entry.qty.copy(selection = TextRange(0, entry.qty.text.length)) } } },
                                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.Center), singleLine = true,
@@ -434,7 +434,7 @@ fun CreateReceiptScreen(
                                     val bQ = existingEntry.boxQty.text.toDoubleOrNull() ?: 0.0
                                     val q = existingEntry.qty.text.toDoubleOrNull() ?: 0.0
                                     val conv = existingEntry.item.unitConversion?.toDoubleOrNull() ?: 1.0
-                                    viewModel.syncTmpItem(existingEntry.item.itemId!!.toLong(), (bQ * conv) + q, batchId = batch.batchNo)
+                                    viewModel.syncTmpItem(existingEntry.item.itemId!!, (bQ * conv) + q, batchId = batch.batchNo)
                                 } else {
                                     selectedItem?.let { item ->
                                         val bQ = if (isBoxEnabled) (boxQuantity.text.toIntOrNull() ?: 0) else 0
@@ -445,7 +445,7 @@ fun CreateReceiptScreen(
                                         
                                         receiptItems.add(ReceiptItemState(item, bQ, q, effectiveRate, mrpForItem, disc, batch.batchNo))
                                         val conv = item.unitConversion?.toDoubleOrNull() ?: 1.0
-                                        viewModel.syncTmpItem(item.itemId!!.toLong(), (bQ * conv) + q, batchId = batch.batchNo)
+                                        viewModel.syncTmpItem(item.itemId!!, (bQ * conv) + q, batchId = batch.batchNo)
                                     }
                                 }
                                 selectedItem = null; boxQuantity = TextFieldValue(""); quantity = TextFieldValue(""); itemDiscountInput = TextFieldValue("")
@@ -480,7 +480,7 @@ fun CreateReceiptScreen(
                         val newBoxVal = currentBox + bQToAdd; val newQtyVal = currentQty + qToAdd
                         entry.boxQty = TextFieldValue(newBoxVal.toString()); entry.qty = TextFieldValue(newQtyVal.toString()); entry.itemDiscount = TextFieldValue((currentDisc + discToAdd).toString())
                         val conv = entry.item.unitConversion?.toDoubleOrNull() ?: 1.0
-                        viewModel.syncTmpItem(entry.item.itemId!!.toLong(), (newBoxVal * conv) + newQtyVal, batchId = entry.selectedBatch)
+                        viewModel.syncTmpItem(entry.item.itemId!!, (newBoxVal * conv) + newQtyVal, batchId = entry.selectedBatch)
                     }
                     selectedItem = null; boxQuantity = TextFieldValue(""); quantity = TextFieldValue(""); itemDiscountInput = TextFieldValue("")
                     showDuplicateItemDialog = false; Toast.makeText(context, "Quantity Updated", Toast.LENGTH_SHORT).show(); showItemDialog = true
@@ -516,8 +516,8 @@ fun CreateReceiptScreen(
                                 val rowAmount = calculateRowAmount(if (isBoxEnabled) entry.boxQty.text else "0", if (isQtyEnabled) entry.qty.text else entry.qty.text, entry.rate.text, entry.item.unitConversion, entry.itemDiscount.text)
                                 Row(modifier = Modifier.horizontalScroll(dialogScrollState).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text("${index + 1}", modifier = Modifier.width(35.dp), fontSize = 11.sp); Text(entry.item.itemName ?: "", modifier = Modifier.width(120.dp), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    if (isBoxEnabled) TextField(value = entry.boxQty, onValueChange = { entry.boxQty = it; val bQ = it.text.toDoubleOrNull() ?: 0.0; val q = entry.qty.text.toDoubleOrNull() ?: 0.0; val conv = entry.item.unitConversion?.toDoubleOrNull() ?: 1.0; viewModel.syncTmpItem(entry.item.itemId!!.toLong(), (bQ * conv) + q, batchId = entry.selectedBatch) }, modifier = Modifier.width(55.dp).onFocusChanged { if (it.isFocused) { scope.launch { delay(50); entry.boxQty = entry.boxQty.copy(selection = TextRange(0, entry.boxQty.text.length)) } } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), textStyle = TextStyle(fontSize = 11.sp, textAlign = TextAlign.Center), colors = TextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent))
-                                    if (isQtyEnabled) TextField(value = entry.qty, onValueChange = { entry.qty = it; val bQ = entry.boxQty.text.toDoubleOrNull() ?: 0.0; val q = it.text.toDoubleOrNull() ?: 0.0; val conv = entry.item.unitConversion?.toDoubleOrNull() ?: 1.0; viewModel.syncTmpItem(entry.item.itemId!!.toLong(), (bQ * conv) + q, batchId = entry.selectedBatch) }, modifier = Modifier.width(55.dp).onFocusChanged { if (it.isFocused) { scope.launch { delay(50); entry.qty = entry.qty.copy(selection = TextRange(0, entry.qty.text.length)) } } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), textStyle = TextStyle(fontSize = 11.sp, textAlign = TextAlign.Center), colors = TextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent))
+                                    if (isBoxEnabled) TextField(value = entry.boxQty, onValueChange = { entry.boxQty = it; val bQ = it.text.toDoubleOrNull() ?: 0.0; val q = entry.qty.text.toDoubleOrNull() ?: 0.0; val conv = entry.item.unitConversion?.toDoubleOrNull() ?: 1.0; viewModel.syncTmpItem(entry.item.itemId!!, (bQ * conv) + q, batchId = entry.selectedBatch) }, modifier = Modifier.width(55.dp).onFocusChanged { if (it.isFocused) { scope.launch { delay(50); entry.boxQty = entry.boxQty.copy(selection = TextRange(0, entry.boxQty.text.length)) } } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), textStyle = TextStyle(fontSize = 11.sp, textAlign = TextAlign.Center), colors = TextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent))
+                                    if (isQtyEnabled) TextField(value = entry.qty, onValueChange = { entry.qty = it; val bQ = entry.boxQty.text.toDoubleOrNull() ?: 0.0; val q = it.text.toDoubleOrNull() ?: 0.0; val conv = entry.item.unitConversion?.toDoubleOrNull() ?: 1.0; viewModel.syncTmpItem(entry.item.itemId!!, (bQ * conv) + q, batchId = entry.selectedBatch) }, modifier = Modifier.width(55.dp).onFocusChanged { if (it.isFocused) { scope.launch { delay(50); entry.qty = entry.qty.copy(selection = TextRange(0, entry.qty.text.length)) } } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), textStyle = TextStyle(fontSize = 11.sp, textAlign = TextAlign.Center), colors = TextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent))
                                     TextField(value = entry.rate, onValueChange = { entry.rate = it }, enabled = isRateLock, modifier = Modifier.width(70.dp).onFocusChanged { if (it.isFocused) { scope.launch { delay(50); entry.rate = entry.rate.copy(selection = TextRange(0, entry.rate.text.length)) } } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), textStyle = TextStyle(fontSize = 11.sp, textAlign = TextAlign.Center), colors = TextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent))
                                     TextField(value = entry.itemDiscount, onValueChange = { entry.itemDiscount = it }, modifier = Modifier.width(55.dp).onFocusChanged { if (it.isFocused) { scope.launch { delay(50); entry.itemDiscount = entry.itemDiscount.copy(selection = TextRange(0, entry.itemDiscount.text.length)) } } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), textStyle = TextStyle(fontSize = 11.sp, textAlign = TextAlign.Center), colors = TextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent))
                                     Text(String.format(Locale.getDefault(), "%.2f", rowAmount), modifier = Modifier.width(80.dp), fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)

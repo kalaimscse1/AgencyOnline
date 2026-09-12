@@ -158,7 +158,7 @@ class BillRepository @Inject constructor(
                 bill_create_time = getCurrentTimeModern(),
                 order_master_id = orderMasterId,
                 voucher_id = voucher?.voucher_id ?: "0",
-                staff_id = sessionManager.getUser()?.staff_id ?: 0L,
+                staff_id = sessionManager.getUser()?.staff_id ?:"",
                 customer_id = bill?.customer?.customer_id ?: customer.customer_id,
                 cust_contact_no = bill?.cust_contact_no ?: customer.contact_no,
                 cust_address = bill?.cust_address ?: customer.address,
@@ -207,7 +207,7 @@ class BillRepository @Inject constructor(
                     modify_time = getCurrentTimeModern(),
                     groups = "NEW",
                     counter_id = (sessionManager.getUser()?.counter_id ?: 0).toString(),
-                    user_id = sessionManager.getUser()?.staff_id ?: 0,
+                    user_id = sessionManager.getUser()?.staff_id ?: "",
                     created_date = getCurrentDateModern(),
                     member = "${voucher?.voucher_id ?: 0L}",
                     member_id = billNumber["bill_no"] ?: "",
@@ -223,7 +223,7 @@ class BillRepository @Inject constructor(
                 order.forEach { it->
                     val conv = apiService.getUnitConversionByItemId(it.menuItem.menu_item_id.toLong(), tenant).body()
                     if (conv!= null){
-                        apiService.updateStockMinus(conv.base_item.menu_item_id.toLong(),
+                        apiService.updateStockMinus(conv.base_item.menu_item_id,
                             ((conv.conversion_no ) * it.qty), tenant)
                     }
                 }
@@ -295,7 +295,7 @@ class BillRepository @Inject constructor(
                     val req = TblLedgerRequest(
                         ledger_name = customer.customer_name,
                         ledger_fullname = customer.customer_name,
-                        group_id = 17,
+                        group_id = "17",
                         ledger_id = "0",
                         address = customer.address,
                         contact_no = customer.contact_no,
@@ -479,7 +479,7 @@ class BillRepository @Inject constructor(
                 modify_time = getCurrentTimeModern(),
                 groups = "MODIFY",
                 counter_id = (sessionManager.getUser()?.counter_id ?: 0).toString(),
-                user_id = sessionManager.getUser()?.staff_id ?: 0,
+                user_id = sessionManager.getUser()?.staff_id ?: "",
                 created_date = bill.bill_date,
                 member = "${bill.voucher.voucher_id}",
                 member_id = bill.bill_no,
@@ -504,7 +504,7 @@ class BillRepository @Inject constructor(
                 modify_time = getCurrentTimeModern(),
                 groups = "DELETE",
                 counter_id = (sessionManager.getUser()?.counter_id ?: 0).toString(),
-                user_id = sessionManager.getUser()?.staff_id ?: 0,
+                user_id = sessionManager.getUser()?.staff_id ?: "",
                 created_date = bill.bill_date,
                 member = "${bill.voucher.voucher_id}",
                 member_id = bill.bill_no,

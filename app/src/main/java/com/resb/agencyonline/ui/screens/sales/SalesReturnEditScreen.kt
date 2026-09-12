@@ -212,7 +212,7 @@ private fun SalesReturnEditContent(
     }
     var overDiscount by remember { mutableStateOf(TextFieldValue(returnMaster.discount.toString())) }
     var remarks by remember { mutableStateOf(returnMaster.remarks) }
-    var deletedProductDetailIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var deletedProductDetailIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val existingEntriesByItem = remember(existingProductDetails, deletedProductDetailIds) {
         existingProductDetails

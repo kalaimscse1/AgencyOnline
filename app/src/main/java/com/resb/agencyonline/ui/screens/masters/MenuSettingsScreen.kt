@@ -361,7 +361,7 @@ fun MenuDialog(
     var isActive by remember { mutableStateOf(menu?.is_active ?: true) }
     var fullname by remember { mutableStateOf(menu?.fullname ?: "") }
     var tamilText by remember { mutableStateOf(menu?.tamil_text ?: "") }
-    var groupBy by remember { mutableLongStateOf(menu?.group_by ?: 1L) }
+    var groupBy by remember { mutableStateOf(menu?.group_by ?: "") }
 
     // Validation States
     var nameError by remember { mutableStateOf<String?>(null) }
@@ -395,7 +395,7 @@ fun MenuDialog(
             if (errorField == null) {
                 onConfirm(
                     Menu(
-                        menu_id = menu?.menu_id ?: 0L,
+                        menu_id = menu?.menu_id ?: "",
                         menu_name = name,
                         order_by = description,
                         start_time = startTime.toFloatOrNull() ?: 0f,

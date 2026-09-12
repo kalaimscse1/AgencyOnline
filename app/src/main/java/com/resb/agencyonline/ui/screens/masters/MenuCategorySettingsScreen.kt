@@ -373,7 +373,7 @@ fun CategoryDialog(
         onSave = {
             val errorField = validate()
             if (errorField == null) {
-                onConfirm(MenuCategoryRequest(item_cat_name = name, fullname=fullname, tamil_text=tamilText, order_by = orderBy, item_cat_group_id  = groupId, is_active = isActive))
+                onConfirm(MenuCategoryRequest(item_cat_id = "", item_cat_name = name, fullname=fullname, tamil_text=tamilText, order_by = orderBy, item_cat_group_id  = groupId, is_active = isActive))
             } else {
                 focusRequesters[errorField]?.requestFocus()
             }
@@ -449,7 +449,7 @@ fun CategoryDialog(
                 onImeAction = {
                     val errorField = validate()
                     if (errorField == null) {
-                        onConfirm(MenuCategoryRequest(item_cat_name = name, fullname=fullname, tamil_text=tamilText, order_by = orderBy, item_cat_group_id  = groupId, is_active = isActive))
+                        onConfirm(MenuCategoryRequest(item_cat_id = "",item_cat_name = name, fullname=fullname, tamil_text=tamilText, order_by = orderBy, item_cat_group_id  = groupId, is_active = isActive))
                     } else {
                         focusRequesters[errorField]?.requestFocus()
                     }

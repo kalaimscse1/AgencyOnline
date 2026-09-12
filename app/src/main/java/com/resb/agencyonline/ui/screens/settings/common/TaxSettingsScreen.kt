@@ -178,7 +178,7 @@ fun TaxSettingsScreen(
                     Button(
                         onClick = {
                             scope.launch {
-                                viewModel.deleteTax(tax.tax_id.toLongOrNull() ?: 0L)
+                                viewModel.deleteTax(tax.tax_id)
                                 snackbarHostState.showSnackbar("Tax deleted")
                             }
                             taxToDelete = null

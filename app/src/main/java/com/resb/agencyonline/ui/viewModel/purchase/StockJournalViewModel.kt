@@ -92,7 +92,7 @@ class StockJournalViewModel @Inject constructor(
                     apiService = apiService,
                     tenant = tenant,
                     transactionName = "STOCK JOURNAL",
-                    fallbackTransactionId = 0L,
+                    fallbackTransactionId = "0L",
                     billId = billId
                 )
 
@@ -244,13 +244,13 @@ class StockJournalViewModel @Inject constructor(
         }
     }
 
-    fun deleteJournalItemPair(billNo: String, itemId: Long) {
+    fun deleteJournalItemPair(billNo: String, itemId: String) {
         viewModelScope.launch {
             _itemActionState.value = ItemActionState.Saving
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val matchingItems = _editingJournalItems.value.filter {
-                    it.item.menu_item_id.toLongOrNull() == itemId
+                    it.item.menu_item_id == itemId
                 }
                 matchingItems.forEach { item ->
                     val response = apiService.deleteItemDetails(item.id, tenant)
@@ -271,7 +271,7 @@ class StockJournalViewModel @Inject constructor(
                     it.member_id == billNo && it.row == itemId
                 }
                 _editingJournalItems.value = _editingJournalItems.value.filterNot {
-                    it.item.menu_item_id.toLongOrNull() == itemId
+                    it.item.menu_item_id == itemId
                 }
                 _itemActionState.value = ItemActionState.Success
             } catch (e: Exception) {
@@ -342,8 +342,8 @@ class StockJournalViewModel @Inject constructor(
     fun updateJournalItemsWithProductDetails(
         billNo: String,
         items: List<TblItemDetailsResponse>,
-        productEntriesByItem: Map<Long, List<ProductEntry>>,
-        productItemIds: Set<Long>,
+        productEntriesByItem: Map<String, List<ProductEntry>>,
+        productItemIds: Set<String>,
         fromGodown: TblGodown?,
         toGodown: TblGodown?,
         date: String,
@@ -424,8 +424,8 @@ class StockJournalViewModel @Inject constructor(
 
     private suspend fun reconcileJournalProductDetails(
         billNo: String,
-        productEntriesByItem: Map<Long, List<ProductEntry>>,
-        productItemIds: Set<Long>,
+        productEntriesByItem: Map<String, List<ProductEntry>>,
+        productItemIds: Set<String>,
         fromGodown: TblGodown,
         toGodown: TblGodown,
         date: String,
@@ -483,7 +483,7 @@ class StockJournalViewModel @Inject constructor(
                     .body()
                     .orEmpty()
                     .firstOrNull {
-                        it.productMaster.item.menu_item_id.toLongOrNull() == itemId &&
+                        it.productMaster.item.menu_item_id == itemId &&
                             it.productMaster.is_active
                     }
                     ?.productMaster ?: continue
@@ -619,7 +619,7 @@ class StockJournalViewModel @Inject constructor(
             _saveState.value = SaveState.Saving
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
-                val staffId = sessionManager.getUser()?.staff_id ?: 0L
+                val staffId = sessionManager.getUser()?.staff_id ?: ""
                 val counterId = sessionManager.getUser()?.counter_id ?:""
                 val isProductEnabled = sessionManager.getInventorySetting()?.product ?: false
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch == true
@@ -721,7 +721,7 @@ class StockJournalViewModel @Inject constructor(
                                                 bagout = 1.0,
                                                 is_active = true,
                                                 batch_id = effectiveBatchId,
-                                                 row = itemId.toLong()
+                                                 row = itemId
                                             ), tenant
                                         )
                                         // IN to destination
@@ -739,7 +739,7 @@ class StockJournalViewModel @Inject constructor(
                                                 bagout = 0.0,
                                                 is_active = true,
                                                 batch_id = effectiveBatchId,
-                                                 row = itemId.toLong()
+                                                 row = itemId
                                             ), tenant
                                         )
                                     }

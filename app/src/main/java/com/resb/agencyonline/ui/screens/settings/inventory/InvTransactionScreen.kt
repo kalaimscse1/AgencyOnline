@@ -234,6 +234,7 @@ fun InvTransactionScreen(
                     onClick = {
                         scope.launch {
                             val request = InvTransactionRequest(
+                                transactionId = editingTransaction?.transactionId,
                                 transactionName = transactionName,
                                 fullname = fullname,
                                 narration1 = narration1,

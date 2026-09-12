@@ -45,7 +45,7 @@ fun GodownScreen(
     var fullName by remember { mutableStateOf("") }
     var displayOrder by remember { mutableStateOf("") }
     var tamilText by remember { mutableStateOf("") }
-    var underBy by remember { mutableStateOf(0) }
+    var underBy by remember { mutableStateOf("") }
     var isActive by remember { mutableStateOf(true) }
 
     val tenantId = sessionManager.getCompanyCode() ?: ""
@@ -89,7 +89,7 @@ fun GodownScreen(
                     fullName = ""
                     displayOrder = ""
                     tamilText = ""
-                    underBy = 0
+                    underBy = ""
                     isActive = true
                     showDialog = true
                     
@@ -187,7 +187,7 @@ fun GodownScreen(
                         expanded = underByExpanded,
                         onExpandedChange = { underByExpanded = !underByExpanded }
                     ) {
-                        val selectedParentName = if (underBy == 0) "Primary" else godowns.find { it.godown_id.toInt() == underBy }?.godown_name ?: "Primary"
+                        val selectedParentName = if (underBy == "") "Primary" else godowns.find { it.godown_id == underBy }?.godown_name ?: "Primary"
                         OutlinedTextField(
                             value = selectedParentName,
                             onValueChange = {},
@@ -203,7 +203,7 @@ fun GodownScreen(
                             DropdownMenuItem(
                                 text = { Text("Primary") },
                                 onClick = {
-                                    underBy = 0
+                                    underBy = ""
                                     underByExpanded = false
                                 }
                             )
@@ -212,7 +212,7 @@ fun GodownScreen(
                                 DropdownMenuItem(
                                     text = { Text(g.godown_name) },
                                     onClick = {
-                                        underBy = g.godown_id.toInt()
+                                        underBy = g.godown_id
                                         underByExpanded = false
                                     }
                                 )
@@ -235,7 +235,7 @@ fun GodownScreen(
                         }
                         scope.launch {
                             val request = TblGodown(
-                                godown_id = editingGodown?.godown_id ?: 0L,
+                                godown_id = editingGodown?.godown_id ?: "",
                                 godown_name = godownName,
                                 full_name = fullName,
                                 order_by = displayOrder.toLongOrNull() ?: 0L,

@@ -282,13 +282,13 @@ fun SchemeDetailsScreen(
                         scope.launch {
                             val request = SchemeDetailsRequest(
                                 id = editingDetail?.id,
-                                schemeId = selectedScheme?.scheme_id ?: 0L,
-                                itemId = selectedItem?.menu_item_id ?: 0L,
+                                schemeId = selectedScheme?.scheme_id ?: "",
+                                itemId = selectedItem?.menu_item_id ?: "",
                                 boxRate = boxRate.toDoubleOrNull() ?: 0.0,
                                 itemRate = itemRate.toDoubleOrNull() ?: 0.0,
                                 discount = discount.toDoubleOrNull() ?: 0.0,
                                 freeQty = freeQty.toDoubleOrNull() ?: 0.0,
-                                freeId = selectedFreeItem?.menu_item_id ?: 0L,
+                                freeId = selectedFreeItem?.menu_item_id ?: "",
                                 costPercent = costPercent.toDoubleOrNull() ?: 0.0,
                                 mrpPercent = mrpPercent.toDoubleOrNull() ?: 0.0,
                                 isActive = true

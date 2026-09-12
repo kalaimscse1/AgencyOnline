@@ -17,7 +17,7 @@ data class TblVoucherRequest(
 data class TblVoucherResponse(
     var voucher_id: String,
     var counter: TblCounter,
-    var voucherType: TblVoucherType,
+    var voucher_type: String,
     var voucher_name: String,
     var voucher_prefix: String,
     var voucher_suffix: String,
@@ -42,7 +42,7 @@ data class TblVoucherDetailsRequest(
     var id:String,
     var godown_id:String,
     var counter_id:String,
-    var user_id:Long,
+    var user_id:String,
     var member:String,
     var member_id:String,
     var narration:String,

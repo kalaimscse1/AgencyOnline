@@ -3,9 +3,12 @@ package com.resb.agencyonline.ui.screens.settings.common
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -204,7 +207,7 @@ fun VoucherCard(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Voucher Type:" + voucher.voucherType.voucher_type_name,
+                    text = "Voucher Type:" + voucher.voucher_type,
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
@@ -260,7 +263,7 @@ fun VoucherBottomSheet(
     var counterId by remember { mutableStateOf(initialVoucher?.counter?.counter_id ?: "0") }
     var voucherTypeId by remember {
         mutableStateOf(
-            initialVoucher?.voucherType?.voucher_Type_id ?: "1"
+            initialVoucher?.voucher_type ?: ""
         )
     }
     var barcodePrefix by remember { mutableStateOf(initialVoucher?.barcode_prefix ?: "") }
@@ -269,6 +272,7 @@ fun VoucherBottomSheet(
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -295,9 +299,10 @@ fun VoucherBottomSheet(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .fillMaxWidth().heightIn(max = 450.dp)
+                .verticalScroll(scrollState),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Title
             Text(
@@ -378,8 +383,8 @@ fun VoucherBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 label = "Select Voucher Type",
                 voucherTypes = voucherTypes,
-                selectedVoucherType = voucherTypes.find { it.voucher_Type_id == voucherTypeId },
-                onVoucherTypeSelected = { voucherTypeId = it.voucher_Type_id },
+                selectedVoucherType = voucherTypes.find { it.voucher_type_name == voucherTypeId },
+                onVoucherTypeSelected = { voucherTypeId = it.voucher_type_name },
             )
 
             // Buttons

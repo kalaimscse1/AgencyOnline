@@ -44,7 +44,7 @@ class UnitRepository @Inject constructor(
         }
     }
 
-    suspend fun deleteUnit(id: Long): Boolean {
+    suspend fun deleteUnit(id: String): Boolean {
         return try {
             apiService.deleteUnit(id,sessionManager.getCompanyCode()?:"")
             true

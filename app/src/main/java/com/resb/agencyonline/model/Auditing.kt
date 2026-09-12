@@ -7,7 +7,7 @@ data class TblAuditingRequest(
     var modify_time:String,
     var groups:String,
     var counter_id:String,
-    var user_id:Long,
+    var user_id:String,
     var created_date:String,
     var member:String,
     var member_id:String,

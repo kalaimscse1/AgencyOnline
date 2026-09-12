@@ -171,7 +171,7 @@ fun SchemeScreen(
                     onClick = {
                         scope.launch {
                             val scheme = Scheme(
-                                scheme_id = editingScheme?.scheme_id ?: 0L,
+                                scheme_id = editingScheme?.scheme_id ?: "",
                                 scheme_name = schemeName,
                                 full_name = fullName,
                                 profit = profit.toDoubleOrNull() ?: 0.0,
