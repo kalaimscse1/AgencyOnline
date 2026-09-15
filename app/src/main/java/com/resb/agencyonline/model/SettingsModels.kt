@@ -85,7 +85,7 @@ data class InvTransactionResponse(
     val vatInclude: Boolean?,
     val categoryGroup: String?,
     val status: Boolean?,
-    val transactionGroup: TblVoucherType?,
+    val transactionGroup: TblVoucherResponse?,
     val isActive: Boolean?
 )
 

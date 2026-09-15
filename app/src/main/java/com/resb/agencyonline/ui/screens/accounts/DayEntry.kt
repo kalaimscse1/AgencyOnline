@@ -409,7 +409,7 @@ fun DayEntryScreen(
                     val filtered =
                         when {
                             selectedCategory == "ALL" -> state.ledgers
-                            selectedCategory.isNotEmpty() -> state.ledgers.filter { it.group.group_nature.g_nature_name == selectedCategory }
+                            selectedCategory.isNotEmpty() -> state.ledgers.filter { it.group.group_nature == selectedCategory }
                             else -> state.ledgers
                         }
                     if (filtered.isEmpty()) {
@@ -451,7 +451,7 @@ fun DayEntryScreen(
                         ) {
                             itemsIndexed(
                                 filtered,
-                                key = { index, product -> "${product.ledger_id}_${product.group.group_nature.g_nature_id}_$index" }
+                                key = { index, product -> "${product.ledger_id}_${product.group.group_nature}_$index" }
                             ) { _, product ->
                                 Card(
                                     modifier = Modifier

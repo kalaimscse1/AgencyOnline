@@ -115,8 +115,10 @@ class LedgerViewModel @Inject constructor(
 
     fun getGroups(){
         viewModelScope.launch {
-           val groups = groupRepository.getGroups()!!
-            _groups.value = groups
+           val groups = groupRepository.getGroups()
+            if (groups != null) {
+                _groups.value = groups
+            }
         }
     }
     fun addBankDetail() {

@@ -117,7 +117,7 @@ class LedgerDetailsViewModel @Inject constructor(
                 _ledgerDetails.value = entries.map { it.member_id }.distinct()
                 val data = buildList {
                     add("ALL")
-                    addAll(ledgers.map { it.group.group_nature.g_nature_name }
+                    addAll(ledgers.map { it.group.group_nature }
                         .distinct())
                 }
                 _categories.value = data

@@ -165,7 +165,7 @@ fun GroupScreen(
                                         "${groupItem.group_name} ",
                                         fontWeight = FontWeight.Bold
                                     )
-                                    Text("Nature: ${groupItem.group_nature.g_nature_name}")
+                                    Text("Nature: ${groupItem.group_nature}")
                                     Text("Active: ${if (groupItem.is_active) "Yes" else "No"}")
                                     Text("Group:${groups.find { it.group_id == groupItem.group_by }?.group_name}")
                                 }
@@ -275,7 +275,7 @@ fun GroupFormDialog(
     var isActive by remember { mutableStateOf(group?.is_active ?: true) }
 
     var expanded by remember { mutableStateOf(false) }
-    var selectedNature by remember { mutableStateOf(group?.group_nature ?: (if(natures.isNotEmpty()) natures[if(natures.size > 2) 2 else 0] else TblGroupNature(0,"",true))) }
+    var selectedNature by remember { mutableStateOf(group?.group_nature ?: "") }
 
 
     ReusableBottomSheet(
@@ -288,7 +288,7 @@ fun GroupFormDialog(
                 group_fullname = groupCode,
                 group_order = groupOrder.toIntOrNull() ?: 0,
                 sub_group = subGroup,
-                group_nature = selectedNature.g_nature_id,
+                group_nature = selectedNature,
                 gross_profit = grossProfit,
                 tamil_text = tamilText,
                 is_active = isActive,
@@ -334,8 +334,8 @@ fun GroupFormDialog(
             )
             GroupNatureDropdown(
                 groupNatures = natures,
-                selectedGroupNature = natures.find { it.g_nature_id == selectedNature.g_nature_id },
-                onGroupNatureSelected = { selectedNature = it },
+                selectedGroupNature = natures.find { it.g_nature_name == selectedNature },
+                onGroupNatureSelected = { selectedNature = it.g_nature_name },
                 label = "Group Nature",
                 modifier = Modifier.fillMaxWidth()
             )

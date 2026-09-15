@@ -34,7 +34,7 @@ fun InvTransactionScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var transactions by remember { mutableStateOf<List<InvTransactionResponse>>(emptyList()) }
-    var voucherTypes by remember { mutableStateOf<List<TblVoucherType>>(emptyList()) }
+    var voucherTypes by remember { mutableStateOf<List<TblVoucherResponse>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
     var editingTransaction by remember { mutableStateOf<InvTransactionResponse?>(null) }
@@ -51,7 +51,7 @@ fun InvTransactionScreen(
     var vatInclude by remember { mutableStateOf(false) }
     var categoryGroup by remember { mutableStateOf("") }
     var status by remember { mutableStateOf(true) }
-    var selectedVoucherType by remember { mutableStateOf<TblVoucherType?>(null) }
+    var selectedVoucherType by remember { mutableStateOf<TblVoucherResponse?>(null) }
 
     val tenantId = sessionManager.getCompanyCode() ?: ""
 
@@ -59,7 +59,7 @@ fun InvTransactionScreen(
         isLoading = true
         try {
             transactions = apiService.getAllInvTransactions(tenantId)
-            voucherTypes = apiService.getVoucherTypes(tenantId)
+            voucherTypes = apiService.getVouchers(tenantId)
         } catch (e: Exception) {
             Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
         } finally {
@@ -131,7 +131,7 @@ fun InvTransactionScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(transaction.transactionName ?: "No Name", fontWeight = FontWeight.Bold)
                                     Text("Full Name: ${transaction.fullname ?: ""}", style = MaterialTheme.typography.bodyMedium)
-                                    Text("Group: ${transaction.transactionGroup?.voucher_type_name ?: "N/A"}", style = MaterialTheme.typography.bodySmall)
+                                    Text("Group: ${transaction.transactionGroup?.voucher_name ?: "N/A"}", style = MaterialTheme.typography.bodySmall)
                                 }
                                 IconButton(onClick = {
                                     editingTransaction = transaction
@@ -188,7 +188,7 @@ fun InvTransactionScreen(
                             onExpandedChange = { groupExpanded = it }
                         ) {
                             OutlinedTextField(
-                                value = selectedVoucherType?.voucher_type_name ?: "Select Group",
+                                value = selectedVoucherType?.voucher_name ?: "Select Group",
                                 onValueChange = {},
                                 readOnly = true,
                                 label = { Text("Transaction Group") },
@@ -201,7 +201,7 @@ fun InvTransactionScreen(
                             ) {
                                 voucherTypes.forEach { type ->
                                     DropdownMenuItem(
-                                        text = { Text(type.voucher_type_name) },
+                                        text = { Text(type.voucher_name) },
                                         onClick = {
                                             selectedVoucherType = type
                                             groupExpanded = false
@@ -246,7 +246,7 @@ fun InvTransactionScreen(
                                 vatInclude = vatInclude,
                                 categoryGroup = categoryGroup,
                                 status = status,
-                                transactionGroupId = selectedVoucherType?.voucher_Type_id,
+                                transactionGroupId = selectedVoucherType?.voucher_id,
                                 isActive = true
                             )
                             try {
