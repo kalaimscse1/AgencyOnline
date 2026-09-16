@@ -187,7 +187,7 @@ private fun PurchaseEditContent(
     // Initialise from existing master
     var selectedSupplier by remember {
         mutableStateOf<TblLedgerDetails?>(
-            ledgers.find { it.ledger_id.toLong() == purchaseMaster.ledger.ledger_id.toLong() }
+            ledgers.find { it.ledger_id == purchaseMaster.ledger.ledger_id }
         )
     }
     var invoiceNo by remember { mutableStateOf(purchaseMaster.invoice_no) }
@@ -720,7 +720,7 @@ private fun PurchaseEditContent(
                                         onTransactionValueChange(setting.id ?: 0L, newVal)
                                     }
                                 },
-                                label = { Text(setting.displayName ?: setting.name ?: "", fontSize = 11.sp) },
+                                label = { Text( setting.name ?: "", fontSize = 11.sp) },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

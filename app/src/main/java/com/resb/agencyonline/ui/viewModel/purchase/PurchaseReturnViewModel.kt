@@ -23,7 +23,7 @@ data class PurchaseReturnCartItem(
     val returnAmount: Double,
     val returnTotal: Double,
     val returnTaxAmount: Double,
-    val productEntries: List<ProductEntry> = emptyList() // Added for product tracking
+    val productEntries: List<ProductEntry> = emptyList()
 )
 
 @HiltViewModel
@@ -63,13 +63,22 @@ class PurchaseReturnViewModel @Inject constructor(
         _existingProductDetails.asStateFlow()
 
     private val _generalSettings = MutableStateFlow<GeneralSettings?>(null)
-    private val _transactionId = MutableStateFlow("34L")
+    private val _voucher = MutableStateFlow<TblVoucherResponse?>(null)
+
+    private val _availableTransactions = MutableStateFlow<List<InvTransactionResponse>>(emptyList())
+    val availableTransactions: StateFlow<List<InvTransactionResponse>> = _availableTransactions.asStateFlow()
+
+    private val _selectedTransaction = MutableStateFlow<InvTransactionResponse?>(null)
+    val selectedTransaction: StateFlow<InvTransactionResponse?> = _selectedTransaction.asStateFlow()
+
     private val _allTransactionSettings = MutableStateFlow<List<InvTransactionSettingsResponse>>(emptyList())
     val transactionSettings: StateFlow<List<InvTransactionSettingsResponse>> =
         _allTransactionSettings.map { list -> list.filter { it.locked?.uppercase() != "HIDE" } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     private val _transactionValues = MutableStateFlow<Map<Long, String>>(emptyMap())
     val transactionValues: StateFlow<Map<Long, String>> = _transactionValues.asStateFlow()
+
     val extraCharges: StateFlow<Double> = combine(_allTransactionSettings, _transactionValues) { settings, values ->
         settings.sumOf { setting ->
             val value = (values[setting.id] ?: setting.defaultValue ?: "0.0").toDoubleOrNull() ?: 0.0
@@ -81,27 +90,77 @@ class PurchaseReturnViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
-        loadLedgers()
+        loadInitialData()
     }
 
-    fun loadLedgers() {
+    fun loadInitialData() {
         viewModelScope.launch {
             _uiState.value = UiState.Loading
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
+                val counterId = sessionManager.getUser()?.counter_id ?: ""
+                
+                // 1. Get main PURCHASE RETURN voucher definition
+                val voucherResponse = apiService.getVoucherByCounterId(counterId, tenant, "PURCHASE RETURN")
+                val prVoucherId = if (voucherResponse.isSuccessful) {
+                    _voucher.value = voucherResponse.body()
+                    _voucher.value?.voucher_id
+                } else null
+
+                // 2. Load available transaction definitions
+                val allTransactions = try {
+                    apiService.getAllInvTransactions(tenant)
+                } catch (_: Exception) { emptyList() }
+                
+                val filtered = allTransactions.filter { trans ->
+                    val name = trans.transactionName?.uppercase() ?: ""
+                    name.contains("PURCHASE") && name.contains("RETURN") &&
+                    (trans.transactionGroup?.voucher_id == prVoucherId || prVoucherId == null) &&
+                    trans.isActive == true
+                }
+                _availableTransactions.value = filtered
+
+                // 3. Load base data
                 val ledgerList = apiService.findBySupplier(tenant).body() ?: emptyList()
                 val settings = apiService.getGeneralSettings(tenant)
                 if (settings.isSuccessful) _generalSettings.value = settings.body()?.firstOrNull()
-                val transactionData = loadTransactionEditorData(
-                    apiService, tenant, "PURCHASE RETURN", "34L"
-                )
-                _transactionId.value = transactionData.transactionId
-                _allTransactionSettings.value = transactionData.settings
-                _transactionValues.value = transactionData.values
+                
                 _uiState.value = UiState.Success(ledgerList)
+                
+                // Auto-select if there's only one option
+                if (filtered.size == 1) {
+                    onTransactionSelected(filtered.first())
+                } else if (filtered.isEmpty()) {
+                    // Fallback to default
+                    val fallbackData = loadTransactionEditorData(apiService, tenant, "PURCHASE RETURN", "34L")
+                    allTransactions.find { it.transactionId == fallbackData.transactionId }?.let {
+                        onTransactionSelected(it)
+                    }
+                }
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to load")
             }
+        }
+    }
+
+    fun onTransactionSelected(transaction: InvTransactionResponse) {
+        _selectedTransaction.value = transaction
+        viewModelScope.launch {
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val transactionId = transaction.transactionId ?: ""
+                val transSettings = try {
+                    apiService.getInvTransactionSettingsByTransactionId(transactionId , tenant)
+                } catch (_: Exception) { emptyList() }
+                
+                val reservedNames = listOf("PURCHASE", "TAX", "DISCOUNT RECEIVED", "IGST", "SGST", "CGST")
+                _allTransactionSettings.value = transSettings.filter { 
+                    it.dataType != "CALCULATION" && 
+                    it.name?.uppercase() !in reservedNames && 
+                    it.isActive == true
+                }
+                _transactionValues.value = emptyMap()
+            } catch (_: Exception) {}
         }
     }
 
@@ -169,6 +228,7 @@ class PurchaseReturnViewModel @Inject constructor(
         overDiscount: Double,
         remarks: String
     ) {
+        val transactionId = _selectedTransaction.value?.transactionId ?: "34L"
         viewModelScope.launch {
             _saveState.value = SaveState.Saving
             try {
@@ -252,12 +312,6 @@ class PurchaseReturnViewModel @Inject constructor(
                 val currentExtraCharges = extraCharges.value
                 val totalNetAmount = totalAmount + totalTaxAmount + currentExtraCharges - overDiscount
 
-                val transactionId = try {
-                    val allTransactions = apiService.getAllInvTransactions(tenant)
-                    allTransactions.find { it.transactionName?.contains("PURCHASE RETURN", ignoreCase = true) == true }
-                        ?.transactionId?.toLongOrNull() ?: 34L
-                } catch (_: Exception) { 34L }
-
                 val masterRequest = TblPurchaseReturnMasterRequest(
                     purchase_return_master_id = returnMasterId,
                     purchase_return_date = getCurrentDateModern(),
@@ -272,7 +326,7 @@ class PurchaseReturnViewModel @Inject constructor(
                     net_amount = totalNetAmount,
                     remarks = remarks,
                      godown_id = (sessionManager.getUser()?.godown?.godown_id ?: 1L).toString(),
-                     transaction_id = transactionId.toString(),
+                     transaction_id = transactionId,
                     total_box = totalBox,
                     is_active = 1L,
                     purchase_master_id = selectedMaster.purchase_master_id
@@ -283,10 +337,8 @@ class PurchaseReturnViewModel @Inject constructor(
                     for (i in detailsToSave.indices) {
                         val reqDetail = detailsToSave[i]
                         val cartItem = cartItems[i]
-
                         apiService.createPurchaseReturnDetails(reqDetail, tenant)
                         apiService.updateStockMinus(reqDetail.menu_item_id, reqDetail.qty, tenant)
-
                         try {
                             val existingBatch = apiService.getBatchByBatchNumber(reqDetail.batch_id, tenant).body()
                             if (existingBatch != null) {
@@ -294,35 +346,6 @@ class PurchaseReturnViewModel @Inject constructor(
                                 apiService.updateStockQtyByBatchNumber(reqDetail.batch_id, newStockQty, tenant)
                             }
                         } catch (_: Exception) { }
-
-                        // Product movement tracking if enabled
-                        if (sessionManager.getInventorySetting()?.product == true && cartItem.productEntries.isNotEmpty()) {
-                            val productDetailsRequests = cartItem.productEntries.mapNotNull { entry ->
-                                val masters = apiService.getInvProductMasterByProductNo(entry.imeiOrSerial, tenant).body()
-                                val productMaster = masters?.firstOrNull { it.productMaster.item.menu_item_id == reqDetail.menu_item_id }?.productMaster
-                                
-                                productMaster?.let { master ->
-                                    InvProductDetailsRequest(
-                                        product_master_id = master.product_master_id,
-                                         ledger_id = supplier.ledger_id.toString(),
-                                         godown_id = (sessionManager.getUser()?.godown?.godown_id ?: 1L).toString(),
-                                        product_date = getCurrentDateModern(),
-                                        member = supplier.ledger_name,
-                                        member_id = returnMasterId,
-                                         row = reqDetail.menu_item_id,
-                                        bill_no = returnMasterId,
-                                        purpose = "PURCHASE RETURN",
-                                        bagin = 0.0,
-                                        bagout = 1.0, // Stock goes out on purchase return
-                                        is_active = true,
-                                        batch_id = reqDetail.batch_id
-                                    )
-                                }
-                            }
-                            if (productDetailsRequests.isNotEmpty()) {
-                                apiService.createBulkInvProductDetails(productDetailsRequests, tenant)
-                            }
-                        }
                     }
 
                     val itemDetailsList = detailsToSave.map { reqDetail ->
@@ -342,7 +365,7 @@ class PurchaseReturnViewModel @Inject constructor(
                             weight_out = reqDetail.qty,
                             amount_in = 0.0,
                             amount_out = reqDetail.total,
-                             transaction_id = transactionId.toString()
+                             transaction_id = transactionId
                         )
                     }
                     try { apiService.createBulkItemDetails(itemDetailsList, tenant) } catch (_: Exception) { }
@@ -350,66 +373,19 @@ class PurchaseReturnViewModel @Inject constructor(
                     try {
                         val currentOutstanding = supplier.opening_balance.toSafeDouble()
                         val newBalance = (currentOutstanding - totalNetAmount).coerceAtLeast(0.0)
-                        apiService.updateLedgerBalance(
-                            id = supplier.ledger_id,
-                            request = TblInvLedgerBalance(
-                             ledger_id = supplier.ledger_id.toString(),
-                                balance = newBalance
-                            ),
-                            tenantId = tenant
-                        )
+                        apiService.updateLedgerBalance(id = supplier.ledger_id, request = TblInvLedgerBalance(ledger_id = supplier.ledger_id.toString(), balance = newBalance), tenantId = tenant)
                     } catch (_: Exception) { }
 
                     try {
                         val ledgerDetails = listOf(
-                            TblLedgerDetailIdRequest(
-                                id = "6",
-                                bill_no = returnMasterId,
-                                date = getCurrentDateModern(),
-                                time = getCurrentTimeModern(),
-                                party_member = returnMasterId,
-                                member = returnMasterId,
-                                member_id = returnMasterId,
-                                purpose = "PURCHASE RETURN - $returnMasterId",
-                                amount_in = totalNetAmount,
-                                amount_out = 0.0,
-                                 party_id = supplier.ledger_id.toString()
-                            ),
-                            TblLedgerDetailIdRequest(
-                                 id = supplier.ledger_id.toString(),
-                                bill_no = returnMasterId,
-                                date = getCurrentDateModern(),
-                                time = getCurrentTimeModern(),
-                                party_member = returnMasterId,
-                                member = returnMasterId,
-                                member_id = returnMasterId,
-                                purpose = "PURCHASE RETURN - $returnMasterId",
-                                amount_in = 0.0,
-                                amount_out = totalNetAmount,
-                                 party_id = "6"
-                            )
+                            TblLedgerDetailIdRequest(id = "6", bill_no = returnMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = returnMasterId, member = returnMasterId, member_id = returnMasterId, purpose = "PURCHASE RETURN - $returnMasterId", amount_in = totalNetAmount, amount_out = 0.0, party_id = supplier.ledger_id.toString()),
+                            TblLedgerDetailIdRequest(id = supplier.ledger_id.toString(), bill_no = returnMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = returnMasterId, member = returnMasterId, member_id = returnMasterId, purpose = "PURCHASE RETURN - $returnMasterId", amount_in = 0.0, amount_out = totalNetAmount, party_id = "6")
                         )
                         apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
                     } catch (_: Exception) { }
 
                     try {
-                        apiService.createAuditing(
-                            TblAuditingRequest(
-                                id = "4L",
-                                modify_date = getCurrentDateModern(),
-                                modify_time = getCurrentTimeModern(),
-                                groups = "NEW",
-                                counter_id = counterId,
-                                user_id = staffId,
-                                created_date = getCurrentDateModern(),
-                                member = returnMasterId,
-                                member_id = returnMasterId,
-                                narration = "PURCHASE RETURN-$returnMasterId",
-                                credit = totalNetAmount,
-                                debit = 0.0
-                            ),
-                            tenant
-                        )
+                        apiService.createAuditing(TblAuditingRequest(id = "4L", modify_date = getCurrentDateModern(), modify_time = getCurrentTimeModern(), groups = "NEW", counter_id = counterId, user_id = staffId, created_date = getCurrentDateModern(), member = returnMasterId, member_id = returnMasterId, narration = "PURCHASE RETURN-$returnMasterId", credit = totalNetAmount, debit = 0.0), tenant)
                     } catch (_: Exception) { }
 
                     _saveState.value = SaveState.Success(returnMasterId)
@@ -418,10 +394,10 @@ class PurchaseReturnViewModel @Inject constructor(
                 }
 
                 try {
-                    val settings = apiService.getInvTransactionSettingsByTransactionId(_transactionId.value, tenant)
+                    val settings = apiService.getInvTransactionSettingsByTransactionId(transactionId, tenant)
                     val transactionDetails = settings.map { setting ->
                         InvTransactionDetailsRequest(
-                                 transactionId = _transactionId.value.toString(),
+                                 transactionId = transactionId,
                             transactionDate = getCurrentDateModern(),
                             member = supplier.ledger_id.toString(),
                             memberId = returnMasterId,

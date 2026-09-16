@@ -22,7 +22,7 @@ data class SalesReturnCartItem(
     val returnAmount: Double,
     val returnTotal: Double,
     val returnTaxAmount: Double,
-    val productEntries: List<ProductEntry> = emptyList() // Added for inventory product tracking
+    val productEntries: List<ProductEntry> = emptyList()
 )
 
 @HiltViewModel
@@ -61,13 +61,22 @@ class SalesReturnViewModel @Inject constructor(
         _existingProductDetails.asStateFlow()
 
     private val _generalSettings = MutableStateFlow<GeneralSettings?>(null)
-    private val _transactionId = MutableStateFlow("35L")
+    private val _voucher = MutableStateFlow<TblVoucherResponse?>(null)
+
+    private val _availableTransactions = MutableStateFlow<List<InvTransactionResponse>>(emptyList())
+    val availableTransactions: StateFlow<List<InvTransactionResponse>> = _availableTransactions.asStateFlow()
+
+    private val _selectedTransaction = MutableStateFlow<InvTransactionResponse?>(null)
+    val selectedTransaction: StateFlow<InvTransactionResponse?> = _selectedTransaction.asStateFlow()
+
     private val _allTransactionSettings = MutableStateFlow<List<InvTransactionSettingsResponse>>(emptyList())
     val transactionSettings: StateFlow<List<InvTransactionSettingsResponse>> =
         _allTransactionSettings.map { list -> list.filter { it.locked?.uppercase() != "HIDE" } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     private val _transactionValues = MutableStateFlow<Map<Long, String>>(emptyMap())
     val transactionValues: StateFlow<Map<Long, String>> = _transactionValues.asStateFlow()
+
     val extraCharges: StateFlow<Double> = combine(_allTransactionSettings, _transactionValues) { settings, values ->
         settings.sumOf { setting ->
             val value = (values[setting.id] ?: setting.defaultValue ?: "0.0").toDoubleOrNull() ?: 0.0
@@ -79,27 +88,77 @@ class SalesReturnViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
-        loadLedgers()
+        loadInitialData()
     }
 
-    fun loadLedgers() {
+    fun loadInitialData() {
         viewModelScope.launch {
             _uiState.value = UiState.Loading
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
+                val counterId = sessionManager.getUser()?.counter_id ?: ""
+                
+                // 1. Get main SALES RETURN voucher definition
+                val voucherResponse = apiService.getVoucherByCounterId(counterId, tenant, "SALES RETURN")
+                val srVoucherId = if (voucherResponse.isSuccessful) {
+                    _voucher.value = voucherResponse.body()
+                    _voucher.value?.voucher_id
+                } else null
+
+                // 2. Load available transaction definitions
+                val allTransactions = try {
+                    apiService.getAllInvTransactions(tenant)
+                } catch (_: Exception) { emptyList() }
+                
+                val filtered = allTransactions.filter { trans ->
+                    val name = trans.transactionName?.uppercase() ?: ""
+                    name.contains("SALES") && name.contains("RETURN") &&
+                    (trans.transactionGroup?.voucher_id == srVoucherId || srVoucherId == null) &&
+                    trans.isActive == true
+                }
+                _availableTransactions.value = filtered
+
+                // 3. Load base data
                 val ledgerList = apiService.findByCustomer(tenant).body() ?: emptyList()
                 val settings = apiService.getGeneralSettings(tenant)
                 if (settings.isSuccessful) _generalSettings.value = settings.body()?.firstOrNull()
-                val transactionData = loadTransactionEditorData(
-                    apiService, tenant, "SALES RETURN", "35L"
-                )
-                _transactionId.value = transactionData.transactionId
-                _allTransactionSettings.value = transactionData.settings
-                _transactionValues.value = transactionData.values
+                
                 _uiState.value = UiState.Success(ledgerList)
+                
+                // Auto-select if there's only one option
+                if (filtered.size == 1) {
+                    onTransactionSelected(filtered.first())
+                } else if (filtered.isEmpty()) {
+                    // Fallback
+                    val fallbackData = loadTransactionEditorData(apiService, tenant, "SALES RETURN", "35L")
+                    allTransactions.find { it.transactionId == fallbackData.transactionId }?.let {
+                        onTransactionSelected(it)
+                    }
+                }
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to load")
             }
+        }
+    }
+
+    fun onTransactionSelected(transaction: InvTransactionResponse) {
+        _selectedTransaction.value = transaction
+        viewModelScope.launch {
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val transactionId = transaction.transactionId ?: ""
+                val transSettings = try {
+                    apiService.getInvTransactionSettingsByTransactionId(transactionId , tenant)
+                } catch (_: Exception) { emptyList() }
+                
+                val reservedNames = listOf("SALES", "BILL", "TAX", "DISCOUNT PAID", "IGST", "SGST", "CGST")
+                _allTransactionSettings.value = transSettings.filter { 
+                    it.dataType != "CALCULATION" && 
+                    it.name?.uppercase() !in reservedNames && 
+                    it.isActive == true
+                }
+                _transactionValues.value = emptyMap()
+            } catch (_: Exception) {}
         }
     }
 
@@ -167,6 +226,7 @@ class SalesReturnViewModel @Inject constructor(
         overDiscount: Double,
         remarks: String
     ) {
+        val transactionId = _selectedTransaction.value?.transactionId ?: "35L"
         viewModelScope.launch {
             _saveState.value = SaveState.Saving
             try {
@@ -251,12 +311,6 @@ class SalesReturnViewModel @Inject constructor(
                 val currentExtraCharges = extraCharges.value
                 val totalNetAmount = totalAmount + totalTaxAmount + currentExtraCharges - overDiscount
 
-                val transactionId = try {
-                    val allTransactions = apiService.getAllInvTransactions(tenant)
-                    allTransactions.find { it.transactionName?.contains("SALES RETURN", ignoreCase = true) == true }
-                        ?.transactionId ?: "35L"
-                } catch (_: Exception) { "35L" }
-
                 val masterRequest = SalesReturnMasterRequest(
                     sales_return_master_id = returnMasterId,
                     sales_return_date = getCurrentDateModern(),
@@ -284,10 +338,8 @@ class SalesReturnViewModel @Inject constructor(
                     for (i in detailsToSave.indices) {
                         val reqDetail = detailsToSave[i]
                         val cartItem = cartItems[i]
-
                         apiService.createSalesReturnDetails(reqDetail, tenant)
                         apiService.updateStockPlus(reqDetail.menu_item_id, reqDetail.qty, tenant)
-
                         try {
                             val existingBatch = apiService.getBatchByBatchNumber(reqDetail.batch_id, tenant).body()
                             if (existingBatch != null) {
@@ -295,88 +347,14 @@ class SalesReturnViewModel @Inject constructor(
                                 apiService.updateStockQtyByBatchNumber(reqDetail.batch_id, newStockQty, tenant)
                             }
                         } catch (_: Exception) { }
-
-                        // Product movement tracking if enabled
-                        if (sessionManager.getInventorySetting()?.product == true && cartItem.productEntries.isNotEmpty()) {
-                            val productDetailsRequests = cartItem.productEntries.mapNotNull { entry ->
-                                // Look up existing product master by product number (serial/IMEI)
-                                val masters = apiService.getInvProductMasterByProductNo(entry.imeiOrSerial, tenant).body()
-                                val productMaster = masters?.firstOrNull { it.productMaster.item.menu_item_id == reqDetail.menu_item_id }?.productMaster
-                                
-                                productMaster?.let { master ->
-                                    InvProductDetailsRequest(
-                                        product_master_id = master.product_master_id,
-                                        ledger_id = customer.ledger_id,
-                                        godown_id = (sessionManager.getUser()?.godown?.godown_id ?: 1L).toString(),
-                                        product_date = getCurrentDateModern(),
-                                        member = customer.ledger_name,
-                                        member_id = returnMasterId,
-                                        row = reqDetail.menu_item_id,
-                                        bill_no = returnMasterId,
-                                        purpose = "SALES RETURN",
-                                        bagin = 1.0,
-                                        bagout = 0.0,
-                                        is_active = true,
-                                        batch_id = reqDetail.batch_id
-                                    )
-                                }
-                            }
-                            if (productDetailsRequests.isNotEmpty()) {
-                                apiService.createBulkInvProductDetails(productDetailsRequests, tenant)
-                            }
-                        }
                     }
 
                     try {
                         val ledgerDetails = listOf(
-                            TblLedgerDetailIdRequest(
-                                id = customer.ledger_id,
-                                bill_no = returnMasterId,
-                                date = getCurrentDateModern(),
-                                time = getCurrentTimeModern(),
-                                party_member = returnMasterId,
-                                member = returnMasterId,
-                                member_id = returnMasterId,
-                                purpose = "SALES RETURN - $returnMasterId",
-                                amount_in = totalNetAmount,
-                                amount_out = 0.0,
-                                party_id = "5L"
-                            ),
-                            TblLedgerDetailIdRequest(
-                                id = "5L",
-                                bill_no = returnMasterId,
-                                date = getCurrentDateModern(),
-                                time = getCurrentTimeModern(),
-                                party_member = returnMasterId,
-                                member = returnMasterId,
-                                member_id = returnMasterId,
-                                purpose = "SALES RETURN - $returnMasterId",
-                                amount_in = 0.0,
-                                amount_out = totalNetAmount,
-                                party_id = customer.ledger_id
-                            )
+                            TblLedgerDetailIdRequest(id = customer.ledger_id, bill_no = returnMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = returnMasterId, member = returnMasterId, member_id = returnMasterId, purpose = "SALES RETURN - $returnMasterId", amount_in = totalNetAmount, amount_out = 0.0, party_id = "5L"),
+                            TblLedgerDetailIdRequest(id = "5L", bill_no = returnMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = returnMasterId, member = returnMasterId, member_id = returnMasterId, purpose = "SALES RETURN - $returnMasterId", amount_in = 0.0, amount_out = totalNetAmount, party_id = customer.ledger_id)
                         )
                         apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
-                    } catch (_: Exception) { }
-
-                    try {
-                        apiService.createAuditing(
-                            TblAuditingRequest(
-                                id = "4L",
-                                modify_date = getCurrentDateModern(),
-                                modify_time = getCurrentTimeModern(),
-                                groups = "NEW",
-                                counter_id = counterId,
-                                user_id = staffId,
-                                created_date = getCurrentDateModern(),
-                                member = returnMasterId,
-                                member_id = returnMasterId,
-                                narration = "SALES RETURN-$returnMasterId",
-                                credit = totalNetAmount,
-                                debit = 0.0
-                            ),
-                            tenant
-                        )
                     } catch (_: Exception) { }
 
                     _saveState.value = SaveState.Success(returnMasterId)
@@ -385,25 +363,17 @@ class SalesReturnViewModel @Inject constructor(
                 }
 
                 try {
-                    val settings = apiService.getInvTransactionSettingsByTransactionId(_transactionId.value, tenant)
+                    val settings = apiService.getInvTransactionSettingsByTransactionId(transactionId, tenant)
                     val transactionDetails = settings.map { setting ->
                         InvTransactionDetailsRequest(
-                            transactionId = _transactionId.value,
+                            transactionId = transactionId,
                             transactionDate = getCurrentDateModern(),
                             member = customer.ledger_id.toString(),
                             memberId = returnMasterId,
                             billNo = setting.row,
                             name = setting.name,
                             percentage = setting.percentage?.let { java.math.BigDecimal.valueOf(it) },
-                            amount = transactionDetailAmount(
-                                setting.name,
-                                totalAmount,
-                                totalTaxAmount,
-                                currentExtraCharges,
-                                overDiscount,
-                                customer.igst_status == "YES",
-                                _transactionValues.value[setting.id] ?: setting.defaultValue ?: "0.0"
-                            ),
+                            amount = transactionDetailAmount(setting.name, totalAmount, totalTaxAmount, currentExtraCharges, overDiscount, customer.igst_status == "YES", _transactionValues.value[setting.id] ?: setting.defaultValue ?: "0.0"),
                             dataType = setting.dataType,
                             locked = setting.locked,
                             tableName = setting.tableName,

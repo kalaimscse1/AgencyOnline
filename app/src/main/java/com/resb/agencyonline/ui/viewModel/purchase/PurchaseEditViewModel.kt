@@ -136,7 +136,7 @@ class PurchaseEditViewModel @Inject constructor(
                 // 2. Load existing transaction detail values for this bill
                 try {
                     val allDetails = apiService.getAllInvTransactionDetails(tenant).body() ?: emptyList()
-                    val billDetails = allDetails.filter { it.memberId == purchaseMasterId }
+                    val billDetails = allDetails.filter { it.transactionId.transactionId == transactionId }
                     val valueMap = mutableMapOf<Long, String>()
                     _allTransactionSettings.value.forEach { setting ->
                         val detail = billDetails.find { it.name?.uppercase() == setting.name?.uppercase() }

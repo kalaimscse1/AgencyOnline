@@ -27,13 +27,23 @@ class SaleOrderViewModel @Inject constructor(
 
     private val _generalSettings = MutableStateFlow<GeneralSettings?>(null)
     val generalSettings = _generalSettings.asStateFlow()
-    private val _transactionId = MutableStateFlow("2L")
+    
+    private val _voucher = MutableStateFlow<TblVoucherResponse?>(null)
+    
+    private val _availableTransactions = MutableStateFlow<List<InvTransactionResponse>>(emptyList())
+    val availableTransactions: StateFlow<List<InvTransactionResponse>> = _availableTransactions.asStateFlow()
+
+    private val _selectedTransaction = MutableStateFlow<InvTransactionResponse?>(null)
+    val selectedTransaction: StateFlow<InvTransactionResponse?> = _selectedTransaction.asStateFlow()
+
     private val _allTransactionSettings = MutableStateFlow<List<InvTransactionSettingsResponse>>(emptyList())
     val transactionSettings: StateFlow<List<InvTransactionSettingsResponse>> =
         _allTransactionSettings.map { list -> list.filter { it.locked?.uppercase() != "HIDE" } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+            
     private val _transactionValues = MutableStateFlow<Map<Long, String>>(emptyMap())
     val transactionValues: StateFlow<Map<Long, String>> = _transactionValues.asStateFlow()
+    
     val extraCharges: StateFlow<Double> = combine(_allTransactionSettings, _transactionValues) { settings, values ->
         settings.sumOf { setting ->
             val value = (values[setting.id] ?: setting.defaultValue ?: "0.0").toDoubleOrNull() ?: 0.0
@@ -77,25 +87,78 @@ class SaleOrderViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = UiState.Loading
             try {
-                val companyCode = sessionManager.getCompanyCode() ?: ""
-                val items = apiService.getActiveSchemesByItem(companyCode).body() ?: emptyList()
-                val ledgers = apiService.findAllLedgerWithScheme(companyCode).body() ?: emptyList()
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val counterId = sessionManager.getUser()?.counter_id ?: ""
+                
+                // 1. Get main BILL voucher definition
+                val voucherResponse = apiService.getVoucherByCounterId(counterId, tenant, "BILL")
+                val billVoucherId = if (voucherResponse.isSuccessful) {
+                    val v = voucherResponse.body()
+                    _voucher.value = v
+                    v?.voucher_id
+                } else null
 
-                val settingsResponse = apiService.getGeneralSettings(companyCode)
+                // 2. Load available transaction definitions linked to Sales/Bill
+                val allTransactions = try {
+                    apiService.getAllInvTransactions(tenant)
+                } catch (_: Exception) { emptyList() }
+                
+                val filtered = allTransactions.filter { trans ->
+                    val name = trans.transactionName?.uppercase() ?: ""
+                    // Linked to sales/bill but not return
+                    (name.contains("SALES") || name.contains("BILL")) && !name.contains("RETURN") &&
+                    (trans.transactionGroup?.voucher_id == billVoucherId || billVoucherId == null) &&
+                    trans.isActive == true
+                }
+                _availableTransactions.value = filtered
+
+                // 3. Load base data
+                val items = apiService.getActiveSchemesByItem(tenant).body() ?: emptyList()
+                val ledgers = apiService.findAllLedgerWithScheme(tenant).body() ?: emptyList()
+                val settingsResponse = apiService.getGeneralSettings(tenant)
+                
                 if (settingsResponse.isSuccessful) {
                     _generalSettings.value = settingsResponse.body()?.firstOrNull()
                 }
-                val transactionData = loadTransactionEditorData(
-                    apiService, companyCode, "SALES", "2L"
-                )
-                _transactionId.value = transactionData.transactionId
-                _allTransactionSettings.value = transactionData.settings
-                _transactionValues.value = transactionData.values
-
+                
                 _uiState.value = UiState.Success(items, ledgers)
+                
+                // Auto-select if there is exactly one option
+                if (filtered.size == 1) {
+                    onTransactionSelected(filtered.first())
+                } else if (filtered.isEmpty()) {
+                    // Fallback to default if no specific linked found
+                    val fallbackData = loadTransactionEditorData(apiService, tenant, "SALES", "2L")
+                    // If we need a selectedTransaction object, we'd have to find it in allTransactions
+                    allTransactions.find { it.transactionId == fallbackData.transactionId }?.let {
+                        onTransactionSelected(it)
+                    }
+                }
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Unknown error")
             }
+        }
+    }
+
+    fun onTransactionSelected(transaction: InvTransactionResponse) {
+        _selectedTransaction.value = transaction
+        viewModelScope.launch {
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val transactionId = transaction.transactionId ?: ""
+                
+                val transSettings = try {
+                    apiService.getInvTransactionSettingsByTransactionId(transactionId , tenant)
+                } catch (_: Exception) { emptyList() }
+                
+                val reservedNames = listOf("SALES", "BILL", "TAX", "DISCOUNT PAID", "IGST", "SGST", "CGST")
+                _allTransactionSettings.value = transSettings.filter { 
+                    it.dataType != "CALCULATION" && 
+                    it.name?.uppercase() !in reservedNames && 
+                    it.isActive == true
+                }
+                _transactionValues.value = emptyMap()
+            } catch (_: Exception) {}
         }
     }
 
@@ -169,15 +232,15 @@ class SaleOrderViewModel @Inject constructor(
     }
 
     fun saveNewSalesReceipt(ledger: InvLedgerMaster, items: List<SalesOrderItem>, overDiscount: Double) {
+        val transactionId = _selectedTransaction.value?.transactionId ?: "2L"
         viewModelScope.launch {
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val staffId = sessionManager.getUser()?.staff_id ?:""
                 val counterId = sessionManager.getUser()?.counter_id ?: ""
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
-                val transactionId = _transactionId.value
 
-                val voucher = apiService.getVoucherByCounterId(
+                val voucher = _voucher.value ?: apiService.getVoucherByCounterId(
                     counterId,
                     tenant,
                     "BILL"
@@ -316,8 +379,8 @@ class SaleOrderViewModel @Inject constructor(
                     try {
                         val transSettings = apiService.getInvTransactionSettingsByTransactionId(transactionId, tenant)
                         val transDetailsRequests = transSettings.map { setting ->
-                            when(setting.name){
-                                "SALES"->{
+                            when(setting.name?.uppercase()){
+                                "SALES", "BILL"->{
                                     InvTransactionDetailsRequest(
                                         transactionId = transactionId,
                                         transactionDate = getCurrentDateModern(),

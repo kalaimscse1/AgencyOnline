@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.resb.agencyonline.ui.theme.*
 
 @Composable
@@ -108,57 +109,6 @@ fun GradientFloatingActionButton(
         )
     }
 }
-//
-//@Composable
-//fun SectionHeader(
-//    title: String,
-//    modifier: Modifier = Modifier,
-//    subtitle: String? = null,
-//    action: @Composable (() -> Unit)? = null
-//) {
-//    Column(
-//        modifier = modifier.fillMaxWidth()
-//    ) {
-//        Row(
-//            modifier = Modifier.fillMaxWidth(),
-//            horizontalArrangement = Arrangement.SpaceBetween,
-//            verticalAlignment = Alignment.CenterVertically
-//        ) {
-//            Column(modifier = Modifier.weight(1f)) {
-//                Text(
-//                    text = title,
-//                    style = MaterialTheme.typography.headlineSmall,
-//                    fontWeight = FontWeight.Bold,
-//                    color = MaterialTheme.colorScheme.onSurface
-//                )
-//                subtitle?.let {
-//                    Text(
-//                        text = it,
-//                        style = MaterialTheme.typography.bodyMedium,
-//                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-//                        modifier = Modifier.padding(top = 2.dp)
-//                    )
-//                }
-//            }
-//            action?.invoke()
-//        }
-//
-//        Spacer(modifier = Modifier.height(Dimensions.SpaceMedium))
-//
-//        // Decorative line
-//        Box(
-//            modifier = Modifier
-//                .height(3.dp)
-//                .width(40.dp)
-//                .background(
-//                    brush = Brush.horizontalGradient(
-//                        colors = listOf(GradientStart, GradientEnd)
-//                    ),
-//                    shape = RoundedCornerShape(2.dp)
-//                )
-//        )
-//    }
-//}
 
 @Composable
 fun LoadingIndicator(
@@ -181,5 +131,13 @@ fun LoadingIndicator(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+@Composable
+fun PurchaseTotalRow(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }

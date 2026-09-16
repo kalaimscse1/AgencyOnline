@@ -31,6 +31,7 @@ import com.resb.agencyonline.model.*
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.components.BarcodeScannerButton
 import com.resb.agencyonline.ui.components.TransactionSettingsCard
+import com.resb.agencyonline.ui.components.PurchaseTotalRow
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SuccessGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
@@ -102,6 +103,9 @@ fun CreateReceiptScreen(
     val transactionSettings by viewModel.transactionSettings.collectAsState()
     val transactionValues by viewModel.transactionValues.collectAsState()
     val extraCharges by viewModel.extraCharges.collectAsState()
+    
+    val availableTransactions by viewModel.availableTransactions.collectAsState()
+    val selectedTransactionType by viewModel.selectedTransaction.collectAsState()
 
     val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
     val isBoxEnabled = true 
@@ -137,13 +141,22 @@ fun CreateReceiptScreen(
     var showDuplicateItemDialog by remember { mutableStateOf(false) }
     var showEmptyQtyDialog by remember { mutableStateOf(false) }
     var showBatchSelectionDialog by remember { mutableStateOf(false) }
+    var showTransactionTypeDialog by remember { mutableStateOf(false) }
 
     var ledgerSearchQuery by remember { mutableStateOf("") }
     var itemSearchQuery by remember { mutableStateOf("") }
     var areaSearchQuery by remember { mutableStateOf("") }
     var categorySearchQuery by remember { mutableStateOf("") }
+    var transactionTypeSearch by remember { mutableStateOf("") }
 
     val reservedQtys = remember { mutableStateMapOf<Long, Double>() }
+
+    // Trigger dialog if multiple types exist and none is selected
+    LaunchedEffect(availableTransactions, selectedTransactionType) {
+        if (selectedTransactionType == null && availableTransactions.size > 1) {
+            showTransactionTypeDialog = true
+        }
+    }
 
     BackHandler {
         if (receiptItems.isNotEmpty()) showBackDialog = true else { viewModel.clearTmpItems(); onBack() }
@@ -164,16 +177,60 @@ fun CreateReceiptScreen(
         }
     }
 
+    if (showTransactionTypeDialog) {
+        AlertDialog(
+            onDismissRequest = { if (selectedTransactionType != null) showTransactionTypeDialog = false },
+            title = { Text("Select Transaction Type") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = transactionTypeSearch,
+                        onValueChange = { transactionTypeSearch = it },
+                        placeholder = { Text("Search type...") },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        singleLine = true
+                    )
+                    Box(modifier = Modifier.heightIn(max = 400.dp)) {
+                        LazyColumn {
+                            val filtered = availableTransactions.filter { 
+                                it.transactionName?.contains(transactionTypeSearch, ignoreCase = true) == true 
+                            }
+                            items(filtered) { trans ->
+                                ListItem(
+                                    headlineContent = { Text(trans.transactionName ?: "") },
+                                    supportingContent = { Text(trans.fullname ?: "", style = MaterialTheme.typography.bodySmall) },
+                                    modifier = Modifier.clickable {
+                                        viewModel.onTransactionSelected(trans)
+                                        showTransactionTypeDialog = false
+                                        transactionTypeSearch = ""
+                                    }
+                                )
+                                HorizontalDivider()
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { if (selectedTransactionType != null) TextButton(onClick = { showTransactionTypeDialog = false }) { Text("Close") } }
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Create Order", color = SurfaceLight) },
+                title = { 
+                    Column {
+                        Text("Create Order", color = SurfaceLight)
+                        selectedTransactionType?.let { Text(it.transactionName ?: "", fontSize = 11.sp, color = SurfaceLight.copy(0.8f)) }
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = { if (receiptItems.isNotEmpty()) showBackDialog = true else { viewModel.clearTmpItems(); onBack() } }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = SurfaceLight)
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showTransactionTypeDialog = true }) { Icon(Icons.Default.SettingsApplications, contentDescription = "Type", tint = SurfaceLight) }
                     IconButton(onClick = { navController.navigate("sales_list") }) { Icon(Icons.Default.EditNote, contentDescription = "Edit", tint = SurfaceLight) }
                     IconButton(onClick = { scope.launch { drawerState.open() } }) { Icon(Icons.Default.Menu, contentDescription = "Menu", tint = SurfaceLight) }
                 },
@@ -406,7 +463,7 @@ fun CreateReceiptScreen(
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(16.dp))
-                                Button(onClick = { showConfirmDialog = true }, enabled = selectedLedger != null && receiptItems.isNotEmpty(), modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) { Text("Confirm Order", style = MaterialTheme.typography.titleMedium) }
+                                Button(onClick = { showConfirmDialog = true }, enabled = selectedLedger != null && receiptItems.isNotEmpty() && selectedTransactionType != null, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) { Text("Confirm Order", style = MaterialTheme.typography.titleMedium) }
                                 Spacer(modifier = Modifier.height(32.dp))
                             }
                         }
