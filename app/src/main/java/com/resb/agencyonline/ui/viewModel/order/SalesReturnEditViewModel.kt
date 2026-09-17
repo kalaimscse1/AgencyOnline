@@ -70,12 +70,12 @@ class SalesReturnEditViewModel @Inject constructor(
     val transactionSettings: StateFlow<List<InvTransactionSettingsResponse>> =
         _allTransactionSettings.map { list -> list.filter { it.locked?.uppercase() != "HIDE" } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    private val _transactionValues = MutableStateFlow<Map<Long, String>>(emptyMap())
-    val transactionValues: StateFlow<Map<Long, String>> = _transactionValues.asStateFlow()
+    private val _transactionValues = MutableStateFlow<Map<String, String>>(emptyMap())
+    val transactionValues: StateFlow<Map<String, String>> = _transactionValues.asStateFlow()
     val extraCharges: StateFlow<Double> = combine(_allTransactionSettings, _transactionValues) { settings, values ->
         settings.sumOf { setting ->
-            val value = (values[setting.id] ?: setting.defaultValue ?: "0.0").toDoubleOrNull() ?: 0.0
-            if (setting.accounts?.uppercase() == "DEBIT") -value else value
+            val value = (values[setting.row] ?: setting.defaultValue ?: "0.0").toDoubleOrNull() ?: 0.0
+            if (setting.accounts?.uppercase() == "D") -value else value
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
@@ -101,8 +101,8 @@ class SalesReturnEditViewModel @Inject constructor(
                 } else emptyList()
 
                 val transactionData = loadTransactionEditorData(
-                    apiService, tenant, "SALES RETURN",
-                    master.transaction.transactionId ?: "35L", returnMasterId
+                    apiService, tenant, transactionId = master.transaction.transactionId?:"","SALES RETURN",
+                    master.transaction.transactionId ?: "35L", master.member_id, member = master.member
                 )
                 _transactionId.value = transactionData.transactionId
                 _allTransactionSettings.value = transactionData.settings
@@ -117,7 +117,7 @@ class SalesReturnEditViewModel @Inject constructor(
 
     fun resetSaveState() { _saveState.value = SaveState.Idle }
 
-    fun onTransactionValueChange(settingId: Long, value: String) {
+    fun onTransactionValueChange(settingId: String, value: String) {
         _transactionValues.update { it + (settingId to value) }
     }
 
@@ -216,7 +216,8 @@ class SalesReturnEditViewModel @Inject constructor(
                     total_box = totalBoxCount, total_qty = totalQtyCount, total_amount = totalAmount + currentExtraCharges, total_tax = totalTaxAmount,
                     discount = overDiscount, net_amount = totalNetAmount, remarks = remarks, godown_id = originalMaster.godown_id,
                     is_active = true, transaction_id = _transactionId.value,
-                    voucher_id = originalMaster.voucher.voucher_id,sales_master_id = originalMaster.sales_master.sales_master_id
+                    voucher_id = originalMaster.voucher.voucher_id,sales_master_id = originalMaster.sales_master.sales_master_id, member = originalMaster.member,
+                    member_id =  originalMaster.member_id
                 )
 
                 if (apiService.updateSalesReturnMaster(returnMasterId, masterRequest, tenant).isSuccessful) {
@@ -241,7 +242,7 @@ class SalesReturnEditViewModel @Inject constructor(
                                     currentExtraCharges,
                                     overDiscount,
                                     customer.igst_status == "YES",
-                                    _transactionValues.value[setting.id] ?: setting.defaultValue ?: "0.0"
+                                    _transactionValues.value[setting.row] ?: setting.defaultValue ?: "0.0"
                                 ),
                                 dataType = setting.dataType,
                                 locked = setting.locked,
@@ -294,7 +295,9 @@ class SalesReturnEditViewModel @Inject constructor(
                     is_active = false,
                     transaction_id = originalMaster.transaction.transactionId ?: "35L",
                     voucher_id = originalMaster.voucher.voucher_id,
-                    sales_master_id = originalMaster.sales_master.sales_master_id
+                    sales_master_id = originalMaster.sales_master.sales_master_id,
+                    member = originalMaster.member,
+                    member_id =  originalMaster.member_id
                 )
                 
                 apiService.updateSalesReturnMaster(returnMasterId, masterRequest, tenant)

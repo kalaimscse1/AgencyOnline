@@ -330,9 +330,11 @@ class PurchaseViewModel @Inject constructor(
                     discount = overDiscount,
                     net_amount = totalNetAmount,
                     remarks = remarks,
-                    godown_id = (sessionManager.getUser()?.godown?.godown_id ?: 1L).toString(),
+                    godown_id = sessionManager.getUser()?.godown?.godown_id ?: "1L",
                     transaction_id = transactionId,
-                    is_active = 1L
+                    is_active = 1L,
+                    member = _voucher.value?.voucher_id ?:"",
+                    member_id = purchaseMasterId
                 )
 
                 val masterResponse = apiService.createPurchaseMaster(masterRequest, counterId, "PURCHASE", tenant)

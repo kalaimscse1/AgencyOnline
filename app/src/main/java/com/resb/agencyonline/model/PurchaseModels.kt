@@ -16,6 +16,8 @@ data class PurchaseMasterRequest(
     var godown_id:String,
     var transaction_id:String,
     var total_box:Double,
+    val member_id:String,
+    val member:String,
     var is_active:Long=1
 )
 
@@ -35,6 +37,8 @@ data class PurchaseMasterResponse(
     var godown_id:String,
     var transaction:InvTransactionResponse,
     var total_box:Double,
+    val member_id:String,
+    val member:String,
     var is_active:Long=1
 )
 
@@ -184,7 +188,9 @@ data class TblPurchaseReturnMasterResponse(
     var transaction:InvTransactionResponse,
     var total_box:Double,
     var is_active:Long=1,
-    var purchase_master:PurchaseMasterResponse
+    var purchase_master:PurchaseMasterResponse,
+    val member_id:String,
+    val member:String
 )
 
 data class TblPurchaseReturnDetailsResponse(
@@ -266,7 +272,9 @@ data class TblPurchaseReturnMasterRequest(
     var transaction_id:String,
     var total_box:Double,
     var is_active:Long=1,
-    var purchase_master_id:String
+    var purchase_master_id:String,
+    val member_id:String,
+    val member:String
 )
 
 

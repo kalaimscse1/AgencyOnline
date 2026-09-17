@@ -41,13 +41,13 @@ class SaleOrderViewModel @Inject constructor(
         _allTransactionSettings.map { list -> list.filter { it.locked?.uppercase() != "HIDE" } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
             
-    private val _transactionValues = MutableStateFlow<Map<Long, String>>(emptyMap())
-    val transactionValues: StateFlow<Map<Long, String>> = _transactionValues.asStateFlow()
+    private val _transactionValues = MutableStateFlow<Map<String, String>>(emptyMap())
+    val transactionValues: StateFlow<Map<String, String>> = _transactionValues.asStateFlow()
     
     val extraCharges: StateFlow<Double> = combine(_allTransactionSettings, _transactionValues) { settings, values ->
         settings.sumOf { setting ->
-            val value = (values[setting.id] ?: setting.defaultValue ?: "0.0").toDoubleOrNull() ?: 0.0
-            if (setting.accounts?.uppercase() == "DEBIT") -value else value
+            val value = (values[setting.row] ?: setting.defaultValue ?: "0.0").toDoubleOrNull() ?: 0.0
+            if (setting.accounts?.uppercase() == "D") -value else value
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
@@ -128,7 +128,7 @@ class SaleOrderViewModel @Inject constructor(
                     onTransactionSelected(filtered.first())
                 } else if (filtered.isEmpty()) {
                     // Fallback to default if no specific linked found
-                    val fallbackData = loadTransactionEditorData(apiService, tenant, "SALES", "2L")
+                    val fallbackData = loadTransactionEditorData(apiService, tenant, transactionName = "SALES", fallbackTransactionId = "2L")
                     // If we need a selectedTransaction object, we'd have to find it in allTransactions
                     allTransactions.find { it.transactionId == fallbackData.transactionId }?.let {
                         onTransactionSelected(it)
@@ -227,7 +227,7 @@ class SaleOrderViewModel @Inject constructor(
         }
     }
 
-    fun onTransactionValueChange(settingId: Long, value: String) {
+    fun onTransactionValueChange(settingId: String, value: String) {
         _transactionValues.update { it + (settingId to value) }
     }
 
@@ -330,6 +330,8 @@ class SaleOrderViewModel @Inject constructor(
                     is_active = true,
                     voucher_id = voucher?.voucher_id ?: "0",
                     transaction_id = transactionId.toString(),
+                    member = voucher?.voucher_id.toString(),
+                    member_id = salesMasterId
                 )
 
                 val masterResponse = apiService.createSalesMaster(masterRequest, tenant)
@@ -494,7 +496,7 @@ class SaleOrderViewModel @Inject constructor(
                                         billNo = salesMasterId,
                                         name = setting.name,
                                         percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
-                                        amount = _transactionValues.value[setting.id] ?: setting.defaultValue ?: "0.0",
+                                        amount = _transactionValues.value[setting.row] ?: setting.defaultValue ?: "0.0",
                                         dataType = setting.dataType,
                                         locked = setting.locked,
                                         tableName = setting.tableName,

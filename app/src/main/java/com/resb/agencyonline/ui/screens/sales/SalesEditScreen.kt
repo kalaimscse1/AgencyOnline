@@ -188,9 +188,9 @@ private fun SalesEditContent(
     saveState: SalesEditViewModel.SaveState,
     paddingValues: PaddingValues,
     transactionSettings: List<InvTransactionSettingsResponse>,
-    transactionValues: Map<Long, String>,
+    transactionValues: Map<String, String>,
     extraCharges: Double,
-    onTransactionValueChange: (Long, String) -> Unit,
+    onTransactionValueChange: (String, String) -> Unit,
     onSave: (
         customer: TblLedgerDetails,
         cartItems: List<SalesEditCartItem>,

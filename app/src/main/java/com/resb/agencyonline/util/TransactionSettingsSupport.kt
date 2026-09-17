@@ -1,5 +1,6 @@
 package com.resb.agencyonline.util
 
+import android.util.Log
 import com.resb.agencyonline.model.InvTransactionDetailsResponse
 import com.resb.agencyonline.model.InvTransactionSettingsResponse
 import com.resb.agencyonline.network.ApiService
@@ -7,7 +8,7 @@ import com.resb.agencyonline.network.ApiService
 data class TransactionEditorData(
     val transactionId: String,
     val settings: List<InvTransactionSettingsResponse>,
-    val values: Map<Long, String>
+    val values: Map<String, String>
 )
 
 private val calculatedTransactionRows = setOf(
@@ -23,25 +24,18 @@ private val calculatedTransactionRows = setOf(
     "SGST"
 )
 
-suspend fun loadTransactionEditorData(
+suspend fun  loadTransactionEditorData(
     apiService: ApiService,
     tenant: String,
+    transactionId: String?="",
     transactionName: String,
     fallbackTransactionId: String,
-    billId: String? = null
+    billId: String? = null,
+    member: String? = ""
 ): TransactionEditorData {
-    val transactionId: String = try {
-        val transactions = apiService.getAllInvTransactions(tenant)
-        val transaction = transactions.find { it.transactionName?.equals(transactionName, ignoreCase = true) == true }
-            ?: transactions.find { it.transactionName?.contains(transactionName, ignoreCase = true) == true }
-        
-        transaction?.transactionId ?: fallbackTransactionId
-    } catch (_: Exception) {
-        fallbackTransactionId
-    }
 
     val allSettings = try {
-        apiService.getInvTransactionSettingsByTransactionId(transactionId, tenant)
+        apiService.getInvTransactionSettingsByTransactionId(transactionId?: fallbackTransactionId, tenant)
     } catch (_: Exception) {
         emptyList()
     }
@@ -57,20 +51,21 @@ suspend fun loadTransactionEditorData(
     } else {
         try {
             val details = apiService.getAllInvTransactionDetails(tenant).body().orEmpty()
+            details.filter { detail -> detail.memberId == billId && detail.member == member }
             editableSettings.mapNotNull { setting ->
-                val amount = details.firstOrNull { detail ->
-                    detail.memberId == billId &&
-                        detail.name?.equals(setting.name, ignoreCase = true) == true
+                val amount = details.firstOrNull() { detail ->
+                    detail.name == setting.name
                 }?.amount
-                val settingId = setting.id
+                val settingId = setting.row
                 if (settingId != null && amount != null) settingId to amount else null
             }.toMap()
         } catch (_: Exception) {
             emptyMap()
         }
     }
+    Log.d("TransactionEditorData","$values")
 
-    return TransactionEditorData(transactionId, editableSettings, values)
+    return TransactionEditorData(transactionId?: fallbackTransactionId, editableSettings, values)
 }
 
 fun transactionDetailAmount(

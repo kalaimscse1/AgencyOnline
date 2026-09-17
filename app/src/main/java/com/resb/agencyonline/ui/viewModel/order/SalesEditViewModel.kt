@@ -69,12 +69,12 @@ class SalesEditViewModel @Inject constructor(
     val transactionSettings: StateFlow<List<InvTransactionSettingsResponse>> =
         _allTransactionSettings.map { list -> list.filter { it.locked?.uppercase() != "HIDE" } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    private val _transactionValues = MutableStateFlow<Map<Long, String>>(emptyMap())
-    val transactionValues: StateFlow<Map<Long, String>> = _transactionValues.asStateFlow()
+    private val _transactionValues = MutableStateFlow<Map<String, String>>(emptyMap())
+    val transactionValues: StateFlow<Map<String, String>> = _transactionValues.asStateFlow()
     val extraCharges: StateFlow<Double> = combine(_allTransactionSettings, _transactionValues) { settings, values ->
         settings.sumOf { setting ->
-            val value = (values[setting.id] ?: setting.defaultValue ?: "0.0").toDoubleOrNull() ?: 0.0
-            if (setting.accounts?.uppercase() == "DEBIT") -value else value
+            val value = (values[setting.row] ?: setting.defaultValue ?: "0.0").toDoubleOrNull() ?: 0.0
+            if (setting.accounts?.uppercase() == "D") -value else value
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
@@ -114,9 +114,11 @@ class SalesEditViewModel @Inject constructor(
                 val transactionData = loadTransactionEditorData(
                     apiService,
                     tenant,
+                    transactionId = master.transaction.transactionId?:"",
                     "SALES",
                     master.transaction.transactionId ?: "34L",
-                    salesMasterId
+                    master.member_id,
+                    member = master.member
                 )
                 _transactionId.value = transactionData.transactionId
                 _allTransactionSettings.value = transactionData.settings
@@ -133,7 +135,7 @@ class SalesEditViewModel @Inject constructor(
         _saveState.value = SaveState.Idle
     }
 
-    fun onTransactionValueChange(settingId: Long, value: String) {
+    fun onTransactionValueChange(settingId: String, value: String) {
         _transactionValues.update { it + (settingId to value) }
     }
 
@@ -269,6 +271,8 @@ class SalesEditViewModel @Inject constructor(
                     is_active = true,
                     transaction_id = transactionId.toString(),
                     voucher_id = originalMaster.voucher.voucher_id,
+                    member =  originalMaster.member,
+                    member_id =  originalMaster.member_id
                 )
 
                 val masterResponse = apiService.updateSalesMaster(salesMasterId, masterRequest, tenant)
@@ -470,8 +474,10 @@ class SalesEditViewModel @Inject constructor(
                     remarks = "CANCELLED: ${originalMaster.remarks}",
                     godown_id = originalMaster.godown_id,
                     is_active = false,
-                    transaction_id = (originalMaster.transaction.transactionId ?: 34L).toString(),
-                    voucher_id = originalMaster.voucher.voucher_id
+                    transaction_id = originalMaster.transaction.transactionId ?: "34L",
+                    voucher_id = originalMaster.voucher.voucher_id,
+                    member =  originalMaster.member,
+                    member_id =  originalMaster.member_id
                 )
                 
                 apiService.updateSalesMaster(salesMasterId, masterRequest, tenant)

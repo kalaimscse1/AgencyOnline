@@ -74,12 +74,12 @@ class SalesReturnViewModel @Inject constructor(
         _allTransactionSettings.map { list -> list.filter { it.locked?.uppercase() != "HIDE" } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    private val _transactionValues = MutableStateFlow<Map<Long, String>>(emptyMap())
-    val transactionValues: StateFlow<Map<Long, String>> = _transactionValues.asStateFlow()
+    private val _transactionValues = MutableStateFlow<Map<String, String>>(emptyMap())
+    val transactionValues: StateFlow<Map<String, String>> = _transactionValues.asStateFlow()
 
     val extraCharges: StateFlow<Double> = combine(_allTransactionSettings, _transactionValues) { settings, values ->
         settings.sumOf { setting ->
-            val value = (values[setting.id] ?: setting.defaultValue ?: "0.0").toDoubleOrNull() ?: 0.0
+            val value = (values[setting.row] ?: setting.defaultValue ?: "0.0").toDoubleOrNull() ?: 0.0
             if (setting.accounts?.uppercase() == "DEBIT") -value else value
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
@@ -130,7 +130,7 @@ class SalesReturnViewModel @Inject constructor(
                     onTransactionSelected(filtered.first())
                 } else if (filtered.isEmpty()) {
                     // Fallback
-                    val fallbackData = loadTransactionEditorData(apiService, tenant, "SALES RETURN", "35L")
+                    val fallbackData = loadTransactionEditorData(apiService, tenant, transactionName = "SALES RETURN", fallbackTransactionId = "35L")
                     allTransactions.find { it.transactionId == fallbackData.transactionId }?.let {
                         onTransactionSelected(it)
                     }
@@ -213,7 +213,7 @@ class SalesReturnViewModel @Inject constructor(
         _saveState.value = SaveState.Idle
     }
 
-    fun onTransactionValueChange(settingId: Long, value: String) {
+    fun onTransactionValueChange(settingId: String, value: String) {
         _transactionValues.update { it + (settingId to value) }
     }
 
@@ -327,7 +327,9 @@ class SalesReturnViewModel @Inject constructor(
                     is_active = true,
                     transaction_id = transactionId,
                     voucher_id = selectedMaster.voucher.voucher_id,
-                    sales_master_id = selectedMaster.sales_master_id
+                    sales_master_id = selectedMaster.sales_master_id,
+                    member = selectedMaster.member,
+                    member_id = selectedMaster.member_id
                 )
 
                 val masterResponse = apiService.createSalesReturnMaster(masterRequest, tenant)
@@ -370,7 +372,7 @@ class SalesReturnViewModel @Inject constructor(
                             billNo = setting.row,
                             name = setting.name,
                             percentage = setting.percentage?.let { java.math.BigDecimal.valueOf(it) },
-                            amount = transactionDetailAmount(setting.name, totalAmount, totalTaxAmount, currentExtraCharges, overDiscount, customer.igst_status == "YES", _transactionValues.value[setting.id] ?: setting.defaultValue ?: "0.0"),
+                            amount = transactionDetailAmount(setting.name, totalAmount, totalTaxAmount, currentExtraCharges, overDiscount, customer.igst_status == "YES", _transactionValues.value[setting.row] ?: setting.defaultValue ?: "0.0"),
                             dataType = setting.dataType,
                             locked = setting.locked,
                             tableName = setting.tableName,

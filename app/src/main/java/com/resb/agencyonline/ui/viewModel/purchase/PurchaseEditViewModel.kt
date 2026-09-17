@@ -1,5 +1,6 @@
 package com.resb.agencyonline.ui.viewModel.purchase
 
+import android.annotation.SuppressLint
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.resb.agencyonline.model.*
@@ -177,6 +178,7 @@ class PurchaseEditViewModel @Inject constructor(
         }
     }
 
+    @SuppressLint("SuspiciousIndentation")
     fun updatePurchase(
         purchaseMasterId: String,
         supplier: TblLedgerDetails,
@@ -307,7 +309,9 @@ class PurchaseEditViewModel @Inject constructor(
                     remarks = remarks,
                     godown_id = originalMaster.godown_id,
                     transaction_id = originalMaster.transaction.transactionId ?: "33",
-                    is_active = 1L
+                    is_active = 1L,
+                    member = originalMaster.member,
+                    member_id =  originalMaster.member_id
                 )
 
                 val masterResponse = apiService.updatePurchaseMaster(purchaseMasterId, masterRequest, tenant)

@@ -98,7 +98,7 @@ class PhysicalStockViewModel @Inject constructor(
         }
     }
 
-    fun updateTransactionSetting(settingId: Long, value: String) {
+    fun updateTransactionSetting(settingId: String, value: String) {
         val current = _transactionEditorData.value ?: return
         _transactionEditorData.value = current.copy(
             values = current.values + (settingId to value)
@@ -357,7 +357,7 @@ class PhysicalStockViewModel @Inject constructor(
                 // ── 4. Save Transaction Settings ───────────────────────────
                 _transactionEditorData.value?.let { editorData ->
                     val settingDetails = editorData.settings.mapNotNull { setting ->
-                        val value = editorData.values[setting.id]
+                        val value = editorData.values[setting.row]
                         if (value != null && setting.id != null) {
                             InvTransactionDetailsRequest(
                                 transactionId = editorData.transactionId.toString(),
@@ -523,7 +523,7 @@ class PhysicalStockViewModel @Inject constructor(
                 // Update Transaction Settings
                 _transactionEditorData.value?.let { editorData ->
                     val settingDetails = editorData.settings.mapNotNull { setting ->
-                        val value = editorData.values[setting.id]
+                        val value = editorData.values[setting.row]
                         if (value != null && setting.id != null) {
                             InvTransactionDetailsRequest(
                                  transactionId = editorData.transactionId.toString(),

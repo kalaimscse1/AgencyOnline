@@ -72,12 +72,12 @@ class PurchaseReturnEditViewModel @Inject constructor(
     val transactionSettings: StateFlow<List<InvTransactionSettingsResponse>> =
         _allTransactionSettings.map { list -> list.filter { it.locked?.uppercase() != "HIDE" } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    private val _transactionValues = MutableStateFlow<Map<Long, String>>(emptyMap())
-    val transactionValues: StateFlow<Map<Long, String>> = _transactionValues.asStateFlow()
+    private val _transactionValues = MutableStateFlow<Map<String, String>>(emptyMap())
+    val transactionValues: StateFlow<Map<String, String>> = _transactionValues.asStateFlow()
     val extraCharges: StateFlow<Double> = combine(_allTransactionSettings, _transactionValues) { settings, values ->
         settings.sumOf { setting ->
-            val value = (values[setting.id] ?: setting.defaultValue ?: "0.0").toDoubleOrNull() ?: 0.0
-            if (setting.accounts?.uppercase() == "DEBIT") -value else value
+            val value = (values[setting.row] ?: setting.defaultValue ?: "0.0").toDoubleOrNull() ?: 0.0
+            if (setting.accounts?.uppercase() == "D") -value else value
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
@@ -100,7 +100,7 @@ class PurchaseReturnEditViewModel @Inject constructor(
                 val transactionData = loadTransactionEditorData(
                     apiService,
                     tenant,
-                    "PURCHASE RETURN",
+                    transactionId = returnMaster.transaction.transactionId?:"","PURCHASE RETURN",
                     returnMaster.transaction.transactionId ?: "34L",
                     returnMasterId
                 )
@@ -121,7 +121,7 @@ class PurchaseReturnEditViewModel @Inject constructor(
 
     fun resetSaveState() { _saveState.value = SaveState.Idle }
 
-    fun onTransactionValueChange(settingId: Long, value: String) {
+    fun onTransactionValueChange(settingId: String, value: String) {
         _transactionValues.update { it + (settingId to value) }
     }
 
@@ -225,7 +225,7 @@ class PurchaseReturnEditViewModel @Inject constructor(
                     total_qty = totalQtyCount, total_amount = totalAmount + currentExtraCharges, total_tax = totalTaxAmount,
                     discount = overDiscount, net_amount = totalAmount + totalTaxAmount + currentExtraCharges - overDiscount,
                      remarks = remarks, godown_id = originalMaster.godown_id, transaction_id = _transactionId.value.toString(), total_box = totalBoxCount,
-                    is_active = 1L, purchase_master_id = originalMaster.purchase_master.purchase_master_id
+                    is_active = 1L, purchase_master_id = originalMaster.purchase_master.purchase_master_id, member = originalMaster.member, member_id = originalMaster.member_id
                 )
 
                 if (apiService.updatePurchaseReturnMaster(returnMasterId, masterRequest, tenant).isSuccessful) {
@@ -250,7 +250,7 @@ class PurchaseReturnEditViewModel @Inject constructor(
                                     currentExtraCharges,
                                     overDiscount,
                                     supplier.igst_status == "YES",
-                                    _transactionValues.value[setting.id] ?: setting.defaultValue ?: "0.0"
+                                    _transactionValues.value[setting.row] ?: setting.defaultValue ?: "0.0"
                                 ),
                                 dataType = setting.dataType,
                                 locked = setting.locked,

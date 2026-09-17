@@ -34,8 +34,8 @@ import com.resb.agencyonline.ui.theme.PrimaryGreen
 @Composable
 fun TransactionSettingsCard(
     settings: List<InvTransactionSettingsResponse>,
-    values: Map<Long, String>,
-    onValueChange: (Long, String) -> Unit,
+    values: Map<String, String>,
+    onValueChange: (String, String) -> Unit,
     title: String = "Transaction Settings"
 ) {
     if (settings.isEmpty()) return
@@ -57,7 +57,7 @@ fun TransactionSettingsCard(
             )
             HorizontalDivider()
             settings.forEach { setting ->
-                val settingId = setting.id ?: return@forEach
+                val settingId = setting.row ?: return@forEach
                 val value = values[settingId] ?: setting.defaultValue ?: "0.0"
                 Row(modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(

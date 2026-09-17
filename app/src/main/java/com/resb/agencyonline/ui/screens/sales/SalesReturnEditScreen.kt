@@ -192,9 +192,9 @@ private fun SalesReturnEditContent(
     saveState: SalesReturnEditViewModel.SaveState,
     paddingValues: PaddingValues,
     transactionSettings: List<InvTransactionSettingsResponse>,
-    transactionValues: Map<Long, String>,
+    transactionValues: Map<String, String>,
     extraCharges: Double,
-    onTransactionValueChange: (Long, String) -> Unit,
+    onTransactionValueChange: (String, String) -> Unit,
     onDeleteProductEntry: (InvProductDetailsResponse) -> Unit,
     onSave: (
         customer: TblLedgerDetails,
