@@ -269,9 +269,6 @@ class SalesEditViewModel @Inject constructor(
                     is_active = true,
                     transaction_id = transactionId.toString(),
                     voucher_id = originalMaster.voucher.voucher_id,
-                    vehicle_id = if (isVehicleEnabled) originalMaster.vehicle.vehicle_id else "1",
-                    customer_id = originalMaster.customer.customer_id,
-                    sales_man_id = originalMaster.sales_man.staff_id
                 )
 
                 val masterResponse = apiService.updateSalesMaster(salesMasterId, masterRequest, tenant)
@@ -474,10 +471,7 @@ class SalesEditViewModel @Inject constructor(
                     godown_id = originalMaster.godown_id,
                     is_active = false,
                     transaction_id = (originalMaster.transaction.transactionId ?: 34L).toString(),
-                    voucher_id = originalMaster.voucher.voucher_id,
-                    vehicle_id = originalMaster.vehicle.vehicle_id,
-                    customer_id = originalMaster.customer.customer_id,
-                    sales_man_id = originalMaster.sales_man.staff_id
+                    voucher_id = originalMaster.voucher.voucher_id
                 )
                 
                 apiService.updateSalesMaster(salesMasterId, masterRequest, tenant)

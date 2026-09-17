@@ -327,9 +327,6 @@ class SalesReturnViewModel @Inject constructor(
                     is_active = true,
                     transaction_id = transactionId,
                     voucher_id = selectedMaster.voucher.voucher_id,
-                    vehicle_id = if (isVehicleEnabled) selectedMaster.vehicle.vehicle_id else "1L",
-                    customer_id = selectedMaster.customer.customer_id,
-                    sales_man_id = selectedMaster.sales_man.staff_id,
                     sales_master_id = selectedMaster.sales_master_id
                 )
 

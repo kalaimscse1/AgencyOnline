@@ -72,7 +72,7 @@ fun TransactionSettingsCard(
                         },
                         label = {
                             Text(
-                                setting.displayName ?: setting.name ?: "Value",
+                                setting.name ?: "Value",
                                 fontSize = 11.sp
                             )
                         },

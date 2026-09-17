@@ -330,9 +330,6 @@ class SaleOrderViewModel @Inject constructor(
                     is_active = true,
                     voucher_id = voucher?.voucher_id ?: "0",
                     transaction_id = transactionId.toString(),
-                    vehicle_id = "1",
-                    customer_id = 1L,
-                    sales_man_id = staffId
                 )
 
                 val masterResponse = apiService.createSalesMaster(masterRequest, tenant)
@@ -595,7 +592,7 @@ class SaleOrderViewModel @Inject constructor(
                     if (sessionManager.getInventorySetting()?.vehicle == true) {
                         val vehicleDetailsResponse = apiService.createVehicleDetails(
                             VehicleDetailsRequest(
-                                vehicle_id = masterRequest.vehicle_id,
+                                vehicle_id = "",
                                 ledger_id = masterRequest.ledger_id,
                                 trans_date = getCurrentDateModern(),
                                 member_name = voucher?.voucher_id.toString(),

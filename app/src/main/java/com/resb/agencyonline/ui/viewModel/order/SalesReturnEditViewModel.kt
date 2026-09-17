@@ -216,9 +216,7 @@ class SalesReturnEditViewModel @Inject constructor(
                     total_box = totalBoxCount, total_qty = totalQtyCount, total_amount = totalAmount + currentExtraCharges, total_tax = totalTaxAmount,
                     discount = overDiscount, net_amount = totalNetAmount, remarks = remarks, godown_id = originalMaster.godown_id,
                     is_active = true, transaction_id = _transactionId.value,
-                    voucher_id = originalMaster.voucher.voucher_id, vehicle_id = if (isVehicleEnabled) originalMaster.vehicle.vehicle_id else "1L",
-                    customer_id = originalMaster.customer.customer_id, sales_man_id = originalMaster.sales_man.staff_id,
-                    sales_master_id = originalMaster.sales_master.sales_master_id
+                    voucher_id = originalMaster.voucher.voucher_id,sales_master_id = originalMaster.sales_master.sales_master_id
                 )
 
                 if (apiService.updateSalesReturnMaster(returnMasterId, masterRequest, tenant).isSuccessful) {
@@ -296,9 +294,6 @@ class SalesReturnEditViewModel @Inject constructor(
                     is_active = false,
                     transaction_id = originalMaster.transaction.transactionId ?: "35L",
                     voucher_id = originalMaster.voucher.voucher_id,
-                    vehicle_id = originalMaster.vehicle.vehicle_id,
-                    customer_id = originalMaster.customer.customer_id,
-                    sales_man_id = originalMaster.sales_man.staff_id,
                     sales_master_id = originalMaster.sales_master.sales_master_id
                 )
                 

@@ -34,12 +34,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
-import com.resb.agencyonline.ui.components.BarcodeScannerButton
-import com.resb.agencyonline.ui.components.PurchaseTotalRow
-import com.resb.agencyonline.ui.components.PurchaseDropdownField
-import com.resb.agencyonline.ui.components.PurchaseNumField
-import com.resb.agencyonline.ui.components.PurchaseSelectionDialog
-import com.resb.agencyonline.ui.components.PurchaseBatchDialog
+import com.resb.agencyonline.ui.components.*
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.PurchaseViewModel
 import kotlinx.coroutines.launch
@@ -224,7 +219,8 @@ fun PurchaseScreen(
 
     if (showSupplierDialog) {
         PurchaseSelectionDialog(title = "Select Supplier", searchHint = "Search...", searchValue = supplierSearch, onSearchChange = { supplierSearch = it }, onDismiss = { showSupplierDialog = false }) {
-            ledgers.filter { it.ledger_name.contains(supplierSearch, ignoreCase = true) }.forEach { ledger ->
+            val filtered = ledgers.filter { it.ledger_name.contains(supplierSearch, ignoreCase = true) }
+            filtered.forEach { ledger ->
                 ListItem(headlineContent = { Text(ledger.ledger_name) }, modifier = Modifier.clickable { selectedSupplier = ledger; showSupplierDialog = false })
                 HorizontalDivider()
             }
@@ -233,7 +229,8 @@ fun PurchaseScreen(
 
     if (showItemDialog) {
         PurchaseSelectionDialog(title = "Select Item", searchHint = "Search...", searchValue = itemSearch, onSearchChange = { itemSearch = it }, onDismiss = { showItemDialog = false }) {
-            items.filter { it.itemName?.contains(itemSearch, ignoreCase = true) == true }.forEach { item ->
+            val filtered = items.filter { it.itemName?.contains(itemSearch, ignoreCase = true) == true }
+            filtered.forEach { item ->
                 ListItem(headlineContent = { Text(item.itemName ?: "") }, modifier = Modifier.clickable {
                     selectedItem = item
                     selectedMenuItemResponse = null
