@@ -74,7 +74,7 @@ fun DayBookReportScreen(
     val ledgerList by viewModel.ledgerList.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
-    var id by remember { mutableStateOf<Long>(1) }
+    var id by remember { mutableStateOf<String>("L470") }
     var fromDate by remember { mutableStateOf(LocalDate.now().minusDays(30)) }
     var toDate by remember { mutableStateOf(LocalDate.now()) }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -82,7 +82,7 @@ fun DayBookReportScreen(
     val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
     LaunchedEffect(fromDate, toDate) {
 
-        viewModel.getOpeningBalance(fromDate.format(formatter),1)
+        viewModel.getOpeningBalance(fromDate.format(formatter),"L470")
         viewModel.loadData(fromDate.format(formatter), toDate.format(formatter))
     }
     Scaffold(

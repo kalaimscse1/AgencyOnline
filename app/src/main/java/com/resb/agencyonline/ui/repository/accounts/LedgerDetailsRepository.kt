@@ -96,7 +96,7 @@ class LedgerDetailsRepository @Inject constructor(
         }
     }
 
-    suspend fun getLedgerDetailsById(ledgerId:Long,fromDate: String,toDate: String) : List<TblLedgerDetailsIdResponse>{
+    suspend fun getLedgerDetailsById(ledgerId:String,fromDate: String,toDate: String) : List<TblLedgerDetailsIdResponse>{
         return try {
             apiService.getByLedgerId(
                 ledgerId,
@@ -109,7 +109,7 @@ class LedgerDetailsRepository @Inject constructor(
         }
     }
 
-    suspend fun getOpeningBalance(fromDate: String,ledgerId: Long) : Map<String, Double>{
+    suspend fun getOpeningBalance(fromDate: String,ledgerId: String) : Map<String, Double>{
         return try {
             apiService.getOpeningBalance(
                 fromDate,

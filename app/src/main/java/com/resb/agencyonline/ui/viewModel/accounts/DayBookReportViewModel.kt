@@ -46,7 +46,7 @@ class DayBookReportViewmodel @Inject constructor(
         }
     }
 
-    fun getOpeningBalance(fromDate: String, ledgerId: Long) {
+    fun getOpeningBalance(fromDate: String, ledgerId: String) {
         viewModelScope.launch {
             try {
                 val data = ledgerDetailsRepository.getOpeningBalance(fromDate, ledgerId)

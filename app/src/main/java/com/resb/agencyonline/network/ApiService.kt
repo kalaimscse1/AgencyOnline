@@ -1312,7 +1312,7 @@ interface ApiService {
 
     @GET("ledger/transaction/findById/{id}")
     suspend fun getByLedgerId(
-        @Path("id") ledgerId: Long,
+        @Path("id") ledgerId: String,
         @Header("X-Tenant-ID") tenantId: String,
         @Query("fromDate") fromDate: String,
         @Query("toDate") toDate: String
@@ -1345,7 +1345,7 @@ interface ApiService {
     @GET("ledger/transaction/getOpeningBalance/{fromDate}/{ledger_id}")
     suspend fun getOpeningBalance(
         @Path("fromDate") counterId: String,
-        @Path("ledger_id") voucherType: Long,
+        @Path("ledger_id") voucherType: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Map<String, Double>>
 

@@ -76,14 +76,14 @@ fun DayEntryReportScreen(
     val ledgerList by viewModel.ledgerList.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
-    var id by remember { mutableStateOf<Long>(1) }
+    var id by remember { mutableStateOf<String>("L470") }
     var fromDate by remember { mutableStateOf(LocalDate.now().minusDays(30)) }
     var toDate by remember { mutableStateOf(LocalDate.now()) }
     var showDatePicker by remember { mutableStateOf(false) }
     var isFromDatePicker by remember { mutableStateOf(true) }
     val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
     LaunchedEffect(fromDate, toDate) {
-        viewModel.getOpeningBalance(fromDate.format(formatter),1)
+        viewModel.getOpeningBalance(fromDate.format(formatter),"L470")
         viewModel.loadData(id, fromDate.format(formatter), toDate.format(formatter))
     }
     Scaffold(
@@ -219,9 +219,9 @@ fun DayEntryReportScreen(
                     ) {
                         LedgerDropdown(
                             ledgers = ledgerList,
-                            selectedLedger = ledgerList.find { it.ledger_id.toLong() == id },
+                            selectedLedger = ledgerList.find { it.ledger_id == id },
                             onLedgerSelected = {
-                                id = it.ledger_id.toLong()
+                                id = it.ledger_id
                                 viewModel.loadData(
                                     id,
                                     fromDate.format(formatter),
@@ -308,7 +308,7 @@ fun DayEntryReportScreen(
                         val amountOut = state.ledgers.sumOf { it.amount_out }
                         val bal = openingBalance["opening_balance"] ?:0.0
                         val close = bal + amountIn - amountOut
-                        if (id == 1L) {
+                        if (id == "L470") {
                             item {
                                 Row(
                                     modifier = Modifier
@@ -366,7 +366,7 @@ fun DayEntryReportScreen(
                                 )
                             }
                         }
-                        if (id == 1L) {
+                        if (id == "L470") {
                             item {
                                 Row(
                                     modifier = Modifier
