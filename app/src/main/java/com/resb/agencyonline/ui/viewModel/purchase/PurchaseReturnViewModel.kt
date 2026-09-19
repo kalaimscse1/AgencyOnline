@@ -256,11 +256,11 @@ class PurchaseReturnViewModel @Inject constructor(
                     val menu = detail.menu_item
                     val isIgst = supplier.igst_status == "YES"
 
-                    val taxSplits = try {
-                        apiService.getTaxSplit(menu.tax_id, tenant)
-                    } catch (_: Exception) { emptyList() }
-                    val cgstPer = taxSplits.getOrNull(0)?.tax_split_percentage?.toDouble() ?: 0.0
-                    val sgstPer = taxSplits.getOrNull(1)?.tax_split_percentage?.toDouble() ?: 0.0
+                    val taxSplits =
+                        apiService.getTaxById(menu.tax_id, tenant)
+
+                    val cgstPer = taxSplits.cgst_per
+                    val sgstPer = taxSplits.sgst_per
                     val totalTaxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
 
                     val gstResult = calculateGst(

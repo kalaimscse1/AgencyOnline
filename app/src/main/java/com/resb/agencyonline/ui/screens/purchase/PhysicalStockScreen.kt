@@ -306,8 +306,8 @@ fun PhysicalStockScreen(
                                 supportingContent = { Text("${item.itemCode ?: ""} | Stock: ${item.stock ?: 0.0}", style = MaterialTheme.typography.bodySmall) },
                                 modifier = Modifier.clickable {
                                     selectedItem = item
-                                    if (isBatchEnabled) viewModel.loadBatchesForItem(item.itemId?.toLong() ?: 0L)
-                                    viewModel.loadMenuItemForSelection(item.itemId?.toLong() ?: 0L)
+                                    if (isBatchEnabled) viewModel.loadBatchesForItem(item.itemId ?: "")
+                                    viewModel.loadMenuItemForSelection(item.itemId ?: "")
                                     showItemDialog = false
                                     itemSearch = ""
                                 }

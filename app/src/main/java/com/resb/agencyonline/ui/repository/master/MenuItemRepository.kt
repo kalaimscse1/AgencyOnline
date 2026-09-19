@@ -86,7 +86,7 @@ class MenuItemRepository @Inject constructor(
         }
     }
 
-    suspend fun getMenuItemById(id: Long): TblMenuItemResponse? {
+    suspend fun getMenuItemById(id: String): TblMenuItemResponse? {
         val response = apiService.getMenuItemById(id, sessionManager.getCompanyCode() ?: "")
         return if (response.isSuccessful) response.body() else null
     }

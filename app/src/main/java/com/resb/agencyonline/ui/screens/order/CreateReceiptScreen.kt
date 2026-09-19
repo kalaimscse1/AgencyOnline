@@ -149,7 +149,7 @@ fun CreateReceiptScreen(
     var categorySearchQuery by remember { mutableStateOf("") }
     var transactionTypeSearch by remember { mutableStateOf("") }
 
-    val reservedQtys = remember { mutableStateMapOf<Long, Double>() }
+    val reservedQtys = remember { mutableStateMapOf<String, Double>() }
 
     // Trigger dialog if multiple types exist and none is selected
     LaunchedEffect(availableTransactions, selectedTransactionType) {
@@ -170,8 +170,8 @@ fun CreateReceiptScreen(
         if (showItemDialog) {
             allItems.forEach { item ->
                 item.itemId?.let { id ->
-                    val sum = viewModel.fetchReservedQty(id.toLong(), batchId = item.batch?.firstOrNull()?.batchNo?:"B1")
-                    reservedQtys[id.toLong()] = sum
+                    val sum = viewModel.fetchReservedQty(id, batchId = item.batch?.firstOrNull()?.batchNo?:"B1")
+                    reservedQtys[id] = sum
                 }
             }
         }
@@ -435,7 +435,7 @@ fun CreateReceiptScreen(
                                                 TextField(value = entry.rate, onValueChange = { entry.rate = it }, enabled = isRateLock, modifier = Modifier.width(80.dp).onFocusChanged { if (it.isFocused) { scope.launch { delay(50); entry.rate = entry.rate.copy(selection = TextRange(0, entry.rate.text.length)) } } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.Center), singleLine = true, colors = TextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent))
                                                 TextField(value = entry.itemDiscount, onValueChange = { entry.itemDiscount = it }, modifier = Modifier.width(60.dp).onFocusChanged { if (it.isFocused) { scope.launch { delay(50); entry.itemDiscount = entry.itemDiscount.copy(selection = TextRange(0, entry.itemDiscount.text.length)) } } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.Center), singleLine = true, colors = TextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent))
                                                 Text(String.format(Locale.getDefault(), "%.2f", amount), modifier = Modifier.width(90.dp), fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                                IconButton(onClick = { viewModel.removeTmpItem(entry.item.itemId!!.toLong()); receiptItems.remove(entry) }, modifier = Modifier.size(40.dp).padding(start = 8.dp)) { Icon(Icons.Default.Delete, contentDescription = "Remove", tint = Color.Red, modifier = Modifier.size(18.dp)) }
+                                                IconButton(onClick = { viewModel.removeTmpItem(entry.item.itemId ?:""); receiptItems.remove(entry) }, modifier = Modifier.size(40.dp).padding(start = 8.dp)) { Icon(Icons.Default.Delete, contentDescription = "Remove", tint = Color.Red, modifier = Modifier.size(18.dp)) }
                                             }
                                             HorizontalDivider(thickness = 0.5.dp, color = Color.LightGray)
                                         }
@@ -578,7 +578,7 @@ fun CreateReceiptScreen(
                                     TextField(value = entry.rate, onValueChange = { entry.rate = it }, enabled = isRateLock, modifier = Modifier.width(70.dp).onFocusChanged { if (it.isFocused) { scope.launch { delay(50); entry.rate = entry.rate.copy(selection = TextRange(0, entry.rate.text.length)) } } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), textStyle = TextStyle(fontSize = 11.sp, textAlign = TextAlign.Center), colors = TextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent))
                                     TextField(value = entry.itemDiscount, onValueChange = { entry.itemDiscount = it }, modifier = Modifier.width(55.dp).onFocusChanged { if (it.isFocused) { scope.launch { delay(50); entry.itemDiscount = entry.itemDiscount.copy(selection = TextRange(0, entry.itemDiscount.text.length)) } } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), textStyle = TextStyle(fontSize = 11.sp, textAlign = TextAlign.Center), colors = TextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent))
                                     Text(String.format(Locale.getDefault(), "%.2f", rowAmount), modifier = Modifier.width(80.dp), fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                    IconButton(onClick = { viewModel.removeTmpItem(entry.item.itemId!!.toLong()); receiptItems.remove(entry); if (receiptItems.isEmpty()) showConfirmDialog = false }, modifier = Modifier.size(32.dp).padding(start = 4.dp)) { Icon(Icons.Default.Delete, contentDescription = "Remove", tint = Color.Red, modifier = Modifier.size(16.dp)) }
+                                    IconButton(onClick = { viewModel.removeTmpItem(entry.item.itemId!!); receiptItems.remove(entry); if (receiptItems.isEmpty()) showConfirmDialog = false }, modifier = Modifier.size(32.dp).padding(start = 4.dp)) { Icon(Icons.Default.Delete, contentDescription = "Remove", tint = Color.Red, modifier = Modifier.size(16.dp)) }
                                 }
                                 HorizontalDivider()
                             }
@@ -634,7 +634,7 @@ fun CreateReceiptScreen(
                             items(filteredBySearch) { item ->
                                 val effectiveRate = getEffectiveRate(item, selectedLedger)
                                 val isSelected = receiptItems.any { it.item.itemId == item.itemId }
-                                val otherReserved = reservedQtys[item.itemId?.toLong() ?: 0L] ?: 0.0
+                                val otherReserved = reservedQtys[item.itemId ?: ""] ?: 0.0
                                 
                                 ListItem(
                                     headlineContent = { Text(item.itemName ?: "", color = if (isSelected) SuccessGreen else Color.Black, fontWeight = FontWeight.Bold) },

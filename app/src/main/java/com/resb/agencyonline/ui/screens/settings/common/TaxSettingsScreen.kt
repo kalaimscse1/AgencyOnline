@@ -253,20 +253,26 @@ fun TaxDialog(
 ) {
     var taxName by remember { mutableStateOf(tax?.tax_name ?: "") }
     var taxPercentage by remember { mutableStateOf(tax?.tax_per?.toString() ?: "") }
-    var cessPercentage by remember { mutableStateOf(tax?.sgst_per?.toString() ?: "") }
+    var cgstPercentage by remember { mutableStateOf(tax?.cgst_per?.toString() ?: "") }
+    var sgstPercentage by remember { mutableStateOf(tax?.sgst_per?.toString() ?: "") }
+    var igstPercentage by remember { mutableStateOf(tax?.igst_per?.toString() ?: "") }
     var isActive by remember { mutableStateOf(tax?.is_active ?: true) }
     
     val focusManager = LocalFocusManager.current
     val nameFocus = remember { FocusRequester() }
     val taxFocus = remember { FocusRequester() }
-    val cessFocus = remember { FocusRequester() }
+    val cgstFocus = remember { FocusRequester() }
+    val sgstFocus = remember { FocusRequester() }
+    val igstFocus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
         nameFocus.requestFocus()
     }
 
     var taxPercentageError by remember { mutableStateOf<String?>(null) }
-    var cessPercentageError by remember { mutableStateOf<String?>(null) }
+    var cgstPercentageError by remember { mutableStateOf<String?>(null) }
+    var sgstPercentageError by remember { mutableStateOf<String?>(null) }
+    var igstPercentageError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -302,21 +308,61 @@ fun TaxDialog(
                         keyboardType = KeyboardType.Number,
                         imeAction = ImeAction.Next
                     ),
-                    keyboardActions = KeyboardActions(onNext = { cessFocus.requestFocus() })
+                    keyboardActions = KeyboardActions(onNext = { cgstFocus.requestFocus() })
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
-                    value = cessPercentage,
+                    value = cgstPercentage,
                     onValueChange = { 
-                        cessPercentage = it
-                        cessPercentageError = if (it.toDoubleOrNull() == null && it.isNotBlank()) "Invalid number" else null
+                        cgstPercentage = it
+                        cgstPercentageError = if (it.toDoubleOrNull() == null && it.isNotBlank()) "Invalid number" else null
                     },
-                    label = { Text("Cess Percentage") },
-                    isError = cessPercentageError != null,
-                    supportingText = { cessPercentageError?.let { Text(it) } },
+                    label = { Text("CGST Percentage") },
+                    isError = cgstPercentageError != null,
+                    supportingText = { cgstPercentageError?.let { Text(it) } },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusRequester(cessFocus),
+                        .focusRequester(sgstFocus),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Next
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = sgstPercentage,
+                    onValueChange = {
+                        sgstPercentage = it
+                        sgstPercentageError = if (it.toDoubleOrNull() == null && it.isNotBlank()) "Invalid number" else null
+                    },
+                    label = { Text("SGST Percentage") },
+                    isError = sgstPercentageError != null,
+                    supportingText = { sgstPercentageError?.let { Text(it) } },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(sgstFocus),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Next
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = igstPercentage,
+                    onValueChange = {
+                        igstPercentage = it
+                        igstPercentageError = if (it.toDoubleOrNull() == null && it.isNotBlank()) "Invalid number" else null
+                    },
+                    label = { Text("IGST Percentage") },
+                    isError = igstPercentageError != null,
+                    supportingText = { igstPercentageError?.let { Text(it) } },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(igstFocus),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Number,
@@ -345,16 +391,17 @@ fun TaxDialog(
                         tax_name = tax?.tax_name ?: taxName,
                         fullname = tax?.fullname ?: taxName,
                         tax_per = tax?.tax_per ?: taxPercentage.toDoubleOrNull() ?: 0.0,
-                        sgst_per = tax?.sgst_per ?: cessPercentage.toDoubleOrNull() ?: 0.0,
-                        cgst_per = tax?.cgst_per ?: 0.0,
-                        igst_per = tax?.igst_per ?: 0.0,
+                        sgst_per = tax?.sgst_per ?: sgstPercentage.toDoubleOrNull() ?: 0.0,
+                        cgst_per = tax?.cgst_per ?: cgstPercentage.toDoubleOrNull() ?: 0.0,
+                        igst_per = tax?.igst_per ?: igstPercentage.toDoubleOrNull() ?: 0.0,
                         order_by = tax?.order_by ?: 0L,
                         is_active = tax?.is_active ?: isActive
                     )
                     onSave(newTable)
                 },
                 enabled = taxName.isNotBlank() && taxPercentage.isNotBlank() &&
-                        taxPercentage.toDoubleOrNull() != null && cessPercentage.toDoubleOrNull() != null
+                        taxPercentage.toDoubleOrNull() != null && sgstPercentage.toDoubleOrNull() != null&&
+                        cgstPercentage.toDoubleOrNull() != null && igstPercentage.toDoubleOrNull() != null
             ) {
                 Text(if (tax != null) "Update" else "Save")
             }

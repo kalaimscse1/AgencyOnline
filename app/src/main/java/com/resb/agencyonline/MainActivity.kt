@@ -23,7 +23,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -64,35 +63,12 @@ import com.resb.agencyonline.ui.screens.login.RegistrationScreen
 import com.resb.agencyonline.ui.screens.masters.*
 import com.resb.agencyonline.ui.screens.order.CreateReceiptScreen
 import com.resb.agencyonline.ui.screens.purchase.*
-import com.resb.agencyonline.ui.screens.purchase.PhysicalStockScreen
-import com.resb.agencyonline.ui.screens.purchase.StockJournalScreen
 import com.resb.agencyonline.ui.screens.sales.*
 import com.resb.agencyonline.ui.screens.payment.CustomerPaymentScreen
 import com.resb.agencyonline.ui.screens.profile.ProfileScreen
 import com.resb.agencyonline.ui.screens.settings.SettingsScreen
-import com.resb.agencyonline.ui.screens.settings.common.ChangePasswordScreen
-import com.resb.agencyonline.ui.screens.settings.common.CounterSettingsScreen
-import com.resb.agencyonline.ui.screens.settings.common.CustomerSettingsScreen
-import com.resb.agencyonline.ui.screens.settings.common.GeneralSettingsScreen
-import com.resb.agencyonline.ui.screens.settings.common.KitchenCategorySettingsScreen
-import com.resb.agencyonline.ui.screens.settings.common.PrinterSettingsScreen
-import com.resb.agencyonline.ui.screens.settings.common.ResetScreen
-import com.resb.agencyonline.ui.screens.settings.common.RestaurantProfileScreen
-import com.resb.agencyonline.ui.screens.settings.common.RoleSettingsScreen
-import com.resb.agencyonline.ui.screens.settings.common.StaffSettingsScreen
-import com.resb.agencyonline.ui.screens.settings.common.TaxSettingsScreen
-import com.resb.agencyonline.ui.screens.settings.common.TaxSplitSettingsScreen
-import com.resb.agencyonline.ui.screens.settings.common.UnitConversionSettingsScreen
-import com.resb.agencyonline.ui.screens.settings.common.UnitSettingsScreen
-import com.resb.agencyonline.ui.screens.settings.common.UpiTypeSettingScreen
-import com.resb.agencyonline.ui.screens.settings.common.VoucherSettingsScreen
-import com.resb.agencyonline.ui.screens.settings.common.VoucherTypeSettingsScreen
-import com.resb.agencyonline.ui.screens.settings.common.printer.CreateTemplateScreen
-import com.resb.agencyonline.ui.screens.settings.common.printer.EditPrintSettingsScreen
-import com.resb.agencyonline.ui.screens.settings.common.printer.PrintPreviewScreen
-import com.resb.agencyonline.ui.screens.settings.common.printer.PrintSettingsScreen
-import com.resb.agencyonline.ui.screens.settings.common.printer.SectionOrderEditorScreen
-import com.resb.agencyonline.ui.screens.settings.common.printer.TemplateListScreen
+import com.resb.agencyonline.ui.screens.settings.common.*
+import com.resb.agencyonline.ui.screens.settings.common.printer.*
 import com.resb.agencyonline.ui.screens.settings.inventory.*
 import com.resb.agencyonline.ui.screens.splash.SplashScreen
 import com.resb.agencyonline.ui.screens.support.SupportScreen
@@ -1035,13 +1011,6 @@ fun AppNavigation(
             )
         }
 
-        composable("tax_split_setting") {
-            TaxSplitSettingsScreen(
-                onBackPressed = { navController.popBackStack() },
-                navController = navController
-            )
-        }
-
         composable("restaurant_profile_setting") {
             RestaurantProfileScreen(
                 onBackPressed = { navController.popBackStack() },
@@ -1092,20 +1061,6 @@ fun AppNavigation(
                 drawerState = drawerState,
                 navController = navController,
                 entryNo = entryNo.trim().replace(Regex("[^a-zA-Z0-9_-]"), "")
-            )
-        }
-
-        composable("unit_conversion_setting") {
-            UnitConversionSettingsScreen(
-                onBackPressed = { navController.popBackStack() },
-                navController = navController
-            )
-        }
-
-        composable("upi_type_setting") {
-            UpiTypeSettingScreen(
-                onBackPressed = { navController.popBackStack() },
-                navController = navController
             )
         }
 

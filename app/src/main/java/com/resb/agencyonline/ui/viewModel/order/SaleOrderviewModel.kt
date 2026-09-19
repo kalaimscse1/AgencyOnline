@@ -200,7 +200,7 @@ class SaleOrderViewModel @Inject constructor(
         }
     }
 
-    suspend fun fetchReservedQty(itemId: Long, batchId: String = ""): Double {
+    suspend fun fetchReservedQty(itemId: String, batchId: String = ""): Double {
         return try {
             val response = apiService.sumTmpQtyByItemIdAndBatchId(itemId, batchId=batchId,sessionManager.getCompanyCode() ?: "")
             val values = response.body()
@@ -210,7 +210,7 @@ class SaleOrderViewModel @Inject constructor(
         }
     }
 
-    fun removeTmpItem(itemId: Long) {
+    fun removeTmpItem(itemId: String) {
         viewModelScope.launch {
             try {
                 apiService.deleteByOrderIdAndItemId(_currentOrderId.value, itemId, sessionManager.getCompanyCode() ?: "")
@@ -243,10 +243,10 @@ class SaleOrderViewModel @Inject constructor(
                 val voucher = _voucher.value ?: apiService.getVoucherByCounterId(
                     counterId,
                     tenant,
-                    "BILL"
+                    "Item Sales"
                 ).body()
 
-                val orderNoMap = apiService.getOrderNo(tenant, counterId, "BILL")
+                val orderNoMap = apiService.getOrderNo(tenant, counterId, "Item Sales")
                 val salesMasterId = orderNoMap["order_master_id"] ?: "S-${System.currentTimeMillis()}"
 
                 var totalTaxAmount = 0.0
@@ -259,17 +259,17 @@ class SaleOrderViewModel @Inject constructor(
 
                 for (salesItem in items) {
                     val batchId = if (isBatchEnabled) {
-                        val batches = apiService.getAllBatches(salesItem.item.itemId?.toLong() ?: 0L, tenant).body() ?: emptyList()
+                        val batches = apiService.getAllBatches(salesItem.item.itemId ?: "", tenant).body() ?: emptyList()
                         batches.getOrNull(0)?.batch_number ?: ""
                     } else "B1"
 
-                    val menuRes = apiService.getMenuItemById(salesItem.item.itemId?.toLong() ?: 0L, tenant)
+                    val menuRes = apiService.getMenuItemById(salesItem.item.itemId  ?: "", tenant)
                     if (menuRes.isSuccessful) {
                         val menu = menuRes.body()!!
 
-                        val taxSplits = apiService.getTaxSplit(menu.tax_id, tenant)
-                        val cgstPer = taxSplits.getOrNull(0)?.tax_split_percentage?.toDouble() ?: 0.0
-                        val sgstPer = taxSplits.getOrNull(1)?.tax_split_percentage?.toDouble() ?: 0.0
+                        val taxSplits = apiService.getTaxById(menu.tax_id, tenant)
+                        val cgstPer = taxSplits.cgst_per
+                        val sgstPer = taxSplits.sgst_per
                         val totalTaxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
 
                         val gstResult = calculateGst(
@@ -282,7 +282,7 @@ class SaleOrderViewModel @Inject constructor(
 
                         detailsToSave.add(SalesDetailsRequest(
                             sales_master_id = salesMasterId,
-                            menu_item_id = salesItem.item.itemId.toString(),
+                            menu_item_id = salesItem.item.itemId ?:"",
                             unit_id = menu.unit_id,
                             qty = salesItem.unitQty.toDouble(),
                             box = salesItem.boxQty,
@@ -326,11 +326,11 @@ class SaleOrderViewModel @Inject constructor(
                     discount = overDiscount,
                     net_amount = totalNetAmount,
                     remarks = "",
-                    godown_id = (sessionManager.getUser()?.godown?.godown_id ?: 1L).toString(),
+                    godown_id = sessionManager.getUser()?.godown?.godown_id ?: "",
                     is_active = true,
                     voucher_id = voucher?.voucher_id ?: "0",
-                    transaction_id = transactionId.toString(),
-                    member = voucher?.voucher_id.toString(),
+                    transaction_id = transactionId,
+                    member = voucher?.voucher_id ?:"",
                     member_id = salesMasterId
                 )
 
@@ -340,7 +340,7 @@ class SaleOrderViewModel @Inject constructor(
                     _currentOrderId.value = "TMP-${System.currentTimeMillis()}-${(100..999).random()}"
 
                     detailsToSave.forEach { detail ->
-                        val unit = apiService.getUnitById(detail.unit_id.toInt(), tenant).body()!!
+                        val unit = apiService.getUnitById(detail.unit_id, tenant).body()!!
                         apiService.createSalesDetails(detail, tenant)
                         apiService.updateStockMinus(detail.menu_item_id, detail.qty, tenant)
                         if (isBatchEnabled && detail.batch_id.isNotBlank()) {
@@ -352,16 +352,16 @@ class SaleOrderViewModel @Inject constructor(
                         }
                     }
                     val itemDetails = detailsToSave.map {
-                        val unit = apiService.getUnitById(it.unit_id.toInt(), tenant).body()!!
+                        val unit = apiService.getUnitById(it.unit_id, tenant).body()!!
 
                         TblItemDetailsRequest(
                             item_id = it.menu_item_id,
-                            godown_id = (sessionManager.getUser()?.godown?.godown_id ?: 1L).toString(),
-                            party_member = "${voucher?.voucher_id ?: 0L}",
+                            godown_id = sessionManager.getUser()?.godown?.godown_id ?:"",
+                            party_member = voucher?.voucher_id ?: "",
                             party_id = "5",
                             bill_no = salesMasterId,
                             date = getCurrentDateModern(),
-                            member = ledger.ledgerId.toString(),
+                            member = ledger.ledgerId ?:"",
                             member_id = salesMasterId,
                             bag_per_amt = 0.0,
                             bag_in = 0.0,
@@ -370,7 +370,7 @@ class SaleOrderViewModel @Inject constructor(
                             weight_out = 0.0,
                             amount_in = it.total,
                             amount_out = 0.0,
-                            transaction_id = transactionId.toString()
+                            transaction_id = transactionId
                         )
                     }
                     apiService.createBulkItemDetails(itemDetails, tenant)
@@ -383,7 +383,7 @@ class SaleOrderViewModel @Inject constructor(
                                     InvTransactionDetailsRequest(
                                         transactionId = transactionId,
                                         transactionDate = getCurrentDateModern(),
-                                        member = ledger.ledgerId.toString(),
+                                        member = ledger.ledgerId,
                                         memberId = salesMasterId,
                                         billNo = salesMasterId,
                                         name = setting.name,
@@ -530,7 +530,7 @@ class SaleOrderViewModel @Inject constructor(
                             date = getCurrentDateModern(),
                             time = getCurrentTimeModern(),
                             party_member = voucher?.voucher_name ?: "",
-                            member = voucher?.voucher_id.toString(),
+                            member = voucher?.voucher_id ?:"",
                             member_id = salesMasterId,
                             purpose = "",
                             amount_in = totalNetAmount,
@@ -555,14 +555,14 @@ class SaleOrderViewModel @Inject constructor(
 
                     apiService.createAuditing(
                         TblAuditingRequest(
-                            id = "5",
+                            id = ledger.ledgerId ?: "",
                             modify_date = getCurrentDateModern(),
                             modify_time = getCurrentTimeModern(),
                             groups = "NEW",
                             counter_id = counterId,
                             user_id = staffId,
                             created_date = getCurrentDateModern(),
-                            member = "${voucher?.voucher_id ?: 0L}",
+                            member = voucher?.voucher_id ?: "",
                             member_id = salesMasterId,
                             narration = "BILL-${salesMasterId}",
                             credit = totalNetAmount,
@@ -575,11 +575,11 @@ class SaleOrderViewModel @Inject constructor(
                             voucher_primary = voucher?.voucher_id ?:"",
                             voucher_date = getCurrentDateModern(),
                             voucher_time = getCurrentTimeModern(),
-                            id = ledger.ledgerId ?: "5L",
-                            godown_id = (sessionManager.getUser()?.godown?.godown_id ?: 1L).toString(),
+                            id = ledger.ledgerId ?: "",
+                            godown_id = sessionManager.getUser()?.godown?.godown_id ?: "",
                             counter_id = counterId,
                             user_id = staffId,
-                            member = "${voucher?.voucher_id ?: 0L}",
+                            member = voucher?.voucher_id ?: "",
                             member_id = salesMasterId,
                             narration = "BILL-$salesMasterId",
                             debit = 0.0,

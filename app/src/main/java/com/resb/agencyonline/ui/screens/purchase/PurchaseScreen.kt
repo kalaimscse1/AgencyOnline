@@ -236,11 +236,11 @@ fun PurchaseScreen(
                     selectedMenuItemResponse = null
                     viewModel.clearSelectedMenuItemResponse()
                     if (isBatchEnabled) {
-                        viewModel.loadBatchesForItem(item.itemId?.toLong() ?: 0L)
+                        viewModel.loadBatchesForItem(item.itemId ?: "")
                         newBatchNumber = viewModel.generateNextBarcode()
                         isNewBatch = true
                     }
-                    viewModel.loadMenuItemForSelection(item.itemId?.toLong() ?: 0L)
+                    viewModel.loadMenuItemForSelection(item.itemId ?: "")
                     mrpRate = TextFieldValue(item.mrp?.toString() ?: "0")
                     salesRate = TextFieldValue(item.saleRate?.toString() ?: "0")
                     showItemDialog = false

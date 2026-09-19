@@ -191,7 +191,7 @@ interface ApiService {
 
     @GET("menu/menuItem/getMenuItem/{menu_item_id}")
     suspend fun getMenuItemById(
-        @Path("menu_item_id") id: Long,
+        @Path("menu_item_id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<TblMenuItemResponse>
 
@@ -459,7 +459,7 @@ interface ApiService {
 
     @GET("settings/tax/getTax/{tax_id}")
     suspend fun getTaxById(
-        @Path("tax_id") id: Int,
+        @Path("tax_id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Tax
 
@@ -481,44 +481,6 @@ interface ApiService {
         @Path("id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     )
-
-    /**
-     * TaxSplitSettings Management
-     */
-
-    @GET("settings/tax/getTaxSplitByIsActive")
-    suspend fun getTaxSplits(@Header("X-Tenant-ID") tenantId: String): Response<List<TblTaxSplit>>
-
-    @GET("settings/tax/getTaxSplit/{tax_split_id}")
-    suspend fun getTaxSplitById(
-        @Path("tax_split_id") id: Int,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<TblTaxSplit>
-
-    @POST("settings/tax/addTaxSplit")
-    suspend fun createTaxSplit(
-        @Body taxSplit: TaxSplit,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<TblTaxSplit>
-
-    @PUT("settings/tax/updateTaxSplit/{tax_split_id}")
-    suspend fun updateTaxSplit(
-        @Path("tax_split_id") id: Long,
-        @Body taxSplit: TaxSplit,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<Int>
-
-    @DELETE("settings/tax/deleteTaxSplitById/{tax_split_id}")
-    suspend fun deleteTaxSplit(
-        @Path("tax_split_id") id: Long,
-        @Header("X-Tenant-ID") tenantId: String
-    )
-
-    @GET("settings/tax/getTaxSplitByTaxId/{tax_id}")
-    suspend fun getTaxSplit(
-        @Path("tax_id") taxId: String,
-        @Header("X-Tenant-ID") tenantId: String
-    ): List<TblTaxSplit>
 
     /**
      * RestaurantProfileSettings Management
@@ -815,122 +777,6 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Unit>
 
-    /**
-     * Payment Management
-     */
-
-    @GET("payment/getBillNoByCounterId")
-    suspend fun getBillNoByCounterId(
-        @Query("counterId") counterId: String,
-        @Query("voucherType") voucherType: String,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Map<String, String>
-
-    @POST("payment/addPayment")
-    suspend fun addPayment(
-        @Body paymentRequest: TblBillingRequest,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<TblBillingResponse>
-
-    @GET("payment/checkExistsOrNotByOrderNoForBilling/{order_master_id}")
-    suspend fun checkBillExists(
-        @Path("order_master_id") orderId: String,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<ApiResponse<Boolean>>
-
-    @GET("payment/getPayment/{bill_no}")
-    suspend fun getPaymentByBillNo(
-        @Path("bill_no") billNo: String,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<TblBillingResponse>
-
-    @DELETE("payment/resetDue/{bill_no}")
-    suspend fun resetDue(
-        @Path("bill_no") billNo: String,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<Int>
-
-    @DELETE("order/orderDetails/updateByGst/{order_master_id}")
-    suspend fun updateGstForOrderDetails(
-        @Path("order_master_id") orderId: String,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<Int>
-
-    @DELETE("order/orderDetails/updateByIgst/{order_master_id}")
-    suspend fun updateIgstForOrderDetails(
-        @Path("order_master_id") orderId: String,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<Int>
-
-    @DELETE("payment/deleteBillByBillId/{bill_no}")
-    suspend fun deleteByBillNo(
-        @Path("bill_no") billNo: String,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<Int>
-
-    @PUT("payment/updatePayment/{bill_no}")
-    suspend fun updateByBillNo(
-        @Path("bill_no") billNo: String,
-        @Body bill: TblBillingRequest,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<Int>
-
-    /**
-     * Reports Management
-     */
-
-    @GET("report/today-sales")
-    suspend fun getTodaySales(@Header("X-Tenant-ID") tenantId: String): Response<TodaySalesReport>
-
-    @GET("report/gst-summary")
-    suspend fun getGSTSummary(@Header("X-Tenant-ID") tenantId: String): Response<GSTSummaryReport>
-
-    @GET("api/reports/today-sales")
-    suspend fun getReportsForDate(
-        @Query("date") date: String? = null
-    ): ReportResponse
-
-    @GET("payment/getPaidBills")
-    suspend fun getSalesReport(
-        @Header("X-Tenant-ID") tenantId: String,
-        @Query("fromDate") date: String,
-        @Query("toDate") toDate: String
-    ): Response<List<TblBillingResponse>>
-
-    @GET("payment/getUnPaidBills")
-    suspend fun getUnPaidBills(
-        @Header("X-Tenant-ID") tenantId: String,
-        @Query("fromDate") date: String,
-        @Query("toDate") toDate: String
-    ): Response<List<TblBillingResponse>>
-
-    @GET("report/getOrderDetailsByMenuItemId")
-    suspend fun getItemReport(
-        @Header("X-Tenant-ID") tenantId: String,
-        @Query("fromDate") date: String,
-        @Query("toDate") toDate: String
-    ): Response<List<ItemReport>>
-
-    @GET("report/getOrderDetailsByMenuCatId")
-    suspend fun getCategoryReport(
-        @Header("X-Tenant-ID") tenantId: String,
-        @Query("fromDate") date: String,
-        @Query("toDate") toDate: String
-
-    ): Response<List<CategoryReport>>
-
-    @GET("payment/getYearlySummary")
-    suspend fun getYearlySummary(
-        @Header("X-Tenant-ID") tenantId: String,
-        @Query("year") year: String
-    ): Response<List<BillingSummary>>
-
-    @GET("payment/getMonthlySummary")
-    suspend fun getMonthlySummary(
-        @Header("X-Tenant-ID") tenantId: String,
-        @Query("month") month: String,
-        @Query("year") year: String
-    ): Response<List<TblBillingResponse>>
 
     /**
      * Kitchen Category Management
@@ -1030,7 +876,7 @@ interface ApiService {
 
     @GET("settings/unit/getUnit/{unit_id}")
     suspend fun getUnitById(
-        @Path("unit_id") id: Int,
+        @Path("unit_id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<TblUnit>
 
@@ -1075,48 +921,12 @@ interface ApiService {
     suspend fun resetData(@Header("X-Tenant-ID") tenantId: String): Response<ApiResponse<Boolean>>
 
 
-    /**
-     * GST Reports Management
-     */
-
-    @GET("report/getGSTReport")
-    suspend fun getGSTReport(
-        @Header("X-Tenant-ID") tenantId: String,
-        @Query("fromDate") fromDate: String,
-        @Query("toDate") toDate: String
-    ): Response<List<ReportGSTResponse>>
-
-    @GET("report/getHsnReport")
-    suspend fun getHsnReport(
-        @Header("X-Tenant-ID") tenantId: String,
-        @Query("fromDate") fromDate: String,
-        @Query("toDate") toDate: String
-    ): Response<List<HsnReport>>
-
     @GET("inventory-report/getGstDocs")
     suspend fun getGstDocs(
         @Header("X-Tenant-ID") tenantId: String,
         @Query("fromDate") fromDate: String,
         @Query("toDate") toDate: String
     ): Response<List<GSTRDOCS>>
-
-    @GET("report/getGstB2CReport")
-    suspend fun getGstB2CReport(
-        @Header("X-Tenant-ID") tenantId: String,
-        @Query("fromDate") fromDate: String,
-        @Query("toDate") toDate: String
-    ): Response<List<ReportGstB2CResponse>>
-
-    @GET("report/getGstB2BReport")
-    suspend fun getGstB2BReport(
-        @Header("X-Tenant-ID") tenantId: String,
-        @Query("fromDate") fromDate: String,
-        @Query("toDate") toDate: String
-    ): Response<List<GstB2BResponse>>
-
-
-
-
 
     /**
      * Ledger Management
@@ -1592,40 +1402,6 @@ interface ApiService {
     ): Response<TblUnitConversionResponse?>
 
     /**
-     * Online Order Management
-     */
-
-    @GET("online/getAll")
-    suspend fun getAllOnlineOrders(
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<List<TblOnline>>
-
-    @GET("online/checkExistsByOnlineName/{online_order_name}")
-    suspend fun checkExistsByOnlineName(
-        @Path("online_order_name") name: String,
-        @Header("X-Tenant-ID") tenantId: String
-    ): ApiResponse<Boolean>
-
-    @POST("online/create")
-    suspend fun createOnline(
-        @Body online: TblOnline,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<TblOnline>
-
-    @PUT("online/update/{id}")
-    suspend fun updateOnline(
-        @Path("id") id: Long,
-        @Body online: TblOnline,
-        @Header("X-Tenant-ID") tenantId: String
-    ):Response<Int>
-
-    @DELETE("online/delete/{id}")
-    suspend fun deleteOnlineById(
-        @Path("id") id: Long,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<ResponseBody>
-
-    /**
      * TmpItemMaster Management
      */
 
@@ -1664,7 +1440,7 @@ interface ApiService {
     @DELETE("tmp-item-master/deleteByOrderIdAndItemId/order/{orderId}/item/{itemId}")
     suspend fun deleteByOrderIdAndItemId(
         @Path("orderId") orderId: String,
-        @Path("itemId") itemId: Long,
+        @Path("itemId") itemId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Int
 
@@ -1694,7 +1470,7 @@ interface ApiService {
 
     @GET("tmp-item-master/sumTmpQtyByItemIdAndBatchId/item/{itemId}/batch/{batchId}")
     suspend fun sumTmpQtyByItemIdAndBatchId(
-        @Path("itemId") itemId: Long,
+        @Path("itemId") itemId: String,
         @Path("batchId") batchId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Map<String, Double>>
@@ -1866,7 +1642,7 @@ interface ApiService {
 
     @GET("batches/getBatchByItemId/{item_id}")
     suspend fun getAllBatches(
-        @Path("item_id") itemId: Long,
+        @Path("item_id") itemId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<TblBatchResponse>>
 

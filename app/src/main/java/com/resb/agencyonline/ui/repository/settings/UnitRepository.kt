@@ -20,7 +20,7 @@ class UnitRepository @Inject constructor(
         }
     }
 
-    suspend fun getUnit(id: Int): TblUnit? {
+    suspend fun getUnit(id: String): TblUnit? {
         return try {
             apiService.getUnitById(id,sessionManager.getCompanyCode()?:"").body()
         } catch (e: Exception) {

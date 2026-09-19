@@ -158,7 +158,7 @@ class SalesReturnEditViewModel @Inject constructor(
 
                 for (removed in removedDetails) {
                     apiService.deleteSalesReturnDetails(removed.sales_return_details_id, tenant)
-                    val unitConversion = try { apiService.getUnitById(removed.unit.unit_id.toInt(), tenant).body()?.conversion ?: 1L } catch (_: Exception) { 1L }
+                    val unitConversion = try { apiService.getUnitById(removed.unit.unit_id, tenant).body()?.conversion ?: 1L } catch (_: Exception) { 1L }
                     val removedQty = removed.qty + (unitConversion * removed.box)
                     apiService.updateStockMinus(removed.menu_item.menu_item_id, removedQty, tenant)
                     if (isBatchEnabled && removed.batch_id.isNotBlank()) {
@@ -178,9 +178,9 @@ class SalesReturnEditViewModel @Inject constructor(
 
                 for (cartItem in cartItems) {
                     val menu = cartItem.menuItemResponse
-                    val taxSplits = try { apiService.getTaxSplit(menu.tax_id, tenant) } catch (_: Exception) { emptyList() }
-                    val cgstPer = taxSplits.getOrNull(0)?.tax_split_percentage?.toDouble() ?: 0.0
-                    val sgstPer = taxSplits.getOrNull(1)?.tax_split_percentage?.toDouble() ?: 0.0
+                    val taxSplits = apiService.getTaxById(menu.tax_id, tenant)
+                    val cgstPer = taxSplits.cgst_per
+                    val sgstPer = taxSplits.sgst_per
                     val totalTaxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
 
                     val baseAmount = cartItem.amount
@@ -305,7 +305,7 @@ class SalesReturnEditViewModel @Inject constructor(
                 // 2. Revert Stock for all details (Sales Return = IN, Cancel = OUT)
                 for (detail in originalReturnDetails) {
                     val unitConversion = try {
-                        apiService.getUnitById(detail.unit.unit_id.toInt(), tenant).body()?.conversion ?: 1L
+                        apiService.getUnitById(detail.unit.unit_id, tenant).body()?.conversion ?: 1L
                     } catch (_: Exception) { 1L }
                     
                     val qtyToRevert = detail.qty + (unitConversion * detail.box)

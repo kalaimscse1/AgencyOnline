@@ -172,7 +172,7 @@ class SalesEditViewModel @Inject constructor(
                     
                     // Revert stock (Sale = Out, so Deleting Sale = In)
                     val unitConversion = try {
-                        apiService.getUnitById(removed.unit.unit_id.toInt(), tenant).body()?.conversion ?: 1L
+                        apiService.getUnitById(removed.unit.unit_id, tenant).body()?.conversion ?: 1L
                     } catch (_: Exception) { 1L }
                     val removedQty = removed.qty + (unitConversion * removed.box)
                     apiService.updateStockPlus(removed.menu_item.menu_item_id, removedQty, tenant)
@@ -199,12 +199,12 @@ class SalesEditViewModel @Inject constructor(
                 for (cartItem in cartItems) {
                     val menu = cartItem.menuItemResponse
 
-                    val taxSplits = try {
-                        apiService.getTaxSplit(menu.tax_id, tenant)
-                    } catch (_: Exception) { emptyList() }
+                    val taxSplits =
+                        apiService.getTaxById(menu.tax_id, tenant)
 
-                    val cgstPer = taxSplits.getOrNull(0)?.tax_split_percentage?.toDouble() ?: 0.0
-                    val sgstPer = taxSplits.getOrNull(1)?.tax_split_percentage?.toDouble() ?: 0.0
+
+                    val cgstPer = taxSplits.cgst_per
+                    val sgstPer = taxSplits.sgst_per
                     val totalTaxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
 
                     val gstResult = calculateGst(
@@ -311,7 +311,7 @@ class SalesEditViewModel @Inject constructor(
                     // Stock delta update
                     val menu = cartItem.menuItemResponse
                     val unitConversion = try {
-                        apiService.getUnitById(menu.unit_id.toInt(), tenant).body()?.conversion ?: 1L
+                        apiService.getUnitById(menu.unit_id, tenant).body()?.conversion ?: 1L
                     } catch (_: Exception) { 1L }
 
                     val newTotalQty = cartItem.unitQty + (unitConversion * cartItem.boxQty)
@@ -485,7 +485,7 @@ class SalesEditViewModel @Inject constructor(
                 // 2. Revert Stock for all details
                 for (detail in originalDetails) {
                     val unitConversion = try {
-                        apiService.getUnitById(detail.unit.unit_id.toInt(), tenant).body()?.conversion ?: 1L
+                        apiService.getUnitById(detail.unit.unit_id, tenant).body()?.conversion ?: 1L
                     } catch (_: Exception) { 1L }
                     
                     val qtyToRevert = detail.qty + (unitConversion * detail.box)

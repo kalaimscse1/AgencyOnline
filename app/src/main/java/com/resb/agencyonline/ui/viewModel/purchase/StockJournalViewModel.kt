@@ -179,7 +179,7 @@ class StockJournalViewModel @Inject constructor(
         }
     }
 
-    fun loadBatchesForItem(itemId: Long) {
+    fun loadBatchesForItem(itemId: String) {
         viewModelScope.launch {
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
@@ -188,7 +188,7 @@ class StockJournalViewModel @Inject constructor(
         }
     }
 
-    fun loadMenuItemForSelection(itemId: Long) {
+    fun loadMenuItemForSelection(itemId: String) {
         viewModelScope.launch {
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""

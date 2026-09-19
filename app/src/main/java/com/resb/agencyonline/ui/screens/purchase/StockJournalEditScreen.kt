@@ -567,7 +567,7 @@ fun StockJournalEditScreen(
                     },
                     modifier = Modifier.clickable {
                         selectedItem = item
-                        viewModel.loadMenuItemForSelection(item.itemId?.toLong() ?: 0L)
+                        viewModel.loadMenuItemForSelection(item.itemId ?: "")
                         rate = TextFieldValue(String.format("%.2f", item.mrp ?: 0.0))
                         showItemDialog = false
                         itemSearch = ""

@@ -116,7 +116,6 @@ fun SettingsMainScreen(
                 SettingsModule.Role,
                 SettingsModule.Unit,
                 SettingsModule.Tax,
-                SettingsModule.TaxSplit,
                 SettingsModule.GeneralSettings,
                 SettingsModule.Counter,
                 SettingsModule.VoucherType,
@@ -137,7 +136,6 @@ fun SettingsMainScreen(
                 SettingsModule.Role,
                 SettingsModule.Unit,
                 SettingsModule.Tax,
-                SettingsModule.TaxSplit,
                 SettingsModule.GeneralSettings,
                 SettingsModule.Counter,
                 SettingsModule.VoucherType,
@@ -300,10 +298,6 @@ fun SettingsModuleScreen(
             navController.navigate("tax_setting")
         }
 
-        is SettingsModule.TaxSplit -> {
-            navController.navigate("tax_split_setting")
-        }
-
         is SettingsModule.RestaurantProfile -> {
             navController.navigate("restaurant_profile_setting")
         }
@@ -328,24 +322,8 @@ fun SettingsModuleScreen(
             navController.navigate("template_screen")
         }
 
-        is SettingsModule.AddOn -> {
-            navController.navigate("modifier_setting")
-        }
-
         is SettingsModule.Unit -> {
             navController.navigate("unit_setting")
-        }
-
-        is SettingsModule.UnitConversion -> {
-            navController.navigate("unit_conversion_setting")
-        }
-
-        is SettingsModule.UpiType -> {
-            navController.navigate("upi_type_setting")
-        }
-
-        is SettingsModule.OnlineOrder -> {
-            navController.navigate("online_type_setting")
         }
 
         is SettingsModule.KitchenCategory -> {
@@ -485,14 +463,6 @@ sealed class SettingsModule(
         listOf("name", "rate", "type", "is_active")
     )
 
-    object TaxSplit : SettingsModule(
-        "tax_split",
-        "Tax Split",
-        "Manage tax splitting configurations",
-        Icons.Default.CallSplit,
-        listOf("name", "description", "split_type", "percentage")
-    )
-
     object RestaurantProfile : SettingsModule(
         "restaurant_profile",
         "Company Profile",
@@ -541,13 +511,6 @@ sealed class SettingsModule(
         listOf("name", "ip_address", "port", "type", "location")
     )
 
-    object AddOn : SettingsModule(
-        "modifiers",
-        "AddOn",
-        "Manage menu item modifiers",
-        Icons.Default.Add,
-        listOf("name", "price", "category")
-    )
 
     object Unit : SettingsModule(
         "unit",
@@ -557,29 +520,6 @@ sealed class SettingsModule(
         listOf("name", "is_active")
     )
 
-    object UnitConversion : SettingsModule(
-        "unit_conversion",
-        "Unit Conversion",
-        "Manage unit conversion rules",
-        Icons.Default.Transform,
-        listOf("unit_id", "item_id", "conversion_no")
-    )
-
-    object UpiType : SettingsModule(
-        "upi_type",
-        "UPI Type",
-        "Manage UPI payment types",
-        Icons.Default.QrCode,
-        listOf("name", "is_active")
-    )
-
-    object OnlineOrder : SettingsModule(
-        "online_order",
-        "Online Order",
-        "Manage online ordering platforms",
-        Icons.Default.Cloud,
-        listOf("name", "is_active")
-    )
 
     object KitchenCategory : SettingsModule(
         "kitchen_category",

@@ -178,7 +178,7 @@ class PurchaseViewModel @Inject constructor(
         _transactionValues.update { it + (settingId to value) }
     }
 
-    fun loadBatchesForItem(itemId: Long) {
+    fun loadBatchesForItem(itemId: String) {
         viewModelScope.launch {
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
@@ -189,7 +189,7 @@ class PurchaseViewModel @Inject constructor(
         }
     }
 
-    fun loadMenuItemForSelection(itemId: Long) {
+    fun loadMenuItemForSelection(itemId: String) {
         viewModelScope.launch {
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
@@ -256,12 +256,11 @@ class PurchaseViewModel @Inject constructor(
 
                 for (cartItem in cartItems) {
                     val menu = cartItem.menuItemResponse
-                    val taxSplits = try {
-                        apiService.getTaxSplit(menu.tax_id, tenant)
-                    } catch (_: Exception) { emptyList() }
+                    val taxSplits =
+                        apiService.getTaxById(menu.tax_id, tenant)
 
-                    val cgstPer = taxSplits.getOrNull(0)?.tax_split_percentage?.toDouble() ?: 0.0
-                    val sgstPer = taxSplits.getOrNull(1)?.tax_split_percentage?.toDouble() ?: 0.0
+                    val cgstPer = taxSplits.cgst_per
+                    val sgstPer = taxSplits.sgst_per
                     val totalTaxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
                     val isIgst = supplier.igst_status == "YES"
 
@@ -307,7 +306,7 @@ class PurchaseViewModel @Inject constructor(
                     totalBox += cartItem.boxQty
                     
                     val unitConversion = try {
-                        apiService.getUnitById(menu.unit_id.toInt(), tenant).body()?.conversion ?: 1L
+                        apiService.getUnitById(menu.unit_id, tenant).body()?.conversion ?: 1L
                     } catch (_: Exception) { 1L }
                     totalQtyCount += cartItem.unitQty + (cartItem.boxQty * unitConversion)
                 }
@@ -351,7 +350,7 @@ class PurchaseViewModel @Inject constructor(
                     apiService.createPurchaseDetails(detail, tenant)
                     val stock = apiService.findByItemId(detail.menu_item_id.toLong(), tenant).body()
                     if (stock.isNotNull())
-                        apiService.updateStockPlus(detail.menu_item_id, detail.qty + (detail.box * (apiService.getUnitById(menu.unit_id.toInt(), tenant).body()?.conversion ?: 1L)), tenant)
+                        apiService.updateStockPlus(detail.menu_item_id, detail.qty + (detail.box * (apiService.getUnitById(menu.unit_id, tenant).body()?.conversion ?: 1L)), tenant)
                     else
                         apiService.createItemMaster(TblItemMasterRequest(
                             item_id = detail.menu_item_id,
@@ -362,7 +361,7 @@ class PurchaseViewModel @Inject constructor(
                         ),tenant)
 
                     val unitConversion = try {
-                        apiService.getUnitById(menu.unit_id.toInt(), tenant).body()?.conversion ?: 1L
+                        apiService.getUnitById(menu.unit_id, tenant).body()?.conversion ?: 1L
                     } catch (_: Exception) { 1L }
                     val totalPurchasedQty = detail.qty + (unitConversion * detail.box)
 
@@ -403,7 +402,7 @@ class PurchaseViewModel @Inject constructor(
                 val itemDetailsList = detailsToSave.mapIndexed { i, detail ->
                     val cartItem = cartItems[i]
                     val unitConversion = try {
-                        apiService.getUnitById(cartItem.menuItemResponse.unit_id.toInt(), tenant).body()?.conversion ?: 1L
+                        apiService.getUnitById(cartItem.menuItemResponse.unit_id, tenant).body()?.conversion ?: 1L
                     } catch (_: Exception) { 1L }
                     val totalQty = detail.qty + (unitConversion * detail.box)
                     TblItemDetailsRequest(

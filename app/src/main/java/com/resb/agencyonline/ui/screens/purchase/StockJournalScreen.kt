@@ -245,8 +245,8 @@ fun StockJournalScreen(
                     },
                     modifier = Modifier.clickable {
                         selectedItem = item
-                        if (isBatchEnabled) viewModel.loadBatchesForItem(item.itemId?.toLong() ?: 0L)
-                        viewModel.loadMenuItemForSelection(item.itemId?.toLong() ?: 0L)
+                        if (isBatchEnabled) viewModel.loadBatchesForItem(item.itemId ?: "")
+                        viewModel.loadMenuItemForSelection(item.itemId?: "")
                         showItemDialog = false
                         itemSearch = ""
                     }

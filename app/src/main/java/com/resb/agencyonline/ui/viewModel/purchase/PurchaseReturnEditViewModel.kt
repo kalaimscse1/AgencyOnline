@@ -157,7 +157,7 @@ class PurchaseReturnEditViewModel @Inject constructor(
 
                 for (removed in removedDetails) {
                     apiService.deletePurchaseReturnDetails(removed.purchase_return_details_id, tenant)
-                    val unitConversion = try { apiService.getUnitById(removed.unit.unit_id.toInt(), tenant).body()?.conversion ?: 1L } catch (_: Exception) { 1L }
+                    val unitConversion = try { apiService.getUnitById(removed.unit.unit_id, tenant).body()?.conversion ?: 1L } catch (_: Exception) { 1L }
                     apiService.updateStockPlus(removed.menu_item.menu_item_id, removed.qty + (unitConversion * removed.box), tenant)
                 }
 
@@ -170,10 +170,10 @@ class PurchaseReturnEditViewModel @Inject constructor(
                 for (cartItem in cartItems) {
                     val menu = cartItem.menuItemResponse
                     val isIgst = supplier.igst_status == "YES"
-                    val taxSplits = try { apiService.getTaxSplit(menu.tax_id, tenant) } catch (_: Exception) { emptyList() }
+                    val taxSplits = apiService.getTaxById(menu.tax_id, tenant)
                     val totalTaxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
-                    val cgstPer = taxSplits.getOrNull(0)?.tax_split_percentage?.toDouble() ?: 0.0
-                    val sgstPer = taxSplits.getOrNull(1)?.tax_split_percentage?.toDouble() ?: 0.0
+                    val cgstPer = taxSplits.cgst_per
+                    val sgstPer = taxSplits.sgst_per
 
                     val gstResult = calculateGst(amount = cartItem.returnAmount, gstRate = totalTaxPer, isInclusive = isTaxIncluded, 
                         sgst = sgstPer, 

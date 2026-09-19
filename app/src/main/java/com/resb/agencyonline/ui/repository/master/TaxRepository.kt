@@ -20,7 +20,7 @@ class TaxRepository @Inject constructor(
         }
     }
 
-    suspend fun getTaxById(id: Int): Tax? {
+    suspend fun getTaxById(id: String): Tax? {
         return try {
             apiService.getTaxById(id,sessionManager.getCompanyCode()?:"")
         } catch (e: Exception) {
