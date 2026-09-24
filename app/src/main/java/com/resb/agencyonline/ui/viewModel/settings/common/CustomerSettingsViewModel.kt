@@ -23,6 +23,9 @@ class CustomerSettingsViewModel @Inject constructor(
     private val _customers = MutableStateFlow<List<TblCustomer>>(emptyList())
     val customers: StateFlow<List<TblCustomer>> = _customers.asStateFlow()
 
+    private val _customerGroups = MutableStateFlow<List<CustomerGroup>>(emptyList())
+    val customerGroups: StateFlow<List<CustomerGroup>> = _customerGroups.asStateFlow()
+
     private val _additionalInfos = MutableStateFlow<List<TblCustomerInfoResponse>>(emptyList())
     val additionalInfos: StateFlow<List<TblCustomerInfoResponse>> = _additionalInfos.asStateFlow()
 
@@ -34,6 +37,7 @@ class CustomerSettingsViewModel @Inject constructor(
 
     init {
         loadCustomers()
+        loadCustomerGroups()
     }
 
     fun loadCustomers() {
@@ -45,6 +49,17 @@ class CustomerSettingsViewModel @Inject constructor(
                 _uiState.value = UiState.Success(customers)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Unknown error")
+            }
+        }
+    }
+
+    fun loadCustomerGroups() {
+        viewModelScope.launch {
+            try {
+                _customerGroups.value = customerRepository.getAllCustomerGroups()
+            } catch (_: Exception) {
+                // Customer loading should remain usable even if group lookup fails.
+                _customerGroups.value = emptyList()
             }
         }
     }

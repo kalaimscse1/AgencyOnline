@@ -21,6 +21,15 @@ class CustomerRepository @Inject constructor(
         }
     }
 
+    suspend fun getAllCustomerGroups(): List<CustomerGroup> {
+        val response = apiService.getAllCustomerGroups(sessionManager.getCompanyCode() ?: "")
+        if (response.isSuccessful) {
+            return response.body().orEmpty()
+        } else {
+            throw Exception("Failed to fetch customer groups: ${response.message()}")
+        }
+    }
+
     suspend fun insertCustomer(customer: TblCustomer): TblCustomer {
         val response = apiService.createCustomer(customer,sessionManager.getCompanyCode()?:"")
         if (response.isSuccessful) {

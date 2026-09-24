@@ -44,6 +44,7 @@ fun CustomerSettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val customers by viewModel.customers.collectAsState()
+    val customerGroups by viewModel.customerGroups.collectAsState()
     val additionalInfos by viewModel.additionalInfos.collectAsState()
     
     var showDialog by remember { mutableStateOf(false) }
@@ -56,13 +57,31 @@ fun CustomerSettingsScreen(
     var address by remember { mutableStateOf("") }
     var gstNo by remember { mutableStateOf("") }
     var isIgst by remember { mutableStateOf(false) }
+    var isActive by remember { mutableStateOf(1L) }
     var place by remember { mutableStateOf("") }
     var order by remember { mutableStateOf("") }
     var tamiltext by remember { mutableStateOf("") }
     var customerGroupId by remember { mutableStateOf("") }
+    var customerGroupExpanded by remember { mutableStateOf(false) }
     
     // Multiple Additional Info States
     var additionalInfoList by remember { mutableStateOf(listOf<TblCustomerInfoRequest>()) }
+
+    fun resetCustomerForm() {
+        name = ""
+        contact = ""
+        email = ""
+        address = ""
+        gstNo = ""
+        isIgst = false
+        isActive = 1L
+        place = ""
+        order = ""
+        tamiltext = ""
+        customerGroupId = ""
+        additionalInfoList = emptyList()
+        customerGroupExpanded = false
+    }
 
     LaunchedEffect(selectedCustomer, additionalInfos) {
         if (selectedCustomer != null) {
@@ -72,6 +91,12 @@ fun CustomerSettingsScreen(
             email = it.email_address
             address = it.address
             gstNo = it.gst_no
+            isIgst = it.igst_status
+            isActive = it.is_active
+            place = it.place
+            order = it.order.toString()
+            tamiltext = it.tamiltext
+            customerGroupId = it.customer_group_id
             
             additionalInfoList = additionalInfos.map { 
                 TblCustomerInfoRequest(
@@ -83,8 +108,7 @@ fun CustomerSettingsScreen(
                 )
             }
         } else {
-            name = ""; contact = ""; email = ""; address = ""; gstNo = ""
-            additionalInfoList = emptyList()
+            resetCustomerForm()
         }
     }
 
@@ -104,6 +128,7 @@ fun CustomerSettingsScreen(
                     IconButton(onClick = {
                         selectedCustomer = null
                         viewModel.clearAdditionalInfos()
+                        resetCustomerForm()
                         showDialog = true
                     }) {
                         Icon(Icons.Default.Add, contentDescription = "Add Customer", tint = Color.White)
@@ -201,12 +226,102 @@ fun CustomerSettingsScreen(
                         modifier = Modifier.verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        if (selectedCustomer != null) {
+                            OutlinedTextField(
+                                value = selectedCustomer!!.customer_id,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Customer Code") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                         OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = contact, onValueChange = { contact = it }, label = { Text("Contact No") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Address") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = gstNo, onValueChange = { gstNo = it }, label = { Text("GST No") }, modifier = Modifier.fillMaxWidth())
-                        
+                        ExposedDropdownMenuBox(
+                            expanded = customerGroupExpanded,
+                            onExpandedChange = {
+                                if (customerGroups.isNotEmpty()) {
+                                    customerGroupExpanded = it
+                                }
+                            }
+                        ) {
+                            val selectedGroup = customerGroups.firstOrNull {
+                                it.customer_group_id == customerGroupId
+                            }
+                            OutlinedTextField(
+                                value = selectedGroup?.let {
+                                    "${it.group_name} (${it.customer_group_id})"
+                                } ?: if (customerGroupId.isBlank()) {
+                                    "Select Customer Group"
+                                } else {
+                                    customerGroupId
+                                },
+                                onValueChange = {},
+                                readOnly = true,
+                                enabled = customerGroups.isNotEmpty(),
+                                label = { Text("Customer Group") },
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(customerGroupExpanded)
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .menuAnchor()
+                            )
+                            ExposedDropdownMenu(
+                                expanded = customerGroupExpanded,
+                                onDismissRequest = { customerGroupExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("No Customer Group") },
+                                    onClick = {
+                                        customerGroupId = ""
+                                        customerGroupExpanded = false
+                                    }
+                                )
+                                customerGroups.forEach { group ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text("${group.group_name} (${group.customer_group_id})")
+                                        },
+                                        onClick = {
+                                            customerGroupId = group.customer_group_id
+                                            customerGroupExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        OutlinedTextField(value = place, onValueChange = { place = it }, label = { Text("Place") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(
+                            value = order,
+                            onValueChange = { order = it.filter(Char::isDigit) },
+                            label = { Text("Order") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(value = tamiltext, onValueChange = { tamiltext = it }, label = { Text("Tamil Text") }, modifier = Modifier.fillMaxWidth())
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("IGST Status")
+                            Switch(checked = isIgst, onCheckedChange = { isIgst = it })
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Active")
+                            Switch(checked = isActive == 1L, onCheckedChange = {
+                                isActive = if (it) 1L else 0L
+                            })
+                        }
+
                         ModernDivider(modifier = Modifier.padding(vertical = 8.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -232,11 +347,11 @@ fun CustomerSettingsScreen(
                                 email_address = email,
                                 address = address,
                                 gst_no = gstNo,
-                                is_active = 1L,
+                                is_active = isActive,
                                 igst_status = isIgst,
                                 place = place,
                                 tamiltext = tamiltext,
-                                order = order.toInt(),
+                                order = order.toIntOrNull() ?: 0,
                                 customer_group_id = customerGroupId
                             )
                             if (selectedCustomer == null) viewModel.saveCustomer(customer, additionalInfoList)
