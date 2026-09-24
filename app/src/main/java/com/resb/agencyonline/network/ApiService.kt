@@ -900,6 +900,51 @@ interface ApiService {
     ): Response<Int>
 
     /**
+     * Customer Group Management
+     */
+
+    @GET("customer-groups/getAll")
+    suspend fun getAllCustomerGroups(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<CustomerGroup>>
+
+    @GET("customer-groups/getNextCustomerGroupCode")
+    suspend fun getNextCustomerGroupCode(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Map<String, String>>
+
+    @GET("customer-groups/getByCustomerGroupId/{id}")
+    suspend fun getCustomerGroupById(
+        @Path("id") id: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<CustomerGroup>
+
+    @POST("customer-groups/createCustomerGroup")
+    suspend fun createCustomerGroup(
+        @Body customerGroup: CustomerGroup,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<CustomerGroup>
+
+    @PUT("customer-groups/updateByCustomerGroupId/{id}")
+    suspend fun updateCustomerGroup(
+        @Path("id") id: String,
+        @Body customerGroup: CustomerGroup,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<CustomerGroup>
+
+    @DELETE("customer-groups/deleteByCustomerGroupId/{id}")
+    suspend fun deleteCustomerGroup(
+        @Path("id") id: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Unit>
+
+    @GET("customer-groups/checkExistsOrNot/{group_name}")
+    suspend fun checkCustomerGroupExists(
+        @Path("group_name") groupName: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
+
+    /**
      * Register Management
      */
 

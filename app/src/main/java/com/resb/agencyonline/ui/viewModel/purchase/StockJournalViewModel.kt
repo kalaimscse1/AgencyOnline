@@ -250,7 +250,7 @@ class StockJournalViewModel @Inject constructor(
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val matchingItems = _editingJournalItems.value.filter {
-                    it.item.menu_item_id == itemId
+                    it.member_id == billNo && it.item.menu_item_id == itemId
                 }
                 matchingItems.forEach { item ->
                     val response = apiService.deleteItemDetails(item.id, tenant)
@@ -849,8 +849,23 @@ class StockJournalViewModel @Inject constructor(
             _saveState.value = SaveState.Saving
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
+                val productDetails = apiService
+                    .getInvProductDetailsByMemberId(billNo, tenant)
+                    .body()
+                    .orEmpty()
+                productDetails
+                    .filter { it.member_id == billNo && it.is_active }
+                    .forEach { detail ->
+                        apiService.updateInvProductDetailsByActive(
+                            id = detail.product_details_id,
+                            productMasterId = detail.productMaster.product_master_id,
+                            tenantId = tenant
+                        )
+                    }
                 // In many of your other screens, deleteByEntryNo is used for this purpose.
                 apiService.deleteByEntryNo(billNo, tenant)
+                _editingProductDetails.value =
+                    _editingProductDetails.value.filterNot { it.member_id == billNo }
                 _saveState.value = SaveState.Success("DELETED")
             } catch (e: Exception) {
                 _saveState.value = SaveState.Error(e.message ?: "Delete failed")

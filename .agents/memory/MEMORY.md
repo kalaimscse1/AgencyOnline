@@ -1,0 +1,1 @@
+- [Stock journal product identity](stock-journal-product-identity.md) — edits and deletes may reconcile movement rows, but must preserve existing product masters and serial/IMEI codes.
