@@ -842,6 +842,28 @@ interface ApiService {
     ): Response<Unit>
 
     /**
+     * Customer, employee, and GST transaction detail management
+     */
+
+    @POST("customer-details/createCustomerDetails")
+    suspend fun createCustomerDetails(
+        @Body details: CustomerDetails,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<CustomerDetails>
+
+    @POST("emp-details/createEmpDetails")
+    suspend fun createEmpDetails(
+        @Body details: EmpDetails,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<EmpDetails>
+
+    @POST("gst-details/createGstDetails")
+    suspend fun createGstDetails(
+        @Body details: GstDetails,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<GstDetails>
+
+    /**
      * Staff Management
      */
 
@@ -898,6 +920,40 @@ interface ApiService {
         @Path("unit_id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
+
+    /**
+     * Employee ID Management
+     */
+
+    @GET("emp-ids/getAll")
+    suspend fun getAllEmpIds(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<EmpId>>
+
+    @GET("emp-ids/getEmpIdById/{id}")
+    suspend fun getEmpIdById(
+        @Path("id") id: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<EmpId>
+
+    @POST("emp-ids/createEmpId")
+    suspend fun createEmpId(
+        @Body empId: EmpId,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<EmpId>
+
+    @PUT("emp-ids/updateByEmpiId/{id}")
+    suspend fun updateEmpId(
+        @Path("id") id: String,
+        @Body empId: EmpId,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<EmpId>
+
+    @DELETE("emp-ids/deleteByEmpId/{id}")
+    suspend fun deleteEmpId(
+        @Path("id") id: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Unit>
 
     /**
      * Customer Group Management

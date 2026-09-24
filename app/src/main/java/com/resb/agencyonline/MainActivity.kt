@@ -991,6 +991,13 @@ fun AppNavigation(
                 sessionManager = sessionManager
             )
         }
+        composable("emp_id_setting") {
+            EmpIdSettingsScreen(
+                onBackPressed = { navController.popBackStack() },
+                apiService = apiService,
+                sessionManager = sessionManager
+            )
+        }
         composable("staff_setting") {
             StaffSettingsScreen(
                 onBackPressed = { navController.popBackStack() },

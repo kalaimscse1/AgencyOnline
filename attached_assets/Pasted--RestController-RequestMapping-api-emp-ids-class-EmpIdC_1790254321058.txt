@@ -1,0 +1,177 @@
+@RestController
+@RequestMapping("/api/emp-ids")
+class EmpIdController(
+    private val empIdRepository: EmpIdRepository
+) {
+
+    @GetMapping("/getAll")
+    fun getAll(): ResponseEntity<List<EmpId>> =
+        ResponseEntity.ok(empIdRepository.findAllByOrderByOrderAsc())
+
+    @GetMapping("/getEmpIdById/{id}")
+    fun getById(@PathVariable id: String): ResponseEntity<EmpId> =
+        empIdRepository.findById(id)
+            .map { ResponseEntity.ok(it) }
+            .orElse(ResponseEntity.notFound().build())
+
+    @PostMapping("/createEmpId")
+    fun create(@RequestBody empId: EmpId): ResponseEntity<EmpId> {
+        val saved = empIdRepository.save(empId)
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved)
+    }
+
+    @PutMapping("/updateByEmpiId/{id}")
+    fun update(
+        @PathVariable id: String,
+        @RequestBody updated: EmpId
+    ): ResponseEntity<EmpId> {
+        if (!empIdRepository.existsById(id)) {
+            return ResponseEntity.notFound().build()
+        }
+        updated.emp_id = id
+        return ResponseEntity.ok(empIdRepository.save(updated))
+    }
+
+    @DeleteMapping("/deleteByEmpId/{id}")
+    fun delete(@PathVariable id: String): ResponseEntity<Void> {
+        return if (empIdRepository.existsById(id)) {
+            empIdRepository.deleteById(id)
+            ResponseEntity.noContent().build()
+        } else {
+            ResponseEntity.notFound().build()
+        }
+    }
+}
+
+@RestController
+@RequestMapping("/api/customer-details")
+class CustomerDetailsController(
+    private val customerDetailsRepository: CustomerDetailsRepository
+) {
+
+    @GetMapping("/getAll")
+    fun getAll(): ResponseEntity<List<CustomerDetails>> =
+        ResponseEntity.ok(customerDetailsRepository.findAll())
+
+    @GetMapping("/customer/{customerId}")
+    fun getByCustomerId(@PathVariable customerId: String): ResponseEntity<List<CustomerDetails>> =
+        ResponseEntity.ok(customerDetailsRepository.findByCustomer_id(customerId))
+
+    @GetMapping("/ledger/{ledgerId}")
+    fun getByLedgerId(@PathVariable ledgerId: String): ResponseEntity<List<CustomerDetails>> =
+        ResponseEntity.ok(customerDetailsRepository.findByLedger_id(ledgerId))
+
+    @GetMapping("/customer/{customerId}/range")
+    fun getByCustomerDateRange(
+        @PathVariable customerId: String,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) startDate: LocalDate,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) endDate: LocalDate
+    ): ResponseEntity<List<CustomerDetails>> =
+        ResponseEntity.ok(customerDetailsRepository.findByCustomer_idAndDateBetween(customerId, startDate, endDate))
+
+    @PostMapping("/createCustomerDetails")
+    fun create(@RequestBody details: CustomerDetails): ResponseEntity<CustomerDetails> {
+        val saved = customerDetailsRepository.save(details)
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved)
+    }
+
+    @DeleteMapping("/{customerId}/{ledgerId}")
+    fun delete(
+        @PathVariable customerId: String,
+        @PathVariable ledgerId: String
+    ): ResponseEntity<Void> {
+        val id = CustomerDetailsId(customerId, ledgerId)
+        return if (customerDetailsRepository.existsById(id)) {
+            customerDetailsRepository.deleteById(id)
+            ResponseEntity.noContent().build()
+        } else {
+            ResponseEntity.notFound().build()
+        }
+    }
+}
+
+
+@RestController
+@RequestMapping("/api/emp-details")
+class EmpDetailsController(
+    private val empDetailsRepository: EmpDetailsRepository
+) {
+
+    @GetMapping("/getAll")
+    fun getAll(): ResponseEntity<List<EmpDetails>> =
+        ResponseEntity.ok(empDetailsRepository.findAll())
+
+    @GetMapping("/emp/{empId}")
+    fun getByEmpId(@PathVariable empId: String): ResponseEntity<List<EmpDetails>> =
+        ResponseEntity.ok(empDetailsRepository.findByEmpId(empId))
+
+    @GetMapping("/ledger/{ledgerId}")
+    fun getByLedgerId(@PathVariable ledgerId: String): ResponseEntity<List<EmpDetails>> =
+        ResponseEntity.ok(empDetailsRepository.findByLedgerId(ledgerId))
+
+    @GetMapping("/emp/{empId}/range")
+    fun getByEmpDateRange(
+        @PathVariable empId: String,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) startDate: LocalDate,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) endDate: LocalDate
+    ): ResponseEntity<List<EmpDetails>> =
+        ResponseEntity.ok(empDetailsRepository.findByEmpIdAndDateBetween(empId, startDate, endDate))
+
+    @PostMapping("/createEmpDetails")
+    fun create(@RequestBody details: EmpDetails): ResponseEntity<EmpDetails> {
+        val saved = empDetailsRepository.save(details)
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved)
+    }
+
+
+}
+
+@RestController
+@RequestMapping("/api/gst-details")
+class GstDetailsController(
+    private val gstDetailsRepository: GstDetailsRepository
+) {
+
+    @GetMapping("/getAll")
+    fun getAll(): ResponseEntity<List<GstDetails>> =
+        ResponseEntity.ok(gstDetailsRepository.findAll())
+
+    @GetMapping("/gst/{gstId}")
+    fun getByGstId(@PathVariable gstId: String): ResponseEntity<List<GstDetails>> =
+        ResponseEntity.ok(gstDetailsRepository.findByGstId(gstId))
+
+    @GetMapping("/ledger/{ledgerId}")
+    fun getByLedgerId(@PathVariable ledgerId: String): ResponseEntity<List<GstDetails>> =
+        ResponseEntity.ok(gstDetailsRepository.findByLedgerId(ledgerId))
+
+    @GetMapping("/type/{gstTypeId}")
+    fun getByGstTypeId(@PathVariable gstTypeId: String): ResponseEntity<List<GstDetails>> =
+        ResponseEntity.ok(gstDetailsRepository.findByGstTypeId(gstTypeId))
+
+    @GetMapping("/bill/{billNo}")
+    fun getByBillNo(@PathVariable billNo: String): ResponseEntity<List<GstDetails>> =
+        ResponseEntity.ok(gstDetailsRepository.findByBillNo(billNo))
+
+    @GetMapping("/range")
+    fun getByDateRange(
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) startDate: LocalDate,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) endDate: LocalDate
+    ): ResponseEntity<List<GstDetails>> =
+        ResponseEntity.ok(gstDetailsRepository.findByDateBetween(startDate, endDate))
+
+    @GetMapping("/gst/{gstId}/range")
+    fun getByGstIdAndDateRange(
+        @PathVariable gstId: String,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) startDate: LocalDate,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) endDate: LocalDate
+    ): ResponseEntity<List<GstDetails>> =
+        ResponseEntity.ok(gstDetailsRepository.findByGstIdAndDateBetween(gstId, startDate, endDate))
+
+    @PostMapping("/createGstDetails")
+    fun create(@RequestBody details: GstDetails): ResponseEntity<GstDetails> {
+        val saved = gstDetailsRepository.save(details)
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved)
+    }
+
+ 
+}

@@ -113,6 +113,7 @@ fun SettingsMainScreen(
                 SettingsModule.RestaurantProfile,
                 SettingsModule.Customer,
                 SettingsModule.CustomerGroup,
+                SettingsModule.EmpId,
                 SettingsModule.Staff,
                 SettingsModule.Role,
                 SettingsModule.Unit,
@@ -134,6 +135,7 @@ fun SettingsMainScreen(
                 SettingsModule.RestaurantProfile,
                 SettingsModule.Customer,
                 SettingsModule.CustomerGroup,
+                SettingsModule.EmpId,
                 SettingsModule.Staff,
                 SettingsModule.Role,
                 SettingsModule.Unit,
@@ -282,6 +284,10 @@ fun SettingsModuleScreen(
 
         is SettingsModule.CustomerGroup -> {
             navController.navigate("customer_group_setting")
+        }
+
+        is SettingsModule.EmpId -> {
+            navController.navigate("emp_id_setting")
         }
 
         is SettingsModule.Staff -> {
@@ -435,6 +441,14 @@ sealed class SettingsModule(
         "Manage customer groups",
         Icons.Default.Group,
         listOf("group_name", "fullname", "tamiltext", "order")
+    )
+
+    object EmpId : SettingsModule(
+        "emp_id",
+        "Employee IDs",
+        "Manage employee IDs for transaction details",
+        Icons.Default.Badge,
+        listOf("emp_id", "emp_name", "fullname", "order", "posting")
     )
 
     object Print : SettingsModule(
