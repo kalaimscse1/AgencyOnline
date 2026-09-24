@@ -39,7 +39,7 @@ class CustomerRepository @Inject constructor(
         }
     }
 
-    suspend fun deleteCustomer(customerId: Long) {
+    suspend fun deleteCustomer(customerId: String) {
         val response = apiService.deleteCustomer(customerId,sessionManager.getCompanyCode()?:"")
         if (!response.isSuccessful) {
             throw Exception("Failed to delete customer: ${response.message()}")
@@ -55,7 +55,7 @@ class CustomerRepository @Inject constructor(
         }
     }
 
-    suspend fun getCustomerInfosByCustomerId(customerId: Long): List<TblCustomerInfoResponse> {
+    suspend fun getCustomerInfosByCustomerId(customerId: String): List<TblCustomerInfoResponse> {
         return try {
             val allInfo = getAllCustomerInfo()
             allInfo.filter { it.customer.customer_id == customerId }

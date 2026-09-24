@@ -66,29 +66,7 @@ class CustomerSettingsViewModel @Inject constructor(
     fun saveCustomer(customer: TblCustomer, additionalInfos: List<TblCustomerInfoRequest>) {
         viewModelScope.launch {
             try {
-                val savedCustomer = if (customer.customer_id == 0L) {
                     customerRepository.insertCustomer(customer)
-                } else {
-                    customerRepository.updateCustomer(customer)
-                }
-                
-                // Save additional infos
-                additionalInfos.forEach { info ->
-                    val request = TblCustomerInfoRequest(
-                        customer_info_id = info.customer_info_id,
-                        customer_id = savedCustomer.customer_id,
-                        address = info.address,
-                        contact_no = info.contact_no,
-                        is_active = true
-                    )
-
-                    if (request.customer_info_id == 0L) {
-                        customerRepository.createCustomerInfo(request)
-                    } else {
-                        customerRepository.updateCustomerInfo(request)
-                    }
-                }
-                
                 loadCustomers()
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to save customer")
@@ -96,7 +74,20 @@ class CustomerSettingsViewModel @Inject constructor(
         }
     }
 
-    fun deleteCustomer(id: Long) {
+    fun updateCustomer(customer: TblCustomer) {
+        viewModelScope.launch {
+            try {
+
+                    customerRepository.updateCustomer(customer)
+
+                loadCustomers()
+            } catch (e: Exception) {
+                _uiState.value = UiState.Error(e.message ?: "Failed to save customer")
+            }
+        }
+    }
+
+    fun deleteCustomer(id: String) {
         viewModelScope.launch {
             try {
                 customerRepository.deleteCustomer(id)

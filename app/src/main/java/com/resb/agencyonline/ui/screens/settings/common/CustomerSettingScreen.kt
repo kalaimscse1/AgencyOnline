@@ -25,6 +25,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.TblCustomer
 import com.resb.agencyonline.model.TblCustomerInfoRequest
@@ -41,7 +42,7 @@ fun CustomerSettingsScreen(
     onBackPressed: () -> Unit,
     navController: NavHostController
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val customers by viewModel.customers.collectAsState()
     val additionalInfos by viewModel.additionalInfos.collectAsState()
     
@@ -54,6 +55,11 @@ fun CustomerSettingsScreen(
     var email by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
     var gstNo by remember { mutableStateOf("") }
+    var isIgst by remember { mutableStateOf(false) }
+    var place by remember { mutableStateOf("") }
+    var order by remember { mutableStateOf("") }
+    var tamiltext by remember { mutableStateOf("") }
+    var customerGroupId by remember { mutableStateOf("") }
     
     // Multiple Additional Info States
     var additionalInfoList by remember { mutableStateOf(listOf<TblCustomerInfoRequest>()) }
@@ -108,30 +114,83 @@ fun CustomerSettingsScreen(
             )
         }
     ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize().padding(paddingValues).background(SurfaceLight)) {
-            if (uiState is CustomerSettingsViewModel.UiState.Loading) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = PrimaryGreen)
-            } else {
-                LazyColumn(
+        when (val state = uiState){
+            is CustomerSettingsViewModel.UiState.Loading -> {
+                Box(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    contentAlignment = Alignment.Center
                 ) {
+                    CircularProgressIndicator()
+                }
+            }
+            is CustomerSettingsViewModel.UiState.Success -> {
+                if (state.customers.isEmpty()){
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("No Customers available", style = MaterialTheme.typography.bodyLarge)
+                    }
+                }else{
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize()
+                                           .padding(paddingValues),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
 
-                    items(customers) { customer ->
-                        CustomerItem(
-                            customer = customer,
-                            onClick = {
-                                viewModel.selectCustomer(customer)
-                                selectedCustomer = customer
-                                showDialog = true
-                            },
-                            onDelete = { viewModel.deleteCustomer(customer.customer_id) }
-                        )
+                        items(customers) { customer ->
+                            CustomerItem(
+                                customer = customer,
+                                onClick = {
+                                    viewModel.selectCustomer(customer)
+                                    selectedCustomer = customer
+                                    showDialog = true
+                                },
+                                onDelete = { viewModel.deleteCustomer(customer.customer_id) }
+                            )
+                        }
                     }
                 }
             }
+            is CustomerSettingsViewModel.UiState.Error -> {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "Error: ${state.message}",
+                        color = MaterialTheme.colorScheme.error
+                    )
+
+                }
+            }
         }
+//        Box(modifier = Modifier.fillMaxSize().padding(paddingValues).background(SurfaceLight)) {
+//            if (uiState is CustomerSettingsViewModel.UiState.Loading) {
+//                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = PrimaryGreen)
+//            } else {
+//                LazyColumn(
+//                    modifier = Modifier.fillMaxSize(),
+//                    contentPadding = PaddingValues(16.dp),
+//                    verticalArrangement = Arrangement.spacedBy(8.dp)
+//                ) {
+//
+//                    items(customers) { customer ->
+//                        CustomerItem(
+//                            customer = customer,
+//                            onClick = {
+//                                viewModel.selectCustomer(customer)
+//                                selectedCustomer = customer
+//                                showDialog = true
+//                            },
+//                            onDelete = { viewModel.deleteCustomer(customer.customer_id) }
+//                        )
+//                    }
+//                }
+//            }
+//        }
 
         if (showDialog) {
             AlertDialog(
@@ -156,42 +215,9 @@ fun CustomerSettingsScreen(
                         ) {
                             Text("Additional Information", style = MaterialTheme.typography.labelMedium, color = PrimaryGreen)
                             IconButton(onClick = {
-                                additionalInfoList = additionalInfoList + TblCustomerInfoRequest(customer_id = selectedCustomer?.customer_id ?: 0L, address="", contact_no="")
+                                additionalInfoList = additionalInfoList + TblCustomerInfoRequest(customer_id = selectedCustomer?.customer_id ?: "", address="", contact_no="")
                             }) {
                                 Icon(Icons.Default.Add, contentDescription = "Add More Info", tint = PrimaryGreen)
-                            }
-                        }
-                        
-                        additionalInfoList.forEachIndexed { index, info ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.5f))
-                            ) {
-                                Column(modifier = Modifier.padding(8.dp)) {
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                        IconButton(onClick = {
-                                            additionalInfoList = additionalInfoList.filterIndexed { i, _ -> i != index }
-                                        }) {
-                                            Icon(Icons.Default.Close, contentDescription = "Remove", tint = Color.Red, modifier = Modifier.size(16.dp))
-                                        }
-                                    }
-                                    OutlinedTextField(
-                                        value = info.contact_no, 
-                                        onValueChange = { newVal ->
-                                            additionalInfoList = additionalInfoList.mapIndexed { i, item -> if (i == index) item.copy(contact_no = newVal) else item }
-                                        }, 
-                                        label = { Text("Secondary Contact No") }, 
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    OutlinedTextField(
-                                        value = info.address, 
-                                        onValueChange = { newVal ->
-                                            additionalInfoList = additionalInfoList.mapIndexed { i, item -> if (i == index) item.copy(address = newVal) else item }
-                                        }, 
-                                        label = { Text("Secondary Address") }, 
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
                             }
                         }
                     }
@@ -200,16 +226,22 @@ fun CustomerSettingsScreen(
                     Button(
                         onClick = {
                             val customer = TblCustomer(
-                                customer_id = selectedCustomer?.customer_id ?: 0L,
+                                customer_id = selectedCustomer?.customer_id ?: "",
                                 customer_name = name,
                                 contact_no = contact,
                                 email_address = email,
                                 address = address,
                                 gst_no = gstNo,
                                 is_active = 1L,
-                                igst_status = false
+                                igst_status = isIgst,
+                                place = place,
+                                tamiltext = tamiltext,
+                                order = order.toInt(),
+                                customer_group_id = customerGroupId
                             )
-                            viewModel.saveCustomer(customer, additionalInfoList)
+                            if (selectedCustomer == null) viewModel.saveCustomer(customer, additionalInfoList)
+                            else viewModel.updateCustomer(customer)
+
                             showDialog = false
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
@@ -249,143 +281,143 @@ fun CustomerItem(
         }
     }
 }
-
-@Composable
-fun CustomerDialog(
-    customer: TblCustomer?,
-    onDismiss: () -> Unit,
-    onConfirm: (TblCustomer) -> Unit
-) {
-    var name by remember { mutableStateOf(customer?.customer_name ?: "") }
-    var phone by remember { mutableStateOf(customer?.contact_no ?: "") }
-    var email by remember { mutableStateOf(customer?.email_address ?: "") }
-    var address by remember { mutableStateOf(customer?.address ?: "") }
-    var gst by remember { mutableStateOf(customer?.gst_no ?: "") }
-    var igstStatus by remember { mutableStateOf(customer?.igst_status ?: false) }
-    var isActive by remember { mutableStateOf(customer?.is_active ?: 1L) }
-
-    val focusManager = LocalFocusManager.current
-    val phoneFocus = remember { FocusRequester() }
-    val emailFocus = remember { FocusRequester() }
-    val addressFocus = remember { FocusRequester() }
-    val gstFocus = remember { FocusRequester() }
-    val igstFocus = remember { FocusRequester() }
-    val statusFocus = remember { FocusRequester() }
-
-    ReusableBottomSheet(
-        onDismiss = onDismiss,
-        title = if (customer == null) "Add Customer" else "Edit Customer",
-        onSave = {
-            onConfirm(
-                TblCustomer(
-                    customer_id = customer?.customer_id ?: 0,
-                    customer_name = name,
-                    contact_no = phone,
-                    address = address,
-                    email_address = email,
-                    gst_no = customer?.gst_no ?: gst,
-                    igst_status = customer?.igst_status ?: igstStatus,
-                    is_active = customer?.is_active ?: isActive
-                )
-            )
-        },
-        isSaveEnabled = name.isNotBlank() && phone.isNotBlank(),
-        buttonText = if (customer == null) "Add" else "Update"
-    ) {
-        Column {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it.uppercase() },
-                label = { Text("Name") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
-                ),
-                keyboardActions = KeyboardActions(onNext = { phoneFocus.requestFocus() })
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            OutlinedTextField(
-                value = phone,
-                onValueChange = { phone = it },
-                label = { Text("Phone") },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(phoneFocus),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Phone,
-                    imeAction = ImeAction.Next
-                ),
-                keyboardActions = KeyboardActions(onNext = { emailFocus.requestFocus() })
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            OutlinedTextField(
-                value = email,
-                onValueChange = { email = it },
-                label = { Text("Email") },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(emailFocus),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Email,
-                    imeAction = ImeAction.Next
-                ),
-                keyboardActions = KeyboardActions(onNext = { addressFocus.requestFocus() })
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            OutlinedTextField(
-                value = address,
-                onValueChange = { address = it },
-                label = { Text("Address") },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(addressFocus),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                keyboardActions = KeyboardActions(onNext = { gstFocus.requestFocus() })
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            OutlinedTextField(
-                value = gst,
-                onValueChange = { gst = it.uppercase() },
-                label = { Text("GST Number") },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(gstFocus),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
-                ),
-                keyboardActions = KeyboardActions(onNext = { igstFocus.requestFocus() })
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            OutlinedTextField(
-                value = if (igstStatus) "Yes" else "No",
-                onValueChange = { igstStatus = it.equals("yes", true) },
-                label = { Text("IGST Status (Yes/No)") },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(igstFocus),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                keyboardActions = KeyboardActions(onNext = { statusFocus.requestFocus() })
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            OutlinedTextField(
-                value = if (isActive == 1L) "Active" else "Inactive",
-                onValueChange = { isActive = if (it.equals("active", true)) 1L else 0L },
-                label = { Text("Status (Active/Inactive)") },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(statusFocus),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
-            )
-        }
-    }
-}
+//
+//@Composable
+//fun CustomerDialog(
+//    customer: TblCustomer?,
+//    onDismiss: () -> Unit,
+//    onConfirm: (TblCustomer) -> Unit
+//) {
+//    var name by remember { mutableStateOf(customer?.customer_name ?: "") }
+//    var phone by remember { mutableStateOf(customer?.contact_no ?: "") }
+//    var email by remember { mutableStateOf(customer?.email_address ?: "") }
+//    var address by remember { mutableStateOf(customer?.address ?: "") }
+//    var gst by remember { mutableStateOf(customer?.gst_no ?: "") }
+//    var igstStatus by remember { mutableStateOf(customer?.igst_status ?: false) }
+//    var isActive by remember { mutableStateOf(customer?.is_active ?: 1L) }
+//
+//    val focusManager = LocalFocusManager.current
+//    val phoneFocus = remember { FocusRequester() }
+//    val emailFocus = remember { FocusRequester() }
+//    val addressFocus = remember { FocusRequester() }
+//    val gstFocus = remember { FocusRequester() }
+//    val igstFocus = remember { FocusRequester() }
+//    val statusFocus = remember { FocusRequester() }
+//
+//    ReusableBottomSheet(
+//        onDismiss = onDismiss,
+//        title = if (customer == null) "Add Customer" else "Edit Customer",
+//        onSave = {
+//            onConfirm(
+//                TblCustomer(
+//                    customer_id = customer?.customer_id ?: 0,
+//                    customer_name = name,
+//                    contact_no = phone,
+//                    address = address,
+//                    email_address = email,
+//                    gst_no = customer?.gst_no ?: gst,
+//                    igst_status = customer?.igst_status ?: igstStatus,
+//                    is_active = customer?.is_active ?: isActive
+//                )
+//            )
+//        },
+//        isSaveEnabled = name.isNotBlank() && phone.isNotBlank(),
+//        buttonText = if (customer == null) "Add" else "Update"
+//    ) {
+//        Column {
+//            OutlinedTextField(
+//                value = name,
+//                onValueChange = { name = it.uppercase() },
+//                label = { Text("Name") },
+//                modifier = Modifier.fillMaxWidth(),
+//                singleLine = true,
+//                keyboardOptions = KeyboardOptions(
+//                    imeAction = ImeAction.Next,
+//                    capitalization = KeyboardCapitalization.Characters
+//                ),
+//                keyboardActions = KeyboardActions(onNext = { phoneFocus.requestFocus() })
+//            )
+//            Spacer(modifier = Modifier.height(8.dp))
+//            OutlinedTextField(
+//                value = phone,
+//                onValueChange = { phone = it },
+//                label = { Text("Phone") },
+//                modifier = Modifier
+//                    .fillMaxWidth()
+//                    .focusRequester(phoneFocus),
+//                singleLine = true,
+//                keyboardOptions = KeyboardOptions(
+//                    keyboardType = KeyboardType.Phone,
+//                    imeAction = ImeAction.Next
+//                ),
+//                keyboardActions = KeyboardActions(onNext = { emailFocus.requestFocus() })
+//            )
+//            Spacer(modifier = Modifier.height(8.dp))
+//            OutlinedTextField(
+//                value = email,
+//                onValueChange = { email = it },
+//                label = { Text("Email") },
+//                modifier = Modifier
+//                    .fillMaxWidth()
+//                    .focusRequester(emailFocus),
+//                singleLine = true,
+//                keyboardOptions = KeyboardOptions(
+//                    keyboardType = KeyboardType.Email,
+//                    imeAction = ImeAction.Next
+//                ),
+//                keyboardActions = KeyboardActions(onNext = { addressFocus.requestFocus() })
+//            )
+//            Spacer(modifier = Modifier.height(8.dp))
+//            OutlinedTextField(
+//                value = address,
+//                onValueChange = { address = it },
+//                label = { Text("Address") },
+//                modifier = Modifier
+//                    .fillMaxWidth()
+//                    .focusRequester(addressFocus),
+//                singleLine = true,
+//                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+//                keyboardActions = KeyboardActions(onNext = { gstFocus.requestFocus() })
+//            )
+//            Spacer(modifier = Modifier.height(8.dp))
+//            OutlinedTextField(
+//                value = gst,
+//                onValueChange = { gst = it.uppercase() },
+//                label = { Text("GST Number") },
+//                modifier = Modifier
+//                    .fillMaxWidth()
+//                    .focusRequester(gstFocus),
+//                singleLine = true,
+//                keyboardOptions = KeyboardOptions(
+//                    imeAction = ImeAction.Next,
+//                    capitalization = KeyboardCapitalization.Characters
+//                ),
+//                keyboardActions = KeyboardActions(onNext = { igstFocus.requestFocus() })
+//            )
+//            Spacer(modifier = Modifier.height(8.dp))
+//            OutlinedTextField(
+//                value = if (igstStatus) "Yes" else "No",
+//                onValueChange = { igstStatus = it.equals("yes", true) },
+//                label = { Text("IGST Status (Yes/No)") },
+//                modifier = Modifier
+//                    .fillMaxWidth()
+//                    .focusRequester(igstFocus),
+//                singleLine = true,
+//                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+//                keyboardActions = KeyboardActions(onNext = { statusFocus.requestFocus() })
+//            )
+//            Spacer(modifier = Modifier.height(8.dp))
+//            OutlinedTextField(
+//                value = if (isActive == 1L) "Active" else "Inactive",
+//                onValueChange = { isActive = if (it.equals("active", true)) 1L else 0L },
+//                label = { Text("Status (Active/Inactive)") },
+//                modifier = Modifier
+//                    .fillMaxWidth()
+//                    .focusRequester(statusFocus),
+//                singleLine = true,
+//                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+//                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
+//            )
+//        }
+//    }
+//}

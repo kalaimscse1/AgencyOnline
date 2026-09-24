@@ -830,14 +830,14 @@ interface ApiService {
 
     @PUT("customer/updateCustomer/{customer_id}")
     suspend fun updateCustomer(
-        @Path("customer_id") id: Long,
+        @Path("customer_id") id: String,
         @Body customer: TblCustomer,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<TblCustomer>
 
     @DELETE("customer/deleteCustomerById/{customer_id}")
     suspend fun deleteCustomer(
-        @Path("customer_id") id: Long,
+        @Path("customer_id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Unit>
 
