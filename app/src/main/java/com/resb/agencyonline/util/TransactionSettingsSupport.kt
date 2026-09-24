@@ -1,9 +1,14 @@
 package com.resb.agencyonline.util
 
 import android.util.Log
+import com.resb.agencyonline.model.CustomerDetails
+import com.resb.agencyonline.model.EmpDetails
+import com.resb.agencyonline.model.GstDetails
+import com.resb.agencyonline.model.InvTransactionDetailsRequest
 import com.resb.agencyonline.model.InvTransactionDetailsResponse
 import com.resb.agencyonline.model.InvTransactionSettingsResponse
 import com.resb.agencyonline.network.ApiService
+import java.math.BigDecimal
 
 data class TransactionEditorData(
     val transactionId: String,
@@ -92,4 +97,174 @@ fun InvTransactionSettingsResponse.valueOrDefault(values: Map<Long, String>): St
     val settingId = id
     return if (settingId != null) values[settingId] ?: defaultValue ?: "0.0"
     else defaultValue ?: "0.0"
+}
+
+/**
+ * Persists the additional ledger detail records requested by transaction
+ * settings. The existing inv_transaction_details payload is not changed.
+ *
+ * customerid and empid settings provide the IDs used by customerdetails and
+ * empdetails rows. A GST row is always written from the TAX/GST transaction
+ * rows, including a zero-valued row when no tax row is configured.
+ */
+suspend fun persistConfiguredTransactionDetails(
+    apiService: ApiService,
+    tenant: String,
+    settings: List<InvTransactionSettingsResponse>,
+    details: List<InvTransactionDetailsRequest>
+) {
+    if (details.isEmpty()) return
+
+    fun normalize(value: String?): String =
+        value.orEmpty().lowercase().replace("_", "").replace("-", "").trim()
+
+    fun amount(request: InvTransactionDetailsRequest?): BigDecimal =
+        request?.amount?.toBigDecimalOrNull() ?: BigDecimal.ZERO
+
+    fun amountIn(request: InvTransactionDetailsRequest): BigDecimal =
+        if (request.accounts.equals("DEBIT", ignoreCase = true)) BigDecimal.ZERO
+        else amount(request)
+
+    fun amountOut(request: InvTransactionDetailsRequest): BigDecimal =
+        if (request.accounts.equals("DEBIT", ignoreCase = true)) amount(request)
+        else BigDecimal.ZERO
+
+    fun firstByTableName(tableName: String): InvTransactionDetailsRequest? =
+        details.firstOrNull { normalize(it.tableName) == tableName }
+
+    val first = details.first()
+    val member = first.member.orEmpty()
+    val memberId = first.memberId.orEmpty()
+    val billNo = first.billNo?.takeIf { it.isNotBlank() } ?: memberId
+    val date = first.transactionDate.orEmpty()
+
+    val customerId = firstByTableName("customerid")
+        ?.amount
+        ?.trim()
+        .orEmpty()
+        .takeUnless { it == "0" || it == "0.0" }
+        .orEmpty()
+    val employeeId = firstByTableName("empid")
+        ?.amount
+        ?.trim()
+        .orEmpty()
+        .takeUnless { it == "0" || it == "0.0" }
+        .orEmpty()
+
+    val customerDetailRows = details.filter {
+        normalize(it.tableName) == "customerdetails"
+    }
+    if (customerDetailRows.isNotEmpty() && customerId.isBlank()) {
+        throw IllegalStateException(
+            "A customer ID is required when customerdetails is configured"
+        )
+    }
+    customerDetailRows.forEach { row ->
+        val response = apiService.createCustomerDetails(
+            CustomerDetails(
+                customer_id = customerId,
+                ledger_id = member,
+                date = date,
+                member = member,
+                member_id = memberId,
+                bill_no = billNo,
+                purpose = row.name ?: "CUSTOMER DETAILS",
+                amount_in = amountIn(row),
+                amount_out = amountOut(row)
+            ),
+            tenant
+        )
+        check(response.isSuccessful) { "Unable to save customer details" }
+    }
+
+    val employeeDetailRows = details.filter {
+        normalize(it.tableName) == "empdetails"
+    }
+    if (employeeDetailRows.isNotEmpty() && employeeId.isBlank()) {
+        throw IllegalStateException(
+            "An employee ID is required when empdetails is configured"
+        )
+    }
+    employeeDetailRows.forEach { row ->
+        val response = apiService.createEmpDetails(
+            EmpDetails(
+                emp_id = employeeId,
+                ledger_id = member,
+                date = date,
+                member = member,
+                member_id = memberId,
+                bill_no = billNo,
+                purpose = row.name ?: "EMPLOYEE DETAILS",
+                amount_in = amountIn(row),
+                amount_out = amountOut(row)
+            ),
+            tenant
+        )
+        check(response.isSuccessful) { "Unable to save employee details" }
+    }
+
+    val taxRows = details.filter {
+        when (it.name?.uppercase()) {
+            "TAX", "GST", "CGST", "SGST", "IGST" -> true
+            else -> normalize(it.tableName).contains("gst")
+        }
+    }
+    val totalTaxRow = taxRows.firstOrNull {
+        it.name?.uppercase() == "TAX" || it.name?.uppercase() == "GST"
+    }
+    val splitTaxAmount = taxRows
+        .filter { it.name?.uppercase() in setOf("CGST", "SGST", "IGST") }
+        .fold(BigDecimal.ZERO) { total, row -> total + amount(row) }
+    val gstAmount = amount(totalTaxRow).takeIf { it != BigDecimal.ZERO }
+        ?: splitTaxAmount
+    val gstSetting = settings.firstOrNull {
+        normalize(it.tableName).contains("gst") ||
+            it.name?.uppercase() in setOf("TAX", "GST", "CGST", "SGST", "IGST")
+    }
+    val gstId = gstSetting?.row?.takeIf { it.isNotBlank() }
+        ?: first.transactionId.orEmpty().ifBlank { "GST" }
+    val gstTypeId = gstSetting?.name?.takeIf { it.isNotBlank() } ?: "GST"
+    val cgstAmount = taxRows
+        .filter { it.name?.uppercase() == "CGST" }
+        .fold(BigDecimal.ZERO) { total, row -> total + amount(row) }
+    val sgstAmount = taxRows
+        .filter { it.name?.uppercase() == "SGST" }
+        .fold(BigDecimal.ZERO) { total, row -> total + amount(row) }
+    val igstAmount = taxRows
+        .filter { it.name?.uppercase() == "IGST" }
+        .fold(BigDecimal.ZERO) { total, row -> total + amount(row) }
+    val gstPercentage = totalTaxRow?.percentage ?: gstSetting?.percentage ?: BigDecimal.ZERO
+    val cgstPercentage = taxRows
+        .firstOrNull { it.name?.uppercase() == "CGST" }
+        ?.percentage ?: BigDecimal.ZERO
+    val sgstPercentage = taxRows
+        .firstOrNull { it.name?.uppercase() == "SGST" }
+        ?.percentage ?: BigDecimal.ZERO
+    val igstPercentage = taxRows
+        .firstOrNull { it.name?.uppercase() == "IGST" }
+        ?.percentage ?: BigDecimal.ZERO
+
+    val gstResponse = apiService.createGstDetails(
+        GstDetails(
+            gst_id = gstId,
+            gst_type_id = gstTypeId,
+            ledger_id = member,
+            date = date,
+            member = member,
+            member_id = memberId,
+            bill_no = billNo,
+            amount = gstAmount,
+            cgst_per = cgstPercentage,
+            cgst_amount = cgstAmount,
+            sgst_per = sgstPercentage,
+            sgst_amount = sgstAmount,
+            igst_per = igstPercentage,
+            igst_amount = igstAmount,
+            gst_per = gstPercentage,
+            gst_amount = gstAmount,
+            narration = totalTaxRow?.name ?: "GST"
+        ),
+        tenant
+    )
+    check(gstResponse.isSuccessful) { "Unable to save GST details" }
 }

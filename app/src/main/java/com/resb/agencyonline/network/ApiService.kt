@@ -1,6 +1,7 @@
 package com.resb.agencyonline.network
 
 import com.resb.agencyonline.model.*
+import com.resb.agencyonline.util.persistConfiguredTransactionDetails
 import okhttp3.MultipartBody
 import okhttp3.ResponseBody
 import retrofit2.Response
@@ -2121,10 +2122,25 @@ interface ApiService {
     ): Response<InvTransactionDetailsResponse>
 
     @POST("inv-transaction-details/addAll")
-    suspend fun addAllInvTransactionDetails(
+    suspend fun addAllInvTransactionDetailsRaw(
         @Body request: List<InvTransactionDetailsRequest>,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Boolean>
+
+    /**
+     * Saves the existing transaction detail rows and, from the same payload,
+     * saves configured customer, employee, and GST detail rows.
+     */
+    suspend fun addAllInvTransactionDetails(
+        request: List<InvTransactionDetailsRequest>,
+        tenantId: String
+    ): Response<Boolean> {
+        val response = addAllInvTransactionDetailsRaw(request, tenantId)
+        if (response.isSuccessful) {
+            persistConfiguredTransactionDetails(this, tenantId, emptyList(), request)
+        }
+        return response
+    }
 
     @GET("inv-transaction-details/getAll")
     suspend fun getAllInvTransactionDetails(
