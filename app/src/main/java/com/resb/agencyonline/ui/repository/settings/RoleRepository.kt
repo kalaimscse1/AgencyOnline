@@ -20,7 +20,7 @@ class RoleRepository @Inject constructor(
         }
     }
 
-    suspend fun getRoleById(id: Int): Role? {
+    suspend fun getRoleById(id: String): Role? {
         return try {
             apiService.getRoleById(id,sessionManager.getCompanyCode()?:"").body()!!
         } catch (e: Exception) {
@@ -44,12 +44,23 @@ class RoleRepository @Inject constructor(
         }
     }
 
-    suspend fun deleteRole(id: Long): Boolean {
+    suspend fun deleteRole(id: String): Boolean {
         return try {
             apiService.deleteRole(id,sessionManager.getCompanyCode()?:"")
             true
         } catch (e: Exception) {
             false
+        }
+    }
+
+    suspend fun getNextRoleCode(): String {
+        return try {
+            val response = apiService.getNextRoleCode(sessionManager.getCompanyCode() ?: "")
+            if (response.isSuccessful) {
+                response.body()?.get("nextCode") ?: ""
+            } else ""
+        } catch (e: Exception) {
+            ""
         }
     }
 }

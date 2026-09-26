@@ -42,6 +42,8 @@ fun VehicleGroupSettingsScreen(
     var showDialog by remember { mutableStateOf(false) }
     var editingGroup by remember { mutableStateOf<VehicleSettingsGroup?>(null) }
     var deleteCandidate by remember { mutableStateOf<VehicleSettingsGroup?>(null) }
+    
+    var groupId by remember { mutableStateOf("") }
     var groupName by remember { mutableStateOf("") }
     var fullName by remember { mutableStateOf("") }
     var tamilText by remember { mutableStateOf("") }
@@ -64,8 +66,9 @@ fun VehicleGroupSettingsScreen(
         }
     }
 
-    fun resetForm(group: VehicleSettingsGroup? = null) {
+    fun openForm(group: VehicleSettingsGroup? = null, nextId: String = "") {
         editingGroup = group
+        groupId = if (group == null) nextId else group.vehicle_group_id
         groupName = group?.group_name.orEmpty()
         fullName = group?.full_name.orEmpty()
         tamilText = group?.tamil_text.orEmpty()
@@ -91,7 +94,17 @@ fun VehicleGroupSettingsScreen(
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { resetForm() },
+                onClick = {
+                    scope.launch {
+                        try {
+                            val response = apiService.getNextVehicleGroupCode(tenantId)
+                            val nextId = if (response.isSuccessful) response.body()?.get("nextCode") ?: "" else ""
+                            openForm(null, nextId)
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
                 containerColor = PrimaryGreen,
                 contentColor = SurfaceLight
             ) { Icon(Icons.Default.Add, "Add vehicle group") }
@@ -115,7 +128,7 @@ fun VehicleGroupSettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(group.group_name, fontWeight = FontWeight.Bold)
+                                    Text("${group.vehicle_group_id} - ${group.group_name}", fontWeight = FontWeight.Bold)
                                     if (group.full_name.isNotBlank()) {
                                         Text(group.full_name, style = MaterialTheme.typography.bodySmall)
                                     }
@@ -125,7 +138,7 @@ fun VehicleGroupSettingsScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                IconButton(onClick = { resetForm(group) }) {
+                                IconButton(onClick = { openForm(group) }) {
                                     Icon(Icons.Default.Edit, "Edit", tint = Color.Gray)
                                 }
                                 IconButton(onClick = { deleteCandidate = group }) {
@@ -145,13 +158,15 @@ fun VehicleGroupSettingsScreen(
             title = { Text(if (editingGroup == null) "Add Vehicle Group" else "Edit Vehicle Group") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(groupName, { groupName = it }, label = { Text("Group Name *") }, singleLine = true)
-                    OutlinedTextField(fullName, { fullName = it }, label = { Text("Full Name") }, singleLine = true)
-                    OutlinedTextField(tamilText, { tamilText = it }, label = { Text("Tamil Text") }, singleLine = true)
+                    OutlinedTextField(groupId, {}, label = { Text("Group ID") }, readOnly = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(groupName, { groupName = it }, label = { Text("Group Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(fullName, { fullName = it }, label = { Text("Full Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(tamilText, { tamilText = it }, label = { Text("Tamil Text") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(
                         displayOrder, { displayOrder = it }, label = { Text("Display Order") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(isActive, { isActive = it })
@@ -164,9 +179,8 @@ fun VehicleGroupSettingsScreen(
                     enabled = groupName.isNotBlank(),
                     onClick = {
                         scope.launch {
-                            val id = editingGroup?.vehicle_group_id ?: ""
                             val request = VehicleSettingsGroupRequest(
-                                vehicle_group_id = id,
+                                vehicle_group_id = groupId,
                                 group_name = groupName.trim(),
                                 full_name = fullName.trim(),
                                 tamil_text = tamilText.trim(),
@@ -177,7 +191,7 @@ fun VehicleGroupSettingsScreen(
                                 val response = if (editingGroup == null) {
                                     apiService.createVehicleSettingGroup(request, tenantId)
                                 } else {
-                                    apiService.updateVehicleSettingGroup(id, request, tenantId)
+                                    apiService.updateVehicleSettingGroup(groupId, request, tenantId)
                                 }
                                 if (response.isSuccessful) {
                                     showDialog = false

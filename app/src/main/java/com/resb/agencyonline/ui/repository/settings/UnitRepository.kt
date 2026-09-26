@@ -52,4 +52,15 @@ class UnitRepository @Inject constructor(
             false
         }
     }
+
+    suspend fun getNextUnitCode(): String {
+        return try {
+            val response = apiService.getNextUnitCode(sessionManager.getCompanyCode() ?: "")
+            if (response.isSuccessful) {
+                response.body()?.get("nextCode") ?: ""
+            } else ""
+        } catch (e: Exception) {
+            ""
+        }
+    }
 }

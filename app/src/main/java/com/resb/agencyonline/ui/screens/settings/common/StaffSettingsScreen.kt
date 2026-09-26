@@ -35,6 +35,7 @@ import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.settings.common.StaffViewModel
 import com.resb.agencyonline.util.*
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,13 +46,14 @@ fun StaffSettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showAddDialog by remember { mutableStateOf(false) }
-    var editingStaff by remember { mutableStateOf<TblStaff?>(null) }
+    var editingStaff by remember { mutableStateOf<TblStaffRequest?>(null) }
     var staffToDelete by remember { mutableStateOf<TblStaff?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val areas by viewModel.areas.collectAsStateWithLifecycle()
     val counters by viewModel.counters.collectAsStateWithLifecycle()
     val godowns by viewModel.godowns.collectAsStateWithLifecycle()
     val roles by viewModel.roles.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     
     // Handle messages
     LaunchedEffect(uiState.successMessage) {
@@ -87,7 +89,28 @@ fun StaffSettingsScreen(
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { showAddDialog = true },
+                onClick = {
+                    scope.launch {
+                        val nextCode = viewModel.getNextStaffCode()
+                        editingStaff = TblStaffRequest(
+                            staff_id = nextCode,
+                            staff_name = "",
+                            contact_no = "",
+                            address = "",
+                            user_name = "",
+                            password = "",
+                            role_id = "",
+                            last_login = "",
+                            is_block = false,
+                            counter_id = "",
+                            is_active = 1L,
+                            area_id = 0L,
+                            godown_id = "",
+                            commission = 0.0
+                        )
+                        showAddDialog = true
+                    }
+                },
                 containerColor = PrimaryGreen,
             ) {
                 Icon(
@@ -118,7 +141,25 @@ fun StaffSettingsScreen(
                 items(uiState.staff) { staff ->
                     StaffCard(
                         staff = staff,
-                        onEdit = { editingStaff = staff },
+                        onEdit = {
+                            editingStaff = TblStaffRequest(
+                                staff_id = staff.staff_id,
+                                staff_name = staff.staff_name,
+                                contact_no = staff.contact_no,
+                                address = staff.address,
+                                user_name = staff.user_name,
+                                password = staff.password,
+                                role_id = staff.role_id,
+                                last_login = "",
+                                is_block = staff.is_block,
+                                counter_id = staff.counter_id,
+                                is_active = staff.is_active,
+                                area_id = staff.area_id,
+                                godown_id = staff.godown.godown_id,
+                                commission = staff.commission
+                            )
+                            showAddDialog = true
+                        },
                         onDelete = { staffToDelete = staff }
                     )
                 }
@@ -126,26 +167,19 @@ fun StaffSettingsScreen(
         }
     }
 
-    if (showAddDialog) {
-        AddStaffDialog(
-            onDismiss = { showAddDialog = false },
-            onAdd = { staff ->
-                viewModel.addStaff(staff)
+    if (showAddDialog && editingStaff != null) {
+        val isEdit = uiState.staff.any { it.staff_id == editingStaff?.staff_id }
+        StaffDialog(
+            staffRequest = editingStaff!!,
+            isEdit = isEdit,
+            onDismiss = { showAddDialog = false; editingStaff = null },
+            onConfirm = { staff ->
+                if (!isEdit) {
+                    viewModel.addStaff(staff)
+                } else {
+                    viewModel.updateStaff(staff)
+                }
                 showAddDialog = false
-            },
-            areas = areas,
-            counters = counters,
-            godowns = godowns,
-            roles = roles
-        )
-    }
-
-    editingStaff?.let { staff ->
-        EditStaffDialog(
-            staff = staff,
-            onDismiss = { editingStaff = null },
-            onUpdate = { updatedStaff ->
-                viewModel.updateStaff(updatedStaff)
                 editingStaff = null
             },
             areas = areas,
@@ -197,7 +231,7 @@ fun StaffCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = staff.staff_name,
+                    text = "${staff.staff_id} - ${staff.staff_name}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -234,26 +268,28 @@ fun StaffCard(
 }
 
 @Composable
-fun AddStaffDialog(
+fun StaffDialog(
+    staffRequest: TblStaffRequest,
+    isEdit: Boolean,
     onDismiss: () -> Unit,
-    onAdd: (TblStaffRequest) -> Unit,
+    onConfirm: (TblStaffRequest) -> Unit,
     areas: List<Area>,
     counters: List<TblCounter>,
     godowns: List<TblGodown>,
     roles: List<Role>
 ) {
-    var name by remember { mutableStateOf("") }
-    var role by remember { mutableStateOf(1L) }
-    var phone by remember { mutableStateOf("") }
-    var address by remember { mutableStateOf("") }
-    var userName by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var commission by remember { mutableStateOf("") }
-    var areaId by remember { mutableStateOf(1L) }
-    var counterId by remember { mutableStateOf("") }
-    var isActive by remember { mutableStateOf(1L) }
-    var isBlock by remember { mutableStateOf(false) }
-    var godownId by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf(staffRequest.staff_name) }
+    var role by remember { mutableStateOf(staffRequest.role_id) }
+    var phone by remember { mutableStateOf(staffRequest.contact_no) }
+    var address by remember { mutableStateOf(staffRequest.address) }
+    var userName by remember { mutableStateOf(staffRequest.user_name) }
+    var password by remember { mutableStateOf(staffRequest.password) }
+    var commission by remember { mutableStateOf(staffRequest.commission.toString()) }
+    var areaId by remember { mutableStateOf(staffRequest.area_id) }
+    var counterId by remember { mutableStateOf(staffRequest.counter_id) }
+    var isActive by remember { mutableStateOf(staffRequest.is_active) }
+    var isBlock by remember { mutableStateOf(staffRequest.is_block) }
+    var godownId by remember { mutableStateOf(staffRequest.godown_id) }
 
     var phoneError by remember { mutableStateOf<String?>(null) }
     var commissionError by remember { mutableStateOf<String?>(null) }
@@ -261,24 +297,30 @@ fun AddStaffDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Staff") },
+        title = { Text(if (!isEdit) "Add Staff" else "Edit Staff") },
         text = {
-            // ✅ Make dialog scrollable
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 400.dp) // set max height so dialog doesn’t grow infinitely
+                    .heightIn(max = 400.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                OutlinedTextField(
+                    value = staffRequest.staff_id,
+                    onValueChange = {},
+                    label = { Text("Staff ID") },
+                    readOnly = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Name") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions(onNext = { /* dropdown focus is tricky */ })
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 RoleDropdown(
                     modifier = Modifier.fillMaxWidth(),
@@ -365,7 +407,7 @@ fun AddStaffDialog(
                     modifier = Modifier.fillMaxWidth(),
                     label = "Select Godown",
                     counters = godowns,
-                    selectedCounter = godowns.find { it.godown_id == counterId },
+                    selectedCounter = godowns.find { it.godown_id == godownId },
                     onCounterSelected = { godownId = it.godown_id },
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -389,9 +431,13 @@ fun AddStaffDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    onAdd(
+                    onConfirm(
                         TblStaffRequest(
-                            "1L", name, phone, address, userName,
+                            staff_id = staffRequest.staff_id,
+                            staff_name = name,
+                            contact_no = phone,
+                            address = address,
+                            user_name = userName,
                             password = password,
                             role_id = role,
                             last_login = "",
@@ -408,167 +454,11 @@ fun AddStaffDialog(
                         phone.isNotBlank() &&
                         userName.isNotBlank() &&
                         password.isNotBlank() &&
-                        role != 0L &&
+                        role != "" &&
                         counterId.isNotBlank() &&
                         godownId.isNotBlank()
             ) {
-                Text("Add")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
-}
-
-@Composable
-fun EditStaffDialog(
-    staff: TblStaff,
-    onDismiss: () -> Unit,
-    onUpdate: (TblStaffRequest) -> Unit,
-    areas: List<Area>,
-    counters: List<TblCounter>,
-    godowns: List<TblGodown>,
-    roles: List<Role>
-) {
-    var name by remember { mutableStateOf(staff.staff_name) }
-    var role by remember { mutableStateOf(staff.role_id) }
-    var address by remember { mutableStateOf(staff.address) }
-    var phone by remember { mutableStateOf(staff.contact_no) }
-    var userName by remember { mutableStateOf(staff.user_name) }
-    var password by remember { mutableStateOf(staff.password) }
-    var commission by remember { mutableStateOf(staff.commission.toString()) }
-    var areaId by remember { mutableStateOf(staff.area_id) }
-    var counterId by remember { mutableStateOf(staff.counter_id) }
-    var godownId by remember { mutableStateOf(staff.godown.godown_id) }
-    var isActive by remember { mutableLongStateOf(staff.is_active) }
-    var isBlock by remember { mutableStateOf(staff.is_block) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Edit Staff") },
-        text = {
-            // ✅ Make contents scrollable
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 400.dp) // limit dialog height
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Name") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                RoleDropdown(
-                    modifier = Modifier.fillMaxWidth(),
-                    label = "Select Role",
-                    roles = roles,
-                    selectedRole = roles.find { it.role_id == role },
-                    onRoleSelected = { role = it.role_id },
-                )
-                OutlinedTextField(
-                    value = address,
-                    onValueChange = { address = it },
-                    label = { Text("Address") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = phone,
-                    onValueChange = { phone = it },
-                    label = { Text("Phone") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = userName,
-                    onValueChange = { userName = it },
-                    label = { Text("UserName") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text("Password") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = commission,
-                    onValueChange = { commission = it },
-                    label = { Text("Commission") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                CounterDropdown(
-                    modifier = Modifier.fillMaxWidth(),
-                    label = "Select Counter",
-                    counters = counters,
-                    selectedCounter = counters.find { it.counter_id == counterId },
-                    onCounterSelected = { counterId = it.counter_id },
-                )
-                AreaDropdown(
-                    modifier = Modifier.fillMaxWidth(),
-                    label = "Select Area",
-                    areas = areas,
-                    selectedArea = areas.find { it.area_id == areaId },
-                    onAreaSelected = { areaId = it.area_id },
-                )
-                GodownDropdown(
-                    modifier = Modifier.fillMaxWidth(),
-                    label = "Select Godown",
-                    counters = godowns,
-                    selectedCounter = godowns.find { it.godown_id == counterId },
-                    onCounterSelected = { godownId = it.godown_id },
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(
-                        checked = isBlock,
-                        onCheckedChange = { isBlock = it }
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("IsBlock")
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(
-                        checked = isActive == 1L,
-                        onCheckedChange = { isActive = if (it) 1L else 0L }
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Active")
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onUpdate(
-                        TblStaffRequest(
-                            staff_id = staff.staff_id,
-                            staff_name = name,
-                            contact_no = phone,
-                            address = address,
-                            user_name = userName,
-                            password = password,
-                            role_id = role,
-                            last_login = "",
-                            is_block = isBlock,
-                            counter_id = counterId,
-                            is_active = isActive,
-                            area_id = areaId,
-                            godown_id = godownId,
-                            commission = commission.toDouble()
-                        )
-                    )
-                },
-                enabled = name.isNotBlank() &&
-                        address.isNotBlank() &&
-                        phone.isNotBlank() &&
-                        userName.isNotBlank() &&
-                        password.isNotBlank()
-            ) {
-                Text("Update")
+                Text(if (!isEdit) "Add" else "Update")
             }
         },
         dismissButton = {

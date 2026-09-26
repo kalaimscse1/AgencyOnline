@@ -22,11 +22,15 @@ class CustomerRepository @Inject constructor(
     }
 
     suspend fun getAllCustomerGroups(): List<CustomerGroup> {
-        val response = apiService.getAllCustomerGroups(sessionManager.getCompanyCode() ?: "")
-        if (response.isSuccessful) {
-            return response.body().orEmpty()
-        } else {
-            throw Exception("Failed to fetch customer groups: ${response.message()}")
+        return try {
+            val response = apiService.getAllCustomerGroups(sessionManager.getCompanyCode() ?: "")
+            if (response.isSuccessful) {
+                response.body() ?: emptyList()
+            } else {
+                emptyList()
+            }
+        } catch (e: Exception) {
+            emptyList()
         }
     }
 
@@ -40,7 +44,8 @@ class CustomerRepository @Inject constructor(
     }
 
     suspend fun updateCustomer(customer: TblCustomer): TblCustomer {
-        val response = apiService.updateCustomer(customer.customer_id, customer,sessionManager.getCompanyCode()?:"")
+        // Ensure ID is passed as String as per model definition
+        val response = apiService.updateCustomer(customer.customer_id, customer, sessionManager.getCompanyCode() ?: "")
         if (response.isSuccessful) {
             return response.body() ?: throw Exception("Failed to update customer")
         } else {
@@ -73,7 +78,7 @@ class CustomerRepository @Inject constructor(
         }
     }
 
-    suspend fun getActiveCustomerInfoByCustomerId(customerId: Long): TblCustomerInfoResponse? {
+    suspend fun getActiveCustomerInfoByCustomerId(customerId: String): TblCustomerInfoResponse? {
         val response = apiService.getActiveCustomerInfoByCustomerId(customerId, sessionManager.getCompanyCode() ?: "")
         return if (response.isSuccessful) {
             response.body()
@@ -95,6 +100,17 @@ class CustomerRepository @Inject constructor(
             return response.body() ?: 0
         } else {
             throw Exception("Failed to update customer info: ${response.message()}")
+        }
+    }
+
+    suspend fun getNextCustomerCode(): String {
+        return try {
+            val response = apiService.getNextCustomerCode(sessionManager.getCompanyCode() ?: "")
+            if (response.isSuccessful) {
+                response.body()?.get("nextCode") ?: ""
+            } else ""
+        } catch (e: Exception) {
+            ""
         }
     }
 }

@@ -63,4 +63,15 @@ class StaffRepository @Inject constructor(
             Result.failure(e)
         }
     }
+
+    suspend fun getNextStaffCode(): String {
+        return try {
+            val response = apiService.getNextStaffCode(sessionManager.getCompanyCode() ?: "")
+            if (response.isSuccessful) {
+                response.body()?.get("nextCode") ?: ""
+            } else ""
+        } catch (e: Exception) {
+            ""
+        }
+    }
 }

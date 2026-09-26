@@ -113,4 +113,15 @@ class MenuCategoryRepository @Inject constructor(
             emptyList()
         }
     }
+
+    suspend fun getNextCategoryCode(): String {
+        return try {
+            val response = apiService.getNextCategoryCode(sessionManager.getCompanyCode() ?: "")
+            if (response.isSuccessful) {
+                response.body()?.get("nextCode") ?: ""
+            } else ""
+        } catch (e: Exception) {
+            ""
+        }
+    }
 }

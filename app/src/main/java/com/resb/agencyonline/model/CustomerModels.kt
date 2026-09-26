@@ -40,7 +40,7 @@ data class TblCustomer(
     var email_address: String,
     var gst_no: String,
     var igst_status: Boolean,
-    var is_active: Long,
+    var is_active: Boolean,
     var place:String,
     var order:Int,
     var tamiltext: String,

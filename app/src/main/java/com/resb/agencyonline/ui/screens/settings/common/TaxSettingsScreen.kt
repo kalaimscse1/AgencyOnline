@@ -74,7 +74,23 @@ fun TaxSettingsScreen(
                     containerColor = PrimaryGreen
                 ),
                 actions = {
-                    IconButton(onClick = { showAddDialog = true }) {
+                    IconButton(onClick = { 
+                        scope.launch {
+                            val nextCode = viewModel.getNextTaxCode()
+                            editingTax = Tax(
+                                tax_id = nextCode,
+                                tax_name = "",
+                                fullname = "",
+                                tax_per = 0.0,
+                                sgst_per = 0.0,
+                                cgst_per = 0.0,
+                                igst_per = 0.0,
+                                order_by = 0,
+                                is_active = true
+                            )
+                            showAddDialog = true
+                        }
+                    }) {
                         Icon(
                             Icons.Default.Add, contentDescription = "Add Tax",
                             tint = SurfaceLight
@@ -150,15 +166,17 @@ fun TaxSettingsScreen(
             }
         }
 
-        if (showAddDialog || editingTax != null) {
+        if (showAddDialog && editingTax != null) {
             TaxDialog(
                 tax = editingTax,
+                isEdit = uiState.let { if (it is TaxSettingsViewModel.UiState.Success) it.taxes.any { t -> t.tax_id == editingTax?.tax_id } else false },
                 onDismiss = {
                     showAddDialog = false
                     editingTax = null
                 },
                 onSave = { tax ->
-                    if (editingTax == null) {
+                    val isEdit = uiState.let { if (it is TaxSettingsViewModel.UiState.Success) it.taxes.any { t -> t.tax_id == tax.tax_id } else false }
+                    if (!isEdit) {
                         viewModel.addTax(tax)
                     } else {
                         viewModel.updateTax(tax)
@@ -216,7 +234,7 @@ fun TaxItem(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = tax.tax_name,
+                    text = "${tax.tax_id} - ${tax.tax_name}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Medium
                 )
@@ -248,6 +266,7 @@ fun TaxItem(
 @Composable
 fun TaxDialog(
     tax: Tax?,
+    isEdit: Boolean,
     onDismiss: () -> Unit,
     onSave: (Tax) -> Unit
 ) {
@@ -276,9 +295,17 @@ fun TaxDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (tax != null) "Edit Tax" else "Add Tax") },
+        title = { Text(if (isEdit) "Edit Tax" else "Add Tax") },
         text = {
             Column {
+                OutlinedTextField(
+                    value = tax?.tax_id ?: "",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Tax ID") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = taxName,
                     onValueChange = { taxName = it },
@@ -322,13 +349,13 @@ fun TaxDialog(
                     supportingText = { cgstPercentageError?.let { Text(it) } },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusRequester(sgstFocus),
+                        .focusRequester(cgstFocus),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Number,
                         imeAction = ImeAction.Next
                     ),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
+                    keyboardActions = KeyboardActions(onNext = { sgstFocus.requestFocus() })
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
@@ -348,7 +375,7 @@ fun TaxDialog(
                         keyboardType = KeyboardType.Number,
                         imeAction = ImeAction.Next
                     ),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
+                    keyboardActions = KeyboardActions(onNext = { igstFocus.requestFocus() })
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
@@ -386,24 +413,24 @@ fun TaxDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val newTable = Tax(
+                    val newTax = Tax(
                         tax_id = tax?.tax_id ?: "0",
-                        tax_name = tax?.tax_name ?: taxName,
-                        fullname = tax?.fullname ?: taxName,
-                        tax_per = tax?.tax_per ?: taxPercentage.toDoubleOrNull() ?: 0.0,
-                        sgst_per = tax?.sgst_per ?: sgstPercentage.toDoubleOrNull() ?: 0.0,
-                        cgst_per = tax?.cgst_per ?: cgstPercentage.toDoubleOrNull() ?: 0.0,
-                        igst_per = tax?.igst_per ?: igstPercentage.toDoubleOrNull() ?: 0.0,
+                        tax_name = taxName,
+                        fullname = taxName,
+                        tax_per = taxPercentage.toDoubleOrNull() ?: 0.0,
+                        sgst_per = sgstPercentage.toDoubleOrNull() ?: 0.0,
+                        cgst_per = cgstPercentage.toDoubleOrNull() ?: 0.0,
+                        igst_per = igstPercentage.toDoubleOrNull() ?: 0.0,
                         order_by = tax?.order_by ?: 0L,
-                        is_active = tax?.is_active ?: isActive
+                        is_active = isActive
                     )
-                    onSave(newTable)
+                    onSave(newTax)
                 },
                 enabled = taxName.isNotBlank() && taxPercentage.isNotBlank() &&
                         taxPercentage.toDoubleOrNull() != null && sgstPercentage.toDoubleOrNull() != null&&
                         cgstPercentage.toDoubleOrNull() != null && igstPercentage.toDoubleOrNull() != null
             ) {
-                Text(if (tax != null) "Update" else "Save")
+                Text(if (isEdit) "Update" else "Save")
             }
         },
         dismissButton = {

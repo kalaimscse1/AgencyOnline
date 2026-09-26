@@ -4,6 +4,9 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -15,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.network.ApiService
@@ -46,8 +50,11 @@ fun InvTransactionSettingsScreen(
     var percentage by remember { mutableStateOf("") }
     var dataType by remember { mutableStateOf("") }
     var accounts by remember { mutableStateOf("") }
-    var locked by remember { mutableStateOf("") }
+    var locked by remember { mutableStateOf("NO") }
     var row by remember { mutableStateOf("") }
+    var colName by remember { mutableStateOf("") }
+    var displayName by remember { mutableStateOf("") }
+    var defaultValue by remember { mutableStateOf("") }
     var isActive by remember { mutableStateOf(true) }
 
     val tenantId = sessionManager.getCompanyCode() ?: ""
@@ -96,8 +103,11 @@ fun InvTransactionSettingsScreen(
                     percentage = ""
                     dataType = ""
                     accounts = ""
-                    locked = ""
+                    locked = "NO"
                     row = ""
+                    colName = ""
+                    displayName = ""
+                    defaultValue = ""
                     isActive = true
                     showAddDialog = true
                 },
@@ -125,7 +135,8 @@ fun InvTransactionSettingsScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(setting.name ?: "No Name", fontWeight = FontWeight.Bold)
                                     Text("Transaction: ${setting.transactionId.transactionName ?: "N/A"}", style = MaterialTheme.typography.bodyMedium)
-                                    Text("Table: ${setting.tableName ?: ""} | Row: ${setting.row ?: ""}", style = MaterialTheme.typography.bodySmall)
+                                    Text("Display: ${setting.displayName ?: ""} | Table: ${setting.tableName ?: ""}", style = MaterialTheme.typography.bodySmall)
+                                    Text("Row: ${setting.row ?: ""} | Col: ${setting.col_name ?: ""}", style = MaterialTheme.typography.bodySmall)
                                 }
                                 IconButton(onClick = {
                                     editingSetting = setting
@@ -135,8 +146,11 @@ fun InvTransactionSettingsScreen(
                                     percentage = setting.percentage?.toString() ?: ""
                                     dataType = setting.dataType ?: ""
                                     accounts = setting.accounts ?: ""
-                                    locked = setting.locked ?: ""
+                                    locked = setting.locked ?: "NO"
                                     row = setting.row ?: ""
+                                    colName = setting.col_name ?: ""
+                                    displayName = setting.displayName ?: ""
+                                    defaultValue = setting.defaultValue ?: ""
                                     isActive = setting.isActive ?: true
                                     showAddDialog = true
                                 }) {
@@ -168,49 +182,112 @@ fun InvTransactionSettingsScreen(
             onDismissRequest = { showAddDialog = false },
             title = { Text(if (editingSetting == null) "Add Transaction Setting" else "Edit Transaction Setting") },
             text = {
-                LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                    item {
-                        var transactionExpanded by remember { mutableStateOf(false) }
-                        ExposedDropdownMenuBox(
+                val scrollState = rememberScrollState()
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(scrollState), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    var transactionExpanded by remember { mutableStateOf(false) }
+                    ExposedDropdownMenuBox(
+                        expanded = transactionExpanded,
+                        onExpandedChange = { transactionExpanded = it }
+                    ) {
+                        OutlinedTextField(
+                            value = selectedTransaction?.transactionName ?: "Select Transaction",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Transaction") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = transactionExpanded) },
+                            modifier = Modifier.menuAnchor().fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
                             expanded = transactionExpanded,
-                            onExpandedChange = { transactionExpanded = it }
+                            onDismissRequest = { transactionExpanded = false }
                         ) {
-                            OutlinedTextField(
-                                value = selectedTransaction?.transactionName ?: "Select Transaction",
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Transaction") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = transactionExpanded) },
-                                modifier = Modifier.menuAnchor().fillMaxWidth()
-                            )
-                            ExposedDropdownMenu(
-                                expanded = transactionExpanded,
-                                onDismissRequest = { transactionExpanded = false }
-                            ) {
-                                transactions.forEach { trans ->
-                                    DropdownMenuItem(
-                                        text = { Text(trans.transactionName ?: "") },
-                                        onClick = {
-                                            selectedTransaction = trans
-                                            transactionExpanded = false
-                                        }
-                                    )
-                                }
+                            transactions.forEach { trans ->
+                                DropdownMenuItem(
+                                    text = { Text(trans.transactionName ?: "") },
+                                    onClick = {
+                                        selectedTransaction = trans
+                                        transactionExpanded = false
+                                    }
+                                )
                             }
                         }
-                        
-                        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = tableName, onValueChange = { tableName = it }, label = { Text("Table Name") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = percentage, onValueChange = { percentage = it }, label = { Text("Percentage") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = dataType, onValueChange = { dataType = it }, label = { Text("Data Type") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = accounts, onValueChange = { accounts = it }, label = { Text("Accounts") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = row, onValueChange = { row = it }, label = { Text("Row") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = locked, onValueChange = { locked = it }, label = { Text("Locked") }, modifier = Modifier.fillMaxWidth())
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = isActive, onCheckedChange = { isActive = it })
-                            Text("Active")
+                    }
+                    
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = displayName, onValueChange = { displayName = it }, label = { Text("Display Name") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = tableName, onValueChange = { tableName = it }, label = { Text("Table Name") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = colName, onValueChange = { colName = it }, label = { Text("Column Name") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = percentage, onValueChange = { percentage = it }, label = { Text("Percentage") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal
+                    )
+                    )
+                    
+                    var dataTypeExpanded by remember { mutableStateOf(false) }
+                    val dataTypes = listOf("VALUE", "PERCENTAGE", "CALCULATION", "TAX")
+                    ExposedDropdownMenuBox(
+                        expanded = dataTypeExpanded,
+                        onExpandedChange = { dataTypeExpanded = it }
+                    ) {
+                        OutlinedTextField(
+                            value = dataType.ifBlank { "Select Data Type" },
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Data Type") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = dataTypeExpanded) },
+                            modifier = Modifier.menuAnchor().fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = dataTypeExpanded,
+                            onDismissRequest = { dataTypeExpanded = false }
+                        ) {
+                            dataTypes.forEach { type ->
+                                DropdownMenuItem(
+                                    text = { Text(type) },
+                                    onClick = {
+                                        dataType = type
+                                        dataTypeExpanded = false
+                                    }
+                                )
+                            }
                         }
+                    }
+
+                    OutlinedTextField(value = accounts, onValueChange = { accounts = it }, label = { Text("Accounts") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = row, onValueChange = { row = it }, label = { Text("Row") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = defaultValue, onValueChange = { defaultValue = it }, label = { Text("Default Value") }, modifier = Modifier.fillMaxWidth())
+                    
+                    var lockedExpanded by remember { mutableStateOf(false) }
+                    ExposedDropdownMenuBox(
+                        expanded = lockedExpanded,
+                        onExpandedChange = { lockedExpanded = it }
+                    ) {
+                        OutlinedTextField(
+                            value = locked,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Locked") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = lockedExpanded) },
+                            modifier = Modifier.menuAnchor().fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = lockedExpanded,
+                            onDismissRequest = { lockedExpanded = false }
+                        ) {
+                            listOf("YES", "NO").forEach { opt ->
+                                DropdownMenuItem(
+                                    text = { Text(opt) },
+                                    onClick = {
+                                        locked = opt
+                                        lockedExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = isActive, onCheckedChange = { isActive = it })
+                        Text("Is Active")
                     }
                 }
             },
@@ -222,8 +299,11 @@ fun InvTransactionSettingsScreen(
                                 transactionId = selectedTransaction?.transactionId,
                                 name = name,
                                 tableName = tableName,
+                                col_name = colName,
                                 percentage = percentage.toDoubleOrNull() ?: 0.0,
                                 dataType = dataType,
+                                displayName = displayName,
+                                defaultValue = defaultValue,
                                 accounts = accounts,
                                 locked = locked,
                                 row = row,

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.IconButton
@@ -19,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -28,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
+import com.resb.agencyonline.model.MenuCategoryResponse
 import com.resb.agencyonline.model.TblInvItemCategoryGroup
 import com.resb.agencyonline.ui.components.MobileOptimizedCard
 import com.resb.agencyonline.ui.theme.BluePrimary
@@ -50,6 +53,7 @@ fun ItemCategoryGroupScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val order by viewModel.orderBy.collectAsStateWithLifecycle()
     val filteredGroups by viewModel.filteredGroups.collectAsStateWithLifecycle()
+    val itemCategories by viewModel.itemCategories.collectAsStateWithLifecycle()
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
 
     var showAddDialog by remember { mutableStateOf(false) }
@@ -59,6 +63,8 @@ fun ItemCategoryGroupScreen(
     val scope = rememberCoroutineScope()
     var success by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    
+    var groupIdForNew by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         viewModel.loadItemCategoryGroups()
@@ -103,7 +109,13 @@ fun ItemCategoryGroupScreen(
                     containerColor = PrimaryGreen
                 ),
                 actions = {
-                    IconButton(onClick = { showAddDialog = true }) {
+                    IconButton(onClick = { 
+                        scope.launch {
+                            groupIdForNew = viewModel.getNextCategoryGroupCode()
+                            editingGroup = null
+                            showAddDialog = true 
+                        }
+                    }) {
                         Icon(
                             Icons.Default.Add, contentDescription = "Add Group",
                             tint = SurfaceLight
@@ -158,7 +170,7 @@ fun ItemCategoryGroupScreen(
                         items(filteredGroups) { group ->
                             ItemCategoryGroupCard(
                                 group = group,
-                                onEdit = { editingGroup = it },
+                                onEdit = { editingGroup = it; showAddDialog = true },
                                 onDelete = { groupToDelete = it }
                             )
                         }
@@ -179,25 +191,21 @@ fun ItemCategoryGroupScreen(
             }
         }
 
-        if (showAddDialog) {
+        if (showAddDialog && (editingGroup != null || !groupIdForNew.isBlank())) {
             ItemCategoryGroupDialog(
-                group = null,
-                onDismiss = { showAddDialog = false },
+                group = editingGroup,
+                nextId = groupIdForNew,
+                itemCategories = itemCategories,
+                onDismiss = { showAddDialog = false; editingGroup = null; groupIdForNew = "" },
                 onConfirm = { group ->
-                    viewModel.addItemCategoryGroup(group)
+                    if (editingGroup == null) {
+                        viewModel.addItemCategoryGroup(group)
+                    } else {
+                        viewModel.updateItemCategoryGroup(group)
+                    }
                     showAddDialog = false
-                },
-                defaultOrderBy = order
-            )
-        }
-
-        editingGroup?.let { group ->
-            ItemCategoryGroupDialog(
-                group = group,
-                onDismiss = { editingGroup = null },
-                onConfirm = { updatedGroup ->
-                    viewModel.updateItemCategoryGroup(updatedGroup)
                     editingGroup = null
+                    groupIdForNew = ""
                 },
                 defaultOrderBy = order
             )
@@ -272,7 +280,7 @@ fun ItemCategoryGroupCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = group.item_cat_group_name,
+                    text = "${group.item_cat_group_id} - ${group.item_cat_group_name}",
                     style = MaterialTheme.typography.titleMedium
                 )
                 Text(
@@ -300,10 +308,13 @@ fun ItemCategoryGroupCard(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("AutoboxingStateCreation")
 @Composable
 fun ItemCategoryGroupDialog(
     group: TblInvItemCategoryGroup?,
+    nextId: String = "",
+    itemCategories: List<MenuCategoryResponse>,
     onDismiss: () -> Unit,
     onConfirm: (TblInvItemCategoryGroup) -> Unit,
     defaultOrderBy: Long
@@ -345,7 +356,7 @@ fun ItemCategoryGroupDialog(
             if (errorField == null) {
                 onConfirm(
                     TblInvItemCategoryGroup(
-                        item_cat_group_id = group?.item_cat_group_id ?: "",
+                        item_cat_group_id = group?.item_cat_group_id ?: nextId,
                         item_cat_group_name = name,
                         fullname = fullname,
                         tamil_text = tamilText,
@@ -363,28 +374,58 @@ fun ItemCategoryGroupDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 400.dp)
+                .heightIn(max = 450.dp)
                 .verticalScroll(scrollState)
                 .imePadding()
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            FormTextField(
-                value = name,
-                onValueChange = { name = it.uppercase() },
-                label = "Item Category Group Name *",
-                focusRequester = focusRequesters["name"]!!,
-                nextFocusRequester = focusRequesters["fullname"],
-                isError = nameError != null,
-                errorMessage = nameError,
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
-                ),
-                scrollState = scrollState,
-                scope = scope
+            OutlinedTextField(
+                value = if (group != null) group.item_cat_group_id else nextId,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Group ID") },
+                modifier = Modifier.fillMaxWidth()
             )
+
+            var catExpanded by remember { mutableStateOf(false) }
+            ExposedDropdownMenuBox(
+                expanded = catExpanded,
+                onExpandedChange = { catExpanded = it }
+            ) {
+                OutlinedTextField(
+                    value = name.ifBlank { "Select Name from Item Category" },
+                    onValueChange = { name = it },
+                    label = { Text("Item Category Group Name *") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
+                    modifier = Modifier.menuAnchor().fillMaxWidth().focusRequester(focusRequesters["name"]!!),
+                    singleLine = true,
+                    isError = nameError != null,
+                    supportingText = { nameError?.let { Text(it) } },
+                    keyboardOptions = KeyboardOptions(
+                        imeAction = ImeAction.Next,
+                        capitalization = KeyboardCapitalization.Characters
+                    ),
+                    keyboardActions = KeyboardActions(onNext = { focusRequesters["fullname"]?.requestFocus() })
+                )
+                ExposedDropdownMenu(
+                    expanded = catExpanded,
+                    onDismissRequest = { catExpanded = false }
+                ) {
+                    itemCategories.forEach { category ->
+                        DropdownMenuItem(
+                            text = { Text(category.item_cat_name) },
+                            onClick = {
+                                name = category.item_cat_name
+                                if (fullname.isBlank()) fullname = category.fullname
+                                if (tamilText.isBlank()) tamilText = category.tamil_text
+                                catExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
 
             FormTextField(
                 value = fullname,
@@ -422,23 +463,7 @@ fun ItemCategoryGroupDialog(
                     imeAction = ImeAction.Done,
                     keyboardType = KeyboardType.Number
                 ),
-                onImeAction = {
-                    val errorField = validate()
-                    if (errorField == null) {
-                        onConfirm(
-                            TblInvItemCategoryGroup(
-                                item_cat_group_id = group?.item_cat_group_id ?:"",
-                                item_cat_group_name = name,
-                                fullname = fullname,
-                                tamil_text = tamilText,
-                                order_by = orderBy.toLongOrNull() ?: 0L,
-                                is_active = isActive
-                            )
-                        )
-                    } else {
-                        focusRequesters[errorField]?.requestFocus()
-                    }
-                },
+                onImeAction = { focusManager.clearFocus() },
                 scrollState = scrollState,
                 scope = scope
             )

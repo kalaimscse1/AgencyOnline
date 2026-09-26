@@ -59,7 +59,21 @@ fun RoleSettingsScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showAddDialog = true }) {
+                    IconButton(onClick = {
+                        scope.launch {
+                            try {
+                                val nextCode = viewModel.getNextRoleCode()
+                                editingRole = Role(
+                                    role_id = nextCode,
+                                    role = "",
+                                    is_active = true
+                                )
+                                showAddDialog = true
+                            } catch (e: Exception) {
+                                snackbarHostState.showSnackbar("Failed to get next role code")
+                            }
+                        }
+                    }) {
                         Icon(
                             Icons.Default.Add,
                             contentDescription = "Add Role",
@@ -93,7 +107,10 @@ fun RoleSettingsScreen(
                 items(uiState.roles) { role ->
                     RoleCard(
                         role = role,
-                        onEdit = { editingRole = role },
+                        onEdit = { 
+                            editingRole = role
+                            showAddDialog = true
+                        },
                         onDelete = {
                             roleToDelete = role
                         }
@@ -103,23 +120,22 @@ fun RoleSettingsScreen(
         }
     }
 
-    if (showAddDialog) {
+    if (showAddDialog && editingRole != null) {
+        val isEdit = uiState.roles.any { it.role_id == editingRole?.role_id }
         RoleDialog(
-            role = null,
-            onDismiss = { showAddDialog = false },
+            role = editingRole,
+            isEdit = isEdit,
+            onDismiss = { 
+                showAddDialog = false 
+                editingRole = null
+            },
             onSave = { role ->
-                viewModel.addRole(role)
+                if (!isEdit) {
+                    viewModel.addRole(role)
+                } else {
+                    viewModel.updateRole(role)
+                }
                 showAddDialog = false
-            }
-        )
-    }
-
-    editingRole?.let { role ->
-        RoleDialog(
-            role = role,
-            onDismiss = { editingRole = null },
-            onSave = { updatedRole ->
-                viewModel.updateRole(updatedRole)
                 editingRole = null
             }
         )
@@ -176,7 +192,7 @@ fun RoleCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = role.role,
+                    text = "${role.role_id} - ${role.role}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Medium
                 )
@@ -209,6 +225,7 @@ fun RoleCard(
 @Composable
 fun RoleDialog(
     role: Role?,
+    isEdit: Boolean,
     onDismiss: () -> Unit,
     onSave: (Role) -> Unit
 ) {
@@ -217,11 +234,18 @@ fun RoleDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (role == null) "Add Role" else "Edit Role") },
+        title = { Text(if (!isEdit) "Add Role" else "Edit Role") },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                OutlinedTextField(
+                    value = role?.role_id?.toString() ?: "",
+                    onValueChange = {},
+                    label = { Text("Role ID") },
+                    readOnly = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -244,7 +268,7 @@ fun RoleDialog(
             TextButton(
                 onClick = {
                     val newRole = Role(
-                        role_id = role?.role_id ?: 0,
+                        role_id = role?.role_id?:"",
                         role = name,
                         is_active = isActive
                     )
@@ -252,7 +276,7 @@ fun RoleDialog(
                 },
                 enabled = name.isNotBlank()
             ) {
-                Text("Save")
+                Text(if (!isEdit) "Save" else "Update")
             }
         },
         dismissButton = {

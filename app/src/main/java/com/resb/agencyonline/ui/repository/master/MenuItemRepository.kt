@@ -129,4 +129,15 @@ class MenuItemRepository @Inject constructor(
             throw Exception("Failed to get OrderBy: ${response.message()}")
         }
     }
+
+    suspend fun getNextMenuItemCode(): String {
+        return try {
+            val response = apiService.getNextMenuItemCode(sessionManager.getCompanyCode() ?: "")
+            if (response.isSuccessful) {
+                response.body()?.get("nextCode") ?: ""
+            } else ""
+        } catch (e: Exception) {
+            ""
+        }
+    }
 }

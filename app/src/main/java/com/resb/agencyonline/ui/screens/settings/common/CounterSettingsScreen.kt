@@ -68,7 +68,18 @@ fun CounterSettingsScreen(
                     containerColor = PrimaryGreen
                 ),
                 actions = {
-                    IconButton(onClick = { showAddDialog = true }) {
+                    IconButton(onClick = {
+                        scope.launch {
+                            val nextCode = viewModel.getNextCounterCode()
+                            editingCounter = TblCounter(
+                                counter_id = nextCode,
+                                counter_name = "",
+                                ip_address = "",
+                                is_active = true
+                            )
+                            showAddDialog = true
+                        }
+                    }) {
                         Icon(
                             Icons.Default.Edit,
                             contentDescription = "Add Counter",
@@ -137,15 +148,17 @@ fun CounterSettingsScreen(
             }
         }
 
-        if (showAddDialog || editingCounter != null) {
+        if (showAddDialog && editingCounter != null) {
             AddEditCounterDialog(
                 counter = editingCounter,
+                isEdit = uiState.let { if (it is CounterSettingsViewModel.UiState.Success) it.counters.any { c -> c.counter_id == editingCounter?.counter_id } else false },
                 onDismissRequest = {
                     showAddDialog = false
                     editingCounter = null
                 },
                 onSave = { newCounter ->
-                    if (editingCounter == null) {
+                    val isEdit = uiState.let { if (it is CounterSettingsViewModel.UiState.Success) it.counters.any { c -> c.counter_id == newCounter.counter_id } else false }
+                    if (!isEdit) {
                         scope.launch {
                             viewModel.addCounter(newCounter)
                             snackbarHostState.showSnackbar("Counter added successfully")
@@ -195,6 +208,7 @@ fun CounterSettingsScreen(
 @Composable
 fun AddEditCounterDialog(
     counter: TblCounter?,
+    isEdit: Boolean,
     onDismissRequest: () -> Unit,
     onSave: (TblCounter) -> Unit
 ) {
@@ -214,7 +228,7 @@ fun AddEditCounterDialog(
     val ipRegex = "^((25[0-5]|(2[0-4]|1\\d|[1-9]|)\\d)\\.?\\b){4}$".toRegex()
 
     ReusableBottomSheet(
-        title = if (counter != null) "Edit Counter" else "Add Counter",
+        title = if (isEdit) "Edit Counter" else "Add Counter",
         onDismiss = onDismissRequest,
         onSave = {
             val newCounter = TblCounter(
@@ -226,9 +240,17 @@ fun AddEditCounterDialog(
             onSave(newCounter)
         },
         isSaveEnabled = counterName.isNotBlank() && ipAddress.isNotBlank() && ipError == null,
-        buttonText = if (counter != null) "Update" else "Add"
+        buttonText = if (isEdit) "Update" else "Add"
     ) {
         Column {
+            OutlinedTextField(
+                value = counter?.counter_id ?: "",
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Counter ID") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
                 value = counterName,
                 onValueChange = { counterName = it.uppercase() },
@@ -295,7 +317,7 @@ fun CounterItem(
         ) {
             Column {
                 Text(
-                    text = counter.counter_name,
+                    text = "${counter.counter_id} - ${counter.counter_name}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Medium
                 )

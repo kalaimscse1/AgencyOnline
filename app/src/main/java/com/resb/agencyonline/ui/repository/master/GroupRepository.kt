@@ -22,7 +22,7 @@ class GroupRepository @Inject constructor(
         }
     }
 
-    suspend fun getGroupById(groupId: Int): TblGroupDetails? {
+    suspend fun getGroupById(groupId: String): TblGroupDetails? {
         return try {
             apiService.getGroupById(groupId, sessionManager.getCompanyCode()?:"").body()
         } catch (e: Exception) {

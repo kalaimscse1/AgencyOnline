@@ -46,4 +46,15 @@ class ItemCategoryGroupRepository @Inject constructor(
     suspend fun getMaxOrderBy(): Response<Map<String, Long>> {
         return apiService.getMaxOrderByItemCategoryGroup(getTenantId())
     }
+
+    suspend fun getNextCategoryGroupCode(): String {
+        return try {
+            val response = apiService.getNextCategoryGroupCode(getTenantId())
+            if (response.isSuccessful) {
+                response.body()?.get("nextCode") ?: ""
+            } else ""
+        } catch (e: Exception) {
+            ""
+        }
+    }
 }

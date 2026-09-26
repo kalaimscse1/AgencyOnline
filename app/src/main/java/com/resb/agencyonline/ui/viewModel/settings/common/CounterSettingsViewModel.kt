@@ -37,6 +37,10 @@ class CounterSettingsViewModel @Inject constructor(
         }
     }
 
+    suspend fun getNextCounterCode(): String {
+        return counterRepository.getNextCounterCode()
+    }
+
     fun addCounter(counter: TblCounter) {
         viewModelScope.launch {
             try {
@@ -54,7 +58,7 @@ class CounterSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val updatedCounter = counterRepository.updateCounter(counter)
-                if (updatedCounter != null) {
+                if (updatedCounter != 0) {
                     loadCounters()
                 }
             } catch (e: Exception) {

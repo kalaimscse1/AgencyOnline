@@ -124,10 +124,7 @@ class PurchaseViewModel @Inject constructor(
                 
                 // 3. Filter definitions linked to Purchase but not Return
                 val filtered = allTransactions.filter { trans ->
-                    val name = trans.transactionName?.uppercase() ?: ""
-                    val isPurchase = name.contains("PURCHASE") && !name.contains("RETURN") && !name.contains("ORDER") && !name.contains("QUOTATION")
-                    val matchesGroup = trans.transactionGroup?.voucher_id == purchaseVoucherId || purchaseVoucherId == null
-                    isPurchase && matchesGroup && trans.isActive == true
+                    trans.transactionGroup?.voucher_type?.uppercase() == "ITEM PURCHASE" && trans.status == true
                 }
                 _availableTransactions.value = filtered
 

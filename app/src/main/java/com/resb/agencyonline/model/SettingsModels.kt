@@ -98,6 +98,9 @@ data class InvTransactionSettingsRequest(
     val accounts: String?,
     val locked: String?,
     val row: String?,
+    val col_name: String?="",
+    val displayName: String?="",
+    val defaultValue: String?="",
     val isActive: Boolean? = true
 )
 

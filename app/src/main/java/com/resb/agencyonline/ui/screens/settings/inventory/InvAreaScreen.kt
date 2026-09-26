@@ -4,7 +4,9 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -42,6 +44,7 @@ fun InvAreaScreen(
     var editingArea by remember { mutableStateOf<TblInvAreaResponse?>(null) }
 
     // Form states
+    var areaId by remember { mutableStateOf("") }
     var areaName by remember { mutableStateOf("") }
     var fullName by remember { mutableStateOf("") }
     var displayOrder by remember { mutableStateOf("") }
@@ -83,14 +86,24 @@ fun InvAreaScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
-                    editingArea = null
-                    areaName = ""
-                    fullName = ""
-                    displayOrder = ""
-                    tamilText = ""
-                    selectedAreaGroupId = null
-                    isActive = true
-                    showDialog = true
+                    scope.launch {
+                        try {
+                            val codeRes = apiService.getNextAreaCode(tenantId)
+                            val nextCode = if (codeRes.isSuccessful) codeRes.body()?.get("nextCode") ?: "" else ""
+                            
+                            editingArea = null
+                            areaId = nextCode
+                            areaName = ""
+                            fullName = ""
+                            displayOrder = ""
+                            tamilText = ""
+                            selectedAreaGroupId = null
+                            isActive = true
+                            showDialog = true
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Error pre-filling data: ${e.message}", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 },
                 containerColor = PrimaryGreen,
                 contentColor = SurfaceLight
@@ -114,12 +127,13 @@ fun InvAreaScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(area.area_name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                    Text("${area.area_id} - ${area.area_name}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                     Text("Group: ${area.area_group.area_group_name}", style = MaterialTheme.typography.bodySmall)
                                     Text("Full Name: ${area.fullname}", style = MaterialTheme.typography.bodyMedium)
                                 }
                                 IconButton(onClick = {
                                     editingArea = area
+                                    areaId = area.area_id
                                     areaName = area.area_name
                                     fullName = area.fullname
                                     displayOrder = area.order_by.toString()
@@ -156,7 +170,11 @@ fun InvAreaScreen(
             onDismissRequest = { showDialog = false },
             title = { Text(if (editingArea == null) "Add Area" else "Edit Area") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(value = areaId, onValueChange = {}, label = { Text("Area ID") }, readOnly = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = areaName, onValueChange = { areaName = it }, label = { Text("Area Name") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = fullName, onValueChange = { fullName = it }, label = { Text("Full Name") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = displayOrder, onValueChange = { displayOrder = it }, label = { Text("Order By") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
@@ -207,7 +225,7 @@ fun InvAreaScreen(
                         }
                         scope.launch {
                             val request = TblInvAreaRequest(
-                                area_id = editingArea?.area_id ?: "",
+                                area_id = areaId,
                                 area_name = areaName,
                                 fullname = fullName,
                                 order_by = displayOrder.toLongOrNull() ?: 0L,

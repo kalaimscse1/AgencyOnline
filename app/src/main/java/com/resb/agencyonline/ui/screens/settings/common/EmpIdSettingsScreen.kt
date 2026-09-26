@@ -6,10 +6,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
@@ -32,7 +35,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.WindowInsets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -112,8 +114,20 @@ fun EmpIdSettingsScreen(
                 },
                 actions = {
                     IconButton(onClick = {
-                        editingEmpId = null
-                        showDialog = true
+                        scope.launch {
+                            try {
+                                val response = apiService.getNextEmpCode(tenantId)
+                                if (response.isSuccessful) {
+                                    val nextCode = response.body()?.get("nextCode") ?: ""
+                                    editingEmpId = EmpId(emp_id = nextCode, emp_name = "", fullname = "", order = 0, posting = "")
+                                    showDialog = true
+                                } else {
+                                    showMessage("Failed to get next employee code")
+                                }
+                            } catch (e: Exception) {
+                                showMessage("Error: ${e.message}")
+                            }
+                        }
                     }) {
                         Icon(
                             Icons.Default.Add,
@@ -180,6 +194,7 @@ fun EmpIdSettingsScreen(
     if (showDialog) {
         EmpIdDialog(
             empId = editingEmpId,
+            isEdit = empIds.any { it.emp_id == editingEmpId?.emp_id },
             onDismiss = {
                 showDialog = false
                 editingEmpId = null
@@ -187,21 +202,13 @@ fun EmpIdSettingsScreen(
             onSave = { value ->
                 scope.launch {
                     try {
-                        val duplicate = empIds.any {
-                            it.emp_id.equals(value.emp_id, ignoreCase = true) &&
-                                it.emp_id != editingEmpId?.emp_id
-                        }
-                        if (duplicate) {
-                            showMessage("Employee ID already exists")
-                            return@launch
-                        }
-
-                        val response = if (editingEmpId == null) {
+                        val isUpdate = empIds.any { it.emp_id == value.emp_id }
+                        val response = if (!isUpdate) {
                             apiService.createEmpId(value, tenantId)
                         } else {
                             apiService.updateEmpId(
-                                editingEmpId!!.emp_id,
-                                value.copy(emp_id = editingEmpId!!.emp_id),
+                                value.emp_id,
+                                value,
                                 tenantId
                             )
                         }
@@ -304,25 +311,26 @@ private fun EmpIdCard(
 @Composable
 private fun EmpIdDialog(
     empId: EmpId?,
+    isEdit: Boolean,
     onDismiss: () -> Unit,
     onSave: (EmpId) -> Unit
 ) {
     var id by remember(empId) { mutableStateOf(empId?.emp_id.orEmpty()) }
     var name by remember(empId) { mutableStateOf(empId?.emp_name.orEmpty()) }
     var fullname by remember(empId) { mutableStateOf(empId?.fullname.orEmpty()) }
-    var order by remember(empId) { mutableStateOf(empId?.order?.toString().orEmpty()) }
+    var order by remember(empId) { mutableStateOf(empId?.order?.toString() ?: "0") }
     var posting by remember(empId) { mutableStateOf(empId?.posting.orEmpty()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (empId == null) "Add Employee ID" else "Edit Employee ID") },
+        title = { Text(if (!isEdit) "Add Employee ID" else "Edit Employee ID") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = id,
                     onValueChange = { id = it },
                     label = { Text("Employee ID") },
-                    readOnly = empId != null,
+                    readOnly = true, // ID is pre-filled or fixed during edit
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -372,7 +380,7 @@ private fun EmpIdDialog(
                 },
                 enabled = id.isNotBlank() && name.isNotBlank()
             ) {
-                Text(if (empId == null) "Save" else "Update")
+                Text(if (!isEdit) "Save" else "Update")
             }
         },
         dismissButton = {

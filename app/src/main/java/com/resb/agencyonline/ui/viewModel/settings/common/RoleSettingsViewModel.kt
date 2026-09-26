@@ -43,6 +43,10 @@ class RoleSettingsViewModel @Inject constructor(
         }
     }
 
+    suspend fun getNextRoleCode(): String {
+        return roleRepository.getNextRoleCode()
+    }
+
     fun addRole(role: Role) {
         viewModelScope.launch {
             try {
@@ -69,7 +73,7 @@ class RoleSettingsViewModel @Inject constructor(
         }
     }
 
-    fun deleteRole(id: Long) {
+    fun deleteRole(id: String) {
         viewModelScope.launch {
             try {
                 val success = roleRepository.deleteRole(id)

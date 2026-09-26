@@ -106,7 +106,7 @@ class LedgerDetailsViewModel @Inject constructor(
                 val ledgers = ledgerRepository.getLedgers().orEmpty()
                 val groups = groupRepository.getGroupNatures().orEmpty()
                 val entry = ledgerDetailsRepository.getEntryNo()
-                val vouch = voucherRepository.getVoucherByCounterId("ACCOUNTS")
+                val vouch = voucherRepository.getVoucherByCounterId("Day Entry")
                 val entries = ledgerDetailsRepository.getLedgerDetails(
                     getCurrentDateModern(),
                     getCurrentDateModern()

@@ -4,7 +4,9 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -39,6 +41,7 @@ fun InvAreaGroupScreen(
     var editingGroup by remember { mutableStateOf<TblInvAreaGroup?>(null) }
 
     // Form states
+    var groupId by remember { mutableStateOf("") }
     var groupName by remember { mutableStateOf("") }
     var fullName by remember { mutableStateOf("") }
     var displayOrder by remember { mutableStateOf("") }
@@ -79,14 +82,24 @@ fun InvAreaGroupScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
-                    editingGroup = null
-                    groupName = ""
-                    fullName = ""
-                    displayOrder = ""
-                    tamilText = ""
-                    type = ""
-                    isActive = true
-                    showDialog = true
+                    scope.launch {
+                        try {
+                            val codeRes = apiService.getNextAreaGroupCode(tenantId)
+                            val nextCode = if (codeRes.isSuccessful) codeRes.body()?.get("nextCode") ?: "" else ""
+                            
+                            editingGroup = null
+                            groupId = nextCode
+                            groupName = ""
+                            fullName = ""
+                            displayOrder = ""
+                            tamilText = ""
+                            type = ""
+                            isActive = true
+                            showDialog = true
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Error pre-filling data: ${e.message}", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 },
                 containerColor = PrimaryGreen,
                 contentColor = SurfaceLight
@@ -110,12 +123,13 @@ fun InvAreaGroupScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(group.area_group_name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                    Text("${group.area_group_id} - ${group.area_group_name}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                     Text(group.fullname, style = MaterialTheme.typography.bodySmall)
                                     Text("Type: ${group.type}", style = MaterialTheme.typography.bodyMedium)
                                 }
                                 IconButton(onClick = {
                                     editingGroup = group
+                                    groupId = group.area_group_id
                                     groupName = group.area_group_name
                                     fullName = group.fullname
                                     displayOrder = group.order_by.toString()
@@ -152,7 +166,11 @@ fun InvAreaGroupScreen(
             onDismissRequest = { showDialog = false },
             title = { Text(if (editingGroup == null) "Add Area Group" else "Edit Area Group") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(value = groupId, onValueChange = {}, label = { Text("Group ID") }, readOnly = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = groupName, onValueChange = { groupName = it }, label = { Text("Group Name") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = fullName, onValueChange = { fullName = it }, label = { Text("Full Name") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = displayOrder, onValueChange = { displayOrder = it }, label = { Text("Order By") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
@@ -169,7 +187,7 @@ fun InvAreaGroupScreen(
                     onClick = {
                         scope.launch {
                             val group = TblInvAreaGroup(
-                                area_group_id = editingGroup?.area_group_id ?: "",
+                                area_group_id = groupId,
                                 area_group_name = groupName,
                                 fullname = fullName,
                                 order_by = displayOrder.toLongOrNull() ?: 0L,

@@ -91,7 +91,7 @@ class SaleOrderViewModel @Inject constructor(
                 val counterId = sessionManager.getUser()?.counter_id ?: ""
                 
                 // 1. Get main BILL voucher definition
-                val voucherResponse = apiService.getVoucherByCounterId(counterId, tenant, "BILL")
+                val voucherResponse = apiService.getVoucherByCounterId(counterId, tenant, "Item Sales")
                 val billVoucherId = if (voucherResponse.isSuccessful) {
                     val v = voucherResponse.body()
                     _voucher.value = v
@@ -104,11 +104,7 @@ class SaleOrderViewModel @Inject constructor(
                 } catch (_: Exception) { emptyList() }
                 
                 val filtered = allTransactions.filter { trans ->
-                    val name = trans.transactionName?.uppercase() ?: ""
-                    // Linked to sales/bill but not return
-                    (name.contains("SALES") || name.contains("BILL")) && !name.contains("RETURN") &&
-                    (trans.transactionGroup?.voucher_id == billVoucherId || billVoucherId == null) &&
-                    trans.isActive == true
+                    trans.transactionGroup?.voucher_type?.uppercase() == "ITEM SALES" && trans.status == true
                 }
                 _availableTransactions.value = filtered
 

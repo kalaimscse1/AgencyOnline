@@ -58,6 +58,10 @@ class MenuCategorySettingsViewModel @Inject constructor(
         }
     }
 
+    suspend fun getNextCategoryCode(): String {
+        return categoryRepository.getNextCategoryCode()
+    }
+
     fun clearErrorMessage() {
         _errorMessage.value = null
     }

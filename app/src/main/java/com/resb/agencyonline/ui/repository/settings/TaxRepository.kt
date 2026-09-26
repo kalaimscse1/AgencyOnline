@@ -51,4 +51,15 @@ class TaxRepository @Inject constructor(
             false
         }
     }
+
+    suspend fun getNextTaxCode(): String {
+        return try {
+            val response = apiService.getNextTaxCode(sessionManager.getCompanyCode() ?: "")
+            if (response.isSuccessful) {
+                response.body()?.get("nextCode") ?: ""
+            } else ""
+        } catch (e: Exception) {
+            ""
+        }
+    }
 }

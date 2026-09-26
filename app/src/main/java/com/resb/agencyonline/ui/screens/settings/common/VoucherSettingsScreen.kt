@@ -46,6 +46,7 @@ fun VoucherSettingsScreen(
     var voucherToDelete by remember { mutableStateOf<TblVoucherResponse?>(null) }
     val counters by viewModel.counters.collectAsStateWithLifecycle()
     val voucherTypes by viewModel.voucherTypes.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         viewModel.loadVouchers()
@@ -66,7 +67,25 @@ fun VoucherSettingsScreen(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = PrimaryGreen
                 ), actions = {
-                    IconButton(onClick = { showAddSheet = true }) {
+                    IconButton(onClick = {
+                        scope.launch {
+                            val nextCode = viewModel.getNextVoucherCode()
+                            editingVoucher = TblVoucherResponse(
+                                voucher_id = nextCode,
+                                voucher_name = "",
+                                voucher_type = "",
+                                voucher_prefix = "",
+                                voucher_suffix = "",
+                                starting_no = "1",
+                                is_active = true,
+                                counter = TblCounter("", "", "", true),
+                                barcode_prefix = "",
+                                barcode_starting_no = "",
+                                barcode_size = 0L
+                            )
+                            showAddSheet = true
+                        }
+                    }) {
                         Icon(
                             Icons.Default.Add, contentDescription = "Add Voucher",
                             tint = SurfaceLight
@@ -111,6 +130,7 @@ fun VoucherSettingsScreen(
                                 voucher = voucher,
                                 onEdit = {
                                     editingVoucher = voucher
+                                    showAddSheet = true
                                 },
                                 onDelete = {
                                     voucherToDelete = voucher
@@ -130,28 +150,20 @@ fun VoucherSettingsScreen(
                 }
             }
         }
-        if (showAddSheet) {
+        if (showAddSheet && editingVoucher != null) {
+            val isEdit = uiState.let { if (it is VoucherSettingsViewModel.VoucherSettingsUiState.Success) it.vouchers.any { v -> v.voucher_id == editingVoucher?.voucher_id } else false }
             VoucherBottomSheet(
-                title = "Add Voucher",
-                confirmText = "Add",
-                onDismiss = { showAddSheet = false },
-                onConfirm = { newVoucher ->
-                    viewModel.addVoucher(newVoucher)
-                    showAddSheet = false
-                },
-                counters = counters,
-                voucherTypes = voucherTypes
-            )
-        }
-
-        editingVoucher?.let { voucher ->
-            VoucherBottomSheet(
-                title = "Edit Voucher",
-                initialVoucher = voucher,
-                confirmText = "Update",
-                onDismiss = { editingVoucher = null },
+                title = if (isEdit) "Edit Voucher" else "Add Voucher",
+                initialVoucher = editingVoucher,
+                confirmText = if (isEdit) "Update" else "Add",
+                onDismiss = { showAddSheet = false; editingVoucher = null },
                 onConfirm = { updatedVoucher ->
-                    viewModel.updateVoucher(updatedVoucher)
+                    if (!isEdit) {
+                        viewModel.addVoucher(updatedVoucher)
+                    } else {
+                        viewModel.updateVoucher(updatedVoucher)
+                    }
+                    showAddSheet = false
                     editingVoucher = null
                 },
                 counters = counters,
@@ -167,7 +179,7 @@ fun VoucherSettingsScreen(
                 confirmButton = {
                     Button(
                         onClick = {
-                            viewModel.deleteVoucher(voucher.voucher_id.toLongOrNull() ?: 0L)
+                            viewModel.deleteVoucher(voucher.voucher_id)
                             voucherToDelete = null
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
@@ -202,24 +214,24 @@ fun VoucherCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = voucher.voucher_name,
+                    text = "${voucher.voucher_id} - ${voucher.voucher_name}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Voucher Type:" + voucher.voucher_type,
+                    text = "Voucher Type: " + voucher.voucher_type,
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
-                    text = "Prefix:" + voucher.voucher_prefix,
+                    text = "Prefix: " + voucher.voucher_prefix,
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    text = "Suffix:" + voucher.voucher_suffix,
+                    text = "Suffix: " + voucher.voucher_suffix,
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    text = "Starting:" + voucher.starting_no,
+                    text = "Starting: " + voucher.starting_no,
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -300,7 +312,8 @@ fun VoucherBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth().heightIn(max = 450.dp)
-                .verticalScroll(scrollState),
+                .verticalScroll(scrollState)
+                .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -312,6 +325,15 @@ fun VoucherBottomSheet(
             )
 
             // Fields
+            OutlinedTextField(
+                value = initialVoucher?.voucher_id ?: "",
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Voucher ID") },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            )
+
             OutlinedTextField(
                 value = voucherName,
                 onValueChange = { voucherName = it },
@@ -337,7 +359,7 @@ fun VoucherBottomSheet(
             )
 
             OutlinedTextField(
-                value = startingNo.toString(),
+                value = startingNo,
                 onValueChange = { input ->
                     startingNo = input
                 },
@@ -404,13 +426,13 @@ fun VoucherBottomSheet(
                             voucher_name = voucherName,
                             voucher_prefix = voucherPrefix,
                             voucher_suffix = voucherSuffix,
-                            starting_no = startingNo.toString(),
+                            starting_no = startingNo,
                             voucher_id = initialVoucher?.voucher_id ?: "0",
                             counter_id = counterId,
                             is_active = isActive,
                             voucher_type = voucherTypeId,
-                            barcode_prefix ="",
-                            barcode_starting_no = "",
+                            barcode_prefix = barcodePrefix,
+                            barcode_starting_no = barcodeStartingNo,
                             barcode_size = barcodeSize
                         )
                         scope.launch { sheetState.hide() }.invokeOnCompletion {

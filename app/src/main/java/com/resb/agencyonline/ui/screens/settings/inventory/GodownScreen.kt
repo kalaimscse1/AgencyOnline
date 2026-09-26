@@ -41,6 +41,7 @@ fun GodownScreen(
     var editingGodown by remember { mutableStateOf<TblGodown?>(null) }
 
     // Form states
+    var godownId by remember { mutableStateOf("") }
     var godownName by remember { mutableStateOf("") }
     var fullName by remember { mutableStateOf("") }
     var displayOrder by remember { mutableStateOf("") }
@@ -84,24 +85,26 @@ fun GodownScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
-                    editingGodown = null
-                    godownName = ""
-                    fullName = ""
-                    displayOrder = ""
-                    tamilText = ""
-                    underBy = ""
-                    isActive = true
-                    showDialog = true
-                    
-                    // Fetch max order when adding new
                     scope.launch {
                         try {
+                            val codeRes = apiService.getNextGodownCode(tenantId)
+                            val nextCode = if (codeRes.isSuccessful) codeRes.body()?.get("nextCode") ?: "" else ""
+                            
                             val orderRes = apiService.getMaxOrderByGodown(tenantId)
-                            if (orderRes.isSuccessful) {
-                                val maxOrder = orderRes.body()?.get("order_by") ?: 0L
-                                displayOrder = (maxOrder + 1).toString()
-                            }
-                        } catch (e: Exception) {}
+                            val maxOrder = if (orderRes.isSuccessful) orderRes.body()?.get("order_by") ?: 0L else 0L
+                            
+                            editingGodown = null
+                            godownId = nextCode
+                            godownName = ""
+                            fullName = ""
+                            displayOrder = (maxOrder + 1).toString()
+                            tamilText = ""
+                            underBy = ""
+                            isActive = true
+                            showDialog = true
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Error pre-filling data: ${e.message}", Toast.LENGTH_SHORT).show()
+                        }
                     }
                 },
                 containerColor = PrimaryGreen,
@@ -126,12 +129,13 @@ fun GodownScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(godown.godown_name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                    Text("${godown.godown_id} - ${godown.godown_name}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                     Text("Full Name: ${godown.full_name}", style = MaterialTheme.typography.bodyMedium)
                                     Text(if (godown.is_active) "Active" else "Inactive", color = if (godown.is_active) Color.DarkGray else Color.Red, style = MaterialTheme.typography.bodySmall)
                                 }
                                 IconButton(onClick = {
                                     editingGodown = godown
+                                    godownId = godown.godown_id
                                     godownName = godown.godown_name
                                     fullName = godown.full_name
                                     displayOrder = godown.order_by.toString()
@@ -177,6 +181,7 @@ fun GodownScreen(
                     modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    OutlinedTextField(value = godownId, onValueChange = {}, label = { Text("Godown ID") }, readOnly = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = godownName, onValueChange = { godownName = it }, label = { Text("Godown Name") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = fullName, onValueChange = { fullName = it }, label = { Text("Full Name") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = displayOrder, onValueChange = { displayOrder = it }, label = { Text("Order By") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
@@ -235,7 +240,7 @@ fun GodownScreen(
                         }
                         scope.launch {
                             val request = TblGodown(
-                                godown_id = editingGodown?.godown_id ?: "",
+                                godown_id = godownId,
                                 godown_name = godownName,
                                 full_name = fullName,
                                 order_by = displayOrder.toLongOrNull() ?: 0L,
@@ -247,7 +252,7 @@ fun GodownScreen(
                                 val response = if (editingGodown == null) {
                                     apiService.addGodown(request, tenantId)
                                 } else {
-                                    apiService.updateGodown(editingGodown!!.godown_id, request, tenantId)
+                                    apiService.updateGodown(godownId, request, tenantId)
                                 }
                                 
                                 if (response.isSuccessful) {

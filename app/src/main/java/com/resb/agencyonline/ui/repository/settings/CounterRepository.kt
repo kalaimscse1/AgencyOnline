@@ -56,4 +56,15 @@ class CounterRepository @Inject constructor(
         return apiService.deleteCounter(id, sessionManager.getCompanyCode() ?: "")
     }
 
+    suspend fun getNextCounterCode(): String {
+        return try {
+            val response = apiService.getNextCounterCode(sessionManager.getCompanyCode() ?: "")
+            if (response.isSuccessful) {
+                response.body()?.get("nextCode") ?: ""
+            } else ""
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
 }

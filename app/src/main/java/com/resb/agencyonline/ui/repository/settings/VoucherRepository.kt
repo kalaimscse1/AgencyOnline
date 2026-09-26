@@ -22,7 +22,7 @@ class VoucherRepository @Inject constructor(
         }
     }
 
-    suspend fun getVoucherById(id: Int): TblVoucherResponse? {
+    suspend fun getVoucherById(id: String): TblVoucherResponse? {
         return try {
             apiService.getVoucherById(id,sessionManager.getCompanyCode()?:"")
         } catch (e: Exception) {
@@ -40,13 +40,13 @@ class VoucherRepository @Inject constructor(
 
     suspend fun updateVoucher(voucher: TblVoucherRequest): Int? {
         return try {
-            apiService.updateVoucher(voucher.voucher_id.toLongOrNull() ?: 0L, voucher,sessionManager.getCompanyCode()?:"")
+            apiService.updateVoucher(voucher.voucher_id, voucher,sessionManager.getCompanyCode()?:"")
         } catch (e: Exception) {
             null
         }
     }
 
-    suspend fun deleteVoucher(id: Long): Boolean {
+    suspend fun deleteVoucher(id: String): Boolean {
         return try {
             apiService.deleteVoucher(id,sessionManager.getCompanyCode()?:"")
             true
@@ -68,6 +68,17 @@ class VoucherRepository @Inject constructor(
             apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id?:"",sessionManager.getCompanyCode()?:"",type).body()
         }catch (e: Exception){
             null
+        }
+    }
+
+    suspend fun getNextVoucherCode(): String {
+        return try {
+            val response = apiService.getNextVoucherCode(sessionManager.getCompanyCode() ?: "")
+            if (response.isSuccessful) {
+                response.body()?.get("nextCode") ?: ""
+            } else ""
+        } catch (e: Exception) {
+            ""
         }
     }
 }

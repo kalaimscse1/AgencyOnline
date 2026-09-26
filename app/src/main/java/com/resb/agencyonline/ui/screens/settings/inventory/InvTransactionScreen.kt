@@ -4,6 +4,8 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -35,11 +37,13 @@ fun InvTransactionScreen(
     val scope = rememberCoroutineScope()
     var transactions by remember { mutableStateOf<List<InvTransactionResponse>>(emptyList()) }
     var voucherTypes by remember { mutableStateOf<List<TblVoucherResponse>>(emptyList()) }
+    var itemCategories by remember { mutableStateOf<List<MenuCategoryResponse>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
     var editingTransaction by remember { mutableStateOf<InvTransactionResponse?>(null) }
 
     // Form states
+    var transactionId by remember { mutableStateOf("") }
     var transactionName by remember { mutableStateOf("") }
     var fullname by remember { mutableStateOf("") }
     var narration1 by remember { mutableStateOf("") }
@@ -51,6 +55,7 @@ fun InvTransactionScreen(
     var vatInclude by remember { mutableStateOf(false) }
     var categoryGroup by remember { mutableStateOf("") }
     var status by remember { mutableStateOf(true) }
+    var isActiveState by remember { mutableStateOf(true) }
     var selectedVoucherType by remember { mutableStateOf<TblVoucherResponse?>(null) }
 
     val tenantId = sessionManager.getCompanyCode() ?: ""
@@ -60,6 +65,10 @@ fun InvTransactionScreen(
         try {
             transactions = apiService.getAllInvTransactions(tenantId)
             voucherTypes = apiService.getVouchers(tenantId)
+            val catResponse = apiService.getAllMenuCategories(tenantId)
+            if (catResponse.isSuccessful) {
+                itemCategories = catResponse.body().orEmpty()
+            }
         } catch (e: Exception) {
             Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
         } finally {
@@ -92,20 +101,31 @@ fun InvTransactionScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
-                    editingTransaction = null
-                    transactionName = ""
-                    fullname = ""
-                    narration1 = ""
-                    narration2 = ""
-                    narration3 = ""
-                    displayOrder = ""
-                    printType = "Thermal"
-                    taxEnabled = false
-                    vatInclude = false
-                    categoryGroup = ""
-                    status = true
-                    selectedVoucherType = null
-                    showAddDialog = true
+                    scope.launch {
+                        try {
+                            val codeRes = apiService.getNextTransactionCode(tenantId)
+                            val nextCode = if (codeRes.isSuccessful) codeRes.body()?.get("nextCode") ?: "" else ""
+                            
+                            editingTransaction = null
+                            transactionId = nextCode
+                            transactionName = ""
+                            fullname = ""
+                            narration1 = ""
+                            narration2 = ""
+                            narration3 = ""
+                            displayOrder = ""
+                            printType = "Thermal"
+                            taxEnabled = false
+                            vatInclude = false
+                            categoryGroup = ""
+                            status = true
+                            isActiveState = true
+                            selectedVoucherType = null
+                            showAddDialog = true
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Error pre-filling data: ${e.message}", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 },
                 containerColor = PrimaryGreen,
                 contentColor = SurfaceLight
@@ -129,12 +149,20 @@ fun InvTransactionScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(transaction.transactionName ?: "No Name", fontWeight = FontWeight.Bold)
+                                    Text("${transaction.transactionId ?: ""} - ${transaction.transactionName ?: "No Name"}", fontWeight = FontWeight.Bold)
                                     Text("Full Name: ${transaction.fullname ?: ""}", style = MaterialTheme.typography.bodyMedium)
                                     Text("Group: ${transaction.transactionGroup?.voucher_name ?: "N/A"}", style = MaterialTheme.typography.bodySmall)
+                                    Text("Category: ${transaction.categoryGroup ?: "N/A"}", style = MaterialTheme.typography.bodySmall)
+                                    if (!transaction.narration1.isNullOrBlank()) Text("Nar1: ${transaction.narration1}", style = MaterialTheme.typography.bodySmall)
+                                    if (!transaction.narration2.isNullOrBlank()) Text("Nar2: ${transaction.narration2}", style = MaterialTheme.typography.bodySmall)
+                                    if (!transaction.narration3.isNullOrBlank()) Text("Nar3: ${transaction.narration3}", style = MaterialTheme.typography.bodySmall)
+                                    Text("Order: ${transaction.displayOrder ?: 0} | Print: ${transaction.printType ?: "Thermal"}", style = MaterialTheme.typography.bodySmall)
+                                    Text("Tax: ${if(transaction.tax == true) "Yes" else "No"} | VAT: ${if(transaction.vatInclude == true) "Yes" else "No"}", style = MaterialTheme.typography.bodySmall)
+                                    Text("Status: ${if(transaction.status == true) "Active" else "Inactive"} | Active: ${if(transaction.isActive == true) "Yes" else "No"}", style = MaterialTheme.typography.bodySmall)
                                 }
                                 IconButton(onClick = {
                                     editingTransaction = transaction
+                                    transactionId = transaction.transactionId ?: ""
                                     transactionName = transaction.transactionName ?: ""
                                     fullname = transaction.fullname ?: ""
                                     narration1 = transaction.narration1 ?: ""
@@ -146,6 +174,7 @@ fun InvTransactionScreen(
                                     vatInclude = transaction.vatInclude ?: false
                                     categoryGroup = transaction.categoryGroup ?: ""
                                     status = transaction.status ?: true
+                                    isActiveState = transaction.isActive ?: true
                                     selectedVoucherType = transaction.transactionGroup
                                     showAddDialog = true
                                 }) {
@@ -177,55 +206,140 @@ fun InvTransactionScreen(
             onDismissRequest = { showAddDialog = false },
             title = { Text(if (editingTransaction == null) "Add Transaction" else "Edit Transaction") },
             text = {
-                LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                    item {
-                        OutlinedTextField(value = transactionName, onValueChange = { transactionName = it }, label = { Text("Transaction Name") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = fullname, onValueChange = { fullname = it }, label = { Text("Full Name") }, modifier = Modifier.fillMaxWidth())
-                        
-                        var groupExpanded by remember { mutableStateOf(false) }
-                        ExposedDropdownMenuBox(
+                val scrollState = rememberScrollState()
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(scrollState), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = transactionId, onValueChange = {}, label = { Text("Transaction ID") }, readOnly = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = transactionName, onValueChange = { transactionName = it }, label = { Text("Transaction Name") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = fullname, onValueChange = { fullname = it }, label = { Text("Full Name") }, modifier = Modifier.fillMaxWidth())
+                    
+                    var groupExpanded by remember { mutableStateOf(false) }
+                    ExposedDropdownMenuBox(
+                        expanded = groupExpanded,
+                        onExpandedChange = { groupExpanded = it }
+                    ) {
+                        OutlinedTextField(
+                            value = selectedVoucherType?.voucher_name ?: "",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Transaction Group") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = groupExpanded) },
+                            modifier = Modifier.menuAnchor().fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
                             expanded = groupExpanded,
-                            onExpandedChange = { groupExpanded = it }
+                            onDismissRequest = { groupExpanded = false }
                         ) {
-                            OutlinedTextField(
-                                value = selectedVoucherType?.voucher_name ?: "Select Group",
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Transaction Group") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = groupExpanded) },
-                                modifier = Modifier.menuAnchor().fillMaxWidth()
-                            )
-                            ExposedDropdownMenu(
-                                expanded = groupExpanded,
-                                onDismissRequest = { groupExpanded = false }
-                            ) {
-                                voucherTypes.forEach { type ->
-                                    DropdownMenuItem(
-                                        text = { Text(type.voucher_name) },
-                                        onClick = {
-                                            selectedVoucherType = type
-                                            groupExpanded = false
-                                        }
-                                    )
+                            DropdownMenuItem(
+                                text = { Text("None (Empty)") },
+                                onClick = {
+                                    selectedVoucherType = null
+                                    groupExpanded = false
                                 }
+                            )
+                            voucherTypes.forEach { type ->
+                                DropdownMenuItem(
+                                    text = { Text(type.voucher_name) },
+                                    onClick = {
+                                        selectedVoucherType = type
+                                        groupExpanded = false
+                                    }
+                                )
                             }
                         }
+                    }
 
-                        OutlinedTextField(value = narration1, onValueChange = { narration1 = it }, label = { Text("Narration 1") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = displayOrder, onValueChange = { displayOrder = it }, label = { Text("Display Order") }, modifier = Modifier.fillMaxWidth())
-                        
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = taxEnabled, onCheckedChange = { taxEnabled = it })
-                            Text("Tax Enabled")
+                    var categoryExpanded by remember { mutableStateOf(false) }
+                    ExposedDropdownMenuBox(
+                        expanded = categoryExpanded,
+                        onExpandedChange = { categoryExpanded = it }
+                    ) {
+                        OutlinedTextField(
+                            value = categoryGroup,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Category Group") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
+                            modifier = Modifier.menuAnchor().fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = categoryExpanded,
+                            onDismissRequest = { categoryExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("None (Empty)") },
+                                onClick = {
+                                    categoryGroup = ""
+                                    categoryExpanded = false
+                                }
+                            )
+                            itemCategories.forEach { category ->
+                                DropdownMenuItem(
+                                    text = { Text(category.item_cat_name) },
+                                    onClick = {
+                                        categoryGroup = category.item_cat_name
+                                        categoryExpanded = false
+                                    }
+                                )
+                            }
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = vatInclude, onCheckedChange = { vatInclude = it })
-                            Text("VAT Included")
+                    }
+
+                    var printTypeExpanded by remember { mutableStateOf(false) }
+                    val printOptions = listOf("Thermal", "Laser", "DotMatrix")
+                    ExposedDropdownMenuBox(
+                        expanded = printTypeExpanded,
+                        onExpandedChange = { printTypeExpanded = it }
+                    ) {
+                        OutlinedTextField(
+                            value = printType,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Print Type") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = printTypeExpanded) },
+                            modifier = Modifier.menuAnchor().fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = printTypeExpanded,
+                            onDismissRequest = { printTypeExpanded = false }
+                        ) {
+                            printOptions.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option) },
+                                    onClick = {
+                                        printType = option
+                                        printTypeExpanded = false
+                                    }
+                                )
+                            }
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = status, onCheckedChange = { status = it })
-                            Text("Status (Active)")
-                        }
+                    }
+
+                    OutlinedTextField(value = narration1, onValueChange = { narration1 = it }, label = { Text("Narration 1") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = narration2, onValueChange = { narration2 = it }, label = { Text("Narration 2") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = narration3, onValueChange = { narration3 = it }, label = { Text("Narration 3") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        value = displayOrder, 
+                        onValueChange = { displayOrder = it }, 
+                        label = { Text("Display Order") }, 
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
+                    )
+                    
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = taxEnabled, onCheckedChange = { taxEnabled = it })
+                        Text("Tax Enabled")
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = vatInclude, onCheckedChange = { vatInclude = it })
+                        Text("VAT Included")
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = status, onCheckedChange = { status = it })
+                        Text("Status (Active)")
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = isActiveState, onCheckedChange = { isActiveState = it })
+                        Text("Is Active")
                     }
                 }
             },
@@ -234,7 +348,7 @@ fun InvTransactionScreen(
                     onClick = {
                         scope.launch {
                             val request = InvTransactionRequest(
-                                transactionId = editingTransaction?.transactionId,
+                                transactionId = transactionId,
                                 transactionName = transactionName,
                                 fullname = fullname,
                                 narration1 = narration1,
@@ -246,14 +360,14 @@ fun InvTransactionScreen(
                                 vatInclude = vatInclude,
                                 categoryGroup = categoryGroup,
                                 status = status,
-                                transactionGroupId = selectedVoucherType?.voucher_id,
-                                isActive = true
+                                transactionGroupId = selectedVoucherType?.voucher_id ?: "",
+                                isActive = isActiveState
                             )
                             try {
                                 val response = if (editingTransaction == null) {
                                     apiService.addInvTransaction(request, tenantId)
                                 } else {
-                                    apiService.updateInvTransaction(editingTransaction!!.transactionId!!, request, tenantId)
+                                    apiService.updateInvTransaction(transactionId, request, tenantId)
                                 }
                                 if (response.isSuccessful) {
                                     fetchData()

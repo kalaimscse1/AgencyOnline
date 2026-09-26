@@ -64,6 +64,10 @@ class CustomerSettingsViewModel @Inject constructor(
         }
     }
 
+    suspend fun getNextCustomerCode(): String {
+        return customerRepository.getNextCustomerCode()
+    }
+
     fun selectCustomer(customer: TblCustomer) {
         viewModelScope.launch {
             try {

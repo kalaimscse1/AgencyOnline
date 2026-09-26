@@ -38,6 +38,10 @@ class VoucherTypeSettingsViewModel @Inject constructor(
         }
     }
 
+    suspend fun getNextVoucherTypeCode(): String {
+        return voucherTypeRepository.getNextVoucherTypeCode()
+    }
+
     fun addVoucherType(voucherType: TblVoucherType) {
         viewModelScope.launch {
             try {

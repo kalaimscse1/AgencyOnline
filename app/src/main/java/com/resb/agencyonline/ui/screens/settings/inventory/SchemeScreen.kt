@@ -19,7 +19,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
 import com.resb.agencyonline.model.Scheme
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
@@ -43,19 +42,22 @@ fun SchemeScreen(
     var editingScheme by remember { mutableStateOf<Scheme?>(null) }
 
     // Form states
+    var schemeId by remember { mutableStateOf("") }
     var schemeName by remember { mutableStateOf("") }
     var fullName by remember { mutableStateOf("") }
     var profit by remember { mutableStateOf("") }
     var tamilText by remember { mutableStateOf("") }
     var displayOrder by remember { mutableStateOf("") }
 
+    val tenantId = sessionManager.getCompanyCode() ?: ""
+
     val fetchSchemes = suspend {
         isLoading = true
         try {
-            val response = apiService.getAllSchemes(sessionManager.getCompanyCode() ?: "").body()!!
-            schemes = response
+            val response = apiService.getAllSchemes(tenantId).body()
+            schemes = response ?: emptyList()
         } catch (e: Exception) {
-        Log.d("Error", e.message.toString())
+            Log.d("Error", e.message.toString())
             Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
         } finally {
             isLoading = false
@@ -87,13 +89,23 @@ fun SchemeScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
-                    editingScheme = null
-                    schemeName = ""
-                    fullName = ""
-                    profit = ""
-                    tamilText = ""
-                    displayOrder = ""
-                    showAddDialog = true
+                    scope.launch {
+                        try {
+                            val codeRes = apiService.getNextSchemeCode(tenantId)
+                            val nextCode = if (codeRes.isSuccessful) codeRes.body()?.get("nextCode") ?: "" else ""
+                            
+                            editingScheme = null
+                            schemeId = nextCode
+                            schemeName = ""
+                            fullName = ""
+                            profit = ""
+                            tamilText = ""
+                            displayOrder = ""
+                            showAddDialog = true
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Error fetching next code: ${e.message}", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 },
                 containerColor = PrimaryGreen,
                 contentColor = SurfaceLight
@@ -117,12 +129,13 @@ fun SchemeScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(scheme.scheme_name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                    Text("${scheme.scheme_id} - ${scheme.scheme_name}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                     Text(scheme.full_name, style = MaterialTheme.typography.bodySmall)
                                     Text("Profit: ${scheme.profit}%", style = MaterialTheme.typography.bodyMedium, color = PrimaryGreen)
                                 }
                                 IconButton(onClick = {
                                     editingScheme = scheme
+                                    schemeId = scheme.scheme_id
                                     schemeName = scheme.scheme_name
                                     fullName = scheme.full_name
                                     profit = scheme.profit.toString()
@@ -135,7 +148,7 @@ fun SchemeScreen(
                                 IconButton(onClick = {
                                     scope.launch {
                                         try {
-                                            apiService.deleteScheme(scheme.scheme_id, sessionManager.getCompanyCode() ?: "")
+                                            apiService.deleteScheme(scheme.scheme_id, tenantId)
                                             fetchSchemes()
                                             Toast.makeText(context, "Deleted", Toast.LENGTH_SHORT).show()
                                         } catch (e: Exception) {
@@ -159,6 +172,7 @@ fun SchemeScreen(
             title = { Text(if (editingScheme == null) "Add Scheme" else "Edit Scheme") },
             text = {
                 Column {
+                    OutlinedTextField(value = schemeId, onValueChange = {}, label = { Text("Scheme ID") }, readOnly = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = schemeName, onValueChange = { schemeName = it }, label = { Text("Scheme Name") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = fullName, onValueChange = { fullName = it }, label = { Text("Full Name") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = profit, onValueChange = { profit = it }, label = { Text("Profit (%)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
@@ -171,7 +185,7 @@ fun SchemeScreen(
                     onClick = {
                         scope.launch {
                             val scheme = Scheme(
-                                scheme_id = editingScheme?.scheme_id ?: "",
+                                scheme_id = schemeId,
                                 scheme_name = schemeName,
                                 full_name = fullName,
                                 profit = profit.toDoubleOrNull() ?: 0.0,
@@ -179,13 +193,17 @@ fun SchemeScreen(
                                 display_order = displayOrder.toIntOrNull() ?: 0
                             )
                             try {
-                                if (editingScheme == null) {
-                                    apiService.addScheme(scheme, sessionManager.getCompanyCode() ?: "")
+                                val response = if (editingScheme == null) {
+                                    apiService.addScheme(scheme, tenantId)
                                 } else {
-                                    apiService.updateScheme(scheme.scheme_id, scheme, sessionManager.getCompanyCode() ?: "")
+                                    apiService.updateScheme(scheme.scheme_id, scheme, tenantId)
                                 }
-                                fetchSchemes()
-                                showAddDialog = false
+                                if (response.isSuccessful) {
+                                    fetchSchemes()
+                                    showAddDialog = false
+                                } else {
+                                    Toast.makeText(context, "Save failed", Toast.LENGTH_SHORT).show()
+                                }
                             } catch (e: Exception) {
                                 Toast.makeText(context, "Save failed", Toast.LENGTH_SHORT).show()
                             }

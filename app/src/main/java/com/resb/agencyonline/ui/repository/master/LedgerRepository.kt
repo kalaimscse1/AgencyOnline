@@ -128,4 +128,15 @@ class LedgerRepository @Inject constructor(
             ApiResponse(false, e.message.toString(),false )
         }
     }
+
+    suspend fun getNextLedgerCode(): String {
+        return try {
+            val response = apiService.getNextLedgerCode(sessionManager.getCompanyCode() ?: "")
+            if (response.isSuccessful) {
+                response.body()?.get("nextCode") ?: ""
+            } else ""
+        } catch (e: Exception) {
+            ""
+        }
+    }
 }

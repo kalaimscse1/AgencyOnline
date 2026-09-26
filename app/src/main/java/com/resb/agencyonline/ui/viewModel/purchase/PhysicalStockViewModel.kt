@@ -206,7 +206,7 @@ class PhysicalStockViewModel @Inject constructor(
 
                 // ── 1. Generate bill number ────────────────────────────────
                 val billNo: String = try {
-                    val map = apiService.getOrderNo(tenant, counterId, "PHYSICAL_STOCK")
+                    val map = apiService.getOrderNo(tenant, counterId, "Physical Stock")
                     map["order_master_id"] ?: "PS-${System.currentTimeMillis()}"
                 } catch (_: Exception) {
                     "PS-${System.currentTimeMillis()}"
@@ -216,7 +216,7 @@ class PhysicalStockViewModel @Inject constructor(
                 // ── 2. Resolve PHYSICAL_STOCK transaction ID ───────────────
                 val transactionId: Long = try {
                     apiService.getAllInvTransactions(tenant)
-                        .find { it.transactionName?.contains("PHYSICAL", ignoreCase = true) == true }
+                        .find { it.transactionGroup?.voucher_type?.uppercase() == "PHYSICAL STOCK" && it.status == true }
                         ?.transactionId?.toLongOrNull() ?: 0L
                 } catch (_: Exception) { 0L }
 

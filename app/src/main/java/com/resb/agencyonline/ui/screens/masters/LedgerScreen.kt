@@ -51,6 +51,8 @@ fun LedgerScreen(
     val order by viewModel.orderBy.collectAsStateWithLifecycle()
     val msg by viewModel.msg.collectAsStateWithLifecycle()
     var showAlert by remember { mutableStateOf(false) }
+    
+    var ledgerIdForNew by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         viewModel.loadLedgers()
@@ -98,8 +100,11 @@ fun LedgerScreen(
                 ),
                 actions = {
                     IconButton(onClick = { 
-                        editingGroup = null
-                        showDialog = true 
+                        scope.launch {
+                            ledgerIdForNew = viewModel.getNextLedgerCode()
+                            editingGroup = null
+                            showDialog = true 
+                        }
                     }) {
                         Icon(
                             Icons.Default.Add, contentDescription = "Add Ledger",
@@ -160,7 +165,7 @@ fun LedgerScreen(
                                 ) {
                                     Column(Modifier.weight(1f)) {
                                         Text(
-                                            "${group.ledger_name} (${group.ledger_fullname})",
+                                            "${group.ledger_id} - ${group.ledger_name} (${group.ledger_fullname})",
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(group.group.group_name)
@@ -198,6 +203,7 @@ fun LedgerScreen(
         if (showDialog) {
             LedgerDialog(
                 ledger = editingGroup,
+                nextId = ledgerIdForNew,
                 onDismiss = {
                     showDialog = false
                 },
@@ -256,6 +262,7 @@ fun LedgerScreen(
 @Composable
 fun LedgerDialog(
     ledger: TblLedgerDetails?,
+    nextId: String = "",
     onDismiss: () -> Unit,
     onSave: (TblLedgerRequest) -> Unit,
     group: List<TblGroupDetails>,
@@ -299,7 +306,7 @@ fun LedgerDialog(
         title = if (ledger != null) "Edit Ledger" else "Add Ledger",
         onSave = {
             val request = TblLedgerRequest(
-                ledger_id = ledger?.ledger_id ?: "0",
+                ledger_id = ledger?.ledger_id ?: nextId,
                 ledger_name = ledgerName,
                 ledger_fullname = ledgerFullName,
                 order_by = orderBy,
@@ -339,6 +346,14 @@ fun LedgerDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("Basic Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            
+            OutlinedTextField(
+                value = if (ledger != null) ledger.ledger_id else nextId,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Ledger ID") },
+                modifier = Modifier.fillMaxWidth()
+            )
             
             OutlinedTextField(
                 value = ledgerName,
@@ -474,7 +489,7 @@ fun LedgerDialog(
                     value = transactionType,
             onValueChange = { transactionType = it },
             label = { Text("Trans. Type") },
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.fillMaxWidth()
             )
             
 //            OutlinedTextField(

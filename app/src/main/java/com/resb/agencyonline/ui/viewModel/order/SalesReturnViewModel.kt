@@ -111,10 +111,7 @@ class SalesReturnViewModel @Inject constructor(
                 } catch (_: Exception) { emptyList() }
                 
                 val filtered = allTransactions.filter { trans ->
-                    val name = trans.transactionName?.uppercase() ?: ""
-                    name.contains("SALES") && name.contains("RETURN") &&
-                    (trans.transactionGroup?.voucher_id == srVoucherId || srVoucherId == null) &&
-                    trans.isActive == true
+                    trans.transactionGroup?.voucher_type?.uppercase() == "ITEM SALES RETURN" && trans.status == true
                 }
                 _availableTransactions.value = filtered
 

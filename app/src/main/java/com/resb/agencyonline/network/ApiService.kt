@@ -428,7 +428,7 @@ interface ApiService {
 
     @GET("role/{role_id}")
     suspend fun getRoleById(
-        @Path("role_id") id: Int,
+        @Path("role_id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Role>
 
@@ -440,14 +440,14 @@ interface ApiService {
 
     @PUT("role/updateRole/{role_id}")
     suspend fun updateRole(
-        @Path("role_id") id: Long,
+        @Path("role_id") id: String,
         @Body role: Role,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
     @DELETE("role/deleteRoleById/{role_id}")
     suspend fun deleteRole(
-        @Path("role_id") id: Long,
+        @Path("role_id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     )
 
@@ -602,7 +602,7 @@ interface ApiService {
 
     @GET("settings/voucher/getVoucher/{voucher_id}")
     suspend fun getVoucherById(
-        @Path("voucher_id") id: Int,
+        @Path("voucher_id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): TblVoucherResponse
 
@@ -614,14 +614,14 @@ interface ApiService {
 
     @PUT("settings/voucher/updateVoucher/{voucher_id}")
     suspend fun updateVoucher(
-        @Path("voucher_id") id: Long,
+        @Path("voucher_id") id: String,
         @Body voucher: TblVoucherRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Int
 
     @DELETE("settings/voucher/deleteVoucherById/{voucher_id}")
     suspend fun deleteVoucher(
-        @Path("voucher_id") id: Long,
+        @Path("voucher_id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Int
 
@@ -634,7 +634,7 @@ interface ApiService {
 
     @GET("settings/voucher/updateStartingNoByVoucherId/{voucher_id}")
     suspend fun updateStartingNoByVoucherId(
-        @Path("voucher_id") voucherId: Long,
+        @Path("voucher_id") voucherId: String,
         @Query("startingNo") startingNo: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
@@ -1094,7 +1094,7 @@ interface ApiService {
 
     @GET("master/group/getGroup/{group_id}")
     suspend fun getGroupById(
-        @Path("group_id") id: Int,
+        @Path("group_id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<TblGroupDetails>
 
@@ -1310,7 +1310,7 @@ interface ApiService {
 
     @GET("customerInfo/active/customer/{customerId}")
     suspend fun getActiveCustomerInfoByCustomerId(
-        @Path("customerId") customerId: Long,
+        @Path("customerId") customerId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<TblCustomerInfoResponse>
 
@@ -2753,4 +2753,68 @@ interface ApiService {
         @Query("goDownName") goDownName: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<ApiResponse<Boolean>>
+
+    @GET("customer/getNextCustomerCode")
+    suspend fun getNextCustomerCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
+    @GET("emp-ids/getNextEmpCode")
+    suspend fun getNextEmpCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
+    @GET("settings/counter/getNextCounterCode")
+    suspend fun getNextCounterCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
+    @GET("godowns/getNextGodownCode")
+    suspend fun getNextGodownCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
+    @GET("master/invArea/getNextAreaCode")
+    suspend fun getNextAreaCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
+    @GET("master/invAreaGroup/getNextAreaGroupCode")
+    suspend fun getNextAreaGroupCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
+    @GET("menu/itemCategoryGroup/getNextCategoryGroupCode")
+    suspend fun getNextCategoryGroupCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
+    @GET("inv-transactions/getNextTransactionCode")
+    suspend fun getNextTransactionCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
+    @GET("menu/itemCategory/getNextCategoryCode")
+    suspend fun getNextCategoryCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
+    @GET("master/ledger/getNextLedgerCode")
+    suspend fun getNextLedgerCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
+    @GET("menu/getNextMenuCode")
+    suspend fun getNextMenuCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
+    @GET("menu/menuItem/getNextMenuItemCode")
+    suspend fun getNextMenuItemCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
+    @GET("role/getNextRoleCode")
+    suspend fun getNextRoleCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
+    @GET("schemes/getNextSchemeCode")
+    suspend fun getNextSchemeCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
+    @GET("auth/getNextStaffCode")
+    suspend fun getNextStaffCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
+    @GET("settings/tax/getNextTaxCode")
+    suspend fun getNextTaxCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
+    @GET("settings/unit/getNextUnitCode")
+    suspend fun getNextUnitCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
+    @GET("vehicles/getNextVehicleCode")
+    suspend fun getNextVehicleCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
+    @GET("vehicle-groups/getNextVehicleGroupCode")
+    suspend fun getNextVehicleGroupCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
+    @GET("settings/voucher/getNextVoucherCode")
+    suspend fun getNextVoucherCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
+    @GET("settings/voucher/voucherType/getNextVoucherTypeCode")
+    suspend fun getNextVoucherTypeCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
 }

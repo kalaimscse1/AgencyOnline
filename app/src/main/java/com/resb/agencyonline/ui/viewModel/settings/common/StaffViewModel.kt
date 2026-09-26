@@ -83,24 +83,13 @@ class StaffViewModel @Inject constructor(
         }
     }
 
+    suspend fun getNextStaffCode(): String {
+        return staffRepository.getNextStaffCode()
+    }
+
     fun addStaff(staff: TblStaffRequest) {
         viewModelScope.launch {
             try {
-//                val staff = TblStaffRequest(
-//                    staff_id = 1,
-//                    staff_name = name,
-//                    contact_no = phone,
-//                    address = "",
-//                    user_name = email,
-//                    password = "",
-//                    role_id = 1,
-//                    last_login = "",
-//                    is_block = false,
-//                    counter_id = 1,
-//                    area_id = 1,
-//                    is_active = 1,
-//                    commission = TODO()
-//                )
                 staffRepository.insertStaff(staff)
                 loadStaff()
                 _uiState.value = _uiState.value.copy(successMessage = "Staff added successfully")

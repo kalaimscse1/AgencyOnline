@@ -137,11 +137,6 @@ fun MenuItemSettingsScreen(
                     IconButton(onClick = { showAddDialog = true }) {
                         Icon(Icons.Default.Add, contentDescription = "Add", tint = SurfaceLight)
                     }
-//                    IconButton(onClick = {
-//                        ReportExport.importMenuItems(context)
-//                    }) {
-//                        Icon(Icons.Default.FileUpload, contentDescription = "Import", tint = SurfaceLight)
-//                    }
                     IconButton(onClick = {
                         if (searchMode) {
                             searchMode = false
@@ -168,42 +163,13 @@ fun MenuItemSettingsScreen(
                 contentColor = SurfaceLight,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
             ) {
+                val currentSize = menuItems.size
                 Text(
-                    text = "Total: ${menuItems.size}",
+                    text = "Total: $currentSize",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.weight(1f))
-
-//                IconButton(onClick = {
-//                   viewModel.printMenuItems(menuItems, 48)
-//                }) {
-//                    Icon(Icons.Default.Print, contentDescription = "Print Menu Items")
-//                }
-//                IconButton(onClick = {
-//                    ReportExport.menuItemsExportToPdf(context, menuItems, sessionManager)
-//                }) {
-//                    Icon(Icons.Default.PictureAsPdf, contentDescription = "Export PDF")
-//                }
-//                IconButton(onClick = {
-//                    ReportExport.menuItemsExportToExcel(context, menuItems, sessionManager)
-//                }) {
-//                    Icon(Icons.Default.TableChart, contentDescription = "Export Excel")
-//                }
-//                IconButton(onClick = {
-//                    ReportExport.viewReport(context, "MenuItemsReport.pdf", "application/pdf")
-//                }) {
-//                    Icon(Icons.Default.Visibility, contentDescription = "View PDF")
-//                }
-//                IconButton(onClick = {
-//                    ReportExport.viewReport(
-//                        context,
-//                        "MenuItemsReport.xlsx",
-//                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-//                    )
-//                }) {
-//                    Icon(Icons.AutoMirrored.Filled.InsertDriveFile, contentDescription = "View Excel")
-//                }
             }
         }
     ) { paddingValues ->
@@ -304,7 +270,7 @@ fun MenuItemSettingsScreen(
                 kitchenCategories = kitchenCategories,
                 taxes = taxes,
                 units = units,
-                order = order.toLong()
+                order = order.toLongOrNull() ?: 0L
             )
         }
 
@@ -381,7 +347,7 @@ fun MenuItemCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = menuItem.menu_item_name,
+                    text = "${menuItem.menu_item_id} - ${menuItem.menu_item_name}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Medium
                 )
@@ -443,14 +409,10 @@ fun MenuItemDialog(
             "nameTamil" to FocusRequester(),
             "mrpRate" to FocusRequester(),
             "rate" to FocusRequester(),
-            "acRate" to FocusRequester(),
-            "parcelRate" to FocusRequester(),
-            "parcelCharge" to FocusRequester(),
-            "preparationTime" to FocusRequester(),
+            "hsnCode" to FocusRequester(),
             "minStock" to FocusRequester(),
             "orderBy" to FocusRequester(),
-            "hsnCode" to FocusRequester(),
-            "barcode" to FocusRequester()
+            "preparationTime" to FocusRequester()
         )
     }
 
@@ -465,16 +427,13 @@ fun MenuItemDialog(
     var rate by remember { mutableStateOf(menuItem?.rate?.toString() ?: "") }
     var rateLock by remember { mutableStateOf(menuItem?.rate_lock ?: "YES") }
     var orderBy by remember { mutableLongStateOf(menuItem?.order_by ?: order) }
-    var acRate by remember { mutableStateOf(menuItem?.ac_rate?.toString() ?: "") }
-    var parcelRate by remember { mutableStateOf(menuItem?.parcel_rate?.toString() ?: "") }
-    var parcelCharge by remember { mutableStateOf(0.0) }
-    var preparationTime by remember { mutableStateOf(menuItem?.preparation_time?.toString() ?: "") }
+    var preparationTime by remember { mutableStateOf(menuItem?.preparation_time?.toString() ?: "0") }
     var isFavourite by remember { mutableStateOf(menuItem?.is_favourite == true) }
 
     // Inventory fields
     var isInventory by remember { mutableLongStateOf(menuItem?.is_inventory ?: 1L) }
     var hsnCode by remember { mutableStateOf(menuItem?.hsn_code ?: "") }
-    var minStock by remember { mutableStateOf(menuItem?.min_stock?.toString() ?: "") }
+    var minStock by remember { mutableStateOf(menuItem?.min_stock?.toString() ?: "0") }
     var isRaw by remember { mutableStateOf(menuItem?.is_raw ?: "NO") }
     var stockMaintain by remember { mutableStateOf(menuItem?.stock_maintain ?: "NO") }
     var unitId by remember { mutableStateOf(menuItem?.unit_id ?: "1") }
@@ -482,16 +441,14 @@ fun MenuItemDialog(
     var barcode by remember { mutableStateOf(menuItem?.menu_item_code ?: "") }
     var showScanner by remember { mutableStateOf(false) }
     var showProduct by remember { mutableStateOf(menuItem?.show_product == true) }
-    var mrpRate by remember { mutableStateOf(menuItem?.mrp_rate.toString() ?: "") }
+    var mrpRate by remember { mutableStateOf(menuItem?.mrp_rate?.toString() ?: "") }
     var expiryLock by remember { mutableStateOf(menuItem?.expiry_lock == true) }
 
     // Validation States
     var nameError by remember { mutableStateOf<String?>(null) }
     var rateError by remember { mutableStateOf<String?>(null) }
-    var parcelRateError by remember { mutableStateOf<String?>(null) }
 
     fun validate(): String? {
-        // Top to bottom validation logic
         if (name.isBlank()) {
             nameError = "Name is required"
             return "name"
@@ -505,6 +462,10 @@ fun MenuItemDialog(
         return null
     }
 
+    LaunchedEffect(Unit) {
+        focusRequesters["name"]?.requestFocus()
+    }
+
     ReusableBottomSheet(
         onDismiss = onDismiss,
         title = if (menuItem != null) "Edit Item" else "Add Item",
@@ -513,17 +474,22 @@ fun MenuItemDialog(
             if (errorField == null) {
                 val newMenuItem = TblMenuItemRequest(
                     menu_item_id = menuItem?.menu_item_id ?: "0",
+                    menu_item_code = barcode,
                     menu_item_name = name,
                     menu_item_name_tamil = nameTamil,
+                    menu_id = menuId,
                     item_cat_id = menuItemCatId,
+                    image = "",
                     rate = rate.toDoubleOrNull() ?: 0.0,
                     ac_rate = 0.0,
                     parcel_rate = 0.0,
                     parcel_charge = 0.0,
                     tax_id = taxId,
-                    cess_specific = 0.0,
                     kitchen_cat_id = kitchenCatId,
+                    is_available = isAvailable,
+                    is_favourite = isFavourite,
                     stock_maintain = stockMaintain,
+                    preparation_time = preparationTime.toLongOrNull() ?: 0L,
                     rate_lock = rateLock,
                     unit_id = unitId,
                     min_stock = minStock.toLongOrNull() ?: 0L,
@@ -531,23 +497,18 @@ fun MenuItemDialog(
                     order_by = orderBy,
                     is_inventory = isInventory,
                     is_raw = isRaw,
-                    is_available = isAvailable,
-                    menu_item_code = barcode,
-                    menu_id = menuId,
-                    is_favourite = isFavourite,
+                    cess_specific = 0.0,
                     is_active = isActive,
-                    image = "",
-                    preparation_time = preparationTime.toLongOrNull() ?: 0L,
                     show_product = showProduct,
-                    mrp_rate = mrpRate.toDoubleOrNull() ?: 0.0,
-                    expiry_lock = expiryLock
+                    expiry_lock = expiryLock,
+                    mrp_rate = mrpRate.toDoubleOrNull() ?: 0.0
                 )
                 onSave(newMenuItem)
             } else {
                 focusRequesters[errorField]?.requestFocus()
             }
         },
-        isSaveEnabled = name.isNotBlank() && rate.isNotBlank() && menuItemCatId != "1" && menuId != "1" && taxId != "1",
+        isSaveEnabled = name.isNotBlank() && rate.isNotBlank(),
         buttonText = if (menuItem != null) "Update" else "Add"
     ) {
         Column(
@@ -558,6 +519,13 @@ fun MenuItemDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            OutlinedTextField(
+                value = menuItem?.menu_item_id ?: "Auto-Generated",
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Item ID") },
+                modifier = Modifier.fillMaxWidth()
+            )
 
             BarcodeInputField(
                 value = barcode,
@@ -653,6 +621,20 @@ fun MenuItemDialog(
                 onValueChange = { orderBy = it.toLongOrNull() ?: 0L },
                 label = "Order By",
                 focusRequester = focusRequesters["orderBy"]!!,
+                nextFocusRequester = focusRequesters["preparationTime"],
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Next
+                ),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            FormTextField(
+                value = preparationTime,
+                onValueChange = { preparationTime = it },
+                label = "Prep. Time (min)",
+                focusRequester = focusRequesters["preparationTime"]!!,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Number,
                     imeAction = ImeAction.Done
@@ -661,20 +643,21 @@ fun MenuItemDialog(
                 scrollState = scrollState,
                 scope = scope
             )
+
+            KitchenGroupDropdown(
+                menus = kitchenCategories,
+                selectedKitchenCategory = kitchenCategories.find { it.kitchen_cat_id == kitchenCatId },
+                onKitchenCategorySelected = { kitchenCatId = it.kitchen_cat_id },
+                label = "Select Kitchen Group",
+                modifier = Modifier.fillMaxWidth()
+            )
+
             UnitDropdown(
                 menus = units,
                 onUnitSelected = { unitId = it.unit_id },
                 label = "Select Unit",
                 modifier = Modifier.fillMaxWidth(),
                 selectedUnit = units.find { it.unit_id == unitId }
-            )
-
-            StringDropdown(
-                options = listOf("YES", "NO"),
-                selectedOption = rateLock,
-                onOptionSelected = { rateLock = it },
-                label = "Rate Lock",
-                modifier = Modifier.fillMaxWidth()
             )
 
             TaxDropdown(
@@ -700,6 +683,15 @@ fun MenuItemDialog(
                 modifier = Modifier.fillMaxWidth(),
                 selectedMenuCategory = menuCategories.find { it.item_cat_id == menuItemCatId }
             )
+
+            StringDropdown(
+                options = listOf("YES", "NO"),
+                selectedOption = rateLock,
+                onOptionSelected = { rateLock = it },
+                label = "Rate Lock",
+                modifier = Modifier.fillMaxWidth()
+            )
+
             StringDropdown(
                 options = listOf("YES", "NO"),
                 selectedOption = stockMaintain,
@@ -707,14 +699,6 @@ fun MenuItemDialog(
                 label = "Stock Maintain",
                 modifier = Modifier.fillMaxWidth()
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Switch(checked = showProduct, onCheckedChange = { showProduct = it })
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Show Product")
-            }
 
             StringDropdown(
                 options = listOf("YES", "NO"),
@@ -731,6 +715,36 @@ fun MenuItemDialog(
                 label = "Is Raw",
                 modifier = Modifier.fillMaxWidth()
             )
+
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Switch(checked = showProduct, onCheckedChange = { showProduct = it })
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Show Product")
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Switch(checked = isInventory == 1L, onCheckedChange = { isInventory = if (it) 1L else 0L })
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Is Inventory")
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Switch(checked = expiryLock, onCheckedChange = { expiryLock = it })
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Expiry Lock")
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Switch(checked = isFavourite, onCheckedChange = { isFavourite = it })
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Is Favourite")
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Switch(checked = isActive == 1L, onCheckedChange = { isActive = if (it) 1L else 0L })
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Active")
+            }
         }
     }
 

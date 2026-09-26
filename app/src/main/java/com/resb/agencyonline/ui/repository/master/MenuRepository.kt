@@ -45,6 +45,7 @@ class MenuRepository @Inject constructor(
         val response = apiService.deleteMenu(menuId,sessionManager.getCompanyCode()?:"")
        return response
     }
+    
     suspend fun getOrderBy(): Map<String, Long>{
         val response = apiService.getOrderBy(sessionManager.getCompanyCode()?:"")
         if (response.isSuccessful) {
@@ -52,6 +53,17 @@ class MenuRepository @Inject constructor(
         }
         else{
             throw Exception("Failed to get OrderBy: ${response.message()}")
+        }
+    }
+
+    suspend fun getNextMenuCode(): String {
+        return try {
+            val response = apiService.getNextMenuCode(sessionManager.getCompanyCode() ?: "")
+            if (response.isSuccessful) {
+                response.body()?.get("nextCode") ?: ""
+            } else ""
+        } catch (e: Exception) {
+            ""
         }
     }
 }

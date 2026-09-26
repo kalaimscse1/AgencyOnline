@@ -2,8 +2,10 @@ package com.resb.agencyonline.ui.viewModel.master
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.resb.agencyonline.model.MenuCategoryResponse
 import com.resb.agencyonline.model.TblInvItemCategoryGroup
 import com.resb.agencyonline.ui.repository.master.ItemCategoryGroupRepository
+import com.resb.agencyonline.ui.repository.master.MenuCategoryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,7 +15,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class ItemCategoryGroupViewModel @Inject constructor(
-    private val repository: ItemCategoryGroupRepository
+    private val repository: ItemCategoryGroupRepository,
+    private val categoryRepository: MenuCategoryRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<ItemCategoryGroupUiState>(ItemCategoryGroupUiState.Loading)
@@ -25,6 +28,9 @@ class ItemCategoryGroupViewModel @Inject constructor(
     private val _filteredGroups = MutableStateFlow<List<TblInvItemCategoryGroup>>(emptyList())
     val filteredGroups: StateFlow<List<TblInvItemCategoryGroup>> = _filteredGroups.asStateFlow()
 
+    private val _itemCategories = MutableStateFlow<List<MenuCategoryResponse>>(emptyList())
+    val itemCategories: StateFlow<List<MenuCategoryResponse>> = _itemCategories.asStateFlow()
+
     private val _orderBy = MutableStateFlow<Long>(1L)
     val orderBy: StateFlow<Long> = _orderBy.asStateFlow()
 
@@ -33,6 +39,7 @@ class ItemCategoryGroupViewModel @Inject constructor(
 
     init {
         loadItemCategoryGroups()
+        loadItemCategories()
         getMaxOrderBy()
     }
 
@@ -57,6 +64,21 @@ class ItemCategoryGroupViewModel @Inject constructor(
                 _uiState.value = ItemCategoryGroupUiState.Error(e.message ?: "Unknown error")
             }
         }
+    }
+
+    fun loadItemCategories() {
+        viewModelScope.launch {
+            try {
+                val categories = categoryRepository.getAllCategories()
+                _itemCategories.value = categories
+            } catch (e: Exception) {
+                // Silently fail or handle error
+            }
+        }
+    }
+
+    suspend fun getNextCategoryGroupCode(): String {
+        return repository.getNextCategoryGroupCode()
     }
 
     fun searchGroups(query: String) {

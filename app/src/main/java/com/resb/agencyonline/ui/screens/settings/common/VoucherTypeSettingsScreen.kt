@@ -59,7 +59,17 @@ fun VoucherTypeSettingsScreen(
                     containerColor = PrimaryGreen
                 ),
                 actions = {
-                    IconButton(onClick = { showAddDialog = true }) {
+                    IconButton(onClick = {
+                        scope.launch {
+                            val nextCode = viewModel.getNextVoucherTypeCode()
+                            editingVoucherType = TblVoucherType(
+                                voucher_Type_id = nextCode,
+                                voucher_type_name = "",
+                                is_active = true
+                            )
+                            showAddDialog = true
+                        }
+                    }) {
                         Icon(
                             Icons.Default.Add, contentDescription = "Add Voucher Type",
                             tint = SurfaceLight
@@ -136,15 +146,17 @@ fun VoucherTypeSettingsScreen(
             }
         }
 
-        if (showAddDialog || editingVoucherType != null) {
+        if (showAddDialog && editingVoucherType != null) {
+            val isEdit = uiState.let { if (it is VoucherTypeSettingsViewModel.UiState.Success) it.voucherTypes.any { vt -> vt.voucher_Type_id == editingVoucherType?.voucher_Type_id } else false }
             VoucherTypeDialog(
                 voucherType = editingVoucherType,
+                isEdit = isEdit,
                 onDismiss = {
                     showAddDialog = false
                     editingVoucherType = null
                 },
                 onSave = { voucherType ->
-                    if (editingVoucherType == null) {
+                    if (!isEdit) {
                         scope.launch {
                             viewModel.addVoucherType(voucherType)
                             snackbarHostState.showSnackbar("Voucher type added successfully")
@@ -208,7 +220,7 @@ fun VoucherTypeCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Type: ${voucherType.voucher_type_name}",
+                    text = "${voucherType.voucher_Type_id} - ${voucherType.voucher_type_name}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Medium
                 )
@@ -240,6 +252,7 @@ fun VoucherTypeCard(
 @Composable
 fun VoucherTypeDialog(
     voucherType: TblVoucherType?,
+    isEdit: Boolean,
     onDismiss: () -> Unit,
     onSave: (TblVoucherType) -> Unit
 ) {
@@ -248,9 +261,17 @@ fun VoucherTypeDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (voucherType != null) "Edit Voucher Type" else "Add Voucher Type") },
+        title = { Text(if (!isEdit) "Add Voucher Type" else "Edit Voucher Type") },
         text = {
             Column {
+                OutlinedTextField(
+                    value = voucherType?.voucher_Type_id ?: "",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Voucher Type ID") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = voucherTypeName,
                     onValueChange = { voucherTypeName = it.uppercase() },
@@ -282,7 +303,7 @@ fun VoucherTypeDialog(
                 },
                 enabled = voucherTypeName.isNotBlank()
             ) {
-                Text(if (voucherType != null) "Update" else "Save")
+                Text(if (isEdit) "Update" else "Save")
             }
         },
         dismissButton = {

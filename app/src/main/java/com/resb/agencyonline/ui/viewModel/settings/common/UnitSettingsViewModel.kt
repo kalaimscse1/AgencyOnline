@@ -37,6 +37,10 @@ class UnitSettingsViewModel @Inject constructor(
         }
     }
 
+    suspend fun getNextUnitCode(): String {
+        return unitRepository.getNextUnitCode()
+    }
+
     fun addUnit(unit: TblUnit) {
         viewModelScope.launch {
             try {

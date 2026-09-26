@@ -47,6 +47,10 @@ class LedgerViewModel @Inject constructor(
         }
     }
 
+    suspend fun getNextLedgerCode(): String {
+        return ledgerRepository.getNextLedgerCode()
+    }
+
     fun addLedger(ledger: TblLedgerRequest) {
         viewModelScope.launch {
             val res = ledgerRepository.checkexists(ledger.ledger_name)

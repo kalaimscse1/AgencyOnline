@@ -84,7 +84,7 @@ fun transactionDetailAmount(
 ): String {
     return when (settingName?.uppercase()) {
         "PURCHASE", "PURCHASE RETURN", "SALES", "SALES RETURN" ->
-            (baseAmount + extraCharges).toString()
+            (baseAmount ).toString()
         "TAX" -> taxAmount.toString()
         "DISCOUNT RECEIVED", "DISCOUNT PAID" -> discount.toString()
         "IGST" -> if (isIgst) taxAmount.toString() else ""
@@ -152,7 +152,7 @@ suspend fun persistConfiguredTransactionDetails(
         .orEmpty()
 
     val customerDetailRows = details.filter {
-        normalize(it.tableName) == "customerdetails"
+        normalize(it.tableName) == "customerid"
     }
     if (customerDetailRows.isNotEmpty() && customerId.isBlank()) {
         throw IllegalStateException(
@@ -178,7 +178,7 @@ suspend fun persistConfiguredTransactionDetails(
     }
 
     val employeeDetailRows = details.filter {
-        normalize(it.tableName) == "empdetails"
+        normalize(it.tableName) == "empid"
     }
     if (employeeDetailRows.isNotEmpty() && employeeId.isBlank()) {
         throw IllegalStateException(
@@ -233,7 +233,7 @@ suspend fun persistConfiguredTransactionDetails(
     val igstAmount = taxRows
         .filter { it.name?.uppercase() == "IGST" }
         .fold(BigDecimal.ZERO) { total, row -> total + amount(row) }
-    val gstPercentage = totalTaxRow?.percentage ?: gstSetting?.percentage ?: BigDecimal.ZERO
+    val gstPercentage = totalTaxRow?.percentage ?: gstSetting?.percentage?.toBigDecimal() ?: BigDecimal.ZERO
     val cgstPercentage = taxRows
         .firstOrNull { it.name?.uppercase() == "CGST" }
         ?.percentage ?: BigDecimal.ZERO

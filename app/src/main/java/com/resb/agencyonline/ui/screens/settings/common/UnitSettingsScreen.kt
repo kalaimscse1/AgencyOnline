@@ -66,7 +66,13 @@ fun UnitSettingsScreen(
                     containerColor = PrimaryGreen
                 ),
                 actions = {
-                    IconButton(onClick = { showAddDialog = true }) {
+                    IconButton(onClick = {
+                        scope.launch {
+                            val nextCode = viewModel.getNextUnitCode()
+                            editingUnit = TblUnit(unit_id = nextCode, unit_name = "", is_active = 1L)
+                            showAddDialog = true
+                        }
+                    }) {
                         Icon(
                             Icons.Default.Add, contentDescription = "Add Unit",
                             tint = SurfaceLight
@@ -140,15 +146,17 @@ fun UnitSettingsScreen(
             }
         }
 
-        if (showAddDialog || editingUnit != null) {
+        if (showAddDialog && editingUnit != null) {
             UnitDialog(
                 unit = editingUnit,
+                isEdit = uiState.let { if (it is UnitSettingsViewModel.UiState.Success) it.units.any { u -> u.unit_id == editingUnit?.unit_id } else false },
                 onDismiss = {
                     showAddDialog = false
                     editingUnit = null
                 },
                 onSave = { unit ->
-                    if (editingUnit == null) {
+                    val isEdit = uiState.let { if (it is UnitSettingsViewModel.UiState.Success) it.units.any { u -> u.unit_id == unit.unit_id } else false }
+                    if (!isEdit) {
                         scope.launch {
                             viewModel.addUnit(unit)
                             snackbarHostState.showSnackbar("Unit added successfully")
@@ -212,7 +220,7 @@ fun UnitCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = unit.unit_name,
+                    text = "${unit.unit_id} - ${unit.unit_name}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Medium
                 )
@@ -244,6 +252,7 @@ fun UnitCard(
 @Composable
 fun UnitDialog(
     unit: TblUnit?,
+    isEdit: Boolean,
     onDismiss: () -> Unit,
     onSave: (TblUnit) -> Unit
 ) {
@@ -259,9 +268,17 @@ fun UnitDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (unit != null) "Edit Unit" else "Add Unit") },
+        title = { Text(if (isEdit) "Edit Unit" else "Add Unit") },
         text = {
             Column {
+                OutlinedTextField(
+                    value = unit?.unit_id ?: "",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Unit ID") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = unitName,
                     onValueChange = { unitName = it.uppercase() },
@@ -301,7 +318,7 @@ fun UnitDialog(
                 },
                 enabled = unitName.isNotBlank()
             ) {
-                Text(if (unit != null) "Update" else "Save")
+                Text(if (isEdit) "Update" else "Save")
             }
         },
         dismissButton = {

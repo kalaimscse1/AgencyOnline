@@ -52,4 +52,15 @@ class VoucherTypeRepository @Inject constructor(
             false
         }
     }
+
+    suspend fun getNextVoucherTypeCode(): String {
+        return try {
+            val response = apiService.getNextVoucherTypeCode(sessionManager.getCompanyCode() ?: "")
+            if (response.isSuccessful) {
+                response.body()?.get("nextCode") ?: ""
+            } else ""
+        } catch (e: Exception) {
+            ""
+        }
+    }
 }

@@ -41,6 +41,8 @@ fun VehicleSettingsScreen(
     var showDialog by remember { mutableStateOf(false) }
     var editingVehicle by remember { mutableStateOf<VehicleSettingsResponse?>(null) }
     var deleteCandidate by remember { mutableStateOf<VehicleSettingsResponse?>(null) }
+    
+    var vehicleId by remember { mutableStateOf("") }
     var vehicleName by remember { mutableStateOf("") }
     var vehicleNo by remember { mutableStateOf("") }
     var selectedGroupId by remember { mutableStateOf<String?>(null) }
@@ -64,8 +66,9 @@ fun VehicleSettingsScreen(
         }
     }
 
-    fun resetForm(vehicle: VehicleSettingsResponse? = null) {
+    fun openForm(vehicle: VehicleSettingsResponse? = null, nextId: String = "") {
         editingVehicle = vehicle
+        vehicleId = if (vehicle == null) nextId else vehicle.vehicle_id
         vehicleName = vehicle?.vehicle_name.orEmpty()
         vehicleNo = vehicle?.vehicle_no.orEmpty()
         selectedGroupId = vehicle?.vehicle_group?.vehicle_group_id
@@ -90,7 +93,17 @@ fun VehicleSettingsScreen(
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { resetForm() },
+                onClick = {
+                    scope.launch {
+                        try {
+                            val response = apiService.getNextVehicleCode(tenantId)
+                            val nextId = if (response.isSuccessful) response.body()?.get("nextCode") ?: "" else ""
+                            openForm(null, nextId)
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
                 containerColor = PrimaryGreen,
                 contentColor = SurfaceLight
             ) { Icon(Icons.Default.Add, "Add vehicle") }
@@ -114,7 +127,7 @@ fun VehicleSettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(vehicle.vehicle_name, fontWeight = FontWeight.Bold)
+                                    Text("${vehicle.vehicle_id} - ${vehicle.vehicle_name}", fontWeight = FontWeight.Bold)
                                     if (vehicle.vehicle_no.isNotBlank()) {
                                         Text(vehicle.vehicle_no, style = MaterialTheme.typography.bodyMedium)
                                     }
@@ -124,7 +137,7 @@ fun VehicleSettingsScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                IconButton(onClick = { resetForm(vehicle) }) {
+                                IconButton(onClick = { openForm(vehicle) }) {
                                     Icon(Icons.Default.Edit, "Edit", tint = Color.Gray)
                                 }
                                 IconButton(onClick = { deleteCandidate = vehicle }) {
@@ -144,8 +157,9 @@ fun VehicleSettingsScreen(
             title = { Text(if (editingVehicle == null) "Add Vehicle" else "Edit Vehicle") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(vehicleName, { vehicleName = it }, label = { Text("Vehicle Name *") }, singleLine = true)
-                    OutlinedTextField(vehicleNo, { vehicleNo = it }, label = { Text("Vehicle Number") }, singleLine = true)
+                    OutlinedTextField(vehicleId, {}, label = { Text("Vehicle ID") }, readOnly = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(vehicleName, { vehicleName = it }, label = { Text("Vehicle Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(vehicleNo, { vehicleNo = it }, label = { Text("Vehicle Number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     ExposedDropdownMenuBox(
                         expanded = groupMenuExpanded,
                         onExpandedChange = { groupMenuExpanded = it }
@@ -185,9 +199,8 @@ fun VehicleSettingsScreen(
                     enabled = vehicleName.isNotBlank() && selectedGroupId != null,
                     onClick = {
                         scope.launch {
-                            val id = editingVehicle?.vehicle_id ?:""
                             val request = VehicleSettingsRequest(
-                                vehicle_id = id,
+                                vehicle_id = vehicleId,
                                 vehicle_name = vehicleName.trim(),
                                 vehicle_no = vehicleNo.trim(),
                                 vehicle_group_id = selectedGroupId ?: "",
@@ -197,7 +210,7 @@ fun VehicleSettingsScreen(
                                 val response = if (editingVehicle == null) {
                                     apiService.createVehicleSetting(request, tenantId)
                                 } else {
-                                    apiService.updateVehicleSetting(id, request, tenantId)
+                                    apiService.updateVehicleSetting(vehicleId, request, tenantId)
                                 }
                                 if (response.isSuccessful) {
                                     showDialog = false

@@ -27,7 +27,6 @@ class TaxSettingsViewModel @Inject constructor(
 
     fun loadTaxes() {
         viewModelScope.launch {
-
             try {
                 _uiState.value = UiState.Loading
                 val taxes = taxRepository.getAllTaxes()
@@ -36,6 +35,10 @@ class TaxSettingsViewModel @Inject constructor(
                 _uiState.value = UiState.Error(e.message ?: "Unknown error")
             }
         }
+    }
+
+    suspend fun getNextTaxCode(): String {
+        return taxRepository.getNextTaxCode()
     }
 
     fun addTax(tax: Tax) {

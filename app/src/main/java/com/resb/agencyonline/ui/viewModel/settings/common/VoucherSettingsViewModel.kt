@@ -57,6 +57,10 @@ class VoucherSettingsViewModel @Inject constructor(
         }
     }
 
+    suspend fun getNextVoucherCode(): String {
+        return voucherRepository.getNextVoucherCode()
+    }
+
     fun addVoucher(voucher: TblVoucherRequest) {
         viewModelScope.launch {
             try {
@@ -83,7 +87,7 @@ class VoucherSettingsViewModel @Inject constructor(
         }
     }
 
-    fun deleteVoucher(id: Long) {
+    fun deleteVoucher(id: String) {
         viewModelScope.launch {
             try {
                 val success = voucherRepository.deleteVoucher(id)

@@ -834,7 +834,7 @@ class StockJournalViewModel @Inject constructor(
                 try{
                     var startingNo = voucher.starting_no.toLong()
                     startingNo ++
-                     apiService.updateStartingNoByVoucherId(voucher.voucher_id.toLong(),startingNo.toString(),tenant)
+                     apiService.updateStartingNoByVoucherId(voucher.voucher_id,startingNo.toString(),tenant)
                 } catch (_: Exception) {}
 
                 _saveState.value = SaveState.Success(billNo)
