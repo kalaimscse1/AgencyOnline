@@ -55,10 +55,9 @@ suspend fun  loadTransactionEditorData(
         emptyMap()
     } else {
         try {
-            val details = apiService.getAllInvTransactionDetails(tenant).body().orEmpty()
-            details.filter { detail -> detail.memberId == billId && detail.member == member }
+            val detail = apiService.getTranasctionDetailsByTransactionIdAndMemberId(transactionId?: fallbackTransactionId, billId, tenant).body().orEmpty()
             editableSettings.mapNotNull { setting ->
-                val amount = details.firstOrNull() { detail ->
+                val amount = detail.firstOrNull() { detail ->
                     detail.name == setting.name
                 }?.amount
                 val settingId = setting.row

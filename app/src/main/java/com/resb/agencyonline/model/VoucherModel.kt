@@ -52,18 +52,18 @@ data class TblVoucherDetailsRequest(
 
 data class TblVoucherDetailsResponse(
     var voucher_details_id: Long = 0,
-    var voucher: TblVoucherResponse? = null,
+    var voucher:String,
     var voucher_date:String,
     var voucher_time:String,
-    var ledger: TblLedgerDetailsResponse? = null,
-    var godown: TblGodown? = null,
-    var counter: TblCounter? = null,
-    var user: TblStaffResponse? = null,
-    var member: String = "",
-    var member_id: String = "",
-    var narration: String = "",
-    var debit: Double = 0.0,
-    var credit: Double = 0.0
+    var ledger:TblLedgerDetailsResponse,
+    var godown:TblGodown,
+    var counter:TblCounter,
+    var user:TblStaffResponse,
+    var member:String,
+    var member_id:String,
+    var narration:String,
+    var debit:Double,
+    var credit:Double
 )
 
 data class TblVoucher(

@@ -109,7 +109,7 @@ class PurchaseViewModel @Inject constructor(
                 val counterId = sessionManager.getUser()?.counter_id ?: ""
                 
                 // 1. Load the main PURCHASE voucher definition
-                val voucherResponse = apiService.getVoucherByCounterId(counterId, tenant, "PURCHASE")
+                val voucherResponse = apiService.getVoucherByCounterId(counterId, tenant, "Item Purchase")
                 val purchaseVoucherId = if (voucherResponse.isSuccessful) {
                     val v = voucherResponse.body()
                     _voucher.value = v
@@ -160,7 +160,7 @@ class PurchaseViewModel @Inject constructor(
                     apiService.getInvTransactionSettingsByTransactionId(transactionId , tenant)
                 } catch (_: Exception) { emptyList() }
                 
-                val reservedNames = listOf("PURCHASE", "TAX", "DISCOUNT RECEIVED", "IGST", "SGST", "CGST")
+                val reservedNames = listOf("PURCHASE","TAX PURCHASE" ,"TAX", "DISCOUNT RECEIVED", "IGST", "SGST", "CGST")
                 _allTransactionSettings.value = transSettings.filter { 
                     it.dataType != "CALCULATION" && 
                     it.name?.uppercase() !in reservedNames && 
@@ -345,7 +345,7 @@ class PurchaseViewModel @Inject constructor(
                     val menu = cartItem.menuItemResponse
 
                     apiService.createPurchaseDetails(detail, tenant)
-                    val stock = apiService.findByItemId(detail.menu_item_id.toLong(), tenant).body()
+                    val stock = apiService.findByItemId(detail.menu_item_id, tenant).body()
                     if (stock.isNotNull())
                         apiService.updateStockPlus(detail.menu_item_id, detail.qty + (detail.box * (apiService.getUnitById(menu.unit_id, tenant).body()?.conversion ?: 1L)), tenant)
                     else

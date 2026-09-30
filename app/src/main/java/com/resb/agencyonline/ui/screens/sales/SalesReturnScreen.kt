@@ -95,7 +95,8 @@ fun SalesReturnScreen(
     var transactionTypeSearch by remember { mutableStateOf("") }
 
     val tableScrollState = rememberScrollState()
-
+    val customers by viewModel.customersValue.collectAsState()
+    val empid by viewModel.empValue.collectAsState()
     var showProductEntryDialog by remember { mutableStateOf(false) }
     var activeProductEntryId by remember { mutableStateOf<Long?>(null) }
     var tempProductItem by remember { mutableStateOf<TblMenuItemResponse?>(null) }
@@ -546,7 +547,7 @@ fun SalesReturnScreen(
                                     TransactionSettingsCard(
                                         settings = transactionSettings,
                                         values = transactionValues,
-                                        onValueChange = viewModel::onTransactionValueChange
+                                        onValueChange = viewModel::onTransactionValueChange, customers = customers,staff = empid
                                     )
                                     if (extraCharges != 0.0) {
                                         PurchaseTotalRow("Charges", "₹${String.format("%.2f", extraCharges)}")

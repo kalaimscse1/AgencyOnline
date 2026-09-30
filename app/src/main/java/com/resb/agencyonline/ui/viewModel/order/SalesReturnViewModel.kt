@@ -87,6 +87,12 @@ class SalesReturnViewModel @Inject constructor(
     val ledgers = _uiState.map { s -> if (s is UiState.Success) s.ledgers else emptyList() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    private val _customersValues = MutableStateFlow<List<TblCustomer>>(emptyList())
+    val customersValue: StateFlow<List<TblCustomer>> = _customersValues.asStateFlow()
+
+    private val _empValues = MutableStateFlow<List<EmpId>>(emptyList())
+    val empValue: StateFlow<List<EmpId>> = _empValues.asStateFlow()
+
     init {
         loadInitialData()
     }
@@ -97,9 +103,10 @@ class SalesReturnViewModel @Inject constructor(
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val counterId = sessionManager.getUser()?.counter_id ?: ""
-                
+                val cusResponse = apiService.getAllCustomers(tenant).body()!!
+                val empResponse = apiService.getAllEmpIds(tenant).body()!!
                 // 1. Get main SALES RETURN voucher definition
-                val voucherResponse = apiService.getVoucherByCounterId(counterId, tenant, "SALES RETURN")
+                val voucherResponse = apiService.getVoucherByCounterId(counterId, tenant, "Item Sales Return")
                 val srVoucherId = if (voucherResponse.isSuccessful) {
                     _voucher.value = voucherResponse.body()
                     _voucher.value?.voucher_id
@@ -114,6 +121,8 @@ class SalesReturnViewModel @Inject constructor(
                     trans.transactionGroup?.voucher_type?.uppercase() == "ITEM SALES RETURN" && trans.status == true
                 }
                 _availableTransactions.value = filtered
+                _customersValues.value = cusResponse
+                _empValues.value = empResponse
 
                 // 3. Load base data
                 val ledgerList = apiService.findByCustomer(tenant).body() ?: emptyList()

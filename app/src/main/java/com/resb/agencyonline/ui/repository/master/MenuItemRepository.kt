@@ -91,7 +91,7 @@ class MenuItemRepository @Inject constructor(
         return if (response.isSuccessful) response.body() else null
     }
 
-    suspend fun getItemMasterById(id: Long): Response<TblItemMasterResponse> {
+    suspend fun getItemMasterById(id: String): Response<TblItemMasterResponse> {
         return apiService.getItemMasterById(id, sessionManager.getCompanyCode() ?: "")
     }
 

@@ -103,7 +103,8 @@ fun CreateReceiptScreen(
     val transactionSettings by viewModel.transactionSettings.collectAsState()
     val transactionValues by viewModel.transactionValues.collectAsState()
     val extraCharges by viewModel.extraCharges.collectAsState()
-    
+    val customers by viewModel.customersValue.collectAsState()
+    val empid by viewModel.empValue.collectAsState()
     val availableTransactions by viewModel.availableTransactions.collectAsState()
     val selectedTransactionType by viewModel.selectedTransaction.collectAsState()
 
@@ -454,7 +455,7 @@ fun CreateReceiptScreen(
                                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                                     Column(modifier = Modifier.padding(12.dp)) {
                                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("Sub Total:", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); Text("₹ " + String.format(Locale.getDefault(), "%.2f", totalAmount)) }
-                                        TransactionSettingsCard(settings = transactionSettings, values = transactionValues, onValueChange = viewModel::onTransactionValueChange)
+                                        TransactionSettingsCard(settings = transactionSettings, values = transactionValues, onValueChange = viewModel::onTransactionValueChange, customers = customers,staff = empid)
                                         if (extraCharges != 0.0) { Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Extra Charges:", style = MaterialTheme.typography.titleSmall); Text("₹ " + String.format(Locale.getDefault(), "%.2f", extraCharges)) } }
                                         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("Total Discount:", style = MaterialTheme.typography.titleSmall); OutlinedTextField(value = overallDiscount, onValueChange = { overallDiscount = it }, modifier = Modifier.width(100.dp).height(50.dp), textStyle = TextStyle(fontSize = 14.sp, textAlign = TextAlign.End), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true) }
                                         if (outstandingAmt != 0.0) { Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Outstanding:", style = MaterialTheme.typography.titleSmall, color = Color.Red); Text("₹ " + String.format(Locale.getDefault(), "%.2f", outstandingAmt), color = Color.Red) } }

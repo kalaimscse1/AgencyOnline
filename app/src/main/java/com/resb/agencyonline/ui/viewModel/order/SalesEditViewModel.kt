@@ -115,7 +115,7 @@ class SalesEditViewModel @Inject constructor(
                     apiService,
                     tenant,
                     transactionId = master.transaction.transactionId?:"",
-                    "SALES",
+                    "ITEM SALES",
                     master.transaction.transactionId ?: "34L",
                     master.member_id,
                     member = master.member

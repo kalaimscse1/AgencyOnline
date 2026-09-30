@@ -1371,7 +1371,7 @@ interface ApiService {
 
     @GET("itemMaster/findByItemId/{id}")
     suspend fun getItemMasterById(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<TblItemMasterResponse>
 
@@ -1382,13 +1382,13 @@ interface ApiService {
 
     @GET("itemMaster/findById/{id}")
     suspend fun getItemMaster(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<TblItemMasterResponse>
 
     @GET("itemMaster/findByItemId/{id}")
     suspend fun findByItemId(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<TblItemMasterResponse?>
 
@@ -1417,7 +1417,7 @@ interface ApiService {
 
     @PUT("itemMaster/updateItemMaster/{id}")
     suspend fun updateItemMaster(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Body request: TblItemMasterRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
@@ -1431,34 +1431,34 @@ interface ApiService {
 
     @GET("itemMaster/checkItemExistsOrNot/{id}")
     suspend fun checkItemExistsOrNot(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<ApiResponse<Boolean>>
 
     @PUT("itemMaster/updateItemQtyPurchase/{id}")
     suspend fun updateItemQtyPurchase(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Body request: TblItemMasterPurchase,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
     @PUT("itemMaster/updateByItemId/{id}")
     suspend fun updateByItemId(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Body request: TblItemMasterPurchase,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
     @PUT("itemMaster/updateByItemId1/{id}")
     suspend fun updateByItemId1(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Body request: TblItemMasterPurchase,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
     @PUT("itemMaster/updateByItemId2/{id}")
     suspend fun updateByItemId2(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Body request: TblItemMasterPurchase,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
@@ -2144,6 +2144,13 @@ interface ApiService {
 
     @GET("inv-transaction-details/getAll")
     suspend fun getAllInvTransactionDetails(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<InvTransactionDetailsResponse>>
+
+    @GET("inv-transaction-details/getByTransactionIdAndMemberId")
+    suspend fun getTranasctionDetailsByTransactionIdAndMemberId(
+        @Query("transactionId") transactionId: String,
+        @Query("memberId") memberId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<InvTransactionDetailsResponse>>
 

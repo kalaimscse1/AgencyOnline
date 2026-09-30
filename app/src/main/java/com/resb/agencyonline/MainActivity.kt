@@ -84,6 +84,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.resb.agencyonline.util.BluetoothPrinterScreen
+import java.net.URLDecoder
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -141,7 +144,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val showBottomBar =
-                    isLoggedIn && currentRoute !in listOf("splash", "login", "registration")
+                    isLoggedIn && currentRoute?.startsWith("splash") != true && currentRoute?.startsWith("login") != true && currentRoute?.startsWith("registration") != true
 
                 ModalNavigationDrawer(
                     drawerState = drawerState,
@@ -1306,7 +1309,10 @@ fun AppNavigation(
         composable("purchase_list") {
             PurchaseListScreen(
                 drawerState = drawerState,
-                onEditClick = { id -> navController.navigate("purchase_edit/$id") },
+                onEditClick = { id -> 
+                    val encodedId = URLEncoder.encode(id, StandardCharsets.UTF_8.toString())
+                    navController.navigate("purchase_edit/$encodedId") 
+                },
                 onBack = { navController.popBackStack() }
             )
         }
@@ -1321,7 +1327,10 @@ fun AppNavigation(
         composable("purchase_return_list") {
             PurchaseReturnListScreen(
                 drawerState = drawerState,
-                onEditClick = { id -> navController.navigate("purchase_return_edit/$id") },
+                onEditClick = { id -> 
+                    val encodedId = URLEncoder.encode(id, StandardCharsets.UTF_8.toString())
+                    navController.navigate("purchase_return_edit/$encodedId") 
+                },
                 onBack = { navController.popBackStack() }
             )
         }
@@ -1329,7 +1338,7 @@ fun AppNavigation(
             route = "purchase_edit/{purchaseMasterId}",
             arguments = listOf(navArgument("purchaseMasterId") { type = NavType.StringType })
         ) { backStackEntry ->
-            val purchaseMasterId = backStackEntry.arguments?.getString("purchaseMasterId") ?: ""
+            val purchaseMasterId = URLDecoder.decode(backStackEntry.arguments?.getString("purchaseMasterId") ?: "", StandardCharsets.UTF_8.toString())
             PurchaseEditScreen(
                 purchaseMasterId = purchaseMasterId,
                 drawerState = drawerState,
@@ -1340,7 +1349,7 @@ fun AppNavigation(
             route = "purchase_return_edit/{returnMasterId}",
             arguments = listOf(navArgument("returnMasterId") { type = NavType.StringType })
         ) { backStackEntry ->
-            val returnMasterId = backStackEntry.arguments?.getString("returnMasterId") ?: ""
+            val returnMasterId = URLDecoder.decode(backStackEntry.arguments?.getString("returnMasterId") ?: "", StandardCharsets.UTF_8.toString())
             PurchaseReturnEditScreen(
                 returnMasterId = returnMasterId,
                 drawerState = drawerState,
@@ -1350,7 +1359,10 @@ fun AppNavigation(
         composable("sales_list") {
             SalesListScreen(
                 drawerState = drawerState,
-                onEditClick = { id -> navController.navigate("sales_edit/$id") },
+                onEditClick = { id -> 
+                    val encodedId = URLEncoder.encode(id, StandardCharsets.UTF_8.toString())
+                    navController.navigate("sales_edit/$encodedId") 
+                },
                 onBack = { navController.popBackStack() }
             )
         }
@@ -1364,7 +1376,10 @@ fun AppNavigation(
         composable("sales_return_list") {
             SalesReturnListScreen(
                 drawerState = drawerState,
-                onEditClick = { id -> navController.navigate("sales_return_edit/$id") },
+                onEditClick = { id -> 
+                    val encodedId = URLEncoder.encode(id, StandardCharsets.UTF_8.toString())
+                    navController.navigate("sales_return_edit/$encodedId") 
+                },
                 onBack = { navController.popBackStack() }
             )
         }
@@ -1372,7 +1387,7 @@ fun AppNavigation(
             route = "sales_edit/{salesMasterId}",
             arguments = listOf(navArgument("salesMasterId") { type = NavType.StringType })
         ) { backStackEntry ->
-            val salesMasterId = backStackEntry.arguments?.getString("salesMasterId") ?: ""
+            val salesMasterId = URLDecoder.decode(backStackEntry.arguments?.getString("salesMasterId") ?: "", StandardCharsets.UTF_8.toString())
             SalesEditScreen(
                 salesMasterId = salesMasterId,
                 drawerState = drawerState,
@@ -1383,7 +1398,7 @@ fun AppNavigation(
             route = "sales_return_edit/{returnMasterId}",
             arguments = listOf(navArgument("returnMasterId") { type = NavType.StringType })
         ) { backStackEntry ->
-            val returnMasterId = backStackEntry.arguments?.getString("returnMasterId") ?: ""
+            val returnMasterId = URLDecoder.decode(backStackEntry.arguments?.getString("returnMasterId") ?: "", StandardCharsets.UTF_8.toString())
             SalesReturnEditScreen(
                 returnMasterId = returnMasterId,
                 drawerState = drawerState,
