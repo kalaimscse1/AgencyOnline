@@ -108,14 +108,7 @@ class PurchaseViewModel @Inject constructor(
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val counterId = sessionManager.getUser()?.counter_id ?: ""
                 
-                // 1. Load the main PURCHASE voucher definition
-                val voucherResponse = apiService.getVoucherByCounterId(counterId, tenant, "Item Purchase")
-                val purchaseVoucherId = if (voucherResponse.isSuccessful) {
-                    val v = voucherResponse.body()
-                    _voucher.value = v
-                    startingno = v?.barcode_starting_no?.toInt() ?: 0
-                    v?.voucher_id
-                } else null
+
 
                 // 2. Load all available transaction definitions
                 val allTransactions = try {
@@ -439,7 +432,7 @@ class PurchaseViewModel @Inject constructor(
                         InvTransactionDetailsRequest(
                             transactionId = transactionId,
                             transactionDate = getCurrentDateModern(),
-                            member = _voucher.value?.voucher_id.toString(),
+                            member = _voucher.value?.voucher_id ?:"",
                             memberId = purchaseMasterId,
                             billNo = setting.row,
                             name = setting.name,
@@ -462,7 +455,7 @@ class PurchaseViewModel @Inject constructor(
                     val newBalance = supplier.opening_balance.toSafeDouble() + totalNetAmount
                     apiService.updateLedgerBalance(
                         id = supplier.ledger_id,
-                        request = TblInvLedgerBalance(ledger_id = supplier.ledger_id.toString(), balance = newBalance),
+                        request = TblInvLedgerBalance(ledger_id = supplier.ledger_id, balance = newBalance),
                         tenantId = tenant
                     )
                 } catch (_: Exception) { }
@@ -470,7 +463,7 @@ class PurchaseViewModel @Inject constructor(
                 try {
                     val ledgerDetails = listOf(
                         TblLedgerDetailIdRequest(id = "4", bill_no = purchaseMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = purchaseMasterId, member = _voucher.value?.voucher_id.toString(), member_id = purchaseMasterId, purpose = "PURCHASE - $purchaseMasterId", amount_in = 0.0, amount_out = totalNetAmount, party_id = supplier.ledger_id.toString()),
-                        TblLedgerDetailIdRequest(id = supplier.ledger_id.toString(), bill_no = purchaseMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = purchaseMasterId, member = _voucher.value?.voucher_id.toString(), member_id = purchaseMasterId, purpose = "PURCHASE - $purchaseMasterId", amount_in = totalNetAmount, amount_out = 0.0, party_id = "4")
+                        TblLedgerDetailIdRequest(id = supplier.ledger_id, bill_no = purchaseMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = purchaseMasterId, member = _voucher.value?.voucher_id.toString(), member_id = purchaseMasterId, purpose = "PURCHASE - $purchaseMasterId", amount_in = totalNetAmount, amount_out = 0.0, party_id = "4")
                     )
                     apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
                 } catch (_: Exception) { }
@@ -479,7 +472,7 @@ class PurchaseViewModel @Inject constructor(
                     apiService.createAuditing(TblAuditingRequest(id = "4L", modify_date = getCurrentDateModern(), modify_time = getCurrentTimeModern(), groups = "NEW", counter_id = counterId, user_id = staffId, created_date = getCurrentDateModern(), member = _voucher.value?.voucher_id.toString(), member_id = purchaseMasterId, narration = "PURCHASE-$purchaseMasterId", credit = 0.0, debit = totalNetAmount), tenant)
                 } catch (_: Exception) { }
                 
-                try { apiService.updateBarcodeStartingNo(_voucher.value?.voucher_id ?: "", startingno.toString(), tenant) } catch (_: Exception) {}
+                try { apiService.updateBarcodeStartingNo(_selectedTransaction.value?.transactionGroup?.voucher_id?:"", startingno.toString(), tenant) } catch (_: Exception) {}
 
                 try {
                     apiService.createVoucherDetails(TblVoucherDetailsRequest(voucher_primary = (_voucher.value?.voucher_id ?:1L).toString(), voucher_date = getCurrentDateModern(), voucher_time = getCurrentTimeModern(), id = supplier.ledger_id.toString(), godown_id = (sessionManager.getUser()?.godown?.godown_id?:1L).toString(), counter_id = counterId, user_id = staffId, member = _voucher.value?.voucher_id.toString(), member_id = purchaseMasterId, narration = "PURCHASE - $purchaseMasterId", debit = totalAmount + currentExtraCharges, credit = 0.0), tenant)

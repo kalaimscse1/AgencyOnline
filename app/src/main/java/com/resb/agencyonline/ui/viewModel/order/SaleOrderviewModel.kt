@@ -1152,7 +1152,7 @@ class SaleOrderViewModel @Inject constructor(
                     voucher_id = transaction?.transactionGroup?.voucher_id ?: "",
                     transaction_id = transactionId,
                     member = transaction?.transactionGroup?.voucher_id ?: "",
-                    member_id = salesMasterId
+                    member_id = transaction?.transactionGroup?.starting_no ?: ""
                 )
 
                 val masterResponse = apiService.createSalesMaster(masterRequest, tenant)
@@ -1197,7 +1197,7 @@ class SaleOrderViewModel @Inject constructor(
                             bill_no = salesMasterId,
                             date = getCurrentDateModern(),
                             member = ledger.ledgerId ?: "",
-                            member_id = salesMasterId,
+                            member_id = transaction?.transactionGroup?.starting_no ?: "",
                             bag_per_amt = 0.0,
                             bag_in = 0.0,
                             bag_out = (it.qty + (unit.conversion * it.box)),
@@ -1221,8 +1221,8 @@ class SaleOrderViewModel @Inject constructor(
                                     InvTransactionDetailsRequest(
                                         transactionId = transactionId,
                                         transactionDate = getCurrentDateModern(),
-                                        member = ledger.ledgerId,
-                                        memberId = salesMasterId,
+                                        member = transaction?.transactionGroup?.voucher_id ?: "",
+                                        memberId = transaction?.transactionGroup?.starting_no ?: "",
                                         billNo = setting.row,
                                         name = setting.name,
                                         percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
@@ -1240,8 +1240,8 @@ class SaleOrderViewModel @Inject constructor(
                                     InvTransactionDetailsRequest(
                                         transactionId = transactionId,
                                         transactionDate = getCurrentDateModern(),
-                                        member = ledger.ledgerId.toString(),
-                                        memberId = salesMasterId,
+                                        member = transaction?.transactionGroup?.voucher_id ?: "",
+                                        memberId = transaction?.transactionGroup?.starting_no ?: "",
                                         billNo = setting.row,
                                         name = setting.name,
                                         percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
@@ -1259,8 +1259,8 @@ class SaleOrderViewModel @Inject constructor(
                                     InvTransactionDetailsRequest(
                                         transactionId = transactionId,
                                         transactionDate = getCurrentDateModern(),
-                                        member = ledger.ledgerId.toString(),
-                                        memberId = salesMasterId,
+                                        member = transaction?.transactionGroup?.voucher_id ?: "",
+                                        memberId = transaction?.transactionGroup?.starting_no ?: "",
                                         billNo = setting.row,
                                         name = setting.name,
                                         percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
@@ -1278,8 +1278,8 @@ class SaleOrderViewModel @Inject constructor(
                                     InvTransactionDetailsRequest(
                                         transactionId = transactionId,
                                         transactionDate = getCurrentDateModern(),
-                                        member = ledger.ledgerId.toString(),
-                                        memberId = salesMasterId,
+                                        member = transaction?.transactionGroup?.voucher_id ?: "",
+                                        memberId = transaction?.transactionGroup?.starting_no ?: "",
                                         billNo = setting.row,
                                         name = setting.name,
                                         percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
@@ -1297,8 +1297,8 @@ class SaleOrderViewModel @Inject constructor(
                                     InvTransactionDetailsRequest(
                                         transactionId = transactionId,
                                         transactionDate = getCurrentDateModern(),
-                                        member = ledger.ledgerId.toString(),
-                                        memberId = salesMasterId,
+                                        member = transaction?.transactionGroup?.voucher_id ?: "",
+                                        memberId = transaction?.transactionGroup?.starting_no ?: "",
                                         billNo = setting.row,
                                         name = setting.name,
                                         percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
@@ -1316,8 +1316,8 @@ class SaleOrderViewModel @Inject constructor(
                                     InvTransactionDetailsRequest(
                                         transactionId = transactionId,
                                         transactionDate = getCurrentDateModern(),
-                                        member = ledger.ledgerId.toString(),
-                                        memberId = salesMasterId,
+                                        member = transaction?.transactionGroup?.voucher_id ?: "",
+                                        memberId = transaction?.transactionGroup?.starting_no ?: "",
                                         billNo = setting.row,
                                         name = setting.name,
                                         percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
@@ -1335,8 +1335,8 @@ class SaleOrderViewModel @Inject constructor(
                                     InvTransactionDetailsRequest(
                                         transactionId = transactionId,
                                         transactionDate = getCurrentDateModern(),
-                                        member = ledger.ledgerId.toString(),
-                                        memberId = salesMasterId,
+                                        member = transaction?.transactionGroup?.voucher_id ?: "",
+                                        memberId = transaction?.transactionGroup?.starting_no ?: "",
                                         billNo = setting.row,
                                         name = setting.name,
                                         percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
@@ -1354,8 +1354,8 @@ class SaleOrderViewModel @Inject constructor(
                                     InvTransactionDetailsRequest(
                                         transactionId = transactionId,
                                         transactionDate = getCurrentDateModern(),
-                                        member = ledger.ledgerId.toString(),
-                                        memberId = salesMasterId,
+                                        member = transaction?.transactionGroup?.voucher_id ?: "",
+                                        memberId = transaction?.transactionGroup?.starting_no ?: "",
                                         billNo = setting.row,
                                         name = setting.name,
                                         percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
@@ -1372,7 +1372,66 @@ class SaleOrderViewModel @Inject constructor(
                             }
                         }
                         if (transDetailsRequests.isNotEmpty()) {
-                            apiService.addAllInvTransactionDetailsRaw(transDetailsRequests, tenant)
+                            apiService.addAllInvTransactionDetailsRaw(
+                                transDetailsRequests,
+                                tenant
+                            )
+                        }
+                        transSettings.forEach { setting->
+                            when(setting.tableName){
+                                "customerid"->{
+                                    val customers = apiService.getAllCustomers(tenant)
+                                    val customer = customers.body()?.find { it.customer_name == _transactionValues.value[setting.row] }
+                                    apiService.createCustomerDetails(
+                                        CustomerDetails(
+                                            customer_id = customer?.customer_id ?: "",
+                                            ledger_id = ledger.ledgerId ?:"",
+                                            date = getCurrentDateModern(),
+                                            member = transaction?.transactionGroup?.voucher_id ?: "",
+                                            member_id = transaction?.transactionGroup?.starting_no ?: "",
+                                            bill_no = "0",
+                                            purpose = "Bill No $salesMasterId",
+                                            amount_in = (totalAmount + totalTaxAmount).toBigDecimal() ,
+                                            amount_out = 0.toBigDecimal()
+                                        ),
+                                        tenant
+                                    )
+                                }
+                                "empid"->{
+                                    val empIds = apiService.getAllEmpIds(tenant)
+                                    val employeeId = empIds.body()?.find { it.emp_name == _transactionValues.value[setting.row] }
+                                    apiService.createEmpDetails(
+                                        EmpDetails(
+                                            emp_id = employeeId?.emp_id ?:"",
+                                            ledger_id = ledger.ledgerId ?:"",
+                                            date = getCurrentDateModern(),
+                                            member = transaction?.transactionGroup?.voucher_id ?: "",
+                                            member_id = transaction?.transactionGroup?.starting_no ?: "",
+                                            bill_no = "",
+                                            purpose = "Bill No $salesMasterId",
+                                            amount_in = (totalAmount + totalTaxAmount).toBigDecimal() ,
+                                            amount_out = 0.toBigDecimal()
+                                        ),
+                                        tenant
+                                    )
+                                }
+                                "billnoid","billnoid1"->{
+                                    apiService.createBillNoId(
+                                        TblBillnoid(
+                                            billnoid = "${transaction?.transactionGroup?.voucher_id ?: ""}-${transaction?.transactionGroup?.starting_no ?: ""}-${getCurrentDateModern()}",
+                                            billno= salesMasterId,
+                                            ledger_id = ledger.ledgerId ?: "",
+                                            bill_date = getCurrentDateModern(),
+                                            member = transaction?.transactionGroup?.voucher_id ?: "",
+                                            member_id = salesMasterId,
+                                            due_days= 0,
+                                            amount= (totalAmount + totalTaxAmount),
+                                            due_amount=(totalAmount + totalTaxAmount)
+                                        ),
+                                        tenant
+                                    )
+                                }
+                            }
                         }
                     } catch (_: Exception) {
                     }
@@ -1387,6 +1446,36 @@ class SaleOrderViewModel @Inject constructor(
                         ),
                         tenantId = tenant
                     )
+                    val gst = detailsToSave.groupBy { it.tax_id }
+                    gst.forEach { (gstId, gstDetails) ->
+                        val taxSplits = apiService.getTaxById(gstId, tenant)
+                        val cgstPer = taxSplits.cgst_per
+                        val sgstPer = taxSplits.sgst_per
+                        val igstPer = taxSplits.igst_per
+                        val totalTaxPer = taxSplits.tax_per
+                        apiService.createGstDetails(
+                            GstDetails(
+                                gst_id = gstId,
+                                gst_type_id = salesMasterId,
+                                ledger_id = ledger.ledgerId?:"",
+                                date = getCurrentDateModern(),
+                                member = transaction?.transactionGroup?.voucher_id ?: "",
+                                member_id = transaction?.transactionGroup?.starting_no ?: "",
+                                bill_no = transaction?.transactionGroup?.starting_no ?: "",
+                                amount = gstDetails.sumOf { it.amount }.toBigDecimal(),
+                                cgst_per = cgstPer.toBigDecimal(),
+                                cgst_amount = gstDetails.sumOf { it.cgst_amt }.toBigDecimal(),
+                                sgst_per = sgstPer.toBigDecimal(),
+                                sgst_amount = gstDetails.sumOf { it.sgst_amt }.toBigDecimal(),
+                                igst_per = igstPer.toBigDecimal(),
+                                igst_amount = gstDetails.sumOf { it.igst_amt }.toBigDecimal(),
+                                gst_per = totalTaxPer.toBigDecimal(),
+                                gst_amount = gstDetails.sumOf { it.tax_amount }.toBigDecimal(),
+                                narration = ""
+                            ),
+                            tenant
+                        )
+                    }
 
                     val ledgerDetails = listOf(
                         TblLedgerDetailIdRequest(
@@ -1396,7 +1485,7 @@ class SaleOrderViewModel @Inject constructor(
                             time = getCurrentTimeModern(),
                             party_member = transaction?.transactionGroup?.voucher_name ?: "",
                             member = transaction?.transactionGroup?.voucher_id ?: "",
-                            member_id = salesMasterId,
+                            member_id = transaction?.transactionGroup?.starting_no ?: "",
                             purpose = "",
                             amount_in = totalNetAmount,
                             amount_out = 0.0,
@@ -1410,7 +1499,7 @@ class SaleOrderViewModel @Inject constructor(
                                 time = getCurrentTimeModern(),
                                 party_member = transaction?.transactionGroup?.voucher_name ?: "",
                                 member = transaction?.transactionGroup?.voucher_id ?: "",
-                                member_id = salesMasterId,
+                                member_id = transaction?.transactionGroup?.starting_no ?: "",
                                 purpose = "",
                                 amount_in = 0.0,
                                 amount_out = totalTaxAmount / 2,
@@ -1423,7 +1512,7 @@ class SaleOrderViewModel @Inject constructor(
                                 time = getCurrentTimeModern(),
                                 party_member = transaction?.transactionGroup?.voucher_name ?: "",
                                 member = transaction?.transactionGroup?.voucher_id ?: "",
-                                member_id = salesMasterId,
+                                member_id = transaction?.transactionGroup?.starting_no ?: "",
                                 purpose = "",
                                 amount_in = 0.0,
                                 amount_out = totalTaxAmount / 2,
@@ -1437,7 +1526,7 @@ class SaleOrderViewModel @Inject constructor(
                                 time = getCurrentTimeModern(),
                                 party_member = transaction?.transactionGroup?.voucher_name ?: "",
                                 member = transaction?.transactionGroup?.voucher_id ?: "",
-                                member_id = salesMasterId,
+                                member_id = transaction?.transactionGroup?.starting_no ?: "",
                                 purpose = "",
                                 amount_in = 0.0,
                                 amount_out = totalTaxAmount,
@@ -1452,7 +1541,7 @@ class SaleOrderViewModel @Inject constructor(
                             time = getCurrentTimeModern(),
                             party_member = transaction?.transactionGroup?.voucher_name ?: "",
                             member = transaction?.transactionGroup?.voucher_id ?: "",
-                            member_id = salesMasterId,
+                            member_id = transaction?.transactionGroup?.starting_no ?: "",
                             purpose = "",
                             amount_in = 0.0,
                             amount_out = totalAmount,
@@ -1471,7 +1560,7 @@ class SaleOrderViewModel @Inject constructor(
                             user_id = staffId,
                             created_date = getCurrentDateModern(),
                             member = transaction?.transactionGroup?.voucher_id ?: "",
-                            member_id = salesMasterId,
+                            member_id = transaction?.transactionGroup?.starting_no ?: "",
                             narration = "BILL-${salesMasterId}",
                             credit = totalNetAmount,
                             debit = 0.0
@@ -1488,7 +1577,7 @@ class SaleOrderViewModel @Inject constructor(
                             counter_id = counterId,
                             user_id = staffId,
                             member = transaction?.transactionGroup?.voucher_id ?: "",
-                            member_id = salesMasterId,
+                            member_id = transaction?.transactionGroup?.starting_no ?: "",
                             narration = "BILL-$salesMasterId",
                             debit = 0.0,
                             credit = totalNetAmount
@@ -1506,7 +1595,7 @@ class SaleOrderViewModel @Inject constructor(
                                 ledger_id = masterRequest.ledger_id,
                                 trans_date = getCurrentDateModern(),
                                 member_name = transaction?.transactionGroup?.voucher_id ?: "",
-                                member_id = salesMasterId,
+                                member_id = transaction?.transactionGroup?.starting_no ?: "",
                                 bill_no = salesMasterId,
                                 purpose = "BILL-$salesMasterId",
                                 amount_in = totalNetAmount,

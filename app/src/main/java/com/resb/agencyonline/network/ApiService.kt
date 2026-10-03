@@ -584,7 +584,7 @@ interface ApiService {
     suspend fun deleteInvTransactionSetting(
         @Path("id") id: Long,
         @Header("X-Tenant-ID") tenantId: String
-    ): Response<Void>
+    ): Response<Boolean>
 
     @GET("inv-transaction-settings/getByTransactionId/{transactionId}")
     suspend fun getInvTransactionSettingsByTransactionId(
@@ -843,7 +843,7 @@ interface ApiService {
     ): Response<Unit>
 
     /**
-     * Customer, employee, and GST transaction detail management
+     * Customer, employee, billnoid, and GST transaction detail management
      */
 
     @POST("customer-details/createCustomerDetails")
@@ -863,6 +863,12 @@ interface ApiService {
         @Body details: GstDetails,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<GstDetails>
+
+    @POST("billnoid/addBillNoId")
+    suspend fun createBillNoId(
+        @Body billNoId: TblBillnoid,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblBillnoid>
 
     /**
      * Staff Management
@@ -2125,7 +2131,7 @@ interface ApiService {
     suspend fun addAllInvTransactionDetailsRaw(
         @Body request: List<InvTransactionDetailsRequest>,
         @Header("X-Tenant-ID") tenantId: String
-    ): Response<Boolean>
+    ): Response<InvTransactionDetailsResponse>
 
     /**
      * Saves the existing transaction detail rows and, from the same payload,
@@ -2134,7 +2140,7 @@ interface ApiService {
     suspend fun addAllInvTransactionDetails(
         request: List<InvTransactionDetailsRequest>,
         tenantId: String
-    ): Response<Boolean> {
+    ): Response<InvTransactionDetailsResponse> {
         val response = addAllInvTransactionDetailsRaw(request, tenantId)
         if (response.isSuccessful) {
             persistConfiguredTransactionDetails(this, tenantId, emptyList(), request)
