@@ -334,7 +334,7 @@ fun FormSettingsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(0.dp)
                             ) {
-                                items(settings.sortedBy { it.order_by }, key = { it.form_setting_id ?: it.hashCode().toLong() }) { setting ->
+                                items(settings.sortedBy { it.order_by }, key = { it.form_settings_id ?: it.hashCode().toLong() }) { setting ->
                                     Row(modifier = Modifier.fillMaxWidth()) {
                                         TableCell(currentColumnCaption(setting.order_by, zeroBasedOrder), 155.dp)
                                         TableCell(setting.heading, 190.dp)
@@ -394,11 +394,11 @@ fun FormSettingsScreen(
                 scope.launch {
                     isBusy = true
                     try {
-                        val response = if (settingToEdit?.form_setting_id == null) {
+                        val response = if (settingToEdit?.form_settings_id == null) {
                             apiService.createFormSettings(updated, tenantId)
                         } else {
                             apiService.updateFormSettings(
-                                settingToEdit!!.form_setting_id!!,
+                                settingToEdit!!.form_settings_id!!,
                                 updated,
                                 tenantId
                             )
@@ -411,7 +411,7 @@ fun FormSettingsScreen(
                         selectedFormName = updated.form_name
                         refreshSettings()
                         snackbarHostState.showSnackbar(
-                            if (updated.form_setting_id == null) "Column setting added" else "Column setting updated"
+                            if (updated.form_settings_id == null) "Column setting added" else "Column setting updated"
                         )
                         loadError = null
                     } catch (error: Exception) {
@@ -432,7 +432,7 @@ fun FormSettingsScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        val id = setting.form_setting_id
+                        val id = setting.form_settings_id
                         if (id == null) {
                             scope.launch { snackbarHostState.showSnackbar("This row has no server ID and cannot be deleted.") }
                             settingToDelete = null
@@ -647,7 +647,7 @@ private fun FormSettingsEditorDialog(
                         validationMessage = null
                         onSave(
                             FormSettings(
-                                form_setting_id = setting?.form_setting_id,
+                                form_settings_id = setting?.form_settings_id,
                                 form_name = formName.trim(),
                                 heading = heading.trim(),
                                 order_by = setting?.order_by ?: nextOrder,
