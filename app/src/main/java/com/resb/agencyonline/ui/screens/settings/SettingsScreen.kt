@@ -125,6 +125,7 @@ fun SettingsMainScreen(
                 SettingsModule.Printer,
                 SettingsModule.PrinterSetting,
                 SettingsModule.Print,
+                SettingsModule.FormLayout,
                 SettingsModule.ResetData,
                 SettingsModule.ChangeCompany,
                 SettingsModule.ChangePassword,
@@ -147,6 +148,7 @@ fun SettingsMainScreen(
                 SettingsModule.Printer,
                 SettingsModule.PrinterSetting,
                 SettingsModule.Print,
+                SettingsModule.FormLayout,
                 SettingsModule.ChangeCompany,
                 SettingsModule.ChangePassword,
                 SettingsModule.Support
@@ -306,6 +308,10 @@ fun SettingsModuleScreen(
             navController.navigate("print_settings")
         }
 
+        is SettingsModule.FormLayout -> {
+            navController.navigate("form_settings")
+        }
+
         is SettingsModule.Tax -> {
             navController.navigate("tax_setting")
         }
@@ -457,6 +463,14 @@ sealed class SettingsModule(
         "Manage Print Customization",
         Icons.Default.Print,
         listOf("name", "phone", "email", "address")
+    )
+
+    object FormLayout : SettingsModule(
+        "form_layout",
+        "Form Layout",
+        "Customize form column captions and alignment",
+        Icons.Default.ViewColumn,
+        listOf("form_name", "heading", "width", "alignment")
     )
 
     object Staff : SettingsModule(

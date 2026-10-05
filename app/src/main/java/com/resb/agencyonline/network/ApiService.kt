@@ -783,6 +783,45 @@ interface ApiService {
      * Kitchen Category Management
      */
 
+    /**
+     * Form column layout settings
+     */
+    @GET("form-settings/getAll")
+    suspend fun getAllFormSettings(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<FormSettings>>
+
+    @GET("form-settings/getByFormName/{formName}")
+    suspend fun getFormSettingsByFormName(
+        @Path("formName") formName: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<FormSettings>>
+
+    @POST("form-settings/createFormSettings")
+    suspend fun createFormSettings(
+        @Body formSettings: FormSettings,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<FormSettings>
+
+    @PUT("form-settings/updateFormSettings/{id}")
+    suspend fun updateFormSettings(
+        @Path("id") id: Long,
+        @Body formSettings: FormSettings,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    @DELETE("form-settings/deleteFormSettingsById/{id}")
+    suspend fun deleteFormSettingsById(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    @DELETE("form-settings/deleteFormSettingsByFormName/{formName}")
+    suspend fun deleteFormSettingsByFormName(
+        @Path("formName") formName: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
     @GET("settings/kitchenCategory/getKitchenCategoryByIsActive")
     suspend fun getAllKitchenCategories(
         @Header("X-Tenant-ID") tenantId: String

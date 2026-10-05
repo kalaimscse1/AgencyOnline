@@ -1,0 +1,65 @@
+i want to create new screen for form setting place it under setting screen using below design and api call @RestController
+@RequestMapping("/api/form-settings")
+class FormSettingsController(
+    private val formSettingRepository: FormSettingRepository
+) {
+
+    @GetMapping("/getAll")
+    fun getAll(): ResponseEntity<List<FormSettings>> =
+        ResponseEntity.ok(formSettingRepository.findAll())
+
+    @GetMapping("/getByFormName/{formName}")
+    fun getByFormName(@PathVariable formName: String): ResponseEntity<List<FormSettings>> {
+        val settings = formSettingRepository.findByFormName(formName)
+        return if (settings.isNotEmpty()) {
+            ResponseEntity.ok(settings)
+        } else {
+            ResponseEntity.notFound().build()
+        }
+    }
+
+    @PostMapping("/createFormSettings")
+    fun create(@RequestBody formSettings: FormSettings): ResponseEntity<FormSettings> {
+        val saved = formSettingRepository.save(formSettings)
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved)
+    }
+
+    @PutMapping("/updateFormSettings/{id}")
+    fun update(
+        @PathVariable id: Long,
+        @RequestBody updated: FormSettings
+    ): ResponseEntity<Int> {
+        if (!formSettingRepository.existsById(id)) {
+            return ResponseEntity.notFound().build()
+        }
+        val updatedCount = formSettingRepository.updateFormSettings(
+            updated.form_name,
+            updated.heading,
+            updated.order_by,
+            updated.width,
+            updated.alignment,
+            id
+        )
+        return ResponseEntity.ok(updatedCount)
+    }
+
+    @DeleteMapping("/deleteFormSettingsById/{id}")
+    fun deleteById(@PathVariable id: Long): ResponseEntity<Int> {
+        return if (formSettingRepository.existsById(id)) {
+            val deletedCount = formSettingRepository.deleteFormSettingsById(id)
+            ResponseEntity.ok(deletedCount)
+        } else {
+            ResponseEntity.notFound().build()
+        }
+    }
+
+    @DeleteMapping("/deleteFormSettingsByFormName/{formName}")
+    fun deleteByFormName(@PathVariable formName: String): ResponseEntity<Int> {
+        val deletedCount = formSettingRepository.deleteFormSettingsByFormName(formName)
+        return if (deletedCount > 0) {
+            ResponseEntity.ok(deletedCount)
+        } else {
+            ResponseEntity.notFound().build()
+        }
+    }
+} without affecting existing codes

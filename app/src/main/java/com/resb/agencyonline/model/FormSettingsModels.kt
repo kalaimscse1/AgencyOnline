@@ -1,6 +1,9 @@
 package com.resb.agencyonline.model
 
+import com.google.gson.annotations.SerializedName
+
 data class FormSettings(
+    @SerializedName(value = "form_setting_id", alternate = ["id"])
     val form_setting_id: Long? = null,
     val form_name: String,
     val heading: String,
