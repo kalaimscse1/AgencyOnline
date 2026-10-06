@@ -363,7 +363,7 @@ fun FormSettingsScreen(
                             ) {
                                 items(settings.sortedBy { it.order_by }, key = { it.form_settings_id ?: it.hashCode().toLong() }) { setting ->
                                     Row(modifier = Modifier.fillMaxWidth()) {
-                                        TableCell(currentColumnCaption(setting.order_by, zeroBasedOrder), 155.dp)
+                                        TableCell(setting.heading, 155.dp)
                                         TableCell(setting.heading, 190.dp)
                                         TableCell(setting.width.toString(), 78.dp, alignEnd = true)
                                         TableCell(setting.alignment, 105.dp)
