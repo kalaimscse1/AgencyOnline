@@ -39,6 +39,7 @@ import com.resb.agencyonline.ui.theme.grey
 import com.resb.agencyonline.ui.viewModel.order.SaleOrderViewModel
 import com.resb.agencyonline.ui.viewModel.order.SalesOrderItem
 import com.resb.agencyonline.util.toSafeDouble
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -83,6 +84,260 @@ fun calculateRowAmount(boxQty: String, unitQty: String, rate: String, unitConver
     return ((bQ * r) + (uQ * unitRate)) - d
 }
 
+private enum class ReceiptColumnKey {
+    SERIAL, ITEM_CODE, ITEM_NAME, UNIT, BATCH, EXPIRY, MRP, RATE, TAX_RATE, BOX,
+    CONVERSION, PCS, NOS, WEIGHT, DISCOUNT, FREE, AMOUNT, QUANTITY
+}
+
+private data class ReceiptTableColumn(
+    val key: ReceiptColumnKey,
+    val title: String,
+    val width: androidx.compose.ui.unit.Dp,
+    val alignment: TextAlign = TextAlign.Start
+)
+
+private val salesReceiptColumnOrder = listOf(
+    ReceiptColumnKey.SERIAL,
+    ReceiptColumnKey.ITEM_CODE,
+    ReceiptColumnKey.ITEM_NAME,
+    ReceiptColumnKey.UNIT,
+    ReceiptColumnKey.BATCH,
+    ReceiptColumnKey.EXPIRY,
+    ReceiptColumnKey.MRP,
+    ReceiptColumnKey.RATE,
+    ReceiptColumnKey.TAX_RATE,
+    ReceiptColumnKey.BOX,
+    ReceiptColumnKey.CONVERSION,
+    ReceiptColumnKey.PCS,
+    ReceiptColumnKey.NOS,
+    ReceiptColumnKey.WEIGHT,
+    ReceiptColumnKey.DISCOUNT,
+    ReceiptColumnKey.FREE,
+    ReceiptColumnKey.AMOUNT
+)
+
+private fun formAlignmentToTextAlign(alignment: String): TextAlign =
+    when (alignment.trim().uppercase()) {
+        "R", "RIGHT", "END" -> TextAlign.End
+        "C", "CENTER" -> TextAlign.Center
+        else -> TextAlign.Start
+    }
+
+private fun salesReceiptColumns(settings: List<FormSettings>): List<ReceiptTableColumn> {
+    val zeroBasedOrder = settings.any { it.order_by == 0 }
+    return settings
+        .filter { it.width > 0 }
+        .sortedBy { it.order_by }
+        .mapNotNull { setting ->
+            val index = if (zeroBasedOrder) setting.order_by else setting.order_by - 1
+            val key = salesReceiptColumnOrder.getOrNull(index) ?: return@mapNotNull null
+            ReceiptTableColumn(
+                key = key,
+                title = setting.heading.ifBlank { key.name.replace('_', ' ') },
+                // Form-setting widths are character-like column sizes; 10dp per unit keeps
+                // the configured proportions usable in the horizontally-scrolling tables.
+                width = (setting.width * 10).dp,
+                alignment = formAlignmentToTextAlign(setting.alignment)
+            )
+        }
+}
+
+private fun defaultReceiptColumns(
+    isBoxEnabled: Boolean,
+    isQtyEnabled: Boolean,
+    confirmation: Boolean
+): List<ReceiptTableColumn> = buildList {
+    if (confirmation) {
+        add(ReceiptTableColumn(ReceiptColumnKey.SERIAL, "SNo", 35.dp, TextAlign.Start))
+    }
+    add(ReceiptTableColumn(ReceiptColumnKey.ITEM_NAME, if (confirmation) "Item" else "Item Name", if (confirmation) 120.dp else 150.dp))
+    if (isBoxEnabled) {
+        add(ReceiptTableColumn(ReceiptColumnKey.BOX, "Box", if (confirmation) 55.dp else 60.dp, TextAlign.Center))
+    }
+    if (isQtyEnabled) {
+        add(ReceiptTableColumn(ReceiptColumnKey.QUANTITY, "Qty", if (confirmation) 55.dp else 60.dp, TextAlign.Center))
+    }
+    add(ReceiptTableColumn(ReceiptColumnKey.RATE, "Rate", if (confirmation) 70.dp else 80.dp, TextAlign.Center))
+    add(ReceiptTableColumn(ReceiptColumnKey.DISCOUNT, "Disc", if (confirmation) 55.dp else 60.dp, TextAlign.Center))
+    add(ReceiptTableColumn(ReceiptColumnKey.AMOUNT, "Amount", if (confirmation) 80.dp else 90.dp, TextAlign.End))
+}
+
+@Composable
+private fun ReceiptTableColumnHeader(column: ReceiptTableColumn, confirmation: Boolean) {
+    Text(
+        text = column.title,
+        modifier = Modifier.width(column.width),
+        fontWeight = FontWeight.Bold,
+        fontSize = if (confirmation) 11.sp else 12.sp,
+        color = Color.White,
+        textAlign = column.alignment,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
+@Composable
+private fun ReceiptTableCell(
+    column: ReceiptTableColumn,
+    entry: ReceiptItemState,
+    rowIndex: Int,
+    rowAmount: Double,
+    confirmation: Boolean,
+    isBatchEnabled: Boolean,
+    isBoxEnabled: Boolean,
+    isQtyEnabled: Boolean,
+    isRateLock: Boolean,
+    showBatchUnderItemName: Boolean,
+    scope: CoroutineScope,
+    onBoxQtyChange: (TextFieldValue) -> Unit,
+    onQtyChange: (TextFieldValue) -> Unit,
+    onRateChange: (TextFieldValue) -> Unit,
+    onDiscountChange: (TextFieldValue) -> Unit,
+    onBatchClick: (() -> Unit)? = null
+) {
+    val fontSize = if (confirmation) 11.sp else 13.sp
+    val textModifier = Modifier.width(column.width)
+    val textStyle = TextStyle(fontSize = fontSize, textAlign = column.alignment)
+    val inputColors = TextFieldDefaults.colors(
+        unfocusedContainerColor = Color.Transparent,
+        focusedContainerColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent,
+        focusedIndicatorColor = Color.Transparent
+    )
+    val conversion = entry.item.unitConversion?.toDoubleOrNull() ?: 1.0
+    val boxQty = entry.boxQty.text.toDoubleOrNull() ?: 0.0
+    val qty = entry.qty.text.toDoubleOrNull() ?: 0.0
+    val totalQty = boxQty * conversion + qty
+
+    when (column.key) {
+        ReceiptColumnKey.SERIAL ->
+            Text("${rowIndex + 1}", modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.ITEM_CODE ->
+            Text(entry.item.itemCode.orEmpty(), modifier = textModifier, fontSize = fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = column.alignment)
+        ReceiptColumnKey.ITEM_NAME -> {
+            Column(modifier = textModifier) {
+                Text(
+                    entry.item.itemName.orEmpty(),
+                    modifier = Modifier.fillMaxWidth(),
+                    fontSize = fontSize,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = column.alignment
+                )
+                if (showBatchUnderItemName && isBatchEnabled) {
+                    Text(
+                        "Batch: ${entry.selectedBatch}",
+                        fontSize = 10.sp,
+                        color = Color.Gray,
+                        modifier = Modifier.fillMaxWidth().clickable { onBatchClick?.invoke() },
+                        textAlign = column.alignment
+                    )
+                }
+            }
+        }
+        ReceiptColumnKey.UNIT ->
+            Text(entry.item.pkg.orEmpty(), modifier = textModifier, fontSize = fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = column.alignment)
+        ReceiptColumnKey.BATCH ->
+            Text(
+                entry.selectedBatch,
+                modifier = textModifier.then(
+                    onBatchClick?.let { Modifier.clickable(onClick = it) } ?: Modifier
+                ),
+                fontSize = fontSize,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = column.alignment
+            )
+        ReceiptColumnKey.EXPIRY, ReceiptColumnKey.TAX_RATE, ReceiptColumnKey.WEIGHT, ReceiptColumnKey.FREE ->
+            Text("", modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.MRP ->
+            Text(entry.mrp.text, modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.RATE ->
+            TextField(
+                value = entry.rate,
+                onValueChange = onRateChange,
+                enabled = isRateLock,
+                modifier = textModifier.onFocusChanged {
+                    if (it.isFocused) scope.launch {
+                        delay(50)
+                        entry.rate = entry.rate.copy(selection = TextRange(0, entry.rate.text.length))
+                    }
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                textStyle = textStyle,
+                singleLine = true,
+                colors = inputColors
+            )
+        ReceiptColumnKey.BOX -> {
+            if (isBoxEnabled) {
+                TextField(
+                    value = entry.boxQty,
+                    onValueChange = onBoxQtyChange,
+                    modifier = textModifier.onFocusChanged {
+                        if (it.isFocused) scope.launch {
+                            delay(50)
+                            entry.boxQty = entry.boxQty.copy(selection = TextRange(0, entry.boxQty.text.length))
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    textStyle = textStyle,
+                    singleLine = true,
+                    colors = inputColors
+                )
+            } else {
+                Text(entry.boxQty.text, modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+            }
+        }
+        ReceiptColumnKey.CONVERSION ->
+            Text(entry.item.unitConversion.orEmpty(), modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.PCS, ReceiptColumnKey.QUANTITY -> {
+            if (isQtyEnabled) {
+                TextField(
+                    value = entry.qty,
+                    onValueChange = onQtyChange,
+                    modifier = textModifier.onFocusChanged {
+                        if (it.isFocused) scope.launch {
+                            delay(50)
+                            entry.qty = entry.qty.copy(selection = TextRange(0, entry.qty.text.length))
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    textStyle = textStyle,
+                    singleLine = true,
+                    colors = inputColors
+                )
+            } else {
+                Text(entry.qty.text, modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+            }
+        }
+        ReceiptColumnKey.NOS ->
+            Text(totalQty.toString(), modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.DISCOUNT ->
+            TextField(
+                value = entry.itemDiscount,
+                onValueChange = onDiscountChange,
+                modifier = textModifier.onFocusChanged {
+                    if (it.isFocused) scope.launch {
+                        delay(50)
+                        entry.itemDiscount = entry.itemDiscount.copy(selection = TextRange(0, entry.itemDiscount.text.length))
+                    }
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                textStyle = textStyle,
+                singleLine = true,
+                colors = inputColors
+            )
+        ReceiptColumnKey.AMOUNT ->
+            Text(
+                String.format(Locale.getDefault(), "%.2f", rowAmount),
+                modifier = textModifier,
+                fontSize = fontSize,
+                fontWeight = FontWeight.Bold,
+                textAlign = column.alignment
+            )
+    }
+}
+
 @SuppressLint("DefaultLocale")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -107,11 +362,19 @@ fun CreateReceiptScreen(
     val empid by viewModel.empValue.collectAsState()
     val availableTransactions by viewModel.availableTransactions.collectAsState()
     val selectedTransactionType by viewModel.selectedTransaction.collectAsState()
+    val salesFormSettings by viewModel.salesFormSettings.collectAsState()
 
     val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
     val isBoxEnabled = true 
     val isQtyEnabled = true
     val isRateLock = true
+    val configuredSalesColumns = remember(salesFormSettings) {
+        salesFormSettings?.takeIf { it.isNotEmpty() }?.let(::salesReceiptColumns)
+    }
+    val receiptTableColumns = configuredSalesColumns
+        ?: defaultReceiptColumns(isBoxEnabled, isQtyEnabled, confirmation = false)
+    val confirmationTableColumns = configuredSalesColumns
+        ?: defaultReceiptColumns(isBoxEnabled, isQtyEnabled, confirmation = true)
 
     var selectedArea by remember { mutableStateOf<String?>(null) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
@@ -380,12 +643,7 @@ fun CreateReceiptScreen(
                         item {
                             Surface(color = grey, modifier = Modifier.fillMaxWidth()) {
                                 Row(modifier = Modifier.horizontalScroll(horizontalScrollState).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Item Name", modifier = Modifier.width(150.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White)
-                                    if (isBoxEnabled) Text("Box", modifier = Modifier.width(60.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White, textAlign = TextAlign.Center)
-                                    if (isQtyEnabled) Text("Qty", modifier = Modifier.width(60.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White, textAlign = TextAlign.Center)
-                                    Text("Rate", modifier = Modifier.width(80.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White, textAlign = TextAlign.Center)
-                                    Text("Disc", modifier = Modifier.width(60.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White, textAlign = TextAlign.Center)
-                                    Text("Amount", modifier = Modifier.width(90.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White, textAlign = TextAlign.End)
+                                    receiptTableColumns.forEach { ReceiptTableColumnHeader(it, confirmation = false) }
                                     Spacer(modifier = Modifier.width(48.dp))
                                 }
                             }
@@ -395,47 +653,47 @@ fun CreateReceiptScreen(
                         item {
                             Box(modifier = Modifier.fillMaxWidth().heightIn(max = 250.dp)) {
                                 Column(modifier = Modifier.verticalScroll(itemsVerticalScrollState)) {
-                                    receiptItems.forEach { entry ->
-                                        val item = entry.item
-                                        val amount = calculateRowAmount(if (isBoxEnabled) entry.boxQty.text else "0", if (isQtyEnabled) entry.qty.text else entry.qty.text, entry.rate.text, item.unitConversion, entry.itemDiscount.text)
+                                    receiptItems.forEachIndexed { index, entry ->
+                                        val amount = calculateRowAmount(if (isBoxEnabled) entry.boxQty.text else "0", if (isQtyEnabled) entry.qty.text else entry.qty.text, entry.rate.text, entry.item.unitConversion, entry.itemDiscount.text)
+                                        val onBoxQtyChange: (TextFieldValue) -> Unit = { value ->
+                                            entry.boxQty = value
+                                            val bQ = value.text.toDoubleOrNull() ?: 0.0
+                                            val q = entry.qty.text.toDoubleOrNull() ?: 0.0
+                                            val conv = entry.item.unitConversion?.toDoubleOrNull() ?: 1.0
+                                            viewModel.syncTmpItem(entry.item.itemId!!, (bQ * conv) + q, batchId = entry.selectedBatch)
+                                        }
+                                        val onQtyChange: (TextFieldValue) -> Unit = { value ->
+                                            entry.qty = value
+                                            val bQ = entry.boxQty.text.toDoubleOrNull() ?: 0.0
+                                            val q = value.text.toDoubleOrNull() ?: 0.0
+                                            val conv = entry.item.unitConversion?.toDoubleOrNull() ?: 1.0
+                                            viewModel.syncTmpItem(entry.item.itemId!!, (bQ * conv) + q, batchId = entry.selectedBatch)
+                                        }
                                         Column {
                                             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(horizontalScrollState).padding(vertical = 4.dp, horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                Column(modifier = Modifier.width(150.dp)) {
-                                                    Text(item.itemName ?: "", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                    if (isBatchEnabled) Text("Batch: ${entry.selectedBatch}", fontSize = 10.sp, color = Color.Gray, modifier = Modifier.clickable {
-                                                        selectedItem = entry.item
-                                                        showBatchSelectionDialog = true
-                                                    })
-                                                }
-                                                if (isBoxEnabled) {
-                                                    TextField(
-                                                        value = entry.boxQty,
-                                                        onValueChange = { 
-                                                            entry.boxQty = it 
-                                                            val bQ = it.text.toDoubleOrNull() ?: 0.0; val q = entry.qty.text.toDoubleOrNull() ?: 0.0; val conv = entry.item.unitConversion?.toDoubleOrNull() ?: 1.0
-                                                            viewModel.syncTmpItem(entry.item.itemId!!, (bQ * conv) + q, batchId = entry.selectedBatch)
-                                                        },
-                                                        modifier = Modifier.width(60.dp).onFocusChanged { if (it.isFocused) { scope.launch { delay(50); entry.boxQty = entry.boxQty.copy(selection = TextRange(0, entry.boxQty.text.length)) } } },
-                                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.Center), singleLine = true,
-                                                        colors = TextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent)
+                                                receiptTableColumns.forEach { column ->
+                                                    ReceiptTableCell(
+                                                        column = column,
+                                                        entry = entry,
+                                                        rowIndex = index,
+                                                        rowAmount = amount,
+                                                        confirmation = false,
+                                                        isBatchEnabled = isBatchEnabled,
+                                                        isBoxEnabled = isBoxEnabled,
+                                                        isQtyEnabled = isQtyEnabled,
+                                                        isRateLock = isRateLock,
+                                                        showBatchUnderItemName = configuredSalesColumns == null,
+                                                        scope = scope,
+                                                        onBoxQtyChange = onBoxQtyChange,
+                                                        onQtyChange = onQtyChange,
+                                                        onRateChange = { entry.rate = it },
+                                                        onDiscountChange = { entry.itemDiscount = it },
+                                                        onBatchClick = {
+                                                            selectedItem = entry.item
+                                                            showBatchSelectionDialog = true
+                                                        }
                                                     )
                                                 }
-                                                if (isQtyEnabled) {
-                                                    TextField(
-                                                        value = entry.qty,
-                                                        onValueChange = { 
-                                                            entry.qty = it 
-                                                            val bQ = entry.boxQty.text.toDoubleOrNull() ?: 0.0; val q = it.text.toDoubleOrNull() ?: 0.0; val conv = entry.item.unitConversion?.toDoubleOrNull() ?: 1.0
-                                                            viewModel.syncTmpItem(entry.item.itemId!!, (bQ * conv) + q, batchId = entry.selectedBatch)
-                                                        },
-                                                        modifier = Modifier.width(60.dp).onFocusChanged { if (it.isFocused) { scope.launch { delay(50); entry.qty = entry.qty.copy(selection = TextRange(0, entry.qty.text.length)) } } },
-                                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.Center), singleLine = true,
-                                                        colors = TextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent)
-                                                    )
-                                                }
-                                                TextField(value = entry.rate, onValueChange = { entry.rate = it }, enabled = isRateLock, modifier = Modifier.width(80.dp).onFocusChanged { if (it.isFocused) { scope.launch { delay(50); entry.rate = entry.rate.copy(selection = TextRange(0, entry.rate.text.length)) } } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.Center), singleLine = true, colors = TextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent))
-                                                TextField(value = entry.itemDiscount, onValueChange = { entry.itemDiscount = it }, modifier = Modifier.width(60.dp).onFocusChanged { if (it.isFocused) { scope.launch { delay(50); entry.itemDiscount = entry.itemDiscount.copy(selection = TextRange(0, entry.itemDiscount.text.length)) } } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.Center), singleLine = true, colors = TextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent))
-                                                Text(String.format(Locale.getDefault(), "%.2f", amount), modifier = Modifier.width(90.dp), fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
                                                 IconButton(onClick = { viewModel.removeTmpItem(entry.item.itemId ?:""); receiptItems.remove(entry) }, modifier = Modifier.size(40.dp).padding(start = 8.dp)) { Icon(Icons.Default.Delete, contentDescription = "Remove", tint = Color.Red, modifier = Modifier.size(18.dp)) }
                                             }
                                             HorizontalDivider(thickness = 0.5.dp, color = Color.LightGray)
@@ -564,21 +822,46 @@ fun CreateReceiptScreen(
                         LazyColumn {
                             item {
                                 Row(modifier = Modifier.background(grey).horizontalScroll(dialogScrollState).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("SNo", modifier = Modifier.width(35.dp), color = Color.White, fontSize = 11.sp); Text("Item", modifier = Modifier.width(120.dp), color = Color.White, fontSize = 11.sp)
-                                    if (isBoxEnabled) Text("Box", modifier = Modifier.width(55.dp), color = Color.White, fontSize = 11.sp, textAlign = TextAlign.Center)
-                                    if (isQtyEnabled) Text("Qty", modifier = Modifier.width(55.dp), color = Color.White, fontSize = 11.sp, textAlign = TextAlign.Center)
-                                    Text("Rate", modifier = Modifier.width(70.dp), color = Color.White, fontSize = 11.sp, textAlign = TextAlign.Center); Text("Disc", modifier = Modifier.width(55.dp), color = Color.White, fontSize = 11.sp, textAlign = TextAlign.Center); Text("Amount", modifier = Modifier.width(80.dp), color = Color.White, fontSize = 11.sp, textAlign = TextAlign.End); Spacer(modifier = Modifier.width(40.dp))
+                                    confirmationTableColumns.forEach { ReceiptTableColumnHeader(it, confirmation = true) }
+                                    Spacer(modifier = Modifier.width(40.dp))
                                 }
                             }
                             itemsIndexed(receiptItems) { index, entry ->
                                 val rowAmount = calculateRowAmount(if (isBoxEnabled) entry.boxQty.text else "0", if (isQtyEnabled) entry.qty.text else entry.qty.text, entry.rate.text, entry.item.unitConversion, entry.itemDiscount.text)
+                                val onBoxQtyChange: (TextFieldValue) -> Unit = { value ->
+                                    entry.boxQty = value
+                                    val bQ = value.text.toDoubleOrNull() ?: 0.0
+                                    val q = entry.qty.text.toDoubleOrNull() ?: 0.0
+                                    val conv = entry.item.unitConversion?.toDoubleOrNull() ?: 1.0
+                                    viewModel.syncTmpItem(entry.item.itemId!!, (bQ * conv) + q, batchId = entry.selectedBatch)
+                                }
+                                val onQtyChange: (TextFieldValue) -> Unit = { value ->
+                                    entry.qty = value
+                                    val bQ = entry.boxQty.text.toDoubleOrNull() ?: 0.0
+                                    val q = value.text.toDoubleOrNull() ?: 0.0
+                                    val conv = entry.item.unitConversion?.toDoubleOrNull() ?: 1.0
+                                    viewModel.syncTmpItem(entry.item.itemId!!, (bQ * conv) + q, batchId = entry.selectedBatch)
+                                }
                                 Row(modifier = Modifier.horizontalScroll(dialogScrollState).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("${index + 1}", modifier = Modifier.width(35.dp), fontSize = 11.sp); Text(entry.item.itemName ?: "", modifier = Modifier.width(120.dp), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    if (isBoxEnabled) TextField(value = entry.boxQty, onValueChange = { entry.boxQty = it; val bQ = it.text.toDoubleOrNull() ?: 0.0; val q = entry.qty.text.toDoubleOrNull() ?: 0.0; val conv = entry.item.unitConversion?.toDoubleOrNull() ?: 1.0; viewModel.syncTmpItem(entry.item.itemId!!, (bQ * conv) + q, batchId = entry.selectedBatch) }, modifier = Modifier.width(55.dp).onFocusChanged { if (it.isFocused) { scope.launch { delay(50); entry.boxQty = entry.boxQty.copy(selection = TextRange(0, entry.boxQty.text.length)) } } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), textStyle = TextStyle(fontSize = 11.sp, textAlign = TextAlign.Center), colors = TextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent))
-                                    if (isQtyEnabled) TextField(value = entry.qty, onValueChange = { entry.qty = it; val bQ = entry.boxQty.text.toDoubleOrNull() ?: 0.0; val q = it.text.toDoubleOrNull() ?: 0.0; val conv = entry.item.unitConversion?.toDoubleOrNull() ?: 1.0; viewModel.syncTmpItem(entry.item.itemId!!, (bQ * conv) + q, batchId = entry.selectedBatch) }, modifier = Modifier.width(55.dp).onFocusChanged { if (it.isFocused) { scope.launch { delay(50); entry.qty = entry.qty.copy(selection = TextRange(0, entry.qty.text.length)) } } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), textStyle = TextStyle(fontSize = 11.sp, textAlign = TextAlign.Center), colors = TextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent))
-                                    TextField(value = entry.rate, onValueChange = { entry.rate = it }, enabled = isRateLock, modifier = Modifier.width(70.dp).onFocusChanged { if (it.isFocused) { scope.launch { delay(50); entry.rate = entry.rate.copy(selection = TextRange(0, entry.rate.text.length)) } } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), textStyle = TextStyle(fontSize = 11.sp, textAlign = TextAlign.Center), colors = TextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent))
-                                    TextField(value = entry.itemDiscount, onValueChange = { entry.itemDiscount = it }, modifier = Modifier.width(55.dp).onFocusChanged { if (it.isFocused) { scope.launch { delay(50); entry.itemDiscount = entry.itemDiscount.copy(selection = TextRange(0, entry.itemDiscount.text.length)) } } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), textStyle = TextStyle(fontSize = 11.sp, textAlign = TextAlign.Center), colors = TextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent))
-                                    Text(String.format(Locale.getDefault(), "%.2f", rowAmount), modifier = Modifier.width(80.dp), fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                    confirmationTableColumns.forEach { column ->
+                                        ReceiptTableCell(
+                                            column = column,
+                                            entry = entry,
+                                            rowIndex = index,
+                                            rowAmount = rowAmount,
+                                            confirmation = true,
+                                            isBatchEnabled = isBatchEnabled,
+                                            isBoxEnabled = isBoxEnabled,
+                                            isQtyEnabled = isQtyEnabled,
+                                            isRateLock = isRateLock,
+                                            showBatchUnderItemName = false,
+                                            scope = scope,
+                                            onBoxQtyChange = onBoxQtyChange,
+                                            onQtyChange = onQtyChange,
+                                            onRateChange = { entry.rate = it },
+                                            onDiscountChange = { entry.itemDiscount = it }
+                                        )
+                                    }
                                     IconButton(onClick = { viewModel.removeTmpItem(entry.item.itemId!!); receiptItems.remove(entry); if (receiptItems.isEmpty()) showConfirmDialog = false }, modifier = Modifier.size(32.dp).padding(start = 4.dp)) { Icon(Icons.Default.Delete, contentDescription = "Remove", tint = Color.Red, modifier = Modifier.size(16.dp)) }
                                 }
                                 HorizontalDivider()

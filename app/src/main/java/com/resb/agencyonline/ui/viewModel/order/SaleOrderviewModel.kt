@@ -778,6 +778,9 @@ class SaleOrderViewModel @Inject constructor(
     private val _generalSettings = MutableStateFlow<GeneralSettings?>(null)
     val generalSettings = _generalSettings.asStateFlow()
 
+    private val _salesFormSettings = MutableStateFlow<List<FormSettings>?>(null)
+    val salesFormSettings: StateFlow<List<FormSettings>?> = _salesFormSettings.asStateFlow()
+
     private val _voucher = MutableStateFlow<TblVoucherResponse?>(null)
 
     private val _availableTransactions = MutableStateFlow<List<InvTransactionResponse>>(emptyList())
@@ -844,6 +847,30 @@ class SaleOrderViewModel @Inject constructor(
 
     init {
         loadDetails()
+        loadSalesFormSettings()
+    }
+
+    fun loadSalesFormSettings() {
+        viewModelScope.launch {
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val response = apiService.getAllFormSettings(tenant)
+                if (response.isSuccessful) {
+                    val allSettings = response.body().orEmpty()
+                    val preferredSalesNames = listOf("SALES", "ITEM SALES", "SALES ENTRY", "ITEM SALES ENTRY")
+                    val matchingSettings = preferredSalesNames.firstNotNullOfOrNull { formName ->
+                        allSettings.filter { it.form_name.trim().equals(formName, ignoreCase = true) }
+                            .takeIf { it.isNotEmpty() }
+                    }
+                    _salesFormSettings.value = matchingSettings?.sortedBy { it.order_by }.orEmpty()
+                } else {
+                    _salesFormSettings.value = emptyList()
+                }
+            } catch (_: Exception) {
+                // Keep the receipt's existing table layout when form settings cannot be loaded.
+                _salesFormSettings.value = emptyList()
+            }
+        }
     }
 
     fun loadDetails() {
