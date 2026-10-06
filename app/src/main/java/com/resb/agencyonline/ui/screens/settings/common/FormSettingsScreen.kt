@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -24,6 +23,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -94,6 +95,7 @@ fun FormSettingsScreen(
     var settingToDelete by remember { mutableStateOf<FormSettings?>(null) }
     var confirmDeleteForm by remember { mutableStateOf(false) }
     val zeroBasedOrder = settings.minOfOrNull { it.order_by } == 0
+    var formSearchQuery by remember { mutableStateOf("") }
 
     suspend fun getAllSettings(): List<FormSettings> {
         val response = apiService.getAllFormSettings(tenantId)
@@ -198,42 +200,69 @@ fun FormSettingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Box(modifier = Modifier.weight(1f)) {
-                    OutlinedButton(
-                        onClick = { formPickerExpanded = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text(
-                            text = selectedFormName ?: "Select a form",
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Icon(Icons.Default.ExpandMore, contentDescription = "Choose form")
-                    }
-                    DropdownMenu(
+                    ExposedDropdownMenuBox(
                         expanded = formPickerExpanded,
-                        onDismissRequest = { formPickerExpanded = false }
+                        onExpandedChange = { expanded ->
+                            formPickerExpanded = expanded
+                            if (expanded) formSearchQuery = ""
+                        },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        formNames.forEach { formName ->
-                            DropdownMenuItem(
-                                text = { Text(formName) },
-                                onClick = {
-                                    formPickerExpanded = false
-                                    selectedFormName = formName
-                                    isLoading = true
-                                    loadError = null
-                                    scope.launch {
-                                        try {
-                                            settings = getSettingsForForm(formName)
-                                        } catch (error: Exception) {
-                                            loadError = error.message ?: "Could not load this form"
-                                        } finally {
-                                            isLoading = false
+                        OutlinedTextField(
+                            value = if (formPickerExpanded) formSearchQuery else selectedFormName.orEmpty(),
+                            onValueChange = { query ->
+                                formSearchQuery = query
+                                formPickerExpanded = true
+                            },
+                            label = { Text("Form") },
+                            placeholder = { Text("Search forms") },
+                            singleLine = true,
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = formPickerExpanded)
+                            },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = formPickerExpanded,
+                            onDismissRequest = {
+                                formPickerExpanded = false
+                                formSearchQuery = ""
+                            }
+                        ) {
+                            val matchingFormNames = formNames.filter {
+                                it.contains(formSearchQuery.trim(), ignoreCase = true)
+                            }
+                            if (matchingFormNames.isEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text("No matching forms") },
+                                    onClick = {},
+                                    enabled = false
+                                )
+                            } else {
+                                matchingFormNames.forEach { formName ->
+                                    DropdownMenuItem(
+                                        text = { Text(formName) },
+                                        onClick = {
+                                            formPickerExpanded = false
+                                            formSearchQuery = ""
+                                            selectedFormName = formName
+                                            isLoading = true
+                                            loadError = null
+                                            scope.launch {
+                                                try {
+                                                    settings = getSettingsForForm(formName)
+                                                } catch (error: Exception) {
+                                                    loadError = error.message ?: "Could not load this form"
+                                                } finally {
+                                                    isLoading = false
+                                                }
+                                            }
                                         }
-                                    }
+                                    )
                                 }
-                            )
+                            }
                         }
                     }
                 }
