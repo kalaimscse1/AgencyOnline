@@ -23,8 +23,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -200,65 +198,68 @@ fun FormSettingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Box(modifier = Modifier.weight(1f)) {
-                    ExposedDropdownMenuBox(
-                        expanded = formPickerExpanded,
-                        onExpandedChange = { expanded -> formPickerExpanded = expanded },
+                    OutlinedButton(
+                        onClick = {
+                            formSearchQuery = ""
+                            formPickerExpanded = true
+                        },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        OutlinedTextField(
-                            value = if (formPickerExpanded) formSearchQuery else selectedFormName.orEmpty(),
-                            onValueChange = { query ->
-                                formSearchQuery = query
-                                formPickerExpanded = true
-                            },
-                            label = { Text("Form") },
-                            placeholder = { Text("Search forms") },
-                            singleLine = true,
-                            trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = formPickerExpanded)
-                            },
-                            modifier = Modifier
-                                .menuAnchor()
-                                .fillMaxWidth()
+                        Text(
+                            text = selectedFormName ?: "Select a form",
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        ExposedDropdownMenu(
-                            expanded = formPickerExpanded,
-                            onDismissRequest = {
-                                formPickerExpanded = false
-                                formSearchQuery = ""
-                            }
-                        ) {
-                            val matchingFormNames = formNames.filter {
-                                it.contains(formSearchQuery.trim(), ignoreCase = true)
-                            }
-                            if (matchingFormNames.isEmpty()) {
+                        Icon(Icons.Default.ExpandMore, contentDescription = "Choose form")
+                    }
+                    DropdownMenu(
+                        expanded = formPickerExpanded,
+                        onDismissRequest = {
+                            formPickerExpanded = false
+                            formSearchQuery = ""
+                        },
+                        modifier = Modifier.widthIn(min = 240.dp, max = 360.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = formSearchQuery,
+                            onValueChange = { formSearchQuery = it },
+                            label = { Text("Search forms") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                        val matchingFormNames = formNames.filter {
+                            it.contains(formSearchQuery.trim(), ignoreCase = true)
+                        }
+                        if (matchingFormNames.isEmpty()) {
+                            DropdownMenuItem(
+                                text = { Text("No matching forms") },
+                                onClick = {},
+                                enabled = false
+                            )
+                        } else {
+                            matchingFormNames.forEach { formName ->
                                 DropdownMenuItem(
-                                    text = { Text("No matching forms") },
-                                    onClick = {},
-                                    enabled = false
-                                )
-                            } else {
-                                matchingFormNames.forEach { formName ->
-                                    DropdownMenuItem(
-                                        text = { Text(formName) },
-                                        onClick = {
-                                            formPickerExpanded = false
-                                            formSearchQuery = ""
-                                            selectedFormName = formName
-                                            isLoading = true
-                                            loadError = null
-                                            scope.launch {
-                                                try {
-                                                    settings = getSettingsForForm(formName)
-                                                } catch (error: Exception) {
-                                                    loadError = error.message ?: "Could not load this form"
-                                                } finally {
-                                                    isLoading = false
-                                                }
+                                    text = { Text(formName) },
+                                    onClick = {
+                                        formPickerExpanded = false
+                                        formSearchQuery = ""
+                                        selectedFormName = formName
+                                        isLoading = true
+                                        loadError = null
+                                        scope.launch {
+                                            try {
+                                                settings = getSettingsForForm(formName)
+                                            } catch (error: Exception) {
+                                                loadError = error.message ?: "Could not load this form"
+                                            } finally {
+                                                isLoading = false
                                             }
                                         }
-                                    )
-                                }
+                                    }
+                                )
                             }
                         }
                     }
