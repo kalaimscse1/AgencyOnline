@@ -202,10 +202,7 @@ fun FormSettingsScreen(
                 Box(modifier = Modifier.weight(1f)) {
                     ExposedDropdownMenuBox(
                         expanded = formPickerExpanded,
-                        onExpandedChange = { expanded ->
-                            formPickerExpanded = expanded
-                            if (expanded) formSearchQuery = ""
-                        },
+                        onExpandedChange = { expanded -> formPickerExpanded = expanded },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         OutlinedTextField(
