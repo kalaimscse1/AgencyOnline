@@ -847,7 +847,6 @@ class SaleOrderViewModel @Inject constructor(
 
     init {
         loadDetails()
-        loadSalesFormSettings()
     }
 
     fun loadSalesFormSettings() {
@@ -856,13 +855,39 @@ class SaleOrderViewModel @Inject constructor(
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val response = apiService.getAllFormSettings(tenant)
                 if (response.isSuccessful) {
-                    val allSettings = response.body().orEmpty()
-                    val preferredSalesNames = listOf("SALES", "ITEM SALES", "SALES ENTRY", "ITEM SALES ENTRY")
-                    val matchingSettings = preferredSalesNames.firstNotNullOfOrNull { formName ->
-                        allSettings.filter { it.form_name.trim().equals(formName, ignoreCase = true) }
-                            .takeIf { it.isNotEmpty() }
+                    val settingsByFormName = response.body().orEmpty().groupBy { setting ->
+                        setting.form_name.filter { it.isLetterOrDigit() }.uppercase()
                     }
-                    _salesFormSettings.value = matchingSettings?.sortedBy { it.order_by }.orEmpty()
+                    val preferredFormNames = listOf(
+                        "ITEMSALES",
+                        "ITEMSALESENTRY",
+                        "SALES",
+                        "SALESENTRY",
+                        "SALESORDER",
+                        "SALESBILL",
+                        "SALESINVOICE",
+                        "CREATERECEIPT"
+                    )
+                    val exactMatch = preferredFormNames.firstNotNullOfOrNull { settingsByFormName[it] }
+                    val relatedSalesMatch = settingsByFormName.entries
+                        .filter { (formName, _) ->
+                            formName.contains("SALE") &&
+                                listOf("RETURN", "PURCHASE", "WHOLESALE", "SALESMAN", "REPORT")
+                                    .none { blockedName -> formName.contains(blockedName) }
+                        }
+                        .maxByOrNull { (formName, _) ->
+                            when {
+                                formName == "ITEMSALES" -> 100
+                                formName.startsWith("ITEMSALES") -> 90
+                                formName == "SALES" -> 85
+                                formName.startsWith("SALES") -> 80
+                                formName.startsWith("SALE") -> 70
+                                else -> 60
+                            }
+                        }?.value
+                    _salesFormSettings.value = (exactMatch ?: relatedSalesMatch)
+                        ?.sortedBy { it.order_by }
+                        .orEmpty()
                 } else {
                     _salesFormSettings.value = emptyList()
                 }

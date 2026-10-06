@@ -26,6 +26,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.network.SessionManager
@@ -363,6 +366,25 @@ fun CreateReceiptScreen(
     val availableTransactions by viewModel.availableTransactions.collectAsState()
     val selectedTransactionType by viewModel.selectedTransaction.collectAsState()
     val salesFormSettings by viewModel.salesFormSettings.collectAsState()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner, viewModel) {
+        var initialResumeReceived = false
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                initialResumeReceived = true
+                viewModel.loadSalesFormSettings()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        if (
+            !initialResumeReceived &&
+            lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        ) {
+            viewModel.loadSalesFormSettings()
+        }
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
     val isBoxEnabled = true 
