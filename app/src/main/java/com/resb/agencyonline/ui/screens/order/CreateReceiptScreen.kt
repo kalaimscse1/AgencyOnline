@@ -195,7 +195,7 @@ private fun minimumReceiptColumnWidth(key: ReceiptColumnKey): androidx.compose.u
         ReceiptColumnKey.BATCH, ReceiptColumnKey.EXPIRY, ReceiptColumnKey.TAX_RATE,
         ReceiptColumnKey.CONVERSION, ReceiptColumnKey.WEIGHT -> 68.dp
         ReceiptColumnKey.MRP, ReceiptColumnKey.RATE, ReceiptColumnKey.DISCOUNT,
-        ReceiptColumnKey.BOX, ReceiptColumnKey.QUANTITY -> 72.dp
+        ReceiptColumnKey.BOX, ReceiptColumnKey.QUANTITY -> 78.dp
         ReceiptColumnKey.AMOUNT -> 88.dp
     }
 
@@ -230,7 +230,7 @@ private fun defaultReceiptColumns(
     if (isQtyEnabled) {
         add(ReceiptTableColumn(ReceiptColumnKey.QUANTITY, "Qty", if (confirmation) 55.dp else 60.dp, TextAlign.Center))
     }
-    add(ReceiptTableColumn(ReceiptColumnKey.RATE, "Rate", if (confirmation) 70.dp else 80.dp, TextAlign.Center))
+    add(ReceiptTableColumn(ReceiptColumnKey.RATE, "Rate", if (confirmation) 78.dp else 88.dp, TextAlign.End))
     add(ReceiptTableColumn(ReceiptColumnKey.DISCOUNT, "Disc", if (confirmation) 55.dp else 60.dp, TextAlign.Center))
     add(ReceiptTableColumn(ReceiptColumnKey.AMOUNT, "Amount", if (confirmation) 80.dp else 90.dp, TextAlign.End))
 }
