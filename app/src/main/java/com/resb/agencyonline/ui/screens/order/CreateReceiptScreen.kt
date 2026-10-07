@@ -165,6 +165,35 @@ private fun salesReceiptColumns(settings: List<FormSettings>): List<ReceiptTable
         }
 }
 
+private fun salesReceiptColumnsWithoutFormWidths(
+    settings: List<FormSettings>
+): List<ReceiptTableColumn> {
+    val zeroBasedOrder = settings.any { it.order_by == 0 }
+    return settings
+        .sortedBy { it.order_by }
+        .mapNotNull { setting ->
+            val index = if (zeroBasedOrder) setting.order_by else setting.order_by - 1
+            val key = salesReceiptColumnOrder.getOrNull(index) ?: return@mapNotNull null
+            ReceiptTableColumn(
+                key = key,
+                title = setting.heading.ifBlank { key.name.replace('_', ' ') },
+                width = 1.dp,
+                alignment = formAlignmentToTextAlign(setting.alignment)
+            )
+        }
+}
+
+private fun fitReceiptColumnsToRow(
+    columns: List<ReceiptTableColumn>,
+    rowWidth: androidx.compose.ui.unit.Dp
+): List<ReceiptTableColumn> {
+    if (columns.isEmpty()) return emptyList()
+    // Reserve the row's horizontal padding and trailing delete/spacer area.
+    val availableColumnWidth = (rowWidth - 16.dp - 48.dp).coerceAtLeast(1.dp)
+    val widthPerColumn = (availableColumnWidth / columns.size.toFloat()).coerceAtLeast(1.dp)
+    return columns.map { it.copy(width = widthPerColumn) }
+}
+
 private fun defaultReceiptColumns(
     isBoxEnabled: Boolean,
     isQtyEnabled: Boolean,
@@ -415,7 +444,11 @@ fun CreateReceiptScreen(
     val configuredSalesColumns = remember(salesFormSettings) {
         salesFormSettings?.takeIf { it.isNotEmpty() }?.let(::salesReceiptColumns)
     }
-    val receiptTableColumns = configuredSalesColumns
+    val configuredReceiptColumns = remember(salesFormSettings) {
+        salesFormSettings?.takeIf { it.isNotEmpty() }
+            ?.let(::salesReceiptColumnsWithoutFormWidths)
+    }
+    val receiptTableColumns = configuredReceiptColumns
         ?: defaultReceiptColumns(isBoxEnabled, isQtyEnabled, confirmation = false)
     val confirmationTableColumns = configuredSalesColumns
         ?: defaultReceiptColumns(isBoxEnabled, isQtyEnabled, confirmation = true)
@@ -744,17 +777,32 @@ fun CreateReceiptScreen(
 
                         // Table Header
                         item {
-                            Surface(color = grey, modifier = Modifier.fillMaxWidth()) {
-                                Row(modifier = Modifier.horizontalScroll(horizontalScrollState).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    receiptTableColumns.forEach { ReceiptTableColumnHeader(it, confirmation = false) }
-                                    Spacer(modifier = Modifier.width(48.dp))
+                            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                val rowColumns = remember(receiptTableColumns, maxWidth) {
+                                    fitReceiptColumnsToRow(receiptTableColumns, maxWidth)
+                                }
+                                Surface(color = grey, modifier = Modifier.fillMaxWidth()) {
+                                    Row(
+                                        modifier = Modifier.horizontalScroll(horizontalScrollState).padding(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        rowColumns.forEach {
+                                            ReceiptTableColumnHeader(it, confirmation = false)
+                                        }
+                                        Spacer(modifier = Modifier.width(48.dp))
+                                    }
                                 }
                             }
                         }
 
                         // Table Items
                         item {
-                            Box(modifier = Modifier.fillMaxWidth().heightIn(max = 250.dp)) {
+                            BoxWithConstraints(
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 250.dp)
+                            ) {
+                                val rowColumns = remember(receiptTableColumns, maxWidth) {
+                                    fitReceiptColumnsToRow(receiptTableColumns, maxWidth)
+                                }
                                 Column(modifier = Modifier.verticalScroll(itemsVerticalScrollState)) {
                                     receiptItems.forEachIndexed { index, entry ->
                                         val amount = calculateRowAmount(if (isBoxEnabled) entry.boxQty.text else "0", if (isQtyEnabled) entry.qty.text else entry.qty.text, entry.rate.text, entry.item.unitConversion, entry.itemDiscount.text)
@@ -774,7 +822,7 @@ fun CreateReceiptScreen(
                                         }
                                         Column {
                                             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(horizontalScrollState).padding(vertical = 4.dp, horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                receiptTableColumns.forEach { column ->
+                                                rowColumns.forEach { column ->
                                                     ReceiptTableCell(
                                                         column = column,
                                                         entry = entry,
@@ -785,7 +833,7 @@ fun CreateReceiptScreen(
                                                         isBoxEnabled = isBoxEnabled,
                                                         isQtyEnabled = isQtyEnabled,
                                                         isRateLock = isRateLock,
-                                                        showBatchUnderItemName = configuredSalesColumns == null,
+                                                        showBatchUnderItemName = configuredReceiptColumns == null,
                                                         scope = scope,
                                                         onBoxQtyChange = onBoxQtyChange,
                                                         onQtyChange = onQtyChange,
