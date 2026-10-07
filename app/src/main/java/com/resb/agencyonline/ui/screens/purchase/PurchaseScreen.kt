@@ -349,7 +349,7 @@ fun PurchaseScreen(
                                 Column(Modifier.padding(12.dp)) {
                                     Text("Cart Items", fontWeight = FontWeight.Bold, color = PrimaryGreen)
                                     ConfiguredItemTableForForm(
-                                        formName = "PURCHASE",
+                                        formName = "Item Purchase",
                                         order = defaultTransactionItemColumnOrder,
                                         rows = cartItems.mapIndexed { index, item ->
                                             itemTableValues(
