@@ -8,3 +8,9 @@ Keep transaction-setting additions isolated from each screen's existing save flo
 **Why:** The user has repeatedly requested that transaction-setting changes not affect existing code.
 
 **How to apply:** When adding transaction-setting fields, pass available option lists into the UI and update only the configured table-backed field path. Avoid broad view-model or payload rewrites.
+
+For the requested sales, purchase, return, stock-journal, and physical-stock forms, use screen-specific Form Settings to configure item columns and a CreateReceipt-style `+` picker to opt into transaction settings. Keep existing item editing and save behavior intact.
+
+**Why:** The user explicitly chose configurable item columns and the CreateReceipt interaction across all listed screens.
+
+**How to apply:** Match each screen to its form-settings name (including the Purchase RTU Edit name) and retain its current edit controls, calculations, and persistence path.

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -17,9 +18,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,7 +31,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,9 +67,13 @@ fun TransactionSettingsCard(
     title: String = "Transaction Settings",
     customers: List<TblCustomer> = emptyList(),
     staff: List<EmpId> = emptyList(),
-    tableItems: List<Pair<String, String>> = emptyList()
+    tableItems: List<Pair<String, String>> = emptyList(),
+    onAddSettingClick: (() -> Unit)? = null,
+    onRemoveSettingClick: ((String) -> Unit)? = null,
+    emptyMessage: String = "No transaction settings selected.",
+    emptyValue: String = ""
 ) {
-    if (settings.isEmpty()) return
+    if (settings.isEmpty() && onAddSettingClick == null) return
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -75,17 +84,63 @@ fun TransactionSettingsCard(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                title,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
-                color = PrimaryGreen
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    title,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    color = PrimaryGreen
+                )
+                if (onAddSettingClick != null) {
+                    IconButton(onClick = onAddSettingClick) {
+                        Icon(
+                            Icons.Default.Add,
+                            contentDescription = "Add transaction setting",
+                            tint = PrimaryGreen
+                        )
+                    }
+                }
+            }
             HorizontalDivider()
+            if (settings.isEmpty()) {
+                Text(
+                    emptyMessage,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             settings.forEach { setting ->
                 val settingId = setting.row ?: return@forEach
-                val value = values[settingId] ?: setting.defaultValue ?: ""
+                val value = values[settingId] ?: setting.defaultValue ?: emptyValue
                 val tableName = setting.tableName?.lowercase()
+
+                if (onRemoveSettingClick != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            setting.displayName?.takeIf { it.isNotBlank() }
+                                ?: setting.name.orEmpty(),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                        IconButton(
+                            onClick = { onRemoveSettingClick(settingId) },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "Remove transaction setting",
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
 
                 Row(modifier = Modifier.fillMaxWidth()) {
                     if (isItemTableTransactionSetting(tableName) && tableItems.isNotEmpty()) {
@@ -158,6 +213,112 @@ fun TransactionSettingsCard(
             }
             Spacer(Modifier.height(2.dp))
         }
+    }
+}
+
+@Composable
+fun TransactionSettingsPickerCard(
+    settings: List<InvTransactionSettingsResponse>,
+    values: Map<String, String>,
+    onValueChange: (String, String) -> Unit,
+    title: String = "Transaction Settings",
+    customers: List<TblCustomer> = emptyList(),
+    staff: List<EmpId> = emptyList(),
+    tableItems: List<Pair<String, String>> = emptyList(),
+    emptyValue: String = ""
+) {
+    val availableSettings = remember(settings) {
+        settings.filter { setting ->
+            !setting.row.isNullOrBlank() &&
+                setting.isActive != false &&
+                (setting.locked?.trim()?.uppercase() ?: "") !in setOf("H", "HIDE") &&
+                setting.dataType?.trim()?.uppercase() != "CALCULATION"
+        }
+    }
+    var selectedRows by remember(availableSettings) {
+        mutableStateOf(
+            availableSettings.mapNotNull { setting ->
+                setting.row?.takeIf { !values[it].isNullOrBlank() }
+            }.toSet()
+        )
+    }
+    var selectionTouched by remember(availableSettings) { mutableStateOf(false) }
+    var showPicker by remember { mutableStateOf(false) }
+
+    LaunchedEffect(availableSettings, values.keys, selectionTouched) {
+        if (!selectionTouched) {
+            selectedRows = availableSettings.mapNotNull { setting ->
+                setting.row?.takeIf { !values[it].isNullOrBlank() }
+            }.toSet()
+        }
+    }
+
+    val selectedSettings = availableSettings.filter { it.row?.let(selectedRows::contains) == true }
+    val unselectedSettings = availableSettings.filter { it.row?.let(selectedRows::contains) != true }
+
+    TransactionSettingsCard(
+        settings = selectedSettings,
+        values = values,
+        onValueChange = onValueChange,
+        title = title,
+        customers = customers,
+        staff = staff,
+        tableItems = tableItems,
+        emptyValue = emptyValue,
+        onAddSettingClick = { showPicker = true },
+        onRemoveSettingClick = { row ->
+            selectionTouched = true
+            selectedRows = selectedRows - row
+            onValueChange(row, "")
+        }
+    )
+
+    if (showPicker) {
+        AlertDialog(
+            onDismissRequest = { showPicker = false },
+            title = { Text("Add Transaction Setting") },
+            text = {
+                if (unselectedSettings.isEmpty()) {
+                    Text("No more visible transaction settings are available.")
+                } else {
+                    androidx.compose.foundation.lazy.LazyColumn(
+                        modifier = Modifier.heightIn(max = 420.dp)
+                    ) {
+                        items(
+                            items = unselectedSettings,
+                            key = { it.row ?: it.id?.toString().orEmpty() }
+                        ) { setting ->
+                            ListItem(
+                                headlineContent = {
+                                    Text(
+                                        setting.displayName?.takeIf { it.isNotBlank() }
+                                            ?: setting.name.orEmpty()
+                                    )
+                                },
+                                supportingContent = {
+                                    setting.tableName
+                                        ?.takeIf { it.isNotBlank() }
+                                        ?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                                },
+                                modifier = Modifier.clickable {
+                                    setting.row?.let {
+                                        selectionTouched = true
+                                        selectedRows = selectedRows + it
+                                    }
+                                    showPicker = false
+                                }
+                            )
+                            HorizontalDivider(thickness = 0.5.dp)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPicker = false }) {
+                    Text("Close")
+                }
+            }
+        )
     }
 }
 

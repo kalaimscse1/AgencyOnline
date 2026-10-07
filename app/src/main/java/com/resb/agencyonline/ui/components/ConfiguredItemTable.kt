@@ -3,12 +3,15 @@ package com.resb.agencyonline.ui.components
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +27,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.foundation.rememberScrollState
 import com.resb.agencyonline.model.FormSettings
 import com.resb.agencyonline.ui.viewModel.TableFormSettingsViewModel
 
@@ -51,6 +55,55 @@ enum class ItemTableColumnKey {
     SALES,
     TAX
 }
+
+val defaultTransactionItemColumnOrder = listOf(
+    ItemTableColumnKey.SERIAL,
+    ItemTableColumnKey.ITEM_CODE,
+    ItemTableColumnKey.ITEM_NAME,
+    ItemTableColumnKey.UNIT,
+    ItemTableColumnKey.BATCH,
+    ItemTableColumnKey.EXPIRY,
+    ItemTableColumnKey.MRP,
+    ItemTableColumnKey.RATE,
+    ItemTableColumnKey.TAX_RATE,
+    ItemTableColumnKey.BOX,
+    ItemTableColumnKey.CONVERSION,
+    ItemTableColumnKey.PCS,
+    ItemTableColumnKey.NOS,
+    ItemTableColumnKey.WEIGHT,
+    ItemTableColumnKey.DISCOUNT,
+    ItemTableColumnKey.FREE,
+    ItemTableColumnKey.AMOUNT,
+    ItemTableColumnKey.QUANTITY
+)
+
+val stockJournalItemColumnOrder = listOf(
+    ItemTableColumnKey.SERIAL,
+    ItemTableColumnKey.ITEM_NAME,
+    ItemTableColumnKey.UNIT,
+    ItemTableColumnKey.BATCH,
+    ItemTableColumnKey.RATE,
+    ItemTableColumnKey.BOX,
+    ItemTableColumnKey.NOS,
+    ItemTableColumnKey.AMOUNT
+)
+
+val physicalStockItemColumnOrder = listOf(
+    ItemTableColumnKey.SERIAL,
+    ItemTableColumnKey.ITEM_NAME,
+    ItemTableColumnKey.BATCH,
+    ItemTableColumnKey.RATE,
+    ItemTableColumnKey.STOCK,
+    ItemTableColumnKey.ACTUAL,
+    ItemTableColumnKey.SALES,
+    ItemTableColumnKey.TAX,
+    ItemTableColumnKey.AMOUNT
+)
+
+fun itemTableValues(
+    vararg values: Pair<ItemTableColumnKey, String?>
+): Map<ItemTableColumnKey, String> =
+    values.mapNotNull { (key, value) -> value?.let { key to it } }.toMap()
 
 @Composable
 fun rememberTableFormSettings(formName: String): List<FormSettings>? {
@@ -84,6 +137,7 @@ fun configuredItemTableColumns(
             ItemTableColumn(
                 key = key,
                 title = setting.heading.ifBlank { key.defaultTitle() },
+                width = (setting.width * 10).dp,
                 alignment = when (setting.alignment.trim().uppercase()) {
                     "R", "RIGHT", "END" -> TextAlign.End
                     "C", "CENTER" -> TextAlign.Center
@@ -103,12 +157,85 @@ fun fitItemTableColumns(
     val availableWidth =
         (rowWidth - horizontalPadding * 2 - trailingWidth).coerceAtLeast(1.dp)
     val minimumWidths = columns.map { minimumItemTableColumnWidth(it.key) }
-    val minimumTotal = minimumWidths.fold(0.dp) { total, width -> total + width }
-    val extraPerColumn =
-        ((availableWidth - minimumTotal).coerceAtLeast(0.dp) / columns.size.toFloat())
-    return columns.mapIndexed { index, column ->
-        column.copy(width = minimumWidths[index] + extraPerColumn)
+    val requestedWidths = columns.mapIndexed { index, column ->
+        maxOf(minimumWidths[index], column.width)
     }
+    val requestedTotal = requestedWidths.fold(0.dp) { total, width -> total + width }
+
+    if (requestedTotal <= availableWidth) {
+        val extraPerColumn = (availableWidth - requestedTotal) / columns.size.toFloat()
+        return columns.mapIndexed { index, column ->
+            column.copy(width = requestedWidths[index] + extraPerColumn)
+        }
+    }
+
+    val scale = availableWidth.value / requestedTotal.value
+    return columns.mapIndexed { index, column ->
+        column.copy(width = maxOf(minimumWidths[index], requestedWidths[index] * scale))
+    }
+}
+
+@Composable
+fun ConfiguredItemTablePreview(
+    settings: List<FormSettings>?,
+    order: List<ItemTableColumnKey>,
+    rows: List<Map<ItemTableColumnKey, String>>,
+    modifier: Modifier = Modifier
+) {
+    val columns = configuredItemTableColumns(settings, order) ?: return
+    if (columns.isEmpty() || rows.isEmpty()) return
+
+    val scrollState = rememberScrollState()
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = "Configured item columns",
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 12.sp,
+            color = PrimaryGreen,
+            modifier = Modifier.padding(bottom = 2.dp)
+        )
+        ConfiguredItemTableHeader(
+            columns = columns,
+            scrollState = scrollState,
+            backgroundColor = PrimaryGreen.copy(alpha = 0.08f)
+        )
+        rows.forEachIndexed { index, row ->
+            ConfiguredItemTableRow(
+                columns = columns,
+                scrollState = scrollState,
+                verticalPadding = 4.dp
+            ) { column ->
+                Text(
+                    text = row[column.key].orEmpty(),
+                    modifier = Modifier.width(column.width),
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = column.alignment,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (index < rows.lastIndex) {
+                HorizontalDivider(thickness = 0.5.dp)
+            }
+        }
+    }
+}
+
+@Composable
+fun ConfiguredItemTableForForm(
+    formName: String,
+    order: List<ItemTableColumnKey>,
+    rows: List<Map<ItemTableColumnKey, String>>,
+    modifier: Modifier = Modifier
+) {
+    val settings = rememberTableFormSettings(formName)
+    ConfiguredItemTablePreview(
+        settings = settings,
+        order = order,
+        rows = rows,
+        modifier = modifier
+    )
 }
 
 @Composable

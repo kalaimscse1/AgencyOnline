@@ -1,4 +1,5 @@
 package com.resb.agencyonline.ui.screens.purchase
+import com.resb.agencyonline.ui.components.*
 
 import android.annotation.SuppressLint
 import android.widget.Toast
@@ -575,6 +576,24 @@ fun StockJournalScreen(
                                         fontSize = 14.sp,
                                         color = PrimaryGreen
                                     )
+                                    ConfiguredItemTableForForm(
+                                        formName = "STOCK JOURNAL",
+                                        order = stockJournalItemColumnOrder,
+                                        rows = cartItems.mapIndexed { index, item ->
+                                            itemTableValues(
+                                                ItemTableColumnKey.SERIAL to (index + 1).toString(),
+                                                ItemTableColumnKey.ITEM_CODE to item.item.itemCode,
+                                                ItemTableColumnKey.ITEM_NAME to item.item.itemName,
+                                                ItemTableColumnKey.UNIT to item.menuItemResponse.unit_name,
+                                                ItemTableColumnKey.BATCH to item.batchNumber,
+                                                ItemTableColumnKey.RATE to item.rate.toString(),
+                                                ItemTableColumnKey.BOX to item.boxQty.toString(),
+                                                ItemTableColumnKey.NOS to item.nos.toString(),
+                                                ItemTableColumnKey.QUANTITY to item.totalQty.toString(),
+                                                ItemTableColumnKey.AMOUNT to item.amount.toString()
+                                            )
+                                        }
+                                    )
                                     Spacer(Modifier.height(8.dp))
 
                                     // Scrollable table section
@@ -708,7 +727,7 @@ fun StockJournalScreen(
 
                         Column(modifier = Modifier.padding(12.dp)) {
                             transactionEditorData?.let { editorData ->
-                                TransactionSettingsCard(
+                                TransactionSettingsPickerCard(
                                     settings = editorData.settings,
                                     values = editorData.values,
                                     onValueChange = { id, value -> viewModel.updateTransactionSetting(id, value) },

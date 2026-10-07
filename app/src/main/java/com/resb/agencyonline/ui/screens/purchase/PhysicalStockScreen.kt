@@ -1,4 +1,5 @@
 package com.resb.agencyonline.ui.screens.purchase
+import com.resb.agencyonline.ui.components.*
 
 import android.annotation.SuppressLint
 import android.widget.Toast
@@ -595,6 +596,28 @@ fun PhysicalStockScreen(
                             }
 
                             item {
+                                ConfiguredItemTableForForm(
+                                    formName = "PHYSICAL STOCK",
+                                    order = physicalStockItemColumnOrder,
+                                    rows = displayData.mapIndexed { index, item ->
+                                        itemTableValues(
+                                            ItemTableColumnKey.SERIAL to (index + 1).toString(),
+                                            ItemTableColumnKey.ITEM_CODE to item.item.itemCode,
+                                            ItemTableColumnKey.ITEM_NAME to item.menuItemResponse.menu_item_name,
+                                            ItemTableColumnKey.UNIT to item.menuItemResponse.unit_name,
+                                            ItemTableColumnKey.BATCH to item.batchNumber,
+                                            ItemTableColumnKey.RATE to item.rate.toString(),
+                                            ItemTableColumnKey.STOCK to item.stockQty.toString(),
+                                            ItemTableColumnKey.ACTUAL to item.actualQty.toString(),
+                                            ItemTableColumnKey.SALES to item.salesRate.toString(),
+                                            ItemTableColumnKey.TAX to item.taxAmount.toString(),
+                                            ItemTableColumnKey.AMOUNT to item.amount.toString()
+                                        )
+                                    }
+                                )
+                            }
+
+                            item {
                                 // Scrollable Table Header
                                 Row(
                                     modifier = Modifier
@@ -714,7 +737,7 @@ fun PhysicalStockScreen(
                         
                         item {
                             transactionEditorData?.let { editorData ->
-                                TransactionSettingsCard(
+                                TransactionSettingsPickerCard(
                                     settings = editorData.settings,
                                     values = editorData.values,
                                     onValueChange = { id, value -> viewModel.updateTransactionSetting(id, value) },

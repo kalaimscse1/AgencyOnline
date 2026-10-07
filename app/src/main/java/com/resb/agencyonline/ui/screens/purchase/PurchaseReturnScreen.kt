@@ -1,4 +1,5 @@
 package com.resb.agencyonline.ui.screens.purchase
+import com.resb.agencyonline.ui.components.*
 
 import android.annotation.SuppressLint
 import android.widget.Toast
@@ -337,9 +338,30 @@ fun PurchaseReturnScreen(
                     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp)) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Summary", fontWeight = FontWeight.Bold, color = PrimaryGreen)
+                            ConfiguredItemTableForForm(
+                                formName = "PURCHASE RETURN",
+                                order = defaultTransactionItemColumnOrder,
+                                rows = cartItems.mapIndexed { index, item ->
+                                    itemTableValues(
+                                        ItemTableColumnKey.SERIAL to (index + 1).toString(),
+                                        ItemTableColumnKey.ITEM_CODE to item.detail.menu_item.menu_item_code,
+                                        ItemTableColumnKey.ITEM_NAME to item.detail.menu_item.menu_item_name,
+                                        ItemTableColumnKey.UNIT to item.detail.unit.unit_name,
+                                        ItemTableColumnKey.BATCH to item.detail.batch_id,
+                                        ItemTableColumnKey.BOX to item.returnBox.toString(),
+                                        ItemTableColumnKey.QUANTITY to item.returnQty.toString(),
+                                        ItemTableColumnKey.MRP to item.detail.mrp_rate.toString(),
+                                        ItemTableColumnKey.RATE to item.detail.rate.toString(),
+                                        ItemTableColumnKey.TAX_RATE to item.detail.tax.tax_percentage,
+                                        ItemTableColumnKey.DISCOUNT to item.detail.discount.toString(),
+                                        ItemTableColumnKey.FREE to item.detail.free_qty.toString(),
+                                        ItemTableColumnKey.AMOUNT to item.returnAmount.toString()
+                                    )
+                                }
+                            )
                             PurchaseTotalRow("Sub Total", "₹${String.format("%.2f", totalReturnAmount)}")
                             PurchaseTotalRow("Tax", "₹${String.format("%.2f", totalReturnTax)}")
-                            TransactionSettingsCard(
+                            TransactionSettingsPickerCard(
                                 settings = transactionSettings,
                                 values = transactionValues,
                                 onValueChange = viewModel::onTransactionValueChange,

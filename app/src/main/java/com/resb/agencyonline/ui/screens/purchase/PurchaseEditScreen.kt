@@ -1,4 +1,5 @@
 package com.resb.agencyonline.ui.screens.purchase
+import com.resb.agencyonline.ui.components.*
 
 import android.annotation.SuppressLint
 import android.widget.Toast
@@ -566,6 +567,28 @@ private fun PurchaseEditContent(
                             }
                         }
                     }
+                    ConfiguredItemTableForForm(
+                        formName = "PURCHASE EDIT",
+                        order = defaultTransactionItemColumnOrder,
+                        rows = cartItems.mapIndexed { index, item ->
+                            itemTableValues(
+                                ItemTableColumnKey.SERIAL to (index + 1).toString(),
+                                ItemTableColumnKey.ITEM_CODE to item.menuItemResponse.menu_item_code,
+                                ItemTableColumnKey.ITEM_NAME to item.menuItemResponse.menu_item_name,
+                                ItemTableColumnKey.UNIT to item.menuItemResponse.unit_name,
+                                ItemTableColumnKey.BATCH to item.batchNumber,
+                                ItemTableColumnKey.EXPIRY to item.expiryDate,
+                                ItemTableColumnKey.BOX to item.boxQty.toString(),
+                                ItemTableColumnKey.QUANTITY to item.unitQty.toString(),
+                                ItemTableColumnKey.MRP to item.mrpRate.toString(),
+                                ItemTableColumnKey.RATE to item.rate.toString(),
+                                ItemTableColumnKey.TAX_RATE to item.menuItemResponse.tax_percentage,
+                                ItemTableColumnKey.SALES to item.salesRate.toString(),
+                                ItemTableColumnKey.DISCOUNT to item.discount.toString(),
+                                ItemTableColumnKey.AMOUNT to item.total.toString()
+                            )
+                        }
+                    )
                     
                     if (cartItems.isEmpty()) {
                         Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -708,44 +731,22 @@ private fun PurchaseEditContent(
                 }
             }
 
-            // Transaction Settings card
-            if (transactionSettings.isNotEmpty()) {
-                Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(2.dp), shape = RoundedCornerShape(10.dp)) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Extra Charges / Adjustments", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
-                        transactionSettings.forEach { setting ->
-                            val value = transactionValues[setting.id] ?: setting.defaultValue ?: "0.0"
-                            if (isItemTableTransactionSetting(setting.tableName) && availableItems.isNotEmpty()) {
-                                TransactionTableItemDropdown(
-                                    label = setting.name ?: "Item",
-                                    value = value,
-                                    tableItems = availableItems.map {
-                                        it.menu_item_id to it.menu_item_name
-                                    },
-                                    onSelected = {
-                                        onTransactionValueChange(setting.id ?: 0L, it)
-                                    }
-                                )
-                            } else {
-                                OutlinedTextField(
-                                    value = value,
-                                    onValueChange = { newVal ->
-                                        if (newVal.isEmpty() || newVal.matches(Regex("^\\d*\\.?\\d*$"))) {
-                                            onTransactionValueChange(setting.id ?: 0L, newVal)
-                                        }
-                                    },
-                                    label = { Text(setting.name ?: "", fontSize = 11.sp) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.End),
-                                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
-                                )
-                            }
-                        }
+            TransactionSettingsPickerCard(
+                settings = transactionSettings,
+                values = transactionSettings.mapNotNull { setting ->
+                    val row = setting.row ?: return@mapNotNull null
+                    val id = setting.id ?: return@mapNotNull null
+                    transactionValues[id]?.let { row to it }
+                }.toMap(),
+                onValueChange = { row, value ->
+                    transactionSettings.firstOrNull { it.row == row }?.id?.let {
+                        onTransactionValueChange(it, value)
                     }
-                }
-            }
+                },
+                title = "Extra Charges / Adjustments",
+                emptyValue = "0.0",
+                tableItems = availableItems.map { it.menu_item_id to it.menu_item_name }
+            )
 
             // Totals card
             Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(2.dp), shape = RoundedCornerShape(10.dp)) {

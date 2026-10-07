@@ -1,4 +1,5 @@
 package com.resb.agencyonline.ui.screens.purchase
+import com.resb.agencyonline.ui.components.*
 
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -434,6 +435,24 @@ fun StockJournalEditScreen(
                                 fontWeight = FontWeight.SemiBold,
                                 color = PrimaryGreen
                             )
+                            ConfiguredItemTableForForm(
+                                formName = "STOCK JOURNAL EDIT",
+                                order = stockJournalItemColumnOrder,
+                                rows = editableItems.mapIndexed { index, item ->
+                                    itemTableValues(
+                                        ItemTableColumnKey.SERIAL to (index + 1).toString(),
+                                        ItemTableColumnKey.ITEM_CODE to item.itemId.toString(),
+                                        ItemTableColumnKey.ITEM_NAME to item.itemName,
+                                        ItemTableColumnKey.UNIT to (
+                                            item.fromDetail?.item?.unit_name
+                                                ?: item.toDetail?.item?.unit_name
+                                            ),
+                                        ItemTableColumnKey.NOS to item.quantity.toString(),
+                                        ItemTableColumnKey.RATE to item.rate.toString(),
+                                        ItemTableColumnKey.AMOUNT to item.amount.toString()
+                                    )
+                                }
+                            )
                             Spacer(modifier = Modifier.height(8.dp))
                             if (editableItems.isEmpty()) {
                                 Text(
@@ -472,7 +491,7 @@ fun StockJournalEditScreen(
 
                 item {
                     transactionEditorData?.let { editorData ->
-                        TransactionSettingsCard(
+                        TransactionSettingsPickerCard(
                             settings = editorData.settings,
                             values = editorData.values,
                             onValueChange = { id, value -> viewModel.updateTransactionSetting(id, value) },

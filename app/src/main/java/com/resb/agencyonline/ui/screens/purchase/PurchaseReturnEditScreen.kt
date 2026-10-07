@@ -1,4 +1,5 @@
 package com.resb.agencyonline.ui.screens.purchase
+import com.resb.agencyonline.ui.components.*
 
 import android.annotation.SuppressLint
 import android.widget.Toast
@@ -554,6 +555,28 @@ private fun PurchaseReturnEditContent(
                     }
                     Text("Update return qty/box for each item", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
+                    ConfiguredItemTableForForm(
+                        formName = "PURCHASE RTU EDIT",
+                        order = defaultTransactionItemColumnOrder,
+                        rows = cartItems.mapIndexed { index, item ->
+                            itemTableValues(
+                                ItemTableColumnKey.SERIAL to (index + 1).toString(),
+                                ItemTableColumnKey.ITEM_CODE to item.menuItemResponse.menu_item_code,
+                                ItemTableColumnKey.ITEM_NAME to item.menuItemResponse.menu_item_name,
+                                ItemTableColumnKey.UNIT to item.menuItemResponse.unit_name,
+                                ItemTableColumnKey.BATCH to item.batchId,
+                                ItemTableColumnKey.BOX to item.returnBox.toString(),
+                                ItemTableColumnKey.QUANTITY to item.returnQty.toString(),
+                                ItemTableColumnKey.MRP to item.mrpRate.toString(),
+                                ItemTableColumnKey.RATE to item.rate.toString(),
+                                ItemTableColumnKey.TAX_RATE to item.menuItemResponse.tax_percentage,
+                                ItemTableColumnKey.SALES to item.salesRate.toString(),
+                                ItemTableColumnKey.DISCOUNT to item.discount.toString(),
+                                ItemTableColumnKey.AMOUNT to item.returnAmount.toString()
+                            )
+                        }
+                    )
+
                     if (cartItems.isEmpty()) {
                         Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                             Text("No items. Tap 'Add Item' to start.", color = Color.Gray, fontSize = 13.sp)
@@ -664,7 +687,7 @@ private fun PurchaseReturnEditContent(
                     HorizontalDivider()
                     PurchaseReturnTotalRow("Taxable Amount", "₹${String.format("%.2f", totalReturnAmount)}")
                     PurchaseReturnTotalRow("Tax", "₹${String.format("%.2f", totalReturnTax)}")
-                    TransactionSettingsCard(
+                    TransactionSettingsPickerCard(
                         settings = transactionSettings,
                         values = transactionValues,
                         onValueChange = onTransactionValueChange,

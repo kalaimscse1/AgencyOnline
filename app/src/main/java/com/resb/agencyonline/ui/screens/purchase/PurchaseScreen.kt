@@ -1,4 +1,5 @@
 package com.resb.agencyonline.ui.screens.purchase
+import com.resb.agencyonline.ui.components.*
 
 import android.annotation.SuppressLint
 import android.widget.Toast
@@ -347,6 +348,27 @@ fun PurchaseScreen(
                             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp)) {
                                 Column(Modifier.padding(12.dp)) {
                                     Text("Cart Items", fontWeight = FontWeight.Bold, color = PrimaryGreen)
+                                    ConfiguredItemTableForForm(
+                                        formName = "PURCHASE",
+                                        order = defaultTransactionItemColumnOrder,
+                                        rows = cartItems.mapIndexed { index, item ->
+                                            itemTableValues(
+                                                ItemTableColumnKey.SERIAL to (index + 1).toString(),
+                                                ItemTableColumnKey.ITEM_CODE to item.menuItemResponse.menu_item_code,
+                                                ItemTableColumnKey.ITEM_NAME to item.menuItemResponse.menu_item_name,
+                                                ItemTableColumnKey.UNIT to item.menuItemResponse.unit_name,
+                                                ItemTableColumnKey.BATCH to item.batchNumber,
+                                                ItemTableColumnKey.EXPIRY to item.expiryDate,
+                                                ItemTableColumnKey.BOX to item.boxQty.toString(),
+                                                ItemTableColumnKey.QUANTITY to item.unitQty.toString(),
+                                                ItemTableColumnKey.MRP to item.mrpRate.toString(),
+                                                ItemTableColumnKey.RATE to item.rate.toString(),
+                                                ItemTableColumnKey.TAX_RATE to item.menuItemResponse.tax_percentage,
+                                                ItemTableColumnKey.DISCOUNT to item.discount.toString(),
+                                                ItemTableColumnKey.AMOUNT to item.total.toString()
+                                            )
+                                        }
+                                    )
                                     Column(Modifier.horizontalScroll(rememberScrollState())) {
                                         cartItems.forEachIndexed { i, item ->
                                             Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -362,39 +384,26 @@ fun PurchaseScreen(
                             }
                         }
                         
-                        // Extra Charges Summary
-                        if (transactionSettings.isNotEmpty()) {
-                            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp)) {
-                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("Extra Charges", fontWeight = FontWeight.Bold, color = PrimaryGreen)
-                                    transactionSettings.forEach { setting ->
-                                        val value = transactionValues[setting.id] ?: setting.defaultValue ?: "0.0"
-                                        if (isItemTableTransactionSetting(setting.tableName) && items.isNotEmpty()) {
-                                            TransactionTableItemDropdown(
-                                                label = setting.name ?: "Item",
-                                                value = value,
-                                                tableItems = items.mapNotNull { item ->
-                                                    val id = item.itemId ?: return@mapNotNull null
-                                                    val name = item.itemName ?: return@mapNotNull null
-                                                    id to name
-                                                },
-                                                onSelected = {
-                                                    viewModel.onTransactionValueChange(setting.id ?: 0L, it)
-                                                }
-                                            )
-                                        } else {
-                                            OutlinedTextField(
-                                                value = value,
-                                                onValueChange = { viewModel.onTransactionValueChange(setting.id ?: 0L, it) },
-                                                label = { Text(setting.name ?: "") },
-                                                modifier = Modifier.fillMaxWidth(),
-                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                                            )
-                                        }
-                                    }
+                        TransactionSettingsPickerCard(
+                            settings = transactionSettings,
+                            values = transactionSettings.mapNotNull { setting ->
+                                val row = setting.row ?: return@mapNotNull null
+                                val id = setting.id ?: return@mapNotNull null
+                                transactionValues[id]?.let { row to it }
+                            }.toMap(),
+                            onValueChange = { row, value ->
+                                transactionSettings.firstOrNull { it.row == row }?.id?.let {
+                                    viewModel.onTransactionValueChange(it, value)
                                 }
+                            },
+                            title = "Extra Charges",
+                            emptyValue = "0.0",
+                            tableItems = items.mapNotNull { item ->
+                                val id = item.itemId ?: return@mapNotNull null
+                                val name = item.itemName ?: return@mapNotNull null
+                                id to name
                             }
-                        }
+                        )
                     }
                     Button(
                         onClick = { viewModel.savePurchase(selectedSupplier!!, cartItems, invoiceNo, invoiceDate, discountVal, remarks) }, 

@@ -37,9 +37,18 @@ class TableFormSettingsViewModel @Inject constructor(
                 val tenant = sessionManager.getCompanyCode().orEmpty()
                 val response = apiService.getAllFormSettings(tenant)
                 if (response.isSuccessful) {
-                    response.body().orEmpty()
-                        .filter { normalize(it.form_name) == normalize(formName) }
-                        .sortedBy { it.order_by }
+                    val allSettings = response.body().orEmpty()
+                    val requestedName = normalize(formName)
+                    val exactSettings = allSettings.filter {
+                        normalize(it.form_name) == requestedName
+                    }
+                    val fallbackNames = when (requestedName) {
+                        "PURCHASERTUEDIT" -> setOf("PURCHASERETURNEDIT", "PURCHASERTNEDIT")
+                        else -> emptySet()
+                    }
+                    (exactSettings.ifEmpty {
+                        allSettings.filter { normalize(it.form_name) in fallbackNames }
+                    }).sortedBy { it.order_by }
                 } else {
                     emptyList()
                 }
