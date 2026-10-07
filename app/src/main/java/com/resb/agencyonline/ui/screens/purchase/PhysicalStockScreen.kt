@@ -717,7 +717,12 @@ fun PhysicalStockScreen(
                                 TransactionSettingsCard(
                                     settings = editorData.settings,
                                     values = editorData.values,
-                                    onValueChange = { id, value -> viewModel.updateTransactionSetting(id, value) }
+                                    onValueChange = { id, value -> viewModel.updateTransactionSetting(id, value) },
+                                    tableItems = items.mapNotNull { item ->
+                                        val id = item.itemId ?: return@mapNotNull null
+                                        val name = item.itemName ?: return@mapNotNull null
+                                        id to name
+                                    }
                                 )
                             }
                         }

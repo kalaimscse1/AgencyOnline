@@ -78,6 +78,8 @@ class PurchaseReturnViewModel @Inject constructor(
 
     private val _transactionValues = MutableStateFlow<Map<String, String>>(emptyMap())
     val transactionValues: StateFlow<Map<String, String>> = _transactionValues.asStateFlow()
+    private val _tableItems = MutableStateFlow<List<TblMenuItemResponse>>(emptyList())
+    val tableItems: StateFlow<List<TblMenuItemResponse>> = _tableItems.asStateFlow()
 
     val extraCharges: StateFlow<Double> = combine(_allTransactionSettings, _transactionValues) { settings, values ->
         settings.sumOf { setting ->
@@ -119,6 +121,11 @@ class PurchaseReturnViewModel @Inject constructor(
 
                 // 3. Load base data
                 val ledgerList = apiService.findBySupplier(tenant).body() ?: emptyList()
+                _tableItems.value = try {
+                    apiService.getAllMenuItems(tenant).body().orEmpty()
+                } catch (_: Exception) {
+                    emptyList()
+                }
                 val settings = apiService.getGeneralSettings(tenant)
                 if (settings.isSuccessful) _generalSettings.value = settings.body()?.firstOrNull()
                 

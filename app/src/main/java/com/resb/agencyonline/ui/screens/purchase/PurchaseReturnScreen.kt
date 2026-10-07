@@ -69,6 +69,7 @@ fun PurchaseReturnScreen(
     val transactionSettings by viewModel.transactionSettings.collectAsState()
     val transactionValues by viewModel.transactionValues.collectAsState()
     val extraCharges by viewModel.extraCharges.collectAsState()
+    val tableItems by viewModel.tableItems.collectAsState()
     
     val availableTransactions by viewModel.availableTransactions.collectAsState()
     val selectedTransactionType by viewModel.selectedTransaction.collectAsState()
@@ -338,7 +339,14 @@ fun PurchaseReturnScreen(
                             Text("Summary", fontWeight = FontWeight.Bold, color = PrimaryGreen)
                             PurchaseTotalRow("Sub Total", "₹${String.format("%.2f", totalReturnAmount)}")
                             PurchaseTotalRow("Tax", "₹${String.format("%.2f", totalReturnTax)}")
-                            TransactionSettingsCard(settings = transactionSettings, values = transactionValues, onValueChange = viewModel::onTransactionValueChange)
+                            TransactionSettingsCard(
+                                settings = transactionSettings,
+                                values = transactionValues,
+                                onValueChange = viewModel::onTransactionValueChange,
+                                tableItems = tableItems.map {
+                                    it.menu_item_id to it.menu_item_name
+                                }
+                            )
                             if (extraCharges != 0.0) PurchaseTotalRow("Charges", "₹${String.format("%.2f", extraCharges)}")
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("Discount", fontSize = 13.sp)

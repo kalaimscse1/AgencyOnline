@@ -68,6 +68,7 @@ fun SalesReturnScreen(
     val transactionSettings by viewModel.transactionSettings.collectAsState()
     val transactionValues by viewModel.transactionValues.collectAsState()
     val extraCharges by viewModel.extraCharges.collectAsState()
+    val tableItems by viewModel.tableItems.collectAsState()
     
     val availableTransactions by viewModel.availableTransactions.collectAsState()
     val selectedTransactionType by viewModel.selectedTransaction.collectAsState()
@@ -547,7 +548,12 @@ fun SalesReturnScreen(
                                     TransactionSettingsCard(
                                         settings = transactionSettings,
                                         values = transactionValues,
-                                        onValueChange = viewModel::onTransactionValueChange, customers = customers,staff = empid
+                                        onValueChange = viewModel::onTransactionValueChange,
+                                        customers = customers,
+                                        staff = empid,
+                                        tableItems = tableItems.map {
+                                            it.menu_item_id to it.menu_item_name
+                                        }
                                     )
                                     if (extraCharges != 0.0) {
                                         PurchaseTotalRow("Charges", "₹${String.format("%.2f", extraCharges)}")

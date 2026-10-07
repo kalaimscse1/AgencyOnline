@@ -31,6 +31,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.ui.components.BarcodeScannerButton
 import com.resb.agencyonline.ui.components.ProductEntryDialogs
+import com.resb.agencyonline.ui.components.TransactionTableItemDropdown
+import com.resb.agencyonline.ui.components.isItemTableTransactionSetting
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.PurchaseEditCartItem
 import com.resb.agencyonline.ui.viewModel.purchase.PurchaseEditViewModel
@@ -713,20 +715,33 @@ private fun PurchaseEditContent(
                         Text("Extra Charges / Adjustments", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen)
                         transactionSettings.forEach { setting ->
                             val value = transactionValues[setting.id] ?: setting.defaultValue ?: "0.0"
-                            OutlinedTextField(
-                                value = value,
-                                onValueChange = { newVal ->
-                                    if (newVal.isEmpty() || newVal.matches(Regex("^\\d*\\.?\\d*$"))) {
-                                        onTransactionValueChange(setting.id ?: 0L, newVal)
+                            if (isItemTableTransactionSetting(setting.tableName) && availableItems.isNotEmpty()) {
+                                TransactionTableItemDropdown(
+                                    label = setting.name ?: "Item",
+                                    value = value,
+                                    tableItems = availableItems.map {
+                                        it.menu_item_id to it.menu_item_name
+                                    },
+                                    onSelected = {
+                                        onTransactionValueChange(setting.id ?: 0L, it)
                                     }
-                                },
-                                label = { Text( setting.name ?: "", fontSize = 11.sp) },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.End),
-                                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
-                            )
+                                )
+                            } else {
+                                OutlinedTextField(
+                                    value = value,
+                                    onValueChange = { newVal ->
+                                        if (newVal.isEmpty() || newVal.matches(Regex("^\\d*\\.?\\d*$"))) {
+                                            onTransactionValueChange(setting.id ?: 0L, newVal)
+                                        }
+                                    },
+                                    label = { Text(setting.name ?: "", fontSize = 11.sp) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    textStyle = TextStyle(fontSize = 13.sp, textAlign = TextAlign.End),
+                                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+                                )
+                            }
                         }
                     }
                 }

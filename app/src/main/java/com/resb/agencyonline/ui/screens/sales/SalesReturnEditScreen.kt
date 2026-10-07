@@ -681,7 +681,10 @@ private fun SalesReturnEditContent(
                     TransactionSettingsCard(
                         settings = transactionSettings,
                         values = transactionValues,
-                        onValueChange = onTransactionValueChange
+                        onValueChange = onTransactionValueChange,
+                        tableItems = availableItems.map {
+                            it.menu_item_id to it.menu_item_name
+                        }
                     )
                     if (extraCharges != 0.0) {
                         SalesReturnEditTotalRow("Extra Charges", "₹${String.format("%.2f", extraCharges)}")

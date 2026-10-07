@@ -61,7 +61,8 @@ fun TransactionSettingsCard(
     onValueChange: (String, String) -> Unit,
     title: String = "Transaction Settings",
     customers: List<TblCustomer> = emptyList(),
-    staff: List<EmpId> = emptyList()
+    staff: List<EmpId> = emptyList(),
+    tableItems: List<Pair<String, String>> = emptyList()
 ) {
     if (settings.isEmpty()) return
 
@@ -87,7 +88,14 @@ fun TransactionSettingsCard(
                 val tableName = setting.tableName?.lowercase()
 
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    if (tableName == "customerid") {
+                    if (isItemTableTransactionSetting(tableName) && tableItems.isNotEmpty()) {
+                        TransactionTableItemDropdown(
+                            label = setting.name ?: "Item",
+                            value = value,
+                            tableItems = tableItems,
+                            onSelected = { selected -> onValueChange(settingId, selected) }
+                        )
+                    } else if (tableName == "customerid") {
                         val selectedCustomer = customers.find { it.customer_name == value }
                         TransactionDropdownField(
                             label = setting.name ?: "Customer",
@@ -151,6 +159,49 @@ fun TransactionSettingsCard(
             Spacer(Modifier.height(2.dp))
         }
     }
+}
+
+fun isItemTableTransactionSetting(tableName: String?): Boolean {
+    val normalized = tableName.orEmpty()
+        .filter(Char::isLetterOrDigit)
+        .lowercase()
+    return normalized in setOf(
+        "item",
+        "items",
+        "itemid",
+        "itemmaster",
+        "itemmasterid",
+        "tblitem",
+        "tblitems",
+        "tblitemmaster",
+        "menuitem",
+        "menuitemid",
+        "tblmenuitem"
+    ) || normalized.contains("item") && normalized.endsWith("id")
+}
+
+@Composable
+fun TransactionTableItemDropdown(
+    label: String,
+    value: String,
+    tableItems: List<Pair<String, String>>,
+    onSelected: (String) -> Unit
+) {
+    val displayValue = tableItems.firstOrNull { (id, name) ->
+        id == value || name.equals(value, ignoreCase = true)
+    }?.second ?: value
+
+    TransactionDropdownField(
+        label = label,
+        value = displayValue,
+        onSearch = { query ->
+            tableItems.filter { (id, name) ->
+                id.contains(query, ignoreCase = true) ||
+                    name.contains(query, ignoreCase = true)
+            }
+        },
+        onSelected = onSelected
+    )
 }
 
 @Composable

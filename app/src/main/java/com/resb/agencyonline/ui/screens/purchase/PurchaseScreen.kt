@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.resb.agencyonline.ui.components.TransactionTableItemDropdown
+import com.resb.agencyonline.ui.components.isItemTableTransactionSetting
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.ui.components.*
@@ -367,13 +369,28 @@ fun PurchaseScreen(
                                     Text("Extra Charges", fontWeight = FontWeight.Bold, color = PrimaryGreen)
                                     transactionSettings.forEach { setting ->
                                         val value = transactionValues[setting.id] ?: setting.defaultValue ?: "0.0"
-                                        OutlinedTextField(
-                                            value = value,
-                                            onValueChange = { viewModel.onTransactionValueChange(setting.id ?: 0L, it) },
-                                            label = { Text(setting.name ?: "") },
-                                            modifier = Modifier.fillMaxWidth(),
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                                        )
+                                        if (isItemTableTransactionSetting(setting.tableName) && items.isNotEmpty()) {
+                                            TransactionTableItemDropdown(
+                                                label = setting.name ?: "Item",
+                                                value = value,
+                                                tableItems = items.mapNotNull { item ->
+                                                    val id = item.itemId ?: return@mapNotNull null
+                                                    val name = item.itemName ?: return@mapNotNull null
+                                                    id to name
+                                                },
+                                                onSelected = {
+                                                    viewModel.onTransactionValueChange(setting.id ?: 0L, it)
+                                                }
+                                            )
+                                        } else {
+                                            OutlinedTextField(
+                                                value = value,
+                                                onValueChange = { viewModel.onTransactionValueChange(setting.id ?: 0L, it) },
+                                                label = { Text(setting.name ?: "") },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                                            )
+                                        }
                                     }
                                 }
                             }

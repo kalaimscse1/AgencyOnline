@@ -645,7 +645,10 @@ private fun SalesEditContent(
                         TransactionSettingsCard(
                             settings = transactionSettings,
                             values = transactionValues,
-                            onValueChange = onTransactionValueChange
+                            onValueChange = onTransactionValueChange,
+                            tableItems = availableItems.map {
+                                it.menu_item_id to it.menu_item_name
+                            }
                         )
                         if (extraCharges != 0.0) {
                             LocalSalesEditInternalTotalRow("Extra Charges", "₹${String.format("%.2f", extraCharges)}")

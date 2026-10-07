@@ -92,6 +92,8 @@ class SalesReturnViewModel @Inject constructor(
 
     private val _empValues = MutableStateFlow<List<EmpId>>(emptyList())
     val empValue: StateFlow<List<EmpId>> = _empValues.asStateFlow()
+    private val _tableItems = MutableStateFlow<List<TblMenuItemResponse>>(emptyList())
+    val tableItems: StateFlow<List<TblMenuItemResponse>> = _tableItems.asStateFlow()
 
     init {
         loadInitialData()
@@ -126,6 +128,11 @@ class SalesReturnViewModel @Inject constructor(
 
                 // 3. Load base data
                 val ledgerList = apiService.findByCustomer(tenant).body() ?: emptyList()
+                _tableItems.value = try {
+                    apiService.getAllMenuItems(tenant).body().orEmpty()
+                } catch (_: Exception) {
+                    emptyList()
+                }
                 val settings = apiService.getGeneralSettings(tenant)
                 if (settings.isSuccessful) _generalSettings.value = settings.body()?.firstOrNull()
                 
