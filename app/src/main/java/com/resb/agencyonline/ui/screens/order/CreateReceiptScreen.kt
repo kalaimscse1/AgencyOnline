@@ -170,6 +170,9 @@ private fun salesReceiptColumnsWithoutFormWidths(
 ): List<ReceiptTableColumn> {
     val zeroBasedOrder = settings.any { it.order_by == 0 }
     return settings
+        // A zero-sized form setting is disabled; positive values select visible columns.
+        // The positive size itself is intentionally not used for the main table layout.
+        .filter { it.width > 0 }
         .sortedBy { it.order_by }
         .mapNotNull { setting ->
             val index = if (zeroBasedOrder) setting.order_by else setting.order_by - 1
@@ -183,6 +186,19 @@ private fun salesReceiptColumnsWithoutFormWidths(
         }
 }
 
+private fun minimumReceiptColumnWidth(key: ReceiptColumnKey): androidx.compose.ui.unit.Dp =
+    when (key) {
+        ReceiptColumnKey.SERIAL -> 48.dp
+        ReceiptColumnKey.ITEM_CODE -> 88.dp
+        ReceiptColumnKey.ITEM_NAME -> 112.dp
+        ReceiptColumnKey.UNIT, ReceiptColumnKey.PCS, ReceiptColumnKey.NOS, ReceiptColumnKey.FREE -> 56.dp
+        ReceiptColumnKey.BATCH, ReceiptColumnKey.EXPIRY, ReceiptColumnKey.TAX_RATE,
+        ReceiptColumnKey.CONVERSION, ReceiptColumnKey.WEIGHT -> 68.dp
+        ReceiptColumnKey.MRP, ReceiptColumnKey.RATE, ReceiptColumnKey.DISCOUNT,
+        ReceiptColumnKey.BOX, ReceiptColumnKey.QUANTITY -> 72.dp
+        ReceiptColumnKey.AMOUNT -> 88.dp
+    }
+
 private fun fitReceiptColumnsToRow(
     columns: List<ReceiptTableColumn>,
     rowWidth: androidx.compose.ui.unit.Dp
@@ -190,8 +206,13 @@ private fun fitReceiptColumnsToRow(
     if (columns.isEmpty()) return emptyList()
     // Reserve the row's horizontal padding and trailing delete/spacer area.
     val availableColumnWidth = (rowWidth - 16.dp - 48.dp).coerceAtLeast(1.dp)
-    val widthPerColumn = (availableColumnWidth / columns.size.toFloat()).coerceAtLeast(1.dp)
-    return columns.map { it.copy(width = widthPerColumn) }
+    val minimumWidths = columns.map { minimumReceiptColumnWidth(it.key) }
+    val minimumTotalWidth = minimumWidths.fold(0.dp) { total, width -> total + width }
+    val extraWidthPerColumn =
+        ((availableColumnWidth - minimumTotalWidth).coerceAtLeast(0.dp) / columns.size.toFloat())
+    return columns.mapIndexed { index, column ->
+        column.copy(width = minimumWidths[index] + extraWidthPerColumn)
+    }
 }
 
 private fun defaultReceiptColumns(
@@ -250,6 +271,8 @@ private fun ReceiptTableCell(
     val fontSize = if (confirmation) 11.sp else 13.sp
     val textModifier = Modifier.width(column.width)
     val textStyle = TextStyle(fontSize = fontSize, textAlign = column.alignment)
+    val valueMaxLines = if (confirmation) Int.MAX_VALUE else 1
+    val valueOverflow = if (confirmation) TextOverflow.Clip else TextOverflow.Ellipsis
     val inputColors = TextFieldDefaults.colors(
         unfocusedContainerColor = Color.Transparent,
         focusedContainerColor = Color.Transparent,
@@ -263,7 +286,7 @@ private fun ReceiptTableCell(
 
     when (column.key) {
         ReceiptColumnKey.SERIAL ->
-            Text("${rowIndex + 1}", modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+            Text("${rowIndex + 1}", modifier = textModifier, fontSize = fontSize, maxLines = valueMaxLines, textAlign = column.alignment)
         ReceiptColumnKey.ITEM_CODE ->
             Text(entry.item.itemCode.orEmpty(), modifier = textModifier, fontSize = fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = column.alignment)
         ReceiptColumnKey.ITEM_NAME -> {
@@ -303,7 +326,7 @@ private fun ReceiptTableCell(
         ReceiptColumnKey.EXPIRY, ReceiptColumnKey.TAX_RATE, ReceiptColumnKey.WEIGHT, ReceiptColumnKey.FREE ->
             Text("", modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
         ReceiptColumnKey.MRP ->
-            Text(entry.mrp.text, modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+            Text(entry.mrp.text, modifier = textModifier, fontSize = fontSize, maxLines = valueMaxLines, overflow = valueOverflow, textAlign = column.alignment)
         ReceiptColumnKey.RATE ->
             TextField(
                 value = entry.rate,
@@ -337,11 +360,11 @@ private fun ReceiptTableCell(
                     colors = inputColors
                 )
             } else {
-                Text(entry.boxQty.text, modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+                Text(entry.boxQty.text, modifier = textModifier, fontSize = fontSize, maxLines = valueMaxLines, overflow = valueOverflow, textAlign = column.alignment)
             }
         }
         ReceiptColumnKey.CONVERSION ->
-            Text(entry.item.unitConversion.orEmpty(), modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+            Text(entry.item.unitConversion.orEmpty(), modifier = textModifier, fontSize = fontSize, maxLines = valueMaxLines, overflow = valueOverflow, textAlign = column.alignment)
         ReceiptColumnKey.PCS, ReceiptColumnKey.QUANTITY -> {
             if (isQtyEnabled) {
                 TextField(
@@ -359,11 +382,11 @@ private fun ReceiptTableCell(
                     colors = inputColors
                 )
             } else {
-                Text(entry.qty.text, modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+                Text(entry.qty.text, modifier = textModifier, fontSize = fontSize, maxLines = valueMaxLines, overflow = valueOverflow, textAlign = column.alignment)
             }
         }
         ReceiptColumnKey.NOS ->
-            Text(totalQty.toString(), modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+            Text(totalQty.toString(), modifier = textModifier, fontSize = fontSize, maxLines = valueMaxLines, overflow = valueOverflow, textAlign = column.alignment)
         ReceiptColumnKey.DISCOUNT ->
             TextField(
                 value = entry.itemDiscount,
@@ -385,6 +408,8 @@ private fun ReceiptTableCell(
                 modifier = textModifier,
                 fontSize = fontSize,
                 fontWeight = FontWeight.Bold,
+                maxLines = valueMaxLines,
+                overflow = valueOverflow,
                 textAlign = column.alignment
             )
     }
