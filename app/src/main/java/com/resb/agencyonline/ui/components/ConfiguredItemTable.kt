@@ -138,7 +138,9 @@ fun ConfiguredItemTableRow(
                 .padding(horizontal = horizontalPadding, vertical = verticalPadding),
             verticalAlignment = verticalAlignment
         ) {
-            fittedColumns.forEach(cellContent)
+            for (column in fittedColumns) {
+                cellContent(column)
+            }
             endContent()
         }
     }
