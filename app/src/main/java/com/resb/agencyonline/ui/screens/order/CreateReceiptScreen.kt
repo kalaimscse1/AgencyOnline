@@ -34,13 +34,13 @@ import com.resb.agencyonline.model.*
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.components.BarcodeScannerButton
 import com.resb.agencyonline.ui.components.TransactionSettingsCard
-import com.resb.agencyonline.ui.components.PurchaseTotalRow
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SuccessGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.theme.grey
 import com.resb.agencyonline.ui.viewModel.order.SaleOrderViewModel
 import com.resb.agencyonline.ui.viewModel.order.SalesOrderItem
+import com.resb.agencyonline.ui.viewModel.order.calculateGst
 import com.resb.agencyonline.util.toSafeDouble
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -85,6 +85,26 @@ fun calculateRowAmount(boxQty: String, unitQty: String, rate: String, unitConver
     val conv = unitConversion?.toDoubleOrNull() ?: 1.0
     val unitRate = if (conv > 0) r / conv else r
     return ((bQ * r) + (uQ * unitRate)) - d
+}
+
+@Composable
+private fun ReceiptSummaryRow(
+    label: String,
+    amount: Double,
+    amountColor: Color? = null
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            "₹ " + String.format(Locale.getDefault(), "%.2f", amount),
+            style = MaterialTheme.typography.bodyMedium,
+            color = amountColor ?: MaterialTheme.colorScheme.onSurface
+        )
+    }
 }
 
 private enum class ReceiptColumnKey {
@@ -360,7 +380,9 @@ fun CreateReceiptScreen(
     val categories by viewModel.distinctCategories.collectAsState()
     val transactionSettings by viewModel.transactionSettings.collectAsState()
     val transactionValues by viewModel.transactionValues.collectAsState()
-    val extraCharges by viewModel.extraCharges.collectAsState()
+    val selectedTransactionSettingRows by viewModel.selectedTransactionSettingRows.collectAsState()
+    val receiptTaxRatesByItem by viewModel.receiptTaxRatesByItem.collectAsState()
+    val generalSettings by viewModel.generalSettings.collectAsState()
     val customers by viewModel.customersValue.collectAsState()
     val empid by viewModel.empValue.collectAsState()
     val availableTransactions by viewModel.availableTransactions.collectAsState()
@@ -428,6 +450,7 @@ fun CreateReceiptScreen(
     var showEmptyQtyDialog by remember { mutableStateOf(false) }
     var showBatchSelectionDialog by remember { mutableStateOf(false) }
     var showTransactionTypeDialog by remember { mutableStateOf(false) }
+    var showTransactionSettingsDialog by remember { mutableStateOf(false) }
 
     var ledgerSearchQuery by remember { mutableStateOf("") }
     var itemSearchQuery by remember { mutableStateOf("") }
@@ -435,6 +458,17 @@ fun CreateReceiptScreen(
     var categorySearchQuery by remember { mutableStateOf("") }
     var transactionTypeSearch by remember { mutableStateOf("") }
 
+    val selectedReceiptSettings = remember(transactionSettings, selectedTransactionSettingRows) {
+        transactionSettings.filter {
+            it.row?.let { row -> row in selectedTransactionSettingRows } == true
+        }
+    }
+    val availableReceiptSettings = remember(transactionSettings, selectedTransactionSettingRows) {
+        transactionSettings.filter {
+            it.row?.let { row -> row !in selectedTransactionSettingRows } == true
+        }
+    }
+    val receiptTaxItemIds = receiptItems.mapNotNull { it.item.itemId }.distinct()
     val reservedQtys = remember { mutableStateMapOf<String, Double>() }
 
     // Trigger dialog if multiple types exist and none is selected
@@ -450,6 +484,10 @@ fun CreateReceiptScreen(
 
     LaunchedEffect(selectedLedger) {
         receiptItems.forEach { entry -> entry.rate = TextFieldValue(getEffectiveRate(entry.item, selectedLedger).toString()) }
+    }
+
+    LaunchedEffect(receiptTaxItemIds) {
+        viewModel.loadReceiptTaxRatesForItems(receiptTaxItemIds)
     }
 
     LaunchedEffect(showItemDialog) {
@@ -498,6 +536,49 @@ fun CreateReceiptScreen(
                 }
             },
             confirmButton = { if (selectedTransactionType != null) TextButton(onClick = { showTransactionTypeDialog = false }) { Text("Close") } }
+        )
+    }
+
+    if (showTransactionSettingsDialog) {
+        AlertDialog(
+            onDismissRequest = { showTransactionSettingsDialog = false },
+            title = { Text("Add Transaction Setting") },
+            text = {
+                if (availableReceiptSettings.isEmpty()) {
+                    Text("No more visible transaction settings are available.")
+                } else {
+                    LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                        items(
+                            items = availableReceiptSettings,
+                            key = { it.row ?: it.id?.toString().orEmpty() }
+                        ) { setting ->
+                            ListItem(
+                                headlineContent = {
+                                    Text(setting.displayName?.takeIf { it.isNotBlank() }
+                                        ?: setting.name.orEmpty())
+                                },
+                                supportingContent = {
+                                    setting.tableName
+                                        ?.takeIf { it.isNotBlank() }
+                                        ?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                                },
+                                modifier = Modifier.clickable {
+                                    setting.row?.let {
+                                        viewModel.setTransactionSettingSelected(it, true)
+                                    }
+                                    showTransactionSettingsDialog = false
+                                }
+                            )
+                            HorizontalDivider(thickness = 0.5.dp)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTransactionSettingsDialog = false }) {
+                    Text("Close")
+                }
+            }
         )
     }
 
@@ -727,20 +808,158 @@ fun CreateReceiptScreen(
 
                         // Totals and Buttons
                         item {
-                            val totalAmount = receiptItems.sumOf { calculateRowAmount(if (isBoxEnabled) it.boxQty.text else "0", if (isQtyEnabled) it.qty.text else it.qty.text, it.rate.text, it.item.unitConversion, it.itemDiscount.text) }
+                            val taxInclusive = generalSettings?.is_tax_included ?: false
+                            val isInterstate = selectedLedger?.igstStatus == "YES"
+                            val rowTaxResults = receiptItems.map { entry ->
+                                val rowAmount = calculateRowAmount(
+                                    if (isBoxEnabled) entry.boxQty.text else "0",
+                                    entry.qty.text,
+                                    entry.rate.text,
+                                    entry.item.unitConversion,
+                                    entry.itemDiscount.text
+                                )
+                                val tax = entry.item.itemId?.let { receiptTaxRatesByItem[it] }
+                                calculateGst(
+                                    amount = rowAmount,
+                                    gstRate = tax?.tax_per ?: 0.0,
+                                    isInclusive = taxInclusive,
+                                    sgst = tax?.sgst_per ?: 0.0,
+                                    cgst = tax?.cgst_per ?: 0.0
+                                )
+                            }
+                            val totalAmount = rowTaxResults.sumOf { it.basePrice }
+                            val totalTaxAmount = rowTaxResults.sumOf { it.gstAmount }
+                            val cgstAmount = if (isInterstate) 0.0 else rowTaxResults.sumOf { it.cgst }
+                            val sgstAmount = if (isInterstate) 0.0 else rowTaxResults.sumOf { it.sgst }
+                            val igstAmount = if (isInterstate) totalTaxAmount else 0.0
+                            val amountSettings = selectedReceiptSettings.filter {
+                                viewModel.isAmountTransactionSetting(it)
+                            }
+                            val amountSettingValues = amountSettings.map { setting ->
+                                setting to viewModel.transactionSettingAmount(setting, totalAmount)
+                            }
+                            val extraCharges = amountSettingValues.sumOf { it.second }
                             val overallDiscVal = overallDiscount.text.toDoubleOrNull() ?: 0.0
                             val outstandingAmt = selectedLedger?.outstanding.toSafeDouble()
-                            val grandTotal = totalAmount + extraCharges + outstandingAmt - overallDiscVal
+                            val grandTotal =
+                                totalAmount + totalTaxAmount + extraCharges + outstandingAmt - overallDiscVal
                             Column(modifier = Modifier.padding(16.dp)) {
-                                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                Card(
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                                    ),
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                                ) {
                                     Column(modifier = Modifier.padding(12.dp)) {
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("Sub Total:", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); Text("₹ " + String.format(Locale.getDefault(), "%.2f", totalAmount)) }
-                                        TransactionSettingsCard(settings = transactionSettings, values = transactionValues, onValueChange = viewModel::onTransactionValueChange, customers = customers,staff = empid)
-                                        if (extraCharges != 0.0) { Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Extra Charges:", style = MaterialTheme.typography.titleSmall); Text("₹ " + String.format(Locale.getDefault(), "%.2f", extraCharges)) } }
-                                        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("Total Discount:", style = MaterialTheme.typography.titleSmall); OutlinedTextField(value = overallDiscount, onValueChange = { overallDiscount = it }, modifier = Modifier.width(100.dp).height(50.dp), textStyle = TextStyle(fontSize = 14.sp, textAlign = TextAlign.End), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true) }
-                                        if (outstandingAmt != 0.0) { Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Outstanding:", style = MaterialTheme.typography.titleSmall, color = Color.Red); Text("₹ " + String.format(Locale.getDefault(), "%.2f", outstandingAmt), color = Color.Red) } }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                "Order Summary",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            IconButton(
+                                                onClick = { showTransactionSettingsDialog = true },
+                                                enabled = availableReceiptSettings.isNotEmpty()
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.Add,
+                                                    contentDescription = "Add transaction setting",
+                                                    tint = PrimaryGreen
+                                                )
+                                            }
+                                        }
+                                        ReceiptSummaryRow("Subtotal", totalAmount)
+                                        ReceiptSummaryRow("CGST", cgstAmount)
+                                        ReceiptSummaryRow("SGST", sgstAmount)
+                                        ReceiptSummaryRow("IGST", igstAmount)
+                                        amountSettingValues.forEach { (setting, amount) ->
+                                            ReceiptSummaryRow(
+                                                setting.displayName?.takeIf { it.isNotBlank() }
+                                                    ?: setting.name.orEmpty(),
+                                                amount
+                                            )
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text("Total Discount:", style = MaterialTheme.typography.titleSmall)
+                                            OutlinedTextField(
+                                                value = overallDiscount,
+                                                onValueChange = { overallDiscount = it },
+                                                modifier = Modifier.width(100.dp).height(50.dp),
+                                                textStyle = TextStyle(
+                                                    fontSize = 14.sp,
+                                                    textAlign = TextAlign.End
+                                                ),
+                                                keyboardOptions = KeyboardOptions(
+                                                    keyboardType = KeyboardType.Number
+                                                ),
+                                                singleLine = true
+                                            )
+                                        }
+                                        if (outstandingAmt != 0.0) {
+                                            ReceiptSummaryRow("Outstanding", outstandingAmt, Color.Red)
+                                        }
                                         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Grand Total:", style = MaterialTheme.typography.titleSmall ); Text("₹ " + String.format(Locale.getDefault(), "%.2f", grandTotal), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                "Total:",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                "₹ " + String.format(Locale.getDefault(), "%.2f", grandTotal),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                                if (selectedReceiptSettings.isNotEmpty()) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        selectedReceiptSettings.forEach { setting ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    setting.displayName?.takeIf { it.isNotBlank() }
+                                                        ?: setting.name.orEmpty(),
+                                                    style = MaterialTheme.typography.labelMedium
+                                                )
+                                                IconButton(
+                                                    onClick = {
+                                                        setting.row?.let {
+                                                            viewModel.setTransactionSettingSelected(it, false)
+                                                        }
+                                                    },
+                                                    modifier = Modifier.size(32.dp)
+                                                ) {
+                                                    Icon(
+                                                        Icons.Default.Close,
+                                                        contentDescription = "Remove transaction setting",
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        TransactionSettingsCard(
+                                            settings = selectedReceiptSettings,
+                                            values = transactionValues,
+                                            onValueChange = viewModel::onTransactionValueChange,
+                                            customers = customers,
+                                            staff = empid
+                                        )
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(16.dp))

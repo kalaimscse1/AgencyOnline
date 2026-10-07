@@ -772,6 +772,29 @@ class SaleOrderViewModel @Inject constructor(
     val sessionManager: SessionManager
 ) : ViewModel() {
 
+    private val reservedTransactionSettingNames = setOf(
+        "PURCHASE",
+        "PURCHASE RETURN",
+        "TAX PURCHASE",
+        "TAX SALES",
+        "SALES",
+        "SALES RETURN",
+        "BILL",
+        "BILL NO",
+        "TAX",
+        "GST",
+        "DISCOUNT",
+        "DISCOUNT RECEIVED",
+        "DISCOUNT PAID",
+        "IGST",
+        "SGST",
+        "CGST",
+        "-",
+        "SUB TOTAL",
+        "SUBTOTAL",
+        "TOTAL"
+    )
+
     private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
@@ -793,11 +816,27 @@ class SaleOrderViewModel @Inject constructor(
     private val _allTransactionSettings =
         MutableStateFlow<List<InvTransactionSettingsResponse>>(emptyList())
     val transactionSettings: StateFlow<List<InvTransactionSettingsResponse>> =
-        _allTransactionSettings.map { list -> list.filter { it.locked?.uppercase() != "H" } }
+        _allTransactionSettings.map { list ->
+            list.filter { setting ->
+                setting.isActive == true &&
+                    !setting.row.isNullOrBlank() &&
+                    setting.locked?.trim()?.uppercase() !in setOf("H", "HIDE") &&
+                    setting.dataType?.trim()?.uppercase() != "CALCULATION" &&
+                    setting.name?.trim()?.uppercase() !in reservedTransactionSettingNames
+            }
+        }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _transactionValues = MutableStateFlow<Map<String, String>>(emptyMap())
     val transactionValues: StateFlow<Map<String, String>> = _transactionValues.asStateFlow()
+
+    private val _selectedTransactionSettingRows = MutableStateFlow<Set<String>>(emptySet())
+    val selectedTransactionSettingRows: StateFlow<Set<String>> =
+        _selectedTransactionSettingRows.asStateFlow()
+
+    private val _receiptTaxRatesByItem = MutableStateFlow<Map<String, Tax>>(emptyMap())
+    val receiptTaxRatesByItem: StateFlow<Map<String, Tax>> =
+        _receiptTaxRatesByItem.asStateFlow()
 
     private val _customersValues = MutableStateFlow<List<TblCustomer>>(emptyList())
     val customersValue: StateFlow<List<TblCustomer>> = _customersValues.asStateFlow()
@@ -807,12 +846,20 @@ class SaleOrderViewModel @Inject constructor(
 
 
     val extraCharges: StateFlow<Double> =
-        combine(_allTransactionSettings, _transactionValues) { settings, values ->
-            settings.sumOf { setting ->
-                val value =
-                    (values[setting.row] ?: setting.defaultValue ?: "0.0").toDoubleOrNull() ?: 0.0
-                if (setting.accounts?.uppercase() == "D") -value else value
+        combine(_allTransactionSettings, _transactionValues, _selectedTransactionSettingRows) {
+                settings, values, selectedRows ->
+            settings.filter {
+                it.row?.let { row -> row in selectedRows } == true &&
+                    isAmountTransactionSetting(it)
             }
+                .sumOf { setting ->
+                    val row = setting.row ?: return@sumOf 0.0
+                    signedTransactionSettingAmount(
+                        setting,
+                        values[row] ?: setting.defaultValue ?: "0.0",
+                        baseAmount = 0.0
+                    )
+                }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
     private val _currentOrderId =
@@ -955,6 +1002,9 @@ class SaleOrderViewModel @Inject constructor(
 
     fun onTransactionSelected(transaction: InvTransactionResponse) {
         _selectedTransaction.value = transaction
+        _allTransactionSettings.value = emptyList()
+        _transactionValues.value = emptyMap()
+        _selectedTransactionSettingRows.value = emptySet()
         viewModelScope.launch {
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
@@ -966,25 +1016,100 @@ class SaleOrderViewModel @Inject constructor(
                     emptyList()
                 }
 
-                val reservedNames =
-                    listOf(
-                        "TAX SALES",
-                        "SALES",
-                        "BILL NO",
-                        "TAX",
-                        "DISCOUNT PAID",
-                        "IGST",
-                        "SGST",
-                        "CGST",
-                        "-",
-                        "SUB TOTAL"
-                    )
                 _allTransactionSettings.value = transSettings.filter {
-                    it.name?.uppercase() !in reservedNames &&
+                    it.name?.trim()?.uppercase() !in reservedTransactionSettingNames &&
+                            it.dataType?.trim()?.uppercase() != "CALCULATION" &&
                             it.isActive == true
                 }
-                _transactionValues.value = emptyMap()
             } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun setTransactionSettingSelected(row: String, selected: Boolean) {
+        _selectedTransactionSettingRows.update { current ->
+            if (selected) current + row else current - row
+        }
+    }
+
+    fun isAmountTransactionSetting(setting: InvTransactionSettingsResponse): Boolean {
+        val tableName = setting.tableName.orEmpty()
+            .lowercase()
+            .replace("_", "")
+            .replace("-", "")
+        if (tableName in setOf("customerid", "empid", "billnoid", "billnoid1")) {
+            return false
+        }
+        val dataType = setting.dataType.orEmpty().trim().uppercase()
+        return dataType in setOf(
+            "N", "NUMBER", "NUMERIC", "AMOUNT", "DECIMAL", "DOUBLE", "FLOAT",
+            "P", "PCT", "PERCENT", "PERCENTAGE"
+        ) || dataType.isBlank()
+    }
+
+    fun transactionSettingAmount(
+        setting: InvTransactionSettingsResponse,
+        baseAmount: Double
+    ): Double {
+        if (!isAmountTransactionSetting(setting)) return 0.0
+        val row = setting.row ?: return 0.0
+        val value = (_transactionValues.value[row] ?: setting.defaultValue ?: "0")
+            .toDoubleOrNull() ?: 0.0
+        return signedTransactionSettingAmount(setting, value.toString(), baseAmount)
+    }
+
+    fun calculateExtraCharges(baseAmount: Double): Double {
+        val selectedRows = _selectedTransactionSettingRows.value
+        val values = _transactionValues.value
+        return _allTransactionSettings.value
+            .filter {
+                it.row?.let { row -> row in selectedRows } == true &&
+                    isAmountTransactionSetting(it)
+            }
+            .sumOf { setting ->
+                val row = setting.row ?: return@sumOf 0.0
+                signedTransactionSettingAmount(
+                    setting,
+                    values[row] ?: setting.defaultValue ?: "0",
+                    baseAmount
+                )
+            }
+    }
+
+    private fun signedTransactionSettingAmount(
+        setting: InvTransactionSettingsResponse,
+        rawValue: String,
+        baseAmount: Double
+    ): Double {
+        val value = rawValue.toDoubleOrNull() ?: 0.0
+        val dataType = setting.dataType.orEmpty().trim().uppercase()
+        val amount = if (dataType in setOf("P", "PCT", "PERCENT", "PERCENTAGE")) {
+            baseAmount * value / 100.0
+        } else {
+            value
+        }
+        return if (setting.accounts?.trim()?.uppercase() in setOf("D", "DEBIT")) {
+            -amount
+        } else {
+            amount
+        }
+    }
+
+    fun loadReceiptTaxRatesForItems(itemIds: List<String>) {
+        viewModelScope.launch {
+            val tenant = sessionManager.getCompanyCode() ?: return@launch
+            itemIds.distinct().forEach { itemId ->
+                if (_receiptTaxRatesByItem.value.containsKey(itemId)) return@forEach
+                try {
+                    val menuResponse = apiService.getMenuItemById(itemId, tenant)
+                    val menu = menuResponse.body() ?: return@forEach
+                    val tax = apiService.getTaxById(menu.tax_id, tenant)
+                    _receiptTaxRatesByItem.update { current ->
+                        if (itemId in current) current else current + (itemId to tax)
+                    }
+                } catch (_: Exception) {
+                    // The receipt remains usable when a tax preview lookup fails.
+                }
             }
         }
     }
@@ -1184,7 +1309,7 @@ class SaleOrderViewModel @Inject constructor(
                     }
                 }
 
-                val currentExtraCharges = extraCharges.value
+                val currentExtraCharges = calculateExtraCharges(totalAmount)
                 val totalNetAmount =
                     (totalAmount + totalTaxAmount + currentExtraCharges - overDiscount)
                 val masterRequest = SalesMasterRequest(
@@ -1267,7 +1392,8 @@ class SaleOrderViewModel @Inject constructor(
                             transactionId,
                             tenant
                         )
-                        val transDetailsRequests = transSettings.map { setting ->
+                        val selectedSettingRows = _selectedTransactionSettingRows.value
+                        val transDetailsRequests = transSettings.mapNotNull { setting ->
                             when (setting.name?.uppercase()) {
                                 "SALES", "BILL" -> {
                                     InvTransactionDetailsRequest(
@@ -1403,23 +1529,38 @@ class SaleOrderViewModel @Inject constructor(
                                 }
 
                                 else -> {
-                                    InvTransactionDetailsRequest(
-                                        transactionId = transactionId,
-                                        transactionDate = getCurrentDateModern(),
-                                        member = transaction?.transactionGroup?.voucher_id ?: "",
-                                        memberId = transaction?.transactionGroup?.starting_no ?: "",
-                                        billNo = setting.row,
-                                        name = setting.name,
-                                        percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
-                                        amount = _transactionValues.value[setting.row]
-                                            ?: setting.defaultValue ?: "0.0",
-                                        dataType = setting.dataType,
-                                        locked = setting.locked,
-                                        tableName = setting.tableName,
-                                        accounts = setting.accounts,
-                                        col_name = setting.col_name,
-                                        isActive = true
-                                    )
+                                    if (setting.row?.let { it in selectedSettingRows } == true) {
+                                        val row = setting.row.orEmpty()
+                                        val enteredValue = _transactionValues.value[row]
+                                            ?: setting.defaultValue ?: "0.0"
+                                        val isPercentageSetting =
+                                            setting.dataType?.trim()?.uppercase() in
+                                                setOf("P", "PCT", "PERCENT", "PERCENTAGE")
+                                        val storedAmount = if (isPercentageSetting) {
+                                            val percentage = enteredValue.toDoubleOrNull() ?: 0.0
+                                            (totalAmount * percentage / 100.0).toString()
+                                        } else {
+                                            enteredValue
+                                        }
+                                        InvTransactionDetailsRequest(
+                                            transactionId = transactionId,
+                                            transactionDate = getCurrentDateModern(),
+                                            member = transaction?.transactionGroup?.voucher_id ?: "",
+                                            memberId = transaction?.transactionGroup?.starting_no ?: "",
+                                            billNo = setting.row,
+                                            name = setting.name,
+                                            percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
+                                            amount = storedAmount,
+                                            dataType = setting.dataType,
+                                            locked = setting.locked,
+                                            tableName = setting.tableName,
+                                            accounts = setting.accounts,
+                                            col_name = setting.col_name,
+                                            isActive = true
+                                        )
+                                    } else {
+                                        null
+                                    }
                                 }
                             }
                         }
@@ -1429,45 +1570,52 @@ class SaleOrderViewModel @Inject constructor(
                                 tenant
                             )
                         }
-                        transSettings.forEach { setting->
-                            when(setting.tableName){
-                                "customerid"->{
+                        transSettings.filter {
+                            it.row?.let { row -> row in selectedSettingRows } == true
+                        }.forEach { setting ->
+                            val row = setting.row ?: return@forEach
+                            when (setting.tableName?.lowercase()) {
+                                "customerid" -> {
                                     val customers = apiService.getAllCustomers(tenant)
-                                    val customer = customers.body()?.find { it.customer_name == _transactionValues.value[setting.row] }
+                                    val customer = customers.body()?.find {
+                                        it.customer_name == _transactionValues.value[row]
+                                    }
                                     apiService.createCustomerDetails(
                                         CustomerDetails(
                                             customer_id = customer?.customer_id ?: "",
-                                            ledger_id = ledger.ledgerId ?:"",
+                                            ledger_id = ledger.ledgerId ?: "",
                                             date = getCurrentDateModern(),
                                             member = transaction?.transactionGroup?.voucher_id ?: "",
                                             member_id = transaction?.transactionGroup?.starting_no ?: "",
                                             bill_no = "0",
                                             purpose = "Bill No $salesMasterId",
-                                            amount_in = (totalAmount + totalTaxAmount).toBigDecimal() ,
+                                            amount_in = (totalAmount + totalTaxAmount).toBigDecimal(),
                                             amount_out = 0.toBigDecimal()
                                         ),
                                         tenant
                                     )
                                 }
-                                "empid"->{
+                                "empid" -> {
                                     val empIds = apiService.getAllEmpIds(tenant)
-                                    val employeeId = empIds.body()?.find { it.emp_name == _transactionValues.value[setting.row] }
+                                    val employeeId = empIds.body()?.find {
+                                        it.emp_name == _transactionValues.value[row]
+                                    }
                                     apiService.createEmpDetails(
                                         EmpDetails(
-                                            emp_id = employeeId?.emp_id ?:"",
-                                            ledger_id = ledger.ledgerId ?:"",
+                                            emp_id = employeeId?.emp_id ?: "",
+                                            ledger_id = ledger.ledgerId ?: "",
                                             date = getCurrentDateModern(),
                                             member = transaction?.transactionGroup?.voucher_id ?: "",
                                             member_id = transaction?.transactionGroup?.starting_no ?: "",
                                             bill_no = "",
                                             purpose = "Bill No $salesMasterId",
-                                            amount_in = (totalAmount + totalTaxAmount).toBigDecimal() ,
+                                            amount_in = (totalAmount + totalTaxAmount).toBigDecimal(),
                                             amount_out = 0.toBigDecimal()
                                         ),
                                         tenant
                                     )
                                 }
-                                "billnoid","billnoid1"->{
+                                "billnoid", "billnoid1" -> {
                                     apiService.createBillNoId(
                                         TblBillnoid(
                                             billnoid = "${transaction?.transactionGroup?.voucher_id ?: ""}-${transaction?.transactionGroup?.starting_no ?: ""}-${getCurrentDateModern()}",
