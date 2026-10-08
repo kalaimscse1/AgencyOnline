@@ -577,7 +577,7 @@ fun StockJournalScreen(
                                         color = PrimaryGreen
                                     )
                                     ConfiguredItemTableForForm(
-                                        formName = "STOCK JOURNAL",
+                                        formName = "Stock Journal",
                                         order = stockJournalItemColumnOrder,
                                         rows = cartItems.mapIndexed { index, item ->
                                             itemTableValues(

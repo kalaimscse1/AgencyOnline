@@ -339,7 +339,7 @@ fun PurchaseReturnScreen(
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Summary", fontWeight = FontWeight.Bold, color = PrimaryGreen)
                             ConfiguredItemTableForForm(
-                                formName = "PURCHASE RETURN",
+                                formName = "Item Purchase Return",
                                 order = defaultTransactionItemColumnOrder,
                                 rows = cartItems.mapIndexed { index, item ->
                                     itemTableValues(

@@ -91,7 +91,7 @@ class StockJournalViewModel @Inject constructor(
                 _transactionEditorData.value = loadTransactionEditorData(
                     apiService = apiService,
                     tenant = tenant,
-                    transactionName = "STOCK JOURNAL",
+                    transactionName = "Stock Journal",
                     fallbackTransactionId = "0L",
                     billId = billId
                 )
@@ -118,7 +118,7 @@ class StockJournalViewModel @Inject constructor(
                 if (resp.isSuccessful) {
                     // Filter by narration to find Stock Journals
                     _journalList.value = resp.body()?.filter { 
-                        it.narration.contains("STOCK JOURNAL", ignoreCase = true) 
+                        it.narration.contains("Stock Journal", ignoreCase = true)
                     }?.distinctBy { it.member_id } ?: emptyList()
                 }
             } catch (_: Exception) {}
@@ -628,12 +628,12 @@ class StockJournalViewModel @Inject constructor(
                 val now = getCurrentTimeModern()
 
                 val billNo: String = try {
-                    val map = apiService.getOrderNo(tenant, counterId, "STOCK_JOURNAL")
+                    val map = apiService.getOrderNo(tenant, counterId, "Stock Journal")
                     map["order_master_id"] ?: "SJ-${System.currentTimeMillis()}"
                 } catch (_: Exception) { "SJ-${System.currentTimeMillis()}" }
                 val transactionId = try {
                     val allTransactions = apiService.getAllInvTransactions(tenant)
-                    allTransactions.find { it.transactionName?.contains("STOCK JOURNAL", ignoreCase = true) == true }
+                    allTransactions.find { it.transactionName?.contains("Stock Journal", ignoreCase = true) == true }
                         ?.transactionId?.toLongOrNull() ?: 33L
                 } catch (_: Exception) { 33L }
 

@@ -86,7 +86,7 @@ class PhysicalStockViewModel @Inject constructor(
                 _transactionEditorData.value = loadTransactionEditorData(
                     apiService = apiService,
                     tenant = tenant,
-                    transactionName = "PHYSICAL STOCK",
+                    transactionName = "Physical Stock",
                     fallbackTransactionId = "0L",
                     billId = billId
                 )
@@ -216,7 +216,7 @@ class PhysicalStockViewModel @Inject constructor(
                 // ── 2. Resolve PHYSICAL_STOCK transaction ID ───────────────
                 val transactionId: Long = try {
                     apiService.getAllInvTransactions(tenant)
-                        .find { it.transactionGroup?.voucher_type?.uppercase() == "PHYSICAL STOCK" && it.status == true }
+                        .find { it.transactionGroup?.voucher_type?.uppercase() == "Physical Stock" && it.status == true }
                         ?.transactionId?.toLongOrNull() ?: 0L
                 } catch (_: Exception) { 0L }
 
@@ -443,7 +443,7 @@ class PhysicalStockViewModel @Inject constructor(
 
                 val transactionId: Long = try {
                     apiService.getAllInvTransactions(tenant)
-                        .find { it.transactionName?.contains("PHYSICAL", ignoreCase = true) == true }
+                        .find { it.transactionName?.contains("Physical Stock", ignoreCase = true) == true }
                         ?.transactionId?.toLongOrNull() ?: 0L
                 } catch (_: Exception) { 0L }
 
