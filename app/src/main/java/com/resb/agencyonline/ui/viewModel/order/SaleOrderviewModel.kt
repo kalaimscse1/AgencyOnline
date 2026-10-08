@@ -1032,6 +1032,11 @@ class SaleOrderViewModel @Inject constructor(
         }
     }
 
+    fun resetTransactionSettingsAfterSave() {
+        _selectedTransactionSettingRows.value = emptySet()
+        _transactionValues.value = emptyMap()
+    }
+
     fun isAmountTransactionSetting(setting: InvTransactionSettingsResponse): Boolean {
         val tableName = setting.tableName.orEmpty()
             .lowercase()
@@ -1202,11 +1207,15 @@ class SaleOrderViewModel @Inject constructor(
     fun saveNewSalesReceipt(
         ledger: InvLedgerMaster,
         items: List<SalesOrderItem>,
-        overDiscount: Double
+        overDiscount: Double,
+        onSuccess: () -> Unit = {},
+        onFailure: (String) -> Unit = {}
     ) {
         val transactionId = _selectedTransaction.value?.transactionId ?: "2L"
         val transaction = _selectedTransaction.value
         viewModelScope.launch {
+            var saveSucceeded = false
+            var failureMessage = "Failed to save sales receipt"
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val staffId = sessionManager.getUser()?.staff_id ?: ""
@@ -1809,11 +1818,12 @@ class SaleOrderViewModel @Inject constructor(
                         }
                     }
                 }
+                saveSucceeded = true
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(
-                    e.message ?: "Failed to save sales receipt"
-                )
+                failureMessage = e.message ?: failureMessage
+                _uiState.value = UiState.Error(failureMessage)
             }
+            if (saveSucceeded) onSuccess() else onFailure(failureMessage)
         }
     }
 }

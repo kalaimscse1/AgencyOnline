@@ -509,6 +509,7 @@ fun CreateReceiptScreen(
     var showBatchSelectionDialog by remember { mutableStateOf(false) }
     var showTransactionTypeDialog by remember { mutableStateOf(false) }
     var showTransactionSettingsDialog by remember { mutableStateOf(false) }
+    var isSavingReceipt by remember { mutableStateOf(false) }
 
     var ledgerSearchQuery by remember { mutableStateOf("") }
     var itemSearchQuery by remember { mutableStateOf("") }
@@ -1127,7 +1128,7 @@ fun CreateReceiptScreen(
     if (showConfirmDialog) {
         val totalCount = receiptItems.size; val totalBoxQty = receiptItems.sumOf { it.boxQty.text.toIntOrNull() ?: 0 }; val totalUnitQty = receiptItems.sumOf { it.qty.text.toIntOrNull() ?: 0 }; val overallDiscVal = overallDiscount.text.toDoubleOrNull() ?: 0.0; val dialogScrollState = rememberScrollState()
         AlertDialog(
-            onDismissRequest = { showConfirmDialog = false },
+            onDismissRequest = { if (!isSavingReceipt) showConfirmDialog = false },
             title = { Text("Confirm Selected Items") },
             text = {
                 Column {
@@ -1187,18 +1188,51 @@ fun CreateReceiptScreen(
             },
             confirmButton = {
                 Button(onClick = {
+                    if (isSavingReceipt) return@Button
                     selectedLedger?.let { ledger ->
+                        isSavingReceipt = true
                         val itemsToSave = receiptItems.map {
                             val bQ = it.boxQty.text.toDoubleOrNull() ?: 0.00; val uQ = it.qty.text.toDoubleOrNull() ?: 0.00; val conv = it.item.unitConversion?.toIntOrNull() ?: 1; val totalQty = (bQ * conv) + uQ; val disc = it.itemDiscount.text.toDoubleOrNull() ?: 0.0
                             SalesOrderItem(item = it.item, boxQty = bQ, unitQty = uQ, rate = it.rate.text.toDoubleOrNull() ?: 0.0, totalQty = totalQty, mrp = it.mrp.text.toDoubleOrNull() ?: 0.0, amount = calculateRowAmount(it.boxQty.text, it.qty.text, it.rate.text, it.item.unitConversion ?: "1", it.itemDiscount.text), discount = disc)
                         }
-                        viewModel.saveNewSalesReceipt(ledger, itemsToSave, overallDiscVal)
-                        receiptItems.clear(); selectedItem = null; selectedLedger = null; boxQuantity = TextFieldValue(""); quantity = TextFieldValue(""); overallDiscount = TextFieldValue("")
-                        viewModel.loadDetails(); showConfirmDialog = false; Toast.makeText(context, "Order Saved Successfully", Toast.LENGTH_SHORT).show()
+                        viewModel.saveNewSalesReceipt(
+                            ledger = ledger,
+                            items = itemsToSave,
+                            overDiscount = overallDiscVal,
+                            onSuccess = {
+                                isSavingReceipt = false
+                                receiptItems.clear()
+                                selectedItem = null
+                                selectedLedger = null
+                                boxQuantity = TextFieldValue("")
+                                quantity = TextFieldValue("")
+                                overallDiscount = TextFieldValue("")
+                                reservedQtys.clear()
+                                viewModel.resetTransactionSettingsAfterSave()
+                                viewModel.loadDetails()
+                                showConfirmDialog = false
+                                Toast.makeText(
+                                    context,
+                                    "Order Saved Successfully",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            },
+                            onFailure = { message ->
+                                isSavingReceipt = false
+                                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                            }
+                        )
                     }
-                }) { Text("SAVE") }
+                }, enabled = !isSavingReceipt) {
+                    Text(if (isSavingReceipt) "SAVING…" else "SAVE")
+                }
             },
-            dismissButton = { TextButton(onClick = { showConfirmDialog = false }) { Text("CANCEL") } }
+            dismissButton = {
+                TextButton(
+                    onClick = { showConfirmDialog = false },
+                    enabled = !isSavingReceipt
+                ) { Text("CANCEL") }
+            }
         )
     }
 
