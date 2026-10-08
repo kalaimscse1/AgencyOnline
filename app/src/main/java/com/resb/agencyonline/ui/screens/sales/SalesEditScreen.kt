@@ -204,7 +204,7 @@ private fun SalesEditContent(
     // Pre-fill from existing master
     var selectedCustomer by remember {
         mutableStateOf<TblLedgerDetails?>(
-            ledgers.find { it.ledger_id.toLong() == salesMaster.ledger.ledger_id.toLong() }
+            ledgers.find { it.ledger_id == salesMaster.ledger.ledger_id }
         )
     }
     var overDiscount by remember { mutableStateOf(TextFieldValue(salesMaster.discount.toString())) }
@@ -261,7 +261,7 @@ private fun SalesEditContent(
     val totalAmount = cartItems.sumOf { it.amount }
     val totalTax = cartItems.sumOf { it.taxAmount }
     val discountVal = overDiscount.text.toDoubleOrNull() ?: 0.0
-    val netAmount = totalAmount + totalTax + extraCharges - discountVal
+    val netAmount = totalAmount + totalTax  - discountVal
 
     fun rebuildCartItem(id: Long, item: TblMenuItemResponse, existing: SalesEditCartItem?): SalesEditCartItem {
         val qty = editQtyMap[id]?.text?.toDoubleOrNull() ?: 1.0
@@ -665,17 +665,19 @@ private fun SalesEditContent(
                     HorizontalDivider()
                     LocalSalesEditInternalTotalRow("Taxable Amount", "₹${String.format("%.2f", totalAmount)}")
                     LocalSalesEditInternalTotalRow("Tax", "₹${String.format("%.2f", totalTax)}")
-                        TransactionSettingsPickerCard(
-                            settings = transactionSettings,
-                            values = transactionValues,
-                            onValueChange = onTransactionValueChange,
-                            tableItems = availableItems.map {
-                                it.menu_item_id to it.menu_item_name
-                            }
-                        )
-                        if (extraCharges != 0.0) {
-                            LocalSalesEditInternalTotalRow("Extra Charges", "₹${String.format("%.2f", extraCharges)}")
+                    TransactionSettingsPickerCard(
+                        settings = transactionSettings,
+                        values = transactionValues,
+                        onValueChange = onTransactionValueChange,
+                        title = "Extra Charges / Adjustments",
+                        emptyValue = "0.0",
+                        tableItems = availableItems.map {
+                            it.menu_item_id to it.menu_item_name
                         }
+                    )
+//                        if (extraCharges != 0.0) {
+//                            LocalSalesEditInternalTotalRow("Extra Charges", "₹${String.format("%.2f", extraCharges)}")
+//                        }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,

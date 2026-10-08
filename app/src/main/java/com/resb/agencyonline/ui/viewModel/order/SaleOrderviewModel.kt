@@ -1208,77 +1208,79 @@ class SaleOrderViewModel @Inject constructor(
                         }
                     }
 
-                    val ledgerDetails = listOf(
-                        TblLedgerDetailIdRequest(
-                            id = salesLedger.ledger_id,
-                            bill_no = salesMasterId,
-                            date = getCurrentDateModern(),
-                            time = getCurrentTimeModern(),
-                            party_member = transaction?.transactionGroup?.voucher_name ?: "",
-                            member = transaction?.transactionGroup?.voucher_id ?: "",
-                            member_id = transaction?.transactionGroup?.starting_no ?: "",
-                            purpose = "",
-                            amount_in = totalNetAmount,
-                            amount_out = 0.0,
-                            party_id = ledger.ledgerId ?: ""
-                        ),
-                        if (ledger.igstStatus == "NO") {
-                            TblLedgerDetailIdRequest(
-                                id = cgstLedger.ledger_id,
-                                bill_no = salesMasterId,
-                                date = getCurrentDateModern(),
-                                time = getCurrentTimeModern(),
-                                party_member = transaction?.transactionGroup?.voucher_name ?: "",
-                                member = transaction?.transactionGroup?.voucher_id ?: "",
-                                member_id = transaction?.transactionGroup?.starting_no ?: "",
-                                purpose = "",
-                                amount_in = totalTaxAmount / 2,
-                                amount_out = 0.0,
-                                party_id = ledger.ledgerId ?: ""
-                            )
-                            TblLedgerDetailIdRequest(
-                                id = sgstLedger.ledger_id,
-                                bill_no = salesMasterId,
-                                date = getCurrentDateModern(),
-                                time = getCurrentTimeModern(),
-                                party_member = transaction?.transactionGroup?.voucher_name ?: "",
-                                member = transaction?.transactionGroup?.voucher_id ?: "",
-                                member_id = transaction?.transactionGroup?.starting_no ?: "",
-                                purpose = "",
-                                amount_in = totalTaxAmount / 2,
-                                amount_out = 0.0,
-                                party_id = ledger.ledgerId ?: ""
-                            )
-                        } else {
-                            TblLedgerDetailIdRequest(
-                                id = igstLedger.ledger_id,
-                                bill_no = salesMasterId,
-                                date = getCurrentDateModern(),
-                                time = getCurrentTimeModern(),
-                                party_member = transaction?.transactionGroup?.voucher_name ?: "",
-                                member = transaction?.transactionGroup?.voucher_id ?: "",
-                                member_id = transaction?.transactionGroup?.starting_no ?: "",
-                                purpose = "",
-                                amount_in = totalTaxAmount,
-                                amount_out = 0.0,
-                                party_id = ledger.ledgerId ?: ""
-                            )
-                        },
+                    val ledgerDetails = buildList {
 
-                        TblLedgerDetailIdRequest(
-                            id = ledger.ledgerId ?: "",
-                            bill_no = salesMasterId,
-                            date = getCurrentDateModern(),
-                            time = getCurrentTimeModern(),
-                            party_member = transaction?.transactionGroup?.voucher_name ?: "",
-                            member = transaction?.transactionGroup?.voucher_id ?: "",
-                            member_id = transaction?.transactionGroup?.starting_no ?: "",
-                            purpose = "",
-                            amount_in = 0.0,
-                            amount_out = totalAmount,
-                            party_id = salesLedger.ledger_id
+                        // Sales ledger
+                        add(
+                            TblLedgerDetailIdRequest(
+                                id = salesLedger.ledger_id,
+                                bill_no = salesMasterId,
+                                date = getCurrentDateModern(),
+                                time = getCurrentTimeModern(),
+                                party_member = transaction?.transactionGroup?.voucher_name ?: "",
+                                member = transaction?.transactionGroup?.voucher_id ?: "",
+                                member_id = transaction?.transactionGroup?.starting_no ?: "",
+                                purpose = "",
+                                amount_in = totalAmount,
+                                amount_out = 0.0,
+                                party_id = ledger.ledgerId ?: ""
+                            )
                         )
-                    ) + configuredLedgerDetails
+
+                        // Tax ledger(s)
+                        if (ledger.igstStatus == "NO") {
+
+                            add(
+                                TblLedgerDetailIdRequest(
+                                    id = cgstLedger.ledger_id,
+                                    bill_no = salesMasterId,
+                                    date = getCurrentDateModern(),
+                                    time = getCurrentTimeModern(),
+                                    party_member = transaction?.transactionGroup?.voucher_name ?: "",
+                                    member = transaction?.transactionGroup?.voucher_id ?: "",
+                                    member_id = transaction?.transactionGroup?.starting_no ?: "",
+                                    purpose = "",
+                                    amount_in = totalTaxAmount / 2,
+                                    amount_out = 0.0,
+                                    party_id = ledger.ledgerId ?: ""
+                                )
+                            )
+
+                            add(
+                                TblLedgerDetailIdRequest(
+                                    id = sgstLedger.ledger_id,
+                                    bill_no = salesMasterId,
+                                    date = getCurrentDateModern(),
+                                    time = getCurrentTimeModern(),
+                                    party_member = transaction?.transactionGroup?.voucher_name ?: "",
+                                    member = transaction?.transactionGroup?.voucher_id ?: "",
+                                    member_id = transaction?.transactionGroup?.starting_no ?: "",
+                                    purpose = "",
+                                    amount_in = totalTaxAmount / 2,
+                                    amount_out = 0.0,
+                                    party_id = ledger.ledgerId ?: ""
+                                )
+                            )
+
+                        } else {
+
+                            add(
+                                TblLedgerDetailIdRequest(
+                                    id = igstLedger.ledger_id,
+                                    bill_no = salesMasterId,
+                                    date = getCurrentDateModern(),
+                                    time = getCurrentTimeModern(),
+                                    party_member = transaction?.transactionGroup?.voucher_name ?: "",
+                                    member = transaction?.transactionGroup?.voucher_id ?: "",
+                                    member_id = transaction?.transactionGroup?.starting_no ?: "",
+                                    purpose = "",
+                                    amount_in = totalTaxAmount,
+                                    amount_out = 0.0,
+                                    party_id = ledger.ledgerId ?: ""
+                                )
+                            )
+                        }
+                        }
                     val ledgerDetailsResponse =
                         apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
                     check(ledgerDetailsResponse.isSuccessful) {

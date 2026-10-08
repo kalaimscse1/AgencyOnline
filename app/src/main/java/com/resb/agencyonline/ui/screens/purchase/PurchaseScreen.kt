@@ -369,17 +369,17 @@ fun PurchaseScreen(
                                             )
                                         }
                                     )
-                                    Column(Modifier.horizontalScroll(rememberScrollState())) {
-                                        cartItems.forEachIndexed { i, item ->
-                                            Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                Text("${i + 1}. ${item.item.itemName}", Modifier.width(150.dp), maxLines = 1)
-                                                Text("Qty: ${item.unitQty}", Modifier.width(80.dp), textAlign = TextAlign.End)
-                                                Text("Rate: ${item.rate}", Modifier.width(80.dp), textAlign = TextAlign.End)
-                                                Text("Total: ${item.total}", Modifier.width(100.dp), textAlign = TextAlign.End)
-                                                IconButton(onClick = { cartItems = cartItems.toMutableList().apply { removeAt(i) } }) { Icon(Icons.Default.Delete, null, tint = Color.Red) }
-                                            }
-                                        }
-                                    }
+//                                    Column(Modifier.horizontalScroll(rememberScrollState())) {
+//                                        cartItems.forEachIndexed { i, item ->
+//                                            Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+//                                                Text("${i + 1}. ${item.item.itemName}", Modifier.width(150.dp), maxLines = 1)
+//                                                Text("Qty: ${item.unitQty}", Modifier.width(80.dp), textAlign = TextAlign.End)
+//                                                Text("Rate: ${item.rate}", Modifier.width(80.dp), textAlign = TextAlign.End)
+//                                                Text("Total: ${item.total}", Modifier.width(100.dp), textAlign = TextAlign.End)
+//                                                IconButton(onClick = { cartItems = cartItems.toMutableList().apply { removeAt(i) } }) { Icon(Icons.Default.Delete, null, tint = Color.Red) }
+//                                            }
+//                                        }
+//                                    }
                                 }
                             }
                         }

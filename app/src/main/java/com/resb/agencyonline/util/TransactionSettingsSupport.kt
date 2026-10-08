@@ -29,18 +29,20 @@ private val calculatedTransactionRows = setOf(
     "SGST"
 )
 
-suspend fun  loadTransactionEditorData(
+suspend fun loadTransactionEditorData(
     apiService: ApiService,
     tenant: String,
-    transactionId: String?="",
+    transactionId: String? = "",
     transactionName: String,
     fallbackTransactionId: String,
     billId: String? = null,
     member: String? = ""
 ): TransactionEditorData {
 
+    val targetTxId = transactionId?.takeIf { it.isNotBlank() } ?: fallbackTransactionId
+
     val allSettings = try {
-        apiService.getInvTransactionSettingsByTransactionId(transactionId?: fallbackTransactionId, tenant)
+        apiService.getInvTransactionSettingsByTransactionId(targetTxId, tenant)
     } catch (_: Exception) {
         emptyList()
     }
@@ -51,14 +53,22 @@ suspend fun  loadTransactionEditorData(
             it.name?.uppercase() !in calculatedTransactionRows
     }
 
-    val values = if (billId.isNullOrBlank()) {
+    val values = if (billId.isNullOrBlank() && member.isNullOrBlank()) {
         emptyMap()
     } else {
         try {
-            val detail = apiService.getTranasctionDetailsByTransactionIdAndMemberId(transactionId?: fallbackTransactionId, billId, tenant).body().orEmpty()
+            var detail = if (!billId.isNullOrBlank()) {
+                apiService.getTranasctionDetailsByTransactionIdAndMemberId(targetTxId, billId, tenant).body().orEmpty()
+            } else emptyList()
+
+            if (detail.isEmpty() && !member.isNullOrBlank() && member != billId) {
+                detail = apiService.getTranasctionDetailsByTransactionIdAndMemberId(targetTxId, member, tenant).body().orEmpty()
+            }
+
             editableSettings.mapNotNull { setting ->
-                val amount = detail.firstOrNull() { detail ->
-                    detail.name == setting.name
+                val amount = detail.firstOrNull { d ->
+                    d.billNo == setting.row ||
+                    (d.name != null && setting.name != null && d.name.equals(setting.name, ignoreCase = true))
                 }?.amount
                 val settingId = setting.row
                 if (settingId != null && amount != null) settingId to amount else null
@@ -67,9 +77,9 @@ suspend fun  loadTransactionEditorData(
             emptyMap()
         }
     }
-    Log.d("TransactionEditorData","$values")
+    Log.d("TransactionEditorData", "$values")
 
-    return TransactionEditorData(transactionId?: fallbackTransactionId, editableSettings, values)
+    return TransactionEditorData(targetTxId, editableSettings, values)
 }
 
 fun transactionDetailAmount(

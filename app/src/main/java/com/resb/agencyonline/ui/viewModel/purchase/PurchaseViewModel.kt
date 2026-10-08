@@ -123,14 +123,14 @@ class PurchaseViewModel @Inject constructor(
 
                 // 4. Load base data
                 val items = apiService.getActiveSchemesByItem(tenant).body() ?: emptyList()
-                val ledgers = apiService.findBySupplier(tenant).body() ?: emptyList()
+                val ledgers = apiService.getAllLedgers(tenant).body() ?: emptyList()
                 val settingsResponse = apiService.getGeneralSettings(tenant)
                 
                 if (settingsResponse.isSuccessful) {
                     _generalSettings.value = settingsResponse.body()?.firstOrNull()
                 }
                 
-                _uiState.value = UiState.Success(items, ledgers)
+                _uiState.value = UiState.Success(items, ledgers.filter { it.group.group_name == "Suppliers" || it.group.group_name == "Cash" })
                 
                 // Auto-select if there is exactly one option
                 if (filtered.size == 1) {
@@ -231,11 +231,8 @@ class PurchaseViewModel @Inject constructor(
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
 
-                val orderNoMap = try {
-                    apiService.getOrderNo(tenant, counterId, "PURCHASE")
-                } catch (_: Exception) { emptyMap() }
-                val purchaseMasterId = orderNoMap["order_master_id"]
-                    ?: "P-${System.currentTimeMillis()}"
+
+                val purchaseMasterId = _selectedTransaction.value?.transactionGroup?.voucher_prefix + _selectedTransaction.value?.transactionGroup?.starting_no
 
                 var totalTaxAmount = 0.0
                 var totalAmount = 0.0
@@ -309,7 +306,7 @@ class PurchaseViewModel @Inject constructor(
                     purchase_master_id = purchaseMasterId,
                     purchase_date = getCurrentDateModern(),
                     purchase_time = getCurrentTimeModern(),
-                    ledger_id = supplier.ledger_id.toString(),
+                    ledger_id = supplier.ledger_id,
                     invoice_no = invoiceNo,
                     invoice_date = invoiceDate.ifBlank { getCurrentDateModern() },
                     total_box = totalBox,
@@ -322,11 +319,11 @@ class PurchaseViewModel @Inject constructor(
                     godown_id = sessionManager.getUser()?.godown?.godown_id ?: "1L",
                     transaction_id = transactionId,
                     is_active = 1L,
-                    member = _voucher.value?.voucher_id ?:"",
+                    member = _selectedTransaction.value?.transactionGroup?.voucher_id?:"",
                     member_id = purchaseMasterId
                 )
 
-                val masterResponse = apiService.createPurchaseMaster(masterRequest, counterId, "PURCHASE", tenant)
+                val masterResponse = apiService.createPurchaseMaster(masterRequest, tenant)
                 if (!masterResponse.isSuccessful) {
                     _saveState.value = SaveState.Error("Failed to save purchase master")
                     return@launch

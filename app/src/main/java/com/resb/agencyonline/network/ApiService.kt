@@ -1775,9 +1775,9 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<SalesDetailsResponse>
 
-    @PUT("sales-masters/update/{id}")
+    @PUT("sales-masters/update")
     suspend fun updateSalesMaster(
-        @Path("id") id: String,
+        @Query("id") id: String,
         @Body request: SalesMasterRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<SalesMasterResponse>
@@ -2170,7 +2170,7 @@ interface ApiService {
     suspend fun addAllInvTransactionDetailsRaw(
         @Body request: List<InvTransactionDetailsRequest>,
         @Header("X-Tenant-ID") tenantId: String
-    ): Response<InvTransactionDetailsResponse>
+    ): Response<List<InvTransactionDetailsResponse>>
 
     /**
      * Saves the existing transaction detail rows and, from the same payload,
@@ -2179,7 +2179,7 @@ interface ApiService {
     suspend fun addAllInvTransactionDetails(
         request: List<InvTransactionDetailsRequest>,
         tenantId: String
-    ): Response<InvTransactionDetailsResponse> {
+    ): Response<List<InvTransactionDetailsResponse>> {
         val response = addAllInvTransactionDetailsRaw(request, tenantId)
         if (response.isSuccessful) {
             persistConfiguredTransactionDetails(this, tenantId, emptyList(), request)
@@ -2323,8 +2323,6 @@ interface ApiService {
     @POST("purchases/createPurchaseByCounterId")
     suspend fun createPurchaseMaster(
         @Body request: PurchaseMasterRequest,
-        @Query("counterId") counterId: String,
-        @Query("voucherType") voucherType: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<PurchaseMasterResponse>
 

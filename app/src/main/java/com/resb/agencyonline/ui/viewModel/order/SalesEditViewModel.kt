@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import javax.inject.Inject
+import kotlin.collections.filter
 
 data class SalesEditCartItem(
     val detailId: Long,
@@ -98,7 +99,7 @@ class SalesEditViewModel @Inject constructor(
                         ?.filter { it.sales_master.sales_master_id == salesMasterId } ?: emptyList()
                 }
 
-                val ledgers = apiService.findByCustomer(tenant).body() ?: emptyList()
+                val ledgers = apiService.getAllLedgers(tenant).body() ?: emptyList()
                 
                 // Fixed: use getAllMenuItems
                 val items = apiService.getAllMenuItems(tenant).body() ?: emptyList()
@@ -112,19 +113,19 @@ class SalesEditViewModel @Inject constructor(
                 } else emptyList()
 
                 val transactionData = loadTransactionEditorData(
-                    apiService,
-                    tenant,
-                    transactionId = master.transaction.transactionId?:"",
-                    "ITEM SALES",
-                    master.transaction.transactionId ?: "34L",
-                    master.member_id,
-                    member = master.member
+                    apiService = apiService,
+                    tenant = tenant,
+                    transactionId = master.transaction.transactionId,
+                    transactionName = "ITEM SALES",
+                    fallbackTransactionId = "34L",
+                    billId = salesMasterId,
+                    member = master.member_id
                 )
                 _transactionId.value = transactionData.transactionId
                 _allTransactionSettings.value = transactionData.settings
                 _transactionValues.value = transactionData.values
 
-                _uiState.value = UiState.Success(master, details, ledgers, productMovements, items)
+                _uiState.value = UiState.Success(master, details, ledgers.filter { it.group.group_name == "Customer"|| it.group.group_name == "Customers" || it.group.group_name == "Cash" }, productMovements, items)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to load sales record")
             }
@@ -438,6 +439,47 @@ class SalesEditViewModel @Inject constructor(
                         ),
                         tenant
                     )
+                } catch (_: Exception) { }
+
+                try {
+                    val transactionSettings = _allTransactionSettings.value
+                    val transactionDetails = transactionSettings.map { setting ->
+                        val rawValue = _transactionValues.value[setting.row] ?: setting.defaultValue ?: "0.0"
+                        val isPercentageSetting = setting.dataType?.trim()?.uppercase() in setOf("P", "PCT", "PERCENT", "PERCENTAGE")
+                        val storedAmount = if (isPercentageSetting) {
+                            val percentage = rawValue.toDoubleOrNull() ?: 0.0
+                            (totalAmount * percentage / 100.0).toString()
+                        } else {
+                            transactionDetailAmount(
+                                setting.name,
+                                totalAmount,
+                                totalTaxAmount,
+                                currentExtraCharges,
+                                overDiscount,
+                                customer.igst_status == "YES",
+                                rawValue
+                            )
+                        }
+                        InvTransactionDetailsRequest(
+                            transactionId = transactionId,
+                            transactionDate = getCurrentDateModern(),
+                            member = customer.ledger_id,
+                            memberId = salesMasterId,
+                            billNo = setting.row,
+                            name = setting.name,
+                            percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
+                            amount = storedAmount,
+                            dataType = setting.dataType,
+                            locked = setting.locked,
+                            tableName = setting.tableName,
+                            accounts = setting.accounts,
+                            col_name = setting.col_name,
+                            isActive = true
+                        )
+                    }
+                    if (transactionDetails.isNotEmpty()) {
+                        apiService.addAllInvTransactionDetails(transactionDetails, tenant)
+                    }
                 } catch (_: Exception) { }
 
                 _saveState.value = SaveState.Success(salesMasterId)
