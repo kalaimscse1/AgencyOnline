@@ -120,10 +120,16 @@ fun TransactionSettingsCard(
             settings.forEach { setting ->
                 val settingId = setting.row ?: return@forEach
                 val tableKey = setting.tableName.orEmpty().lowercase().filter(Char::isLetterOrDigit)
+                val requiresExplicitLookupSelection =
+                    storeSelectedIdsForLookupTables &&
+                        tableKey in setOf("customer", "customerid", "empid")
                 val value = values[settingId]
-                    ?: setting.defaultValue
-                    ?: if (tableKey == "ledgerid") setting.name.orEmpty() else emptyValue
-                val tableName = setting.tableName?.lowercase()
+                    ?: if (requiresExplicitLookupSelection) {
+                        ""
+                    } else {
+                        setting.defaultValue
+                            ?: if (tableKey == "ledgerid") setting.name.orEmpty() else emptyValue
+                    }
                 val usesPartyLedger = partyLedger != null && tableKey == "ledger" &&
                     setting.name?.trim()?.lowercase().orEmpty() in setOf("-", "cash")
 
@@ -193,7 +199,7 @@ fun TransactionSettingsCard(
                                 )
                             )
                         }
-                    } else if (tableKey == "customerid") {
+                    } else if (tableKey in setOf("customer", "customerid")) {
                         val selectedCustomer = customers.find {
                             it.customer_id == value || it.customer_name == value
                         }

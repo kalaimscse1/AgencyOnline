@@ -301,7 +301,7 @@ class SaleOrderViewModel @Inject constructor(
             .replace("_", "")
             .replace("-", "")
         if (tableName in setOf(
-                "customerid", "empid", "billnoid", "billnoid1",
+                "customer", "customerid", "empid", "billnoid", "billnoid1",
                 "ledgerid", "vehicleid", "quotationid"
             )
         ) {
@@ -773,6 +773,11 @@ class SaleOrderViewModel @Inject constructor(
                         val selectedSettingRows = _selectedTransactionSettingRows.value
                         fun normalizedTableName(value: String?): String =
                             value.orEmpty().trim().lowercase().filter(Char::isLetterOrDigit)
+                        fun isCustomerTableName(value: String?): Boolean =
+                            normalizedTableName(value) in setOf("customer", "customerid")
+                        fun isExplicitUserReferenceTable(value: String?): Boolean =
+                            isCustomerTableName(value) ||
+                                normalizedTableName(value) == "empid"
 
                         val needsLedgerLookup = transSettings.any { setting ->
                             val row = setting.row
@@ -805,7 +810,22 @@ class SaleOrderViewModel @Inject constructor(
                         }
 
                         val transDetailsRequests = transSettings.mapNotNull { setting ->
-                            when (setting.name?.uppercase()) {
+                            val settingRow = setting.row
+                            val settingTableName = normalizedTableName(setting.tableName)
+                            val explicitlySelectedReference =
+                                settingRow
+                                    ?.let { _transactionValues.value[it] }
+                                    ?.takeIf { it.isNotBlank() }
+                            val missingExplicitReference =
+                                isExplicitUserReferenceTable(settingTableName) &&
+                                    (
+                                        settingRow.isNullOrBlank() ||
+                                            settingRow !in selectedSettingRows ||
+                                            explicitlySelectedReference == null
+                                        )
+                            if (missingExplicitReference) {
+                                null
+                            } else when (setting.name?.uppercase()) {
                                 "SALES", "BILL" -> {
                                     InvTransactionDetailsRequest(
                                         transactionId = transactionId,
@@ -943,13 +963,22 @@ class SaleOrderViewModel @Inject constructor(
                                     if (setting.row?.let { it in selectedSettingRows } == true) {
                                         val row = setting.row.orEmpty()
                                         val tableName = normalizedTableName(setting.tableName)
-                                        val rawValue = _transactionValues.value[row]
-                                            ?: setting.defaultValue
-                                            ?: if (tableName == "ledgerid") {
-                                                setting.name.orEmpty()
-                                            } else {
-                                                "0.0"
-                                            }
+                                        val userSelectedValue =
+                                            _transactionValues.value[row]
+                                                ?.takeIf { it.isNotBlank() }
+                                        val rawValue = if (
+                                            isExplicitUserReferenceTable(tableName)
+                                        ) {
+                                            userSelectedValue ?: return@mapNotNull null
+                                        } else {
+                                            userSelectedValue
+                                                ?: setting.defaultValue
+                                                ?: if (tableName == "ledgerid") {
+                                                    setting.name.orEmpty()
+                                                } else {
+                                                    "0.0"
+                                                }
+                                        }
                                         val enteredValue = if (tableName == "ledgerid") {
                                             resolveSettingLedgerId(rawValue)
                                         } else {
@@ -1008,17 +1037,24 @@ class SaleOrderViewModel @Inject constructor(
                         }.forEach { setting ->
                             val row = setting.row ?: return@forEach
                             val tableName = normalizedTableName(setting.tableName)
+                            val explicitlySelectedValue = _transactionValues.value[row]
+                                ?.takeIf { it.isNotBlank() }
                             val savedValue = transDetailsRequests
                                 .firstOrNull { it.billNo == row }
                                 ?.amount
-                                ?: _transactionValues.value[row]
+                                ?: explicitlySelectedValue
                                 ?: setting.defaultValue
                                 ?: ""
                             when (tableName) {
-                                "customerid" -> {
+                                "customer", "customerid" -> {
+                                    val selectedCustomerValue =
+                                        explicitlySelectedValue ?: return@forEach
                                     val customer = _customersValues.value.find {
-                                        it.customer_id == savedValue ||
-                                            it.customer_name.equals(savedValue, ignoreCase = true)
+                                        it.customer_id == selectedCustomerValue ||
+                                            it.customer_name.equals(
+                                                selectedCustomerValue,
+                                                ignoreCase = true
+                                            )
                                     }
                                         ?: throw IllegalStateException(
                                             "Select a valid customer for transaction setting ${setting.name.orEmpty()}"
@@ -1042,9 +1078,14 @@ class SaleOrderViewModel @Inject constructor(
                                     }
                                 }
                                 "empid" -> {
+                                    val selectedEmployeeValue =
+                                        explicitlySelectedValue ?: return@forEach
                                     val employee = _empValues.value.find {
-                                        it.emp_id == savedValue ||
-                                            it.emp_name.equals(savedValue, ignoreCase = true)
+                                        it.emp_id == selectedEmployeeValue ||
+                                            it.emp_name.equals(
+                                                selectedEmployeeValue,
+                                                ignoreCase = true
+                                            )
                                     }
                                         ?: throw IllegalStateException(
                                             "Select a valid employee for transaction setting ${setting.name.orEmpty()}"
