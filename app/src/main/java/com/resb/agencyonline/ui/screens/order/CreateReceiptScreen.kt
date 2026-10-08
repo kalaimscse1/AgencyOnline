@@ -33,6 +33,7 @@ import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.components.BarcodeScannerButton
+import com.resb.agencyonline.ui.components.ProductEntryDialogs
 import com.resb.agencyonline.ui.components.TransactionSettingsCard
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SuccessGreen
@@ -62,6 +63,7 @@ class ReceiptItemState(
     var mrp by mutableStateOf(TextFieldValue(initialMrp.toString()))
     var itemDiscount by mutableStateOf(TextFieldValue(initialDiscount.toString()))
     var selectedBatch by mutableStateOf(initialBatch)
+    var productEntries by mutableStateOf<List<ProductEntry>>(emptyList())
 }
 
 fun getEffectiveRate(item: InvItemMaster, ledger: InvLedgerMaster?): Double {
@@ -463,6 +465,7 @@ fun CreateReceiptScreen(
     }
 
     val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
+    val isProductEnabled = sessionManager.getInventorySetting()?.product ?: false
     val isBoxEnabled = true 
     val isQtyEnabled = true
     val isRateLock = true
@@ -507,6 +510,7 @@ fun CreateReceiptScreen(
     var showDuplicateItemDialog by remember { mutableStateOf(false) }
     var showEmptyQtyDialog by remember { mutableStateOf(false) }
     var showBatchSelectionDialog by remember { mutableStateOf(false) }
+    var showProductEntryDialog by remember { mutableStateOf(false) }
     var showTransactionTypeDialog by remember { mutableStateOf(false) }
     var showTransactionSettingsDialog by remember { mutableStateOf(false) }
     var isSavingReceipt by remember { mutableStateOf(false) }
@@ -516,6 +520,9 @@ fun CreateReceiptScreen(
     var areaSearchQuery by remember { mutableStateOf("") }
     var categorySearchQuery by remember { mutableStateOf("") }
     var transactionTypeSearch by remember { mutableStateOf("") }
+    var selectedBatchForAdd by remember { mutableStateOf("") }
+    var pendingProductItem by remember { mutableStateOf<ReceiptItemState?>(null) }
+    var pendingProductCount by remember { mutableStateOf(0) }
 
     val selectedReceiptSettings = remember(transactionSettings, selectedTransactionSettingRows) {
         transactionSettings.filter {
@@ -529,6 +536,83 @@ fun CreateReceiptScreen(
     }
     val receiptTaxItemIds = receiptItems.mapNotNull { it.item.itemId }.distinct()
     val reservedQtys = remember { mutableStateMapOf<String, Double>() }
+
+    fun commitReceiptItem(entry: ReceiptItemState, productEntries: List<ProductEntry> = emptyList()) {
+        entry.productEntries = productEntries
+        receiptItems.add(entry)
+        val boxQty = entry.boxQty.text.toDoubleOrNull() ?: 0.0
+        val qty = entry.qty.text.toDoubleOrNull() ?: 0.0
+        val conversion = entry.item.unitConversion?.toDoubleOrNull() ?: 1.0
+        entry.item.itemId?.let { itemId ->
+            viewModel.syncTmpItem(
+                itemId,
+                (boxQty * conversion) + qty,
+                batchId = entry.selectedBatch
+            )
+        }
+        selectedItem = null
+        selectedBatchForAdd = ""
+        boxQuantity = TextFieldValue("")
+        quantity = TextFieldValue("")
+        itemDiscountInput = TextFieldValue("")
+        scope.launch {
+            itemsVerticalScrollState.animateScrollTo(itemsVerticalScrollState.maxValue)
+        }
+        showItemDialog = true
+    }
+
+    fun beginAddReceiptItem(item: InvItemMaster, batchId: String) {
+        val boxQty = if (isBoxEnabled) boxQuantity.text.toIntOrNull() ?: 0 else 0
+        val qty = if (isQtyEnabled) quantity.text.toIntOrNull() ?: 0 else if (!isBoxEnabled) 1 else 0
+        val effectiveRate = getEffectiveRate(item, selectedLedger)
+        val mrpForItem = if (isBatchEnabled) item.batchMrp ?: item.mrp ?: 0.0 else item.mrp ?: 0.0
+        val discount = itemDiscountInput.text.toDoubleOrNull() ?: 0.0
+        val entry = ReceiptItemState(
+            item,
+            boxQty,
+            qty,
+            effectiveRate,
+            mrpForItem,
+            discount,
+            batchId
+        )
+        val itemId = item.itemId
+        if (!isProductEnabled || itemId.isNullOrBlank()) {
+            commitReceiptItem(entry)
+            return
+        }
+        scope.launch {
+            try {
+                if (!viewModel.requiresProductEntries(itemId)) {
+                    commitReceiptItem(entry)
+                    return@launch
+                }
+                val conversion = item.unitConversion?.toDoubleOrNull() ?: 1.0
+                val totalUnits = (boxQty * conversion) + qty
+                val productCount = totalUnits.toInt()
+                if (
+                    productCount <= 0 ||
+                    (totalUnits - productCount.toDouble()) !in -0.000001..0.000001
+                ) {
+                    Toast.makeText(
+                        context,
+                        "Serialized product quantity must be a positive whole number",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return@launch
+                }
+                pendingProductItem = entry
+                pendingProductCount = productCount
+                showProductEntryDialog = true
+            } catch (e: Exception) {
+                Toast.makeText(
+                    context,
+                    e.message ?: "Unable to load product settings",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
 
     // Trigger dialog if multiple types exist and none is selected
     LaunchedEffect(availableTransactions, selectedTransactionType) {
@@ -713,7 +797,16 @@ fun CreateReceiptScreen(
                                         modifier = Modifier.weight(1f).height(60.dp),
                                         shape = MaterialTheme.shapes.small
                                     ) {
-                                        Row { Text(selectedItem?.itemName ?: "Select Item"); if (selectedItem == null) Text(" *", color = Color.Red) }
+                                        Row {
+                                            val selectedItemLabel = when {
+                                                selectedItem == null -> "Select Item"
+                                                isBatchEnabled && selectedBatchForAdd.isNotBlank() ->
+                                                    "${selectedItem?.itemName.orEmpty()} · Batch $selectedBatchForAdd"
+                                                else -> selectedItem?.itemName.orEmpty()
+                                            }
+                                            Text(selectedItemLabel)
+                                            if (selectedItem == null) Text(" *", color = Color.Red)
+                                        }
                                     }
                                     BarcodeScannerButton(
                                         onBarcodeScanned = { code ->
@@ -724,6 +817,8 @@ fun CreateReceiptScreen(
                                             val foundItem = allItems.find { it.itemCode?.equals(code, ignoreCase = true) == true }
                                             if (foundItem != null) {
                                                 selectedItem = foundItem
+                                                selectedBatchForAdd = ""
+                                                if (isBatchEnabled) showBatchSelectionDialog = true
                                                 Toast.makeText(context, "Item found: ${foundItem.itemName}", Toast.LENGTH_SHORT).show()
                                             } else {
                                                 Toast.makeText(context, "Item not found for barcode: $code", Toast.LENGTH_SHORT).show()
@@ -769,30 +864,21 @@ fun CreateReceiptScreen(
                                     IconButton(
                                         onClick = {
                                             if (selectedLedger == null) { Toast.makeText(context, "Select ledger before select item", Toast.LENGTH_SHORT).show(); return@IconButton }
-                                            val bQ = if (isBoxEnabled) (boxQuantity.text.toIntOrNull() ?: 0) else 0
-                                            val q = if (isQtyEnabled) (quantity.text.toIntOrNull() ?: 0) else (if (!isBoxEnabled) 1 else 0)
                                             if (boxQuantity.text == "" && quantity.text == "") { showEmptyQtyDialog = true; return@IconButton }
-                                            if (selectedItem == null) { Toast.makeText(context, "Please select an item", Toast.LENGTH_SHORT).show(); return@IconButton }
-                                            
-                                            val existingItem = receiptItems.find { it.item.itemId == selectedItem?.itemId }
-                                            if (existingItem != null) showDuplicateItemDialog = true else {
-                                                if (isBatchEnabled && (selectedItem?.batch?.size ?: 0) > 1) {
+                                            val item = selectedItem
+                                            if (item == null) { Toast.makeText(context, "Please select an item", Toast.LENGTH_SHORT).show(); return@IconButton }
+
+                                            val existingItem = receiptItems.find { it.item.itemId == item.itemId }
+                                            if (existingItem != null) {
+                                                showDuplicateItemDialog = true
+                                            } else if (isBatchEnabled) {
+                                                if (selectedBatchForAdd.isBlank()) {
                                                     showBatchSelectionDialog = true
                                                 } else {
-                                                    selectedItem?.let { item ->
-                                                        val effectiveRate = getEffectiveRate(item, selectedLedger)
-                                                        val mrpForItem = if (isBatchEnabled) (item.batchMrp ?: item.mrp ?: 0.0) else (item.mrp ?: 0.0)
-                                                        val batchId = if (isBatchEnabled) (item.batch?.firstOrNull()?.batchNo ?: "B1") else "B1"
-                                                        val disc = itemDiscountInput.text.toDoubleOrNull() ?: 0.0
-                                                        receiptItems.add(ReceiptItemState(item, bQ, q, effectiveRate, mrpForItem, disc, batchId))
-                                                        val conv = item.unitConversion?.toDoubleOrNull() ?: 1.0
-                                                        viewModel.syncTmpItem(item.itemId!!, (bQ * conv) + q, batchId = batchId)
-
-                                                        selectedItem = null; boxQuantity = TextFieldValue(""); quantity = TextFieldValue(""); itemDiscountInput = TextFieldValue("")
-                                                        scope.launch { itemsVerticalScrollState.animateScrollTo(itemsVerticalScrollState.maxValue) }
-                                                        showItemDialog = true
-                                                    }
+                                                    beginAddReceiptItem(item, selectedBatchForAdd)
                                                 }
+                                            } else {
+                                                beginAddReceiptItem(item, "B1")
                                             }
                                         },
                                         modifier = Modifier.padding(bottom = 4.dp)
@@ -867,6 +953,7 @@ fun CreateReceiptScreen(
                                                         onDiscountChange = { entry.itemDiscount = it },
                                                         onBatchClick = {
                                                             selectedItem = entry.item
+                                                            selectedBatchForAdd = entry.selectedBatch
                                                             showBatchSelectionDialog = true
                                                         }
                                                     )
@@ -1032,7 +1119,10 @@ fun CreateReceiptScreen(
                                             values = transactionValues,
                                             onValueChange = viewModel::onTransactionValueChange,
                                             customers = customers,
-                                            staff = empid
+                                            staff = empid,
+                                            ledgers = allLedgers,
+                                            partyLedger = selectedLedger,
+                                            storeSelectedIdsForLookupTables = true
                                         )
                                     }
                                 }
@@ -1053,43 +1143,69 @@ fun CreateReceiptScreen(
             title = { Text("Select Batch") },
             text = {
                 Column {
-                    selectedItem?.batch?.forEach { batch ->
-                        ListItem(
-                            headlineContent = { Text(batch.batchNo) },
-                            supportingContent = { Text("Stock: ${batch.stock}") },
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                // Check if item already in cart
-                                val existingEntry = receiptItems.find { it.item.itemId == selectedItem?.itemId }
-                                if (existingEntry != null) {
-                                    existingEntry.selectedBatch = batch.batchNo
-                                    val bQ = existingEntry.boxQty.text.toDoubleOrNull() ?: 0.0
-                                    val q = existingEntry.qty.text.toDoubleOrNull() ?: 0.0
-                                    val conv = existingEntry.item.unitConversion?.toDoubleOrNull() ?: 1.0
-                                    viewModel.syncTmpItem(existingEntry.item.itemId!!, (bQ * conv) + q, batchId = batch.batchNo)
-                                } else {
-                                    selectedItem?.let { item ->
-                                        val bQ = if (isBoxEnabled) (boxQuantity.text.toIntOrNull() ?: 0) else 0
-                                        val q = if (isQtyEnabled) (quantity.text.toIntOrNull() ?: 0) else (if (!isBoxEnabled) 1 else 0)
-                                        val effectiveRate = getEffectiveRate(item, selectedLedger)
-                                        val mrpForItem = if (isBatchEnabled) (item.batchMrp ?: item.mrp ?: 0.0) else (item.mrp ?: 0.0)
-                                        val disc = itemDiscountInput.text.toDoubleOrNull() ?: 0.0
-                                        
-                                        receiptItems.add(ReceiptItemState(item, bQ, q, effectiveRate, mrpForItem, disc, batch.batchNo))
-                                        val conv = item.unitConversion?.toDoubleOrNull() ?: 1.0
-                                        viewModel.syncTmpItem(item.itemId!!, (bQ * conv) + q, batchId = batch.batchNo)
-                                    }
-                                }
-                                selectedItem = null; boxQuantity = TextFieldValue(""); quantity = TextFieldValue(""); itemDiscountInput = TextFieldValue("")
-                                showBatchSelectionDialog = false
-                                scope.launch { itemsVerticalScrollState.animateScrollTo(itemsVerticalScrollState.maxValue) }
-                                showItemDialog = true
-                            }
+                    val availableBatches = selectedItem?.batch.orEmpty()
+                    if (availableBatches.isEmpty()) {
+                        Text(
+                            "No batches are available for this item.",
+                            modifier = Modifier.padding(16.dp),
+                            color = MaterialTheme.colorScheme.error
                         )
-                        HorizontalDivider()
+                    } else {
+                        availableBatches.forEach { batch ->
+                            ListItem(
+                                headlineContent = { Text(batch.batchNo) },
+                                supportingContent = { Text("Stock: ${batch.stock}") },
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    val existingEntry = receiptItems.find {
+                                        it.item.itemId == selectedItem?.itemId
+                                    }
+                                    if (existingEntry != null) {
+                                        existingEntry.selectedBatch = batch.batchNo
+                                        val boxQty =
+                                            existingEntry.boxQty.text.toDoubleOrNull() ?: 0.0
+                                        val qty = existingEntry.qty.text.toDoubleOrNull() ?: 0.0
+                                        val conversion =
+                                            existingEntry.item.unitConversion?.toDoubleOrNull()
+                                                ?: 1.0
+                                        existingEntry.item.itemId?.let { itemId ->
+                                            viewModel.syncTmpItem(
+                                                itemId,
+                                                (boxQty * conversion) + qty,
+                                                batchId = batch.batchNo
+                                            )
+                                        }
+                                        selectedItem = null
+                                        selectedBatchForAdd = ""
+                                    } else {
+                                        selectedBatchForAdd = batch.batchNo
+                                    }
+                                    showBatchSelectionDialog = false
+                                }
+                            )
+                            HorizontalDivider()
+                        }
                     }
                 }
             },
             confirmButton = { TextButton(onClick = { showBatchSelectionDialog = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (showProductEntryDialog && pendingProductItem != null) {
+        val pendingEntry = pendingProductItem!!
+        ProductEntryDialogs(
+            itemName = pendingEntry.item.itemName.orEmpty(),
+            count = pendingProductCount,
+            initialEntries = pendingEntry.productEntries,
+            onConfirm = { entries ->
+                showProductEntryDialog = false
+                pendingProductItem = null
+                commitReceiptItem(pendingEntry, entries)
+            },
+            onDismiss = {
+                showProductEntryDialog = false
+                pendingProductItem = null
+            }
         )
     }
 
@@ -1191,9 +1307,31 @@ fun CreateReceiptScreen(
                     if (isSavingReceipt) return@Button
                     selectedLedger?.let { ledger ->
                         isSavingReceipt = true
-                        val itemsToSave = receiptItems.map {
-                            val bQ = it.boxQty.text.toDoubleOrNull() ?: 0.00; val uQ = it.qty.text.toDoubleOrNull() ?: 0.00; val conv = it.item.unitConversion?.toIntOrNull() ?: 1; val totalQty = (bQ * conv) + uQ; val disc = it.itemDiscount.text.toDoubleOrNull() ?: 0.0
-                            SalesOrderItem(item = it.item, boxQty = bQ, unitQty = uQ, rate = it.rate.text.toDoubleOrNull() ?: 0.0, totalQty = totalQty, mrp = it.mrp.text.toDoubleOrNull() ?: 0.0, amount = calculateRowAmount(it.boxQty.text, it.qty.text, it.rate.text, it.item.unitConversion ?: "1", it.itemDiscount.text), discount = disc)
+                        val itemsToSave = receiptItems.map { receiptItem ->
+                            val boxQty = receiptItem.boxQty.text.toDoubleOrNull() ?: 0.0
+                            val unitQty = receiptItem.qty.text.toDoubleOrNull() ?: 0.0
+                            val conversion = receiptItem.item.unitConversion?.toDoubleOrNull() ?: 1.0
+                            val totalQty = (boxQty * conversion) + unitQty
+                            val discount =
+                                receiptItem.itemDiscount.text.toDoubleOrNull() ?: 0.0
+                            SalesOrderItem(
+                                item = receiptItem.item,
+                                boxQty = boxQty,
+                                unitQty = unitQty,
+                                rate = receiptItem.rate.text.toDoubleOrNull() ?: 0.0,
+                                totalQty = totalQty,
+                                mrp = receiptItem.mrp.text.toDoubleOrNull() ?: 0.0,
+                                amount = calculateRowAmount(
+                                    receiptItem.boxQty.text,
+                                    receiptItem.qty.text,
+                                    receiptItem.rate.text,
+                                    receiptItem.item.unitConversion ?: "1",
+                                    receiptItem.itemDiscount.text
+                                ),
+                                discount = discount,
+                                batchId = receiptItem.selectedBatch,
+                                productEntries = receiptItem.productEntries
+                            )
                         }
                         viewModel.saveNewSalesReceipt(
                             ledger = ledger,
@@ -1279,7 +1417,13 @@ fun CreateReceiptScreen(
                                         }
                                     },
                                     trailingContent = { Row(verticalAlignment = Alignment.CenterVertically) { Text("₹$effectiveRate", color = if (isSelected) SuccessGreen else Color.Black); if (isSelected) { Spacer(modifier = Modifier.width(8.dp)); Icon(Icons.Default.CheckCircle, contentDescription = "Added", tint = SuccessGreen, modifier = Modifier.size(16.dp)) } } },
-                                    modifier = Modifier.fillMaxWidth().clickable { selectedItem = item; showItemDialog = false; itemSearchQuery = "" }
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        selectedItem = item
+                                        selectedBatchForAdd = ""
+                                        showItemDialog = false
+                                        itemSearchQuery = ""
+                                        if (isBatchEnabled) showBatchSelectionDialog = true
+                                    }
                                 )
                                 HorizontalDivider()
                             }

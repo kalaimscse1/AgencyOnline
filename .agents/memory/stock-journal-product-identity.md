@@ -1,9 +1,9 @@
 ---
-name: Stock journal product identity
-description: The invariant for serialized-product changes made through Stock Journal.
+name: Serialized product identity
+description: Preserve existing product masters and serial/IMEI codes in sales and Stock Journal movements.
 ---
 
-Stock Journal edits and deletes must preserve existing product master rows and their original serial/IMEI product numbers. They may create or soft-delete transaction movement rows only; an edit must not recreate, rename, replace, or mutate a product master.
+Sales and Stock Journal movements must preserve existing product master rows and their original serial/IMEI product numbers. Sales may create movement rows only after resolving each code to an existing active product master; Stock Journal edits and deletes may create or soft-delete movement rows only. Neither flow may recreate, rename, replace, or mutate a product master.
 
 **Why:** Existing product codes are inventory identity and may be referenced by other transactions.
 

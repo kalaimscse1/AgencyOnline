@@ -1,2 +1,2 @@
-- [Stock journal product identity](stock-journal-product-identity.md) — edits and deletes may reconcile movement rows, but must preserve existing product masters and serial/IMEI codes.
+- [Serialized product identity](stock-journal-product-identity.md) — sales and Stock Journal movements must preserve existing product masters and serial/IMEI codes.
 - [Transaction settings preservation](transaction-settings-preservation.md) — add table-backed settings through optional UI paths; preserve each existing screen’s save behavior.

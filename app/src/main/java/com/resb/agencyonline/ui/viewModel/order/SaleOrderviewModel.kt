@@ -45,6 +45,14 @@ class SaleOrderViewModel @Inject constructor(
         "TOTAL"
     )
 
+    private fun isReservedTransactionSetting(setting: InvTransactionSettingsResponse): Boolean {
+        val name = setting.name?.trim()?.uppercase()
+        val tableName = setting.tableName.orEmpty().trim().lowercase()
+        return name != null &&
+            name in reservedTransactionSettingNames &&
+            !(name == "-" && tableName == "ledger")
+    }
+
     private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
@@ -72,7 +80,7 @@ class SaleOrderViewModel @Inject constructor(
                     !setting.row.isNullOrBlank() &&
                     setting.locked?.trim()?.uppercase() !in setOf("H", "HIDE") &&
                     setting.dataType?.trim()?.uppercase() != "CALCULATION" &&
-                    setting.name?.trim()?.uppercase() !in reservedTransactionSettingNames
+                    !isReservedTransactionSetting(setting)
             }
         }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -267,7 +275,7 @@ class SaleOrderViewModel @Inject constructor(
                 }
 
                 _allTransactionSettings.value = transSettings.filter {
-                    it.name?.trim()?.uppercase() !in reservedTransactionSettingNames &&
+                            !isReservedTransactionSetting(it) &&
                             it.dataType?.trim()?.uppercase() != "CALCULATION" &&
                             it.isActive == true
                 }
@@ -292,7 +300,11 @@ class SaleOrderViewModel @Inject constructor(
             .lowercase()
             .replace("_", "")
             .replace("-", "")
-        if (tableName in setOf("customerid", "empid", "billnoid", "billnoid1")) {
+        if (tableName in setOf(
+                "customerid", "empid", "billnoid", "billnoid1",
+                "ledgerid", "vehicleid", "quotationid"
+            )
+        ) {
             return false
         }
         val dataType = setting.dataType.orEmpty().trim().uppercase()
@@ -454,6 +466,18 @@ class SaleOrderViewModel @Inject constructor(
         _transactionValues.update { it + (settingId to value) }
     }
 
+    suspend fun requiresProductEntries(itemId: String): Boolean {
+        if (sessionManager.getInventorySetting()?.product != true) return false
+        val tenant = sessionManager.getCompanyCode() ?: ""
+        val response = apiService.getMenuItemById(itemId, tenant)
+        check(response.isSuccessful) {
+            "Unable to load product settings for item $itemId (HTTP ${response.code()})"
+        }
+        val menuItem = response.body()
+            ?: throw IllegalStateException("Product settings were empty for item $itemId")
+        return menuItem.show_product
+    }
+
     fun saveNewSalesReceipt(
         ledger: InvLedgerMaster,
         items: List<SalesOrderItem>,
@@ -504,68 +528,132 @@ class SaleOrderViewModel @Inject constructor(
                         "IGST ledger could not be loaded. HTTP ${igstLedgerResponse.code()}"
                     )
 
-                val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
+                val inventorySettings = sessionManager.getInventorySetting()
+                val isBatchEnabled = inventorySettings?.batch == true
+                val isProductEnabled = inventorySettings?.product == true
+                val productDetailsToSave = mutableListOf<InvProductDetailsRequest>()
+                val seenProductNumbers = mutableSetOf<String>()
 
                 for (salesItem in items) {
+                    val itemId = salesItem.item.itemId
+                        ?: throw IllegalStateException("A selected item is missing its item ID")
                     val batchId = if (isBatchEnabled) {
-                        val batches =
-                            apiService.getAllBatches(salesItem.item.itemId ?: "", tenant).body()
-                                ?: emptyList()
-                        batches.getOrNull(0)?.batch_number ?: ""
+                        salesItem.batchId.trim().also {
+                            check(it.isNotBlank()) {
+                                "Select a batch for ${salesItem.item.itemName ?: "this item"}"
+                            }
+                        }
                     } else "B1"
 
-                    val menuRes = apiService.getMenuItemById(salesItem.item.itemId ?: "", tenant)
-                    if (menuRes.isSuccessful) {
-                        val menu = menuRes.body()
-                            ?: throw IllegalStateException(
-                                "Menu item ${salesItem.item.itemId ?: ""} returned an empty response body"
-                            )
-
-                        val taxSplits = apiService.getTaxById(menu.tax_id, tenant)
-                        val cgstPer = taxSplits.cgst_per
-                        val sgstPer = taxSplits.sgst_per
-                        val totalTaxPer = taxSplits.tax_per
-
-                        val gstResult = calculateGst(
-                            amount = salesItem.amount,
-                            gstRate = totalTaxPer,
-                            isInclusive = isTaxIncluded,
-                            sgst = sgstPer,
-                            cgst = cgstPer
-                        )
-
-                        detailsToSave.add(
-                            SalesDetailsRequest(
-                                sales_master_id = salesMasterId,
-                                menu_item_id = salesItem.item.itemId ?: "",
-                                unit_id = menu.unit_id,
-                                qty = salesItem.unitQty.toDouble(),
-                                box = salesItem.boxQty,
-                                rate = salesItem.rate,
-                                amount = gstResult.basePrice,
-                                discount = salesItem.discount,
-                                batch_id = batchId,
-                                tax_id = menu.tax_id,
-                                tax_amount = gstResult.gstAmount,
-                                cgst_per = if (ledger.igstStatus == "YES") 0.00 else cgstPer,
-                                cgst_amt = if (ledger.igstStatus == "YES") 0.00 else gstResult.cgst,
-                                sgst_per = if (ledger.igstStatus == "YES") 0.00 else sgstPer,
-                                sgst_amt = if (ledger.igstStatus == "YES") 0.00 else gstResult.sgst,
-                                igst_per = if (ledger.igstStatus == "YES") totalTaxPer else 0.00,
-                                igst_amt = if (ledger.igstStatus == "YES") gstResult.gstAmount else 0.00,
-                                profit_per = 0.0,
-                                profit_amt = 0.0,
-                                total = gstResult.totalPrice,
-                                is_active = true,
-                                free_qty = 0.0
-                            )
-                        )
-
-                        totalTaxAmount += gstResult.gstAmount
-                        totalAmount += gstResult.basePrice
-                        totalBox += salesItem.boxQty
-                        totalQtyCount += salesItem.unitQty
+                    val menuRes = apiService.getMenuItemById(itemId, tenant)
+                    check(menuRes.isSuccessful) {
+                        "Menu item $itemId could not be loaded. HTTP ${menuRes.code()}"
                     }
+                    val menu = menuRes.body()
+                        ?: throw IllegalStateException(
+                            "Menu item $itemId returned an empty response body"
+                        )
+
+                    if (isProductEnabled && menu.show_product) {
+                        val expectedProductCount = salesItem.totalQty.toInt()
+                        check(
+                            expectedProductCount > 0 &&
+                                (salesItem.totalQty - expectedProductCount.toDouble()) in
+                                -0.000001..0.000001
+                        ) {
+                            "Serialized product quantity must be a positive whole number for ${menu.menu_item_name}"
+                        }
+                        check(salesItem.productEntries.size == expectedProductCount) {
+                            "Enter one existing serial/IMEI code for each unit of ${menu.menu_item_name}"
+                        }
+
+                        salesItem.productEntries.forEach { entry ->
+                            val productNo = entry.imeiOrSerial.trim()
+                            check(productNo.isNotBlank()) {
+                                "A serial/IMEI code is required for ${menu.menu_item_name}"
+                            }
+                            check(seenProductNumbers.add(productNo.uppercase())) {
+                                "Serial/IMEI code $productNo is entered more than once"
+                            }
+                            val productResponse =
+                                apiService.getInvProductMasterByProductNo(productNo, tenant)
+                            check(productResponse.isSuccessful) {
+                                "Unable to look up product code $productNo. HTTP ${productResponse.code()}"
+                            }
+                            val productMaster = productResponse.body().orEmpty()
+                                .asSequence()
+                                .map { it.productMaster }
+                                .firstOrNull {
+                                    it.is_active &&
+                                        it.item.menu_item_id == itemId &&
+                                        it.product_no.equals(productNo, ignoreCase = true)
+                                }
+                                ?: throw IllegalStateException(
+                                    "Existing product code $productNo was not found for ${menu.menu_item_name}; product masters are not created or changed by a sale"
+                                )
+
+                            productDetailsToSave += InvProductDetailsRequest(
+                                product_master_id = productMaster.product_master_id,
+                                ledger_id = ledger.ledgerId ?: "",
+                                godown_id = (sessionManager.getUser()?.godown?.godown_id ?: 1L).toString(),
+                                product_date = getCurrentDateModern(),
+                                member = transaction?.transactionGroup?.voucher_id ?: "",
+                                member_id = salesMasterId,
+                                bill_no = salesMasterId,
+                                purpose = "SALES",
+                                bagin = 0.0,
+                                bagout = 1.0,
+                                row = "0L",
+                                batch_id = batchId,
+                                is_active = true
+                            )
+                        }
+                    }
+
+                    val taxSplits = apiService.getTaxById(menu.tax_id, tenant)
+                    val cgstPer = taxSplits.cgst_per
+                    val sgstPer = taxSplits.sgst_per
+                    val totalTaxPer = taxSplits.tax_per
+
+                    val gstResult = calculateGst(
+                        amount = salesItem.amount,
+                        gstRate = totalTaxPer,
+                        isInclusive = isTaxIncluded,
+                        sgst = sgstPer,
+                        cgst = cgstPer
+                    )
+
+                    detailsToSave.add(
+                        SalesDetailsRequest(
+                            sales_master_id = salesMasterId,
+                            menu_item_id = itemId,
+                            unit_id = menu.unit_id,
+                            qty = salesItem.unitQty.toDouble(),
+                            box = salesItem.boxQty,
+                            rate = salesItem.rate,
+                            amount = gstResult.basePrice,
+                            discount = salesItem.discount,
+                            batch_id = batchId,
+                            tax_id = menu.tax_id,
+                            tax_amount = gstResult.gstAmount,
+                            cgst_per = if (ledger.igstStatus == "YES") 0.00 else cgstPer,
+                            cgst_amt = if (ledger.igstStatus == "YES") 0.00 else gstResult.cgst,
+                            sgst_per = if (ledger.igstStatus == "YES") 0.00 else sgstPer,
+                            sgst_amt = if (ledger.igstStatus == "YES") 0.00 else gstResult.sgst,
+                            igst_per = if (ledger.igstStatus == "YES") totalTaxPer else 0.00,
+                            igst_amt = if (ledger.igstStatus == "YES") gstResult.gstAmount else 0.00,
+                            profit_per = 0.0,
+                            profit_amt = 0.0,
+                            total = gstResult.totalPrice,
+                            is_active = true,
+                            free_qty = 0.0
+                        )
+                    )
+
+                    totalTaxAmount += gstResult.gstAmount
+                    totalAmount += gstResult.basePrice
+                    totalBox += salesItem.boxQty
+                    totalQtyCount += salesItem.unitQty
                 }
 
                 val currentExtraCharges = calculateExtraCharges(totalAmount)
@@ -603,18 +691,36 @@ class SaleOrderViewModel @Inject constructor(
                             ?: throw IllegalStateException(
                                 "Unit ${detail.unit_id} could not be loaded. HTTP ${unitResponse.code()}"
                             )
-                        apiService.createSalesDetails(detail, tenant)
-                        apiService.updateStockMinus(detail.menu_item_id, detail.qty, tenant)
+                        val salesDetailResponse = apiService.createSalesDetails(detail, tenant)
+                        check(salesDetailResponse.isSuccessful) {
+                            "Sales detail could not be saved for item ${detail.menu_item_id}"
+                        }
+                        val totalItemQty = detail.qty + (unit.conversion * detail.box)
+                        val itemStockResponse =
+                            apiService.updateStockMinus(detail.menu_item_id, totalItemQty, tenant)
+                        check(itemStockResponse.isSuccessful) {
+                            "Item stock could not be updated for item ${detail.menu_item_id}"
+                        }
                         if (isBatchEnabled && detail.batch_id.isNotBlank()) {
-                            val batch = try {
-                                apiService.getBatchByBatchNumber(detail.batch_id, tenant).body()
-                            } catch (_: Exception) {
-                                null
+                            val batchResponse =
+                                apiService.getBatchByBatchNumber(detail.batch_id, tenant)
+                            check(batchResponse.isSuccessful) {
+                                "Batch ${detail.batch_id} could not be loaded"
                             }
-                            if (batch != null) {
-                                val qty =
-                                    batch.stock_qty - (detail.qty + (unit.conversion * detail.box))
-                                apiService.updateStockQtyByBatchNumber(detail.batch_id, qty, tenant)
+                            val batch = batchResponse.body()
+                                ?: throw IllegalStateException(
+                                    "Batch ${detail.batch_id} returned an empty response body"
+                                )
+                            val newBatchQty =
+                                batch.stock_qty - (detail.qty + (unit.conversion * detail.box))
+                            val batchStockResponse =
+                                apiService.updateStockQtyByBatchNumber(
+                                    detail.batch_id,
+                                    newBatchQty,
+                                    tenant
+                                )
+                            check(batchStockResponse.isSuccessful) {
+                                "Batch stock could not be updated for ${detail.batch_id}"
                             }
                         }
                     }
@@ -644,14 +750,60 @@ class SaleOrderViewModel @Inject constructor(
                             transaction_id = transactionId
                         )
                     }
-                    apiService.createBulkItemDetails(itemDetails, tenant)
+                    val itemDetailsResponse =
+                        apiService.createBulkItemDetails(itemDetails, tenant)
+                    check(itemDetailsResponse.isSuccessful) {
+                        "Item movement details could not be saved for bill $salesMasterId"
+                    }
 
+                    if (productDetailsToSave.isNotEmpty()) {
+                        val productDetailsResponse =
+                            apiService.createBulkInvProductDetails(productDetailsToSave, tenant)
+                        check(productDetailsResponse.isSuccessful) {
+                            "Product movement details could not be saved for bill $salesMasterId"
+                        }
+                    }
+
+                    val configuredLedgerDetails = mutableListOf<TblLedgerDetailIdRequest>()
                     try {
                         val transSettings = apiService.getInvTransactionSettingsByTransactionId(
                             transactionId,
                             tenant
                         )
                         val selectedSettingRows = _selectedTransactionSettingRows.value
+                        fun normalizedTableName(value: String?): String =
+                            value.orEmpty().trim().lowercase().filter(Char::isLetterOrDigit)
+
+                        val needsLedgerLookup = transSettings.any { setting ->
+                            val row = setting.row
+                            val tableName = normalizedTableName(setting.tableName)
+                            val name = setting.name?.trim()?.lowercase().orEmpty()
+                            row != null &&
+                                row in selectedSettingRows &&
+                                (tableName == "ledgerid" ||
+                                    (tableName == "ledger" && name !in setOf("-", "cash")))
+                        }
+                        val settingLedgers = if (needsLedgerLookup) {
+                            val response = apiService.findAllLedgerWithScheme(tenant)
+                            check(response.isSuccessful) {
+                                "Configured ledgers could not be loaded"
+                            }
+                            response.body().orEmpty()
+                        } else {
+                            emptyList()
+                        }
+
+                        fun resolveSettingLedgerId(value: String): String {
+                            val normalizedValue = value.trim()
+                            return settingLedgers.firstOrNull {
+                                it.ledgerId?.equals(normalizedValue, ignoreCase = true) == true ||
+                                    it.ledgerName?.equals(normalizedValue, ignoreCase = true) == true
+                            }?.ledgerId
+                                ?: throw IllegalStateException(
+                                    "Select a valid ledger for transaction setting"
+                                )
+                        }
+
                         val transDetailsRequests = transSettings.mapNotNull { setting ->
                             when (setting.name?.uppercase()) {
                                 "SALES", "BILL" -> {
@@ -790,16 +942,30 @@ class SaleOrderViewModel @Inject constructor(
                                 else -> {
                                     if (setting.row?.let { it in selectedSettingRows } == true) {
                                         val row = setting.row.orEmpty()
-                                        val enteredValue = _transactionValues.value[row]
-                                            ?: setting.defaultValue ?: "0.0"
+                                        val tableName = normalizedTableName(setting.tableName)
+                                        val rawValue = _transactionValues.value[row]
+                                            ?: setting.defaultValue
+                                            ?: if (tableName == "ledgerid") {
+                                                setting.name.orEmpty()
+                                            } else {
+                                                "0.0"
+                                            }
+                                        val enteredValue = if (tableName == "ledgerid") {
+                                            resolveSettingLedgerId(rawValue)
+                                        } else {
+                                            rawValue
+                                        }
                                         val isPercentageSetting =
                                             setting.dataType?.trim()?.uppercase() in
                                                 setOf("P", "PCT", "PERCENT", "PERCENTAGE")
-                                        val storedAmount = if (isPercentageSetting) {
-                                            val percentage = enteredValue.toDoubleOrNull() ?: 0.0
-                                            (totalAmount * percentage / 100.0).toString()
-                                        } else {
-                                            enteredValue
+                                        val storedAmount = when {
+                                            tableName == "ledgerid" -> enteredValue
+                                            isPercentageSetting -> {
+                                                val percentage =
+                                                    enteredValue.toDoubleOrNull() ?: 0.0
+                                                (totalAmount * percentage / 100.0).toString()
+                                            }
+                                            else -> enteredValue
                                         }
                                         InvTransactionDetailsRequest(
                                             transactionId = transactionId,
@@ -807,7 +973,11 @@ class SaleOrderViewModel @Inject constructor(
                                             member = transaction?.transactionGroup?.voucher_id ?: "",
                                             memberId = transaction?.transactionGroup?.starting_no ?: "",
                                             billNo = setting.row,
-                                            name = setting.name,
+                                            name = if (tableName == "ledgerid") {
+                                                enteredValue
+                                            } else {
+                                                setting.name
+                                            },
                                             percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
                                             amount = storedAmount,
                                             dataType = setting.dataType,
@@ -824,24 +994,38 @@ class SaleOrderViewModel @Inject constructor(
                             }
                         }
                         if (transDetailsRequests.isNotEmpty()) {
-                            apiService.addAllInvTransactionDetailsRaw(
-                                transDetailsRequests,
-                                tenant
-                            )
+                            val transactionDetailsResponse =
+                                apiService.addAllInvTransactionDetailsRaw(
+                                    transDetailsRequests,
+                                    tenant
+                                )
+                            check(transactionDetailsResponse.isSuccessful) {
+                                "Transaction details could not be saved for bill $salesMasterId"
+                            }
                         }
                         transSettings.filter {
                             it.row?.let { row -> row in selectedSettingRows } == true
                         }.forEach { setting ->
                             val row = setting.row ?: return@forEach
-                            when (setting.tableName?.lowercase()) {
+                            val tableName = normalizedTableName(setting.tableName)
+                            val savedValue = transDetailsRequests
+                                .firstOrNull { it.billNo == row }
+                                ?.amount
+                                ?: _transactionValues.value[row]
+                                ?: setting.defaultValue
+                                ?: ""
+                            when (tableName) {
                                 "customerid" -> {
-                                    val customers = apiService.getAllCustomers(tenant)
-                                    val customer = customers.body()?.find {
-                                        it.customer_name == _transactionValues.value[row]
+                                    val customer = _customersValues.value.find {
+                                        it.customer_id == savedValue ||
+                                            it.customer_name.equals(savedValue, ignoreCase = true)
                                     }
-                                    apiService.createCustomerDetails(
+                                        ?: throw IllegalStateException(
+                                            "Select a valid customer for transaction setting ${setting.name.orEmpty()}"
+                                        )
+                                    val response = apiService.createCustomerDetails(
                                         CustomerDetails(
-                                            customer_id = customer?.customer_id ?: "",
+                                            customer_id = customer.customer_id,
                                             ledger_id = ledger.ledgerId ?: "",
                                             date = getCurrentDateModern(),
                                             member = transaction?.transactionGroup?.voucher_id ?: "",
@@ -853,15 +1037,21 @@ class SaleOrderViewModel @Inject constructor(
                                         ),
                                         tenant
                                     )
+                                    check(response.isSuccessful) {
+                                        "Customer details could not be saved for bill $salesMasterId"
+                                    }
                                 }
                                 "empid" -> {
-                                    val empIds = apiService.getAllEmpIds(tenant)
-                                    val employeeId = empIds.body()?.find {
-                                        it.emp_name == _transactionValues.value[row]
+                                    val employee = _empValues.value.find {
+                                        it.emp_id == savedValue ||
+                                            it.emp_name.equals(savedValue, ignoreCase = true)
                                     }
-                                    apiService.createEmpDetails(
+                                        ?: throw IllegalStateException(
+                                            "Select a valid employee for transaction setting ${setting.name.orEmpty()}"
+                                        )
+                                    val response = apiService.createEmpDetails(
                                         EmpDetails(
-                                            emp_id = employeeId?.emp_id ?: "",
+                                            emp_id = employee.emp_id,
                                             ledger_id = ledger.ledgerId ?: "",
                                             date = getCurrentDateModern(),
                                             member = transaction?.transactionGroup?.voucher_id ?: "",
@@ -873,9 +1063,40 @@ class SaleOrderViewModel @Inject constructor(
                                         ),
                                         tenant
                                     )
+                                    check(response.isSuccessful) {
+                                        "Employee details could not be saved for bill $salesMasterId"
+                                    }
+                                }
+                                "ledger" -> {
+                                    val settingName = setting.name?.trim().orEmpty()
+                                    val targetLedgerId = if (
+                                        settingName.equals("-", ignoreCase = true) ||
+                                        settingName.equals("cash", ignoreCase = true)
+                                    ) {
+                                        ledger.ledgerId.orEmpty()
+                                    } else {
+                                        resolveSettingLedgerId(settingName)
+                                    }
+                                    val amount = savedValue.toDoubleOrNull() ?: 0.0
+                                    val isDebit = setting.accounts?.trim()?.uppercase().orEmpty() in
+                                        setOf("D", "DEBIT")
+                                    configuredLedgerDetails += TblLedgerDetailIdRequest(
+                                        id = targetLedgerId,
+                                        bill_no = salesMasterId,
+                                        date = getCurrentDateModern(),
+                                        time = getCurrentTimeModern(),
+                                        party_member = transaction?.transactionGroup?.voucher_name
+                                            ?: "",
+                                        member = transaction?.transactionGroup?.voucher_id ?: "",
+                                        member_id = transaction?.transactionGroup?.starting_no ?: "",
+                                        purpose = setting.name ?: "BILL-$salesMasterId",
+                                        amount_in = if (isDebit) 0.0 else amount,
+                                        amount_out = if (isDebit) amount else 0.0,
+                                        party_id = ledger.ledgerId ?: ""
+                                    )
                                 }
                                 "billnoid", "billnoid1" -> {
-                                    apiService.createBillNoId(
+                                    val response = apiService.createBillNoId(
                                         TblBillnoid(
                                             billnoid = "${transaction?.transactionGroup?.voucher_id ?: ""}-${transaction?.transactionGroup?.starting_no ?: ""}-${getCurrentDateModern()}",
                                             billno= salesMasterId,
@@ -889,10 +1110,17 @@ class SaleOrderViewModel @Inject constructor(
                                         ),
                                         tenant
                                     )
+                                    check(response.isSuccessful) {
+                                        "Bill number details could not be saved for bill $salesMasterId"
+                                    }
                                 }
                             }
                         }
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        throw IllegalStateException(
+                            "Transaction settings could not be saved for bill $salesMasterId: ${e.message}",
+                            e
+                        )
                     }
 
                     val currentOutstanding = ledger.outstanding.toSafeDouble()
@@ -912,7 +1140,7 @@ class SaleOrderViewModel @Inject constructor(
                         val sgstPer = taxSplits.sgst_per
                         val igstPer = taxSplits.igst_per
                         val totalTaxPer = taxSplits.tax_per
-                        apiService.createGstDetails(
+                        val gstDetailsResponse = apiService.createGstDetails(
                             GstDetails(
                                 gst_id = gstId,
                                 gst_type_id = salesMasterId,
@@ -934,6 +1162,9 @@ class SaleOrderViewModel @Inject constructor(
                             ),
                             tenant
                         )
+                        check(gstDetailsResponse.isSuccessful) {
+                            "GST details could not be saved for bill $salesMasterId"
+                        }
                     }
 
                     val ledgerDetails = listOf(
@@ -1006,10 +1237,14 @@ class SaleOrderViewModel @Inject constructor(
                             amount_out = totalAmount,
                             party_id = salesLedger.ledger_id
                         )
-                    )
-                    apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
+                    ) + configuredLedgerDetails
+                    val ledgerDetailsResponse =
+                        apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
+                    check(ledgerDetailsResponse.isSuccessful) {
+                        "Ledger details could not be saved for bill $salesMasterId"
+                    }
 
-                    apiService.createAuditing(
+                    val auditingResponse = apiService.createAuditing(
                         TblAuditingRequest(
                             id = ledger.ledgerId ?: "",
                             modify_date = getCurrentDateModern(),
@@ -1026,6 +1261,9 @@ class SaleOrderViewModel @Inject constructor(
                         ),
                         tenant
                     )
+                    check(auditingResponse.isSuccessful) {
+                        "Audit details could not be saved for bill $salesMasterId"
+                    }
                     val voucherDetailsResponse = apiService.createVoucherDetails(
                         TblVoucherDetailsRequest(
                             voucher_primary = transaction?.transactionGroup?.voucher_id ?: "",
@@ -1067,6 +1305,10 @@ class SaleOrderViewModel @Inject constructor(
                             "Vehicle details could not be saved for bill $salesMasterId"
                         }
                     }
+                } else {
+                    throw IllegalStateException(
+                        "Sales master could not be saved for bill $salesMasterId (HTTP ${masterResponse.code()})"
+                    )
                 }
                 saveSucceeded = true
             } catch (e: Exception) {
@@ -1086,7 +1328,9 @@ data class SalesOrderItem(
     val totalQty: Double,
     val mrp: Double,
     val amount: Double,
-    val discount: Double = 0.0
+    val discount: Double = 0.0,
+    val batchId: String = "",
+    val productEntries: List<ProductEntry> = emptyList()
 )
 
 data class GstResult(

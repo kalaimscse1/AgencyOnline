@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.resb.agencyonline.model.EmpId
+import com.resb.agencyonline.model.InvLedgerMaster
 import com.resb.agencyonline.model.InvTransactionSettingsResponse
 import com.resb.agencyonline.model.TblCustomer
 import com.resb.agencyonline.model.TblStaff
@@ -71,7 +72,10 @@ fun TransactionSettingsCard(
     onAddSettingClick: (() -> Unit)? = null,
     onRemoveSettingClick: ((String) -> Unit)? = null,
     emptyMessage: String = "No transaction settings selected.",
-    emptyValue: String = ""
+    emptyValue: String = "",
+    ledgers: List<InvLedgerMaster> = emptyList(),
+    partyLedger: InvLedgerMaster? = null,
+    storeSelectedIdsForLookupTables: Boolean = false
 ) {
     if (settings.isEmpty() && onAddSettingClick == null) return
 
@@ -115,8 +119,13 @@ fun TransactionSettingsCard(
             }
             settings.forEach { setting ->
                 val settingId = setting.row ?: return@forEach
-                val value = values[settingId] ?: setting.defaultValue ?: emptyValue
+                val tableKey = setting.tableName.orEmpty().lowercase().filter(Char::isLetterOrDigit)
+                val value = values[settingId]
+                    ?: setting.defaultValue
+                    ?: if (tableKey == "ledgerid") setting.name.orEmpty() else emptyValue
                 val tableName = setting.tableName?.lowercase()
+                val usesPartyLedger = partyLedger != null && tableKey == "ledger" &&
+                    setting.name?.trim()?.lowercase().orEmpty() in setOf("-", "cash")
 
                 if (onRemoveSettingClick != null) {
                     Row(
@@ -143,15 +152,51 @@ fun TransactionSettingsCard(
                 }
 
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    if (isItemTableTransactionSetting(tableName) && tableItems.isNotEmpty()) {
+                    if (isItemTableTransactionSetting(tableKey) && tableItems.isNotEmpty()) {
                         TransactionTableItemDropdown(
                             label = setting.name ?: "Item",
                             value = value,
                             tableItems = tableItems,
                             onSelected = { selected -> onValueChange(settingId, selected) }
                         )
-                    } else if (tableName == "customerid") {
-                        val selectedCustomer = customers.find { it.customer_name == value }
+                    } else if (usesPartyLedger) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                "Ledger: ${partyLedger?.ledgerName ?: "Select the transaction ledger first"}",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedTextField(
+                                value = value,
+                                onValueChange = { newValue ->
+                                    if (
+                                        newValue.isEmpty() ||
+                                        newValue.matches(Regex("^\\d*\\.?\\d*$"))
+                                    ) {
+                                        onValueChange(settingId, newValue)
+                                    }
+                                },
+                                label = { Text("${setting.name ?: "Ledger"} Amount", fontSize = 11.sp) },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Decimal
+                                ),
+                                suffix = {
+                                    if (!setting.accounts.isNullOrBlank()) {
+                                        Text(setting.accounts.orEmpty(), fontSize = 10.sp)
+                                    }
+                                },
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = PrimaryGreen,
+                                    focusedLabelColor = PrimaryGreen
+                                )
+                            )
+                        }
+                    } else if (tableKey == "customerid") {
+                        val selectedCustomer = customers.find {
+                            it.customer_id == value || it.customer_name == value
+                        }
                         TransactionDropdownField(
                             label = setting.name ?: "Customer",
                             value = selectedCustomer?.customer_name ?: value,
@@ -161,20 +206,56 @@ fun TransactionSettingsCard(
                                     it.customer_id.contains(query, ignoreCase = true) 
                                 }.map { it.customer_id to it.customer_name }
                             },
-                            onSelected = { id -> onValueChange(settingId, id) }
+                            onSelected = { id, name ->
+                                onValueChange(
+                                    settingId,
+                                    if (storeSelectedIdsForLookupTables) id else name
+                                )
+                            }
                         )
-                    } else if (tableName == "empid") {
-                        val selectedStaff = staff.find { it.emp_name == value }
+                    } else if (tableKey == "empid") {
+                        val selectedStaff = staff.find {
+                            it.emp_id == value || it.emp_name == value
+                        }
                         TransactionDropdownField(
                             label = setting.name ?: "Employee",
                             value = selectedStaff?.emp_name ?: value,
                             onSearch = { query ->
                                 staff.filter { 
                                     it.emp_name.contains(query, ignoreCase = true) ||
-                                    it.emp_name.contains(query, ignoreCase = true)
+                                    it.emp_id.contains(query, ignoreCase = true)
                                 }.map { it.emp_id to it.emp_name }
                             },
-                            onSelected = { id -> onValueChange(settingId, id) }
+                            onSelected = { id, name ->
+                                onValueChange(
+                                    settingId,
+                                    if (storeSelectedIdsForLookupTables) id else name
+                                )
+                            }
+                        )
+                    } else if (tableKey == "ledgerid" && ledgers.isNotEmpty()) {
+                        val selectedSettingLedger = ledgers.find {
+                            it.ledgerId == value || it.ledgerName == value
+                        }
+                        TransactionDropdownField(
+                            label = setting.name ?: "Ledger",
+                            value = selectedSettingLedger?.ledgerName ?: value,
+                            onSearch = { query ->
+                                ledgers.filter {
+                                    it.ledgerName?.contains(query, ignoreCase = true) == true ||
+                                        it.ledgerId?.contains(query, ignoreCase = true) == true
+                                }.mapNotNull { ledger ->
+                                    val id = ledger.ledgerId
+                                    val name = ledger.ledgerName
+                                    if (id != null && name != null) id to name else null
+                                }
+                            },
+                            onSelected = { id, name ->
+                                onValueChange(
+                                    settingId,
+                                    if (storeSelectedIdsForLookupTables) id else name
+                                )
+                            }
                         )
                     } else {
                         OutlinedTextField(
@@ -361,7 +442,7 @@ fun TransactionTableItemDropdown(
                     name.contains(query, ignoreCase = true)
             }
         },
-        onSelected = onSelected
+        onSelected = { _, name -> onSelected(name) }
     )
 }
 
@@ -370,7 +451,7 @@ private fun TransactionDropdownField(
     label: String,
     value: String,
     onSearch: (String) -> List<Pair<String, String>>,
-    onSelected: (String) -> Unit
+    onSelected: (String, String) -> Unit
 ) {
     var showDialog by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
@@ -432,7 +513,7 @@ private fun TransactionDropdownField(
                                 headlineContent = { Text(name) },
                                 supportingContent = { Text(id, fontSize = 12.sp) },
                                 modifier = Modifier.clickable {
-                                    onSelected(name)
+                                    onSelected(id, name)
                                     showDialog = false
                                 }
                             )
