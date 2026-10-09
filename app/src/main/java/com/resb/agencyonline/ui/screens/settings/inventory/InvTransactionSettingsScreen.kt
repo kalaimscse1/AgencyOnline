@@ -23,7 +23,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import com.resb.agencyonline.util.CustomDialog
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
@@ -469,7 +469,7 @@ private fun SpreadsheetDropdownCell(
     }
 
     if (showDialog) {
-        Dialog(onDismissRequest = { showDialog = false }) {
+        CustomDialog(onDismissRequest = { showDialog = false }) {
             Card(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 shape = RoundedCornerShape(8.dp),

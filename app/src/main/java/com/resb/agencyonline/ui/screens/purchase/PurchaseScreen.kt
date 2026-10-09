@@ -31,7 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import com.resb.agencyonline.util.CustomDialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.resb.agencyonline.ui.components.TransactionTableItemDropdown
 import com.resb.agencyonline.ui.components.isItemTableTransactionSetting
@@ -422,7 +422,7 @@ fun PurchaseScreen(
 @Composable
 fun ProductEntryDialog(itemName: String, count: Int, onConfirm: (List<ProductEntry>) -> Unit, onDismiss: () -> Unit) { 
     val imeis = remember(count) { List(count) { mutableStateOf("") } }
-    Dialog(onDismissRequest = onDismiss) {
+    CustomDialog(onDismissRequest = onDismiss) {
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text("Product Details - $itemName", fontWeight = FontWeight.Bold)

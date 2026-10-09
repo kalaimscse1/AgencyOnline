@@ -42,7 +42,7 @@ import java.time.Instant
 import java.time.ZoneId
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.window.Dialog
+import com.resb.agencyonline.util.CustomDialog
 
 @SuppressLint("DefaultLocale")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -856,7 +856,7 @@ private fun PE_TotalRow(label: String, value: String) {
 
 @Composable
 private fun PE_SelectionDialog(title: String, searchHint: String, searchValue: String, onSearchChange: (String) -> Unit, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    Dialog(onDismissRequest = onDismiss) {
+    CustomDialog(onDismissRequest = onDismiss) {
         Card(shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(8.dp)) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.fillMaxWidth().background(PrimaryGreen).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {

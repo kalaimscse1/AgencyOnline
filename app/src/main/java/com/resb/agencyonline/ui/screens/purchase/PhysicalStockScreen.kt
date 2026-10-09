@@ -29,7 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import com.resb.agencyonline.util.CustomDialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
@@ -252,7 +252,7 @@ fun PhysicalStockScreen(
     }
 
     if (showLedgerDialog) {
-        Dialog(onDismissRequest = { showLedgerDialog = false }) {
+        CustomDialog(onDismissRequest = { showLedgerDialog = false }) {
             Card(shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(8.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
                     Text("Select Ledger", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = PrimaryGreen)
@@ -286,7 +286,7 @@ fun PhysicalStockScreen(
     }
 
     if (showItemDialog) {
-        Dialog(onDismissRequest = { showItemDialog = false }) {
+        CustomDialog(onDismissRequest = { showItemDialog = false }) {
             Card(shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(8.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
                     Text("Select Item", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = PrimaryGreen)
@@ -322,7 +322,7 @@ fun PhysicalStockScreen(
     }
 
     if (showBatchDialog) {
-        Dialog(onDismissRequest = { showBatchDialog = false }) {
+        CustomDialog(onDismissRequest = { showBatchDialog = false }) {
             Card(shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(8.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
                     Text("Select Batch", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = PrimaryGreen)
@@ -346,7 +346,7 @@ fun PhysicalStockScreen(
     }
 
     if (showEditBillDialog) {
-        Dialog(onDismissRequest = { showEditBillDialog = false }) {
+        CustomDialog(onDismissRequest = { showEditBillDialog = false }) {
             Card(shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(8.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
                     Text("Select Physical Stock to Edit", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = PrimaryGreen)

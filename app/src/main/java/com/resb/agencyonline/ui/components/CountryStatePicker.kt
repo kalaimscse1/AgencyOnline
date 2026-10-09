@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import com.resb.agencyonline.util.CustomDialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.resb.agencyonline.model.Country
@@ -165,7 +165,7 @@ private fun CountryPickerDialog(
         else countries.filter { it.name.contains(query, ignoreCase = true) }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    CustomDialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(12.dp),
             tonalElevation = 6.dp,
@@ -220,7 +220,7 @@ private fun StatePickerDialog(
         else states.filter { it.name.contains(query, ignoreCase = true) }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    CustomDialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(12.dp),
             tonalElevation = 6.dp,

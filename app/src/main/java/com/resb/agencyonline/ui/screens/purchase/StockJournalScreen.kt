@@ -30,7 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import com.resb.agencyonline.util.CustomDialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
@@ -62,6 +62,8 @@ fun StockJournalScreen(
     val menuItemResp by viewModel.selectedMenuItemResponse.collectAsState()
     val journalList by viewModel.journalList.collectAsState()
     val transactionEditorData by viewModel.transactionEditorData.collectAsState()
+    val availableTransactions by viewModel.availableTransactions.collectAsState()
+    val selectedTransaction by viewModel.selectedTransaction.collectAsState()
 
     val items = viewModel.itemMasters.collectAsState().value
     val godowns = viewModel.godowns.collectAsState().value
@@ -88,6 +90,8 @@ fun StockJournalScreen(
     var showBatchDialog by remember { mutableStateOf(false) }
     var showSuccessDialog by remember { mutableStateOf(false) }
     var showJournalListDialog by remember { mutableStateOf(false) }
+    var showTransactionDialog by remember { mutableStateOf(false) }
+    var transactionSearch by remember { mutableStateOf("") }
     var showProductEntryDialog by remember { mutableStateOf(false) }
     var successBillNo by remember { mutableStateOf("") }
 
@@ -269,7 +273,7 @@ fun StockJournalScreen(
 
     // ── Journal List Dialog ──────────────────────────────────────────────────
     if (showJournalListDialog) {
-        Dialog(onDismissRequest = { showJournalListDialog = false }) {
+        CustomDialog(onDismissRequest = { showJournalListDialog = false }) {
             Card(shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(8.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
                     Text("Select Journal to Edit", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = PrimaryGreen)
@@ -388,6 +392,17 @@ fun StockJournalScreen(
                                     fontSize = 14.sp,
                                     color = PrimaryGreen
                                 )
+
+                                if (availableTransactions.isNotEmpty()) {
+                                    PurchaseDropdownField(
+                                        label = "Transaction Type",
+                                        value = selectedTransaction?.transactionName ?: "Select Transaction",
+                                        placeholder = "Select Transaction",
+                                        onClick = { showTransactionDialog = true },
+                                        icon = Icons.Default.ReceiptLong
+                                    )
+                                }
+
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -869,7 +884,7 @@ fun PurchaseSelectionDialog(
     onDismiss: () -> Unit,
     content: @Composable () -> Unit
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    CustomDialog(onDismissRequest = onDismiss) {
         Card(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.8f), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(8.dp)) {
             Column(Modifier.fillMaxSize()) {
                 Row(
@@ -903,7 +918,7 @@ fun PurchaseBatchDialog(
     onNewBatch: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    CustomDialog(onDismissRequest = onDismiss) {
         Card(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.7f), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(8.dp)) {
             Column(Modifier.fillMaxSize()) {
                 Row(

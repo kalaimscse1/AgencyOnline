@@ -155,6 +155,9 @@ class SalesEditViewModel @Inject constructor(
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val staffId = sessionManager.getUser()?.staff_id ?: ""
                 val counterId = sessionManager.getUser()?.counter_id ?: ""
+                val godownId = originalMaster.godown_id.ifBlank {
+                    (sessionManager.getUser()?.godown?.godown_id ?: "")
+                }
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch == true
                 val isProductEnabled = sessionManager.getInventorySetting()?.product == true
@@ -372,6 +375,9 @@ class SalesEditViewModel @Inject constructor(
                 // ----------------------------------------------------------------
                 // 5. Update Ledger & Auditing
                 // ----------------------------------------------------------------
+                // ----------------------------------------------------------------
+                // 5. Update Ledger Balance
+                // ----------------------------------------------------------------
                 try {
                     val originalNetAmount = originalMaster.net_amount
                     val currentBalance = customer.opening_balance.toSafeDouble()
@@ -387,60 +393,21 @@ class SalesEditViewModel @Inject constructor(
                     )
                 } catch (_: Exception) { }
 
-                try {
-                    val voucherName = originalMaster.voucher.voucher_name ?: ""
-                    val voucherIdStr = originalMaster.voucher.voucher_id.toString()
-                    val ledgerDetails = listOf(
-                        TblLedgerDetailIdRequest(
-                            id = "5L",
-                            bill_no = salesMasterId,
-                            date = getCurrentDateModern(),
-                            time = getCurrentTimeModern(),
-                            party_member = voucherName,
-                            member = voucherIdStr,
-                            member_id = salesMasterId,
-                            purpose = "SALES EDIT - $salesMasterId",
-                            amount_in = totalNetAmount,
-                            amount_out = 0.0,
-                            party_id = customer.ledger_id
-                        ),
-                        TblLedgerDetailIdRequest(
-                            id = customer.ledger_id,
-                            bill_no = salesMasterId,
-                            date = getCurrentDateModern(),
-                            time = getCurrentTimeModern(),
-                            party_member = voucherName,
-                            member = voucherIdStr,
-                            member_id = salesMasterId,
-                            purpose = "SALES EDIT - $salesMasterId",
-                            amount_in = 0.0,
-                            amount_out = totalNetAmount,
-                            party_id = "5L"
-                        )
-                    )
-                    apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
-                } catch (_: Exception) { }
+                // ----------------------------------------------------------------
+                // 6. Fetch auxiliary ledgers, customers & employees for details
+                // ----------------------------------------------------------------
+                val salesLedger = try { apiService.getLedgerByName("Sales", tenant).body() } catch (_: Exception) { null }
+                val cgstLedger = try { apiService.getLedgerByName("CGST", tenant).body() } catch (_: Exception) { null }
+                val sgstLedger = try { apiService.getLedgerByName("SGST", tenant).body() } catch (_: Exception) { null }
+                val igstLedger = try { apiService.getLedgerByName("IGST", tenant).body() } catch (_: Exception) { null }
+                val settingLedgers = try { apiService.findAllLedgerWithScheme(tenant).body().orEmpty() } catch (_: Exception) { emptyList() }
+                val customerList = try { apiService.getAllCustomers(tenant).body().orEmpty() } catch (_: Exception) { emptyList() }
+                val employeeList = try { apiService.getAllEmpIds(tenant).body().orEmpty() } catch (_: Exception) { emptyList() }
 
-                try {
-                    apiService.createAuditing(
-                        TblAuditingRequest(
-                            id = "5L",
-                            modify_date = getCurrentDateModern(),
-                            modify_time = getCurrentTimeModern(),
-                            groups = "MODIFIED",
-                            counter_id = counterId,
-                            user_id = staffId,
-                            created_date = getCurrentDateModern(),
-                            member = "${originalMaster.voucher.voucher_id}",
-                            member_id = salesMasterId,
-                            narration = "SALES EDIT - $salesMasterId",
-                            credit = totalNetAmount,
-                            debit = 0.0
-                        ),
-                        tenant
-                    )
-                } catch (_: Exception) { }
-
+                // ----------------------------------------------------------------
+                // 7. Transaction details, empdetails & customerdetails
+                // ----------------------------------------------------------------
+                val configuredLedgerDetails = mutableListOf<TblLedgerDetailIdRequest>()
                 try {
                     val transactionSettings = _allTransactionSettings.value
                     val transactionDetails = transactionSettings.map { setting ->
@@ -456,10 +423,112 @@ class SalesEditViewModel @Inject constructor(
                                 totalTaxAmount,
                                 currentExtraCharges,
                                 overDiscount,
-                                customer.igst_status == "YES",
+                                isIgst,
                                 rawValue
                             )
                         }
+
+                        val settingTableName = setting.tableName?.trim()?.lowercase()?.filter(Char::isLetterOrDigit).orEmpty()
+                        val settingName = setting.name?.trim().orEmpty()
+
+                        // Check customerdetails
+                        if (settingTableName in setOf("customer", "customerid")) {
+                            val custVal = rawValue.takeIf { it.isNotBlank() }
+                            if (custVal != null) {
+                                val foundCustomer = customerList.find {
+                                    it.customer_id == custVal || it.customer_name.equals(custVal, ignoreCase = true)
+                                }
+                                if (foundCustomer != null) {
+                                    try {
+                                        apiService.createCustomerDetails(
+                                            CustomerDetails(
+                                                customer_id = foundCustomer.customer_id,
+                                                ledger_id = customer.ledger_id,
+                                                date = getCurrentDateModern(),
+                                                member = originalMaster.voucher.voucher_id,
+                                                member_id = salesMasterId,
+                                                bill_no = salesMasterId,
+                                                purpose = "Bill No $salesMasterId",
+                                                amount_in = totalNetAmount.toBigDecimal(),
+                                                amount_out = BigDecimal.ZERO
+                                            ),
+                                            tenant
+                                        )
+                                    } catch (_: Exception) {}
+                                }
+                            }
+                        }
+
+                        // Check empdetails
+                        if (settingTableName == "empid") {
+                            val empVal = rawValue.takeIf { it.isNotBlank() }
+                            if (empVal != null) {
+                                val foundEmp = employeeList.find {
+                                    it.emp_id == empVal || it.emp_name.equals(empVal, ignoreCase = true)
+                                }
+                                if (foundEmp != null) {
+                                    try {
+                                        apiService.createEmpDetails(
+                                            EmpDetails(
+                                                emp_id = foundEmp.emp_id,
+                                                ledger_id = customer.ledger_id,
+                                                date = getCurrentDateModern(),
+                                                member = originalMaster.voucher.voucher_id,
+                                                member_id = salesMasterId,
+                                                bill_no = salesMasterId,
+                                                purpose = "Bill No $salesMasterId",
+                                                amount_in = totalNetAmount.toBigDecimal(),
+                                                amount_out = BigDecimal.ZERO
+                                            ),
+                                            tenant
+                                        )
+                                    } catch (_: Exception) {}
+                                }
+                            }
+                        }
+
+                        // Check ledger details for transaction setting
+                        if (settingTableName in setOf("ledger", "ledgerid")) {
+                            val isDashOrCash = settingName.equals("-", ignoreCase = true) ||
+                                settingName.equals("cash", ignoreCase = true)
+
+                            val targetLedgerId = if (isDashOrCash) {
+                                customer.ledger_id
+                            } else {
+                                val matched = settingLedgers.firstOrNull {
+                                    it.ledgerId?.equals(settingName, ignoreCase = true) == true ||
+                                        it.ledgerName?.equals(settingName, ignoreCase = true) == true ||
+                                        it.ledgerId?.equals(rawValue, ignoreCase = true) == true ||
+                                        it.ledgerName?.equals(rawValue, ignoreCase = true) == true
+                                }
+                                matched?.ledgerId.orEmpty()
+                            }
+
+                            val targetPartyId = if (isDashOrCash) {
+                                salesLedger?.ledger_id.orEmpty()
+                            } else {
+                                customer.ledger_id
+                            }
+
+                            if (targetLedgerId.isNotBlank()) {
+                                val amt = storedAmount.toDoubleOrNull() ?: 0.0
+                                val isDebit = setting.accounts?.trim()?.uppercase().orEmpty() in setOf("D", "DEBIT")
+                                configuredLedgerDetails += TblLedgerDetailIdRequest(
+                                    id = targetLedgerId,
+                                    bill_no = salesMasterId,
+                                    date = getCurrentDateModern(),
+                                    time = getCurrentTimeModern(),
+                                    party_member = originalMaster.voucher.voucher_name ?: "",
+                                    member = originalMaster.voucher.voucher_id ?: "",
+                                    member_id = salesMasterId,
+                                    purpose = setting.name ?: "BILL-$salesMasterId",
+                                    amount_in = if (isDebit) 0.0 else amt,
+                                    amount_out = if (isDebit) amt else 0.0,
+                                    party_id = targetPartyId
+                                )
+                            }
+                        }
+
                         InvTransactionDetailsRequest(
                             transactionId = transactionId,
                             transactionDate = getCurrentDateModern(),
@@ -482,6 +551,157 @@ class SalesEditViewModel @Inject constructor(
                     }
                 } catch (_: Exception) { }
 
+                // ----------------------------------------------------------------
+                // 8. Insert Ledger Details
+                // ----------------------------------------------------------------
+                try {
+                    val voucherName = originalMaster.voucher.voucher_name ?: ""
+                    val voucherIdStr = originalMaster.voucher.voucher_id ?: ""
+                    val salesId = salesLedger?.ledger_id ?: "5L"
+
+                    val ledgerDetails = buildList {
+                        // Configured transaction setting ledger details
+                        addAll(configuredLedgerDetails)
+
+                        // Sales ledger
+                        add(
+                            TblLedgerDetailIdRequest(
+                                id = salesId,
+                                bill_no = salesMasterId,
+                                date = getCurrentDateModern(),
+                                time = getCurrentTimeModern(),
+                                party_member = voucherName,
+                                member = voucherIdStr,
+                                member_id = salesMasterId,
+                                purpose = "",
+                                amount_in = totalAmount,
+                                amount_out = 0.0,
+                                party_id = customer.ledger_id
+                            )
+                        )
+
+                        // Tax ledgers
+                        if (isIgst) {
+                            if (igstLedger != null) {
+                                add(
+                                    TblLedgerDetailIdRequest(
+                                        id = igstLedger.ledger_id,
+                                        bill_no = salesMasterId,
+                                        date = getCurrentDateModern(),
+                                        time = getCurrentTimeModern(),
+                                        party_member = voucherName,
+                                        member = voucherIdStr,
+                                        member_id = salesMasterId,
+                                        purpose = "",
+                                        amount_in = totalTaxAmount,
+                                        amount_out = 0.0,
+                                        party_id = customer.ledger_id
+                                    )
+                                )
+                            }
+                        } else {
+                            if (cgstLedger != null) {
+                                add(
+                                    TblLedgerDetailIdRequest(
+                                        id = cgstLedger.ledger_id,
+                                        bill_no = salesMasterId,
+                                        date = getCurrentDateModern(),
+                                        time = getCurrentTimeModern(),
+                                        party_member = voucherName,
+                                        member = voucherIdStr,
+                                        member_id = salesMasterId,
+                                        purpose = "",
+                                        amount_in = totalTaxAmount / 2,
+                                        amount_out = 0.0,
+                                        party_id = customer.ledger_id
+                                    )
+                                )
+                            }
+                            if (sgstLedger != null) {
+                                add(
+                                    TblLedgerDetailIdRequest(
+                                        id = sgstLedger.ledger_id,
+                                        bill_no = salesMasterId,
+                                        date = getCurrentDateModern(),
+                                        time = getCurrentTimeModern(),
+                                        party_member = voucherName,
+                                        member = voucherIdStr,
+                                        member_id = salesMasterId,
+                                        purpose = "",
+                                        amount_in = totalTaxAmount / 2,
+                                        amount_out = 0.0,
+                                        party_id = customer.ledger_id
+                                    )
+                                )
+                            }
+                        }
+
+                        // Customer ledger entry
+                        add(
+                            TblLedgerDetailIdRequest(
+                                id = customer.ledger_id,
+                                bill_no = salesMasterId,
+                                date = getCurrentDateModern(),
+                                time = getCurrentTimeModern(),
+                                party_member = voucherName,
+                                member = voucherIdStr,
+                                member_id = salesMasterId,
+                                purpose = "",
+                                amount_in = 0.0,
+                                amount_out = totalNetAmount,
+                                party_id = salesId
+                            )
+                        )
+                    }
+                    apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
+                } catch (_: Exception) { }
+
+                // ----------------------------------------------------------------
+                // 9. Voucher Details
+                // ----------------------------------------------------------------
+                try {
+                    apiService.createVoucherDetails(
+                        TblVoucherDetailsRequest(
+                            voucher_primary = originalMaster.voucher.voucher_id,
+                            voucher_date = getCurrentDateModern(),
+                            voucher_time = getCurrentTimeModern(),
+                            id = customer.ledger_id,
+                            godown_id = sessionManager.getUser()?.godown?.godown_id?:"",
+                            counter_id = counterId,
+                            user_id = staffId,
+                            member = originalMaster.voucher.voucher_id,
+                            member_id = salesMasterId,
+                            narration = "BILL-$salesMasterId",
+                            debit = 0.0,
+                            credit = totalNetAmount
+                        ),
+                        tenant
+                    )
+                } catch (_: Exception) { }
+
+                // ----------------------------------------------------------------
+                // 10. Auditing (groups = "MODIFY")
+                // ----------------------------------------------------------------
+                try {
+                    apiService.createAuditing(
+                        TblAuditingRequest(
+                            id = customer.ledger_id,
+                            modify_date = getCurrentDateModern(),
+                            modify_time = getCurrentTimeModern(),
+                            groups = "MODIFY",
+                            counter_id = counterId,
+                            user_id = staffId,
+                            created_date = getCurrentDateModern(),
+                            member = originalMaster.voucher.voucher_id,
+                            member_id = salesMasterId,
+                            narration = "SALES EDIT - $salesMasterId",
+                            credit = totalNetAmount,
+                            debit = 0.0
+                        ),
+                        tenant
+                    )
+                } catch (_: Exception) { }
+
                 _saveState.value = SaveState.Success(salesMasterId)
             } catch (e: Exception) {
                 _saveState.value = SaveState.Error(e.message ?: "Unknown error occurred")
@@ -498,6 +718,8 @@ class SalesEditViewModel @Inject constructor(
             _saveState.value = SaveState.Saving
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
+                val staffId = sessionManager.getUser()?.staff_id ?: ""
+                val counterId = sessionManager.getUser()?.counter_id ?: ""
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch == true
                 val isProductEnabled = sessionManager.getInventorySetting()?.product == true
 
@@ -518,8 +740,8 @@ class SalesEditViewModel @Inject constructor(
                     is_active = false,
                     transaction_id = originalMaster.transaction.transactionId ?: "34L",
                     voucher_id = originalMaster.voucher.voucher_id,
-                    member =  originalMaster.member,
-                    member_id =  originalMaster.member_id
+                    member = originalMaster.member,
+                    member_id = originalMaster.member_id
                 )
                 
                 apiService.updateSalesMaster(salesMasterId, masterRequest, tenant)
@@ -591,6 +813,27 @@ class SalesEditViewModel @Inject constructor(
                             balance = newBalance
                         ),
                         tenantId = tenant
+                    )
+                } catch (_: Exception) {}
+
+                // 5. Create Auditing for CANCEL (groups = "DELETE")
+                try {
+                    apiService.createAuditing(
+                        TblAuditingRequest(
+                            id = originalMaster.ledger.ledger_id,
+                            modify_date = getCurrentDateModern(),
+                            modify_time = getCurrentTimeModern(),
+                            groups = "DELETE",
+                            counter_id = counterId,
+                            user_id = staffId,
+                            created_date = getCurrentDateModern(),
+                            member = originalMaster.voucher.voucher_id,
+                            member_id = salesMasterId,
+                            narration = "SALES CANCEL - $salesMasterId",
+                            credit = originalMaster.net_amount,
+                            debit = 0.0
+                        ),
+                        tenant
                     )
                 } catch (_: Exception) {}
 

@@ -148,6 +148,31 @@ private fun formAlignmentToTextAlign(alignment: String): TextAlign =
         else -> TextAlign.Start
     }
 
+private fun matchColumnKey(heading: String, index: Int): ReceiptColumnKey? {
+    val normalizedHeading = heading.filter { it.isLetterOrDigit() }.uppercase()
+    return when {
+        normalizedHeading in setOf("SNO", "SERIAL", "SLNO", "S", "NO") -> ReceiptColumnKey.SERIAL
+        normalizedHeading in setOf("ITEMCODE", "CODE") -> ReceiptColumnKey.ITEM_CODE
+        normalizedHeading in setOf("ITEMNAME", "ITEM", "PARTICULARS", "DESCRIPTION") -> ReceiptColumnKey.ITEM_NAME
+        normalizedHeading in setOf("UNIT", "PKG", "PACKAGE") -> ReceiptColumnKey.UNIT
+        normalizedHeading in setOf("BATCH", "BATCHNO") -> ReceiptColumnKey.BATCH
+        normalizedHeading in setOf("EXPIRY", "EXP", "EXPDATE") -> ReceiptColumnKey.EXPIRY
+        normalizedHeading == "MRP" -> ReceiptColumnKey.MRP
+        normalizedHeading in setOf("RATE", "PRICE", "UNITRATE", "SALESRATE") -> ReceiptColumnKey.RATE
+        normalizedHeading in setOf("TAXRATE", "TAX", "TAXPER", "GSTPER", "GST") -> ReceiptColumnKey.TAX_RATE
+        normalizedHeading in setOf("BOX", "BOXQTY", "BOXQUANTITY", "CASE", "CTN") -> ReceiptColumnKey.BOX
+        normalizedHeading in setOf("CONV", "CONVERSION") -> ReceiptColumnKey.CONVERSION
+        normalizedHeading in setOf("QTY", "QUANTITY", "UNITS") -> ReceiptColumnKey.QUANTITY
+        normalizedHeading in setOf("PCS", "PCSS", "PIECES") -> ReceiptColumnKey.PCS
+        normalizedHeading in setOf("NOS", "TOTALQTY", "NETQTY") -> ReceiptColumnKey.NOS
+        normalizedHeading in setOf("WEIGHT", "WT") -> ReceiptColumnKey.WEIGHT
+        normalizedHeading in setOf("DISC", "DISCOUNT", "DIS", "DISCPER", "DISPER") -> ReceiptColumnKey.DISCOUNT
+        normalizedHeading in setOf("FREE", "FREEQTY") -> ReceiptColumnKey.FREE
+        normalizedHeading in setOf("AMOUNT", "TOTAL", "NETAMOUNT", "TOTALAMOUNT", "AMT") -> ReceiptColumnKey.AMOUNT
+        else -> salesReceiptColumnOrder.getOrNull(index)
+    }
+}
+
 private fun salesReceiptColumns(settings: List<FormSettings>): List<ReceiptTableColumn> {
     val zeroBasedOrder = settings.any { it.order_by == 0 }
     return settings
@@ -155,34 +180,13 @@ private fun salesReceiptColumns(settings: List<FormSettings>): List<ReceiptTable
         .sortedBy { it.order_by }
         .mapNotNull { setting ->
             val index = if (zeroBasedOrder) setting.order_by else setting.order_by - 1
-            val key = salesReceiptColumnOrder.getOrNull(index) ?: return@mapNotNull null
+            val key = matchColumnKey(setting.heading, index) ?: return@mapNotNull null
             ReceiptTableColumn(
                 key = key,
                 title = setting.heading.ifBlank { key.name.replace('_', ' ') },
                 // Form-setting widths are character-like column sizes; 10dp per unit keeps
                 // the configured proportions usable in the horizontally-scrolling tables.
                 width = (setting.width * 10).dp,
-                alignment = formAlignmentToTextAlign(setting.alignment)
-            )
-        }
-}
-
-private fun salesReceiptColumnsWithoutFormWidths(
-    settings: List<FormSettings>
-): List<ReceiptTableColumn> {
-    val zeroBasedOrder = settings.any { it.order_by == 0 }
-    return settings
-        // A zero-sized form setting is disabled; positive values select visible columns.
-        // The positive size itself is intentionally not used for the main table layout.
-        .filter { it.width > 0 }
-        .sortedBy { it.order_by }
-        .mapNotNull { setting ->
-            val index = if (zeroBasedOrder) setting.order_by else setting.order_by - 1
-            val key = salesReceiptColumnOrder.getOrNull(index) ?: return@mapNotNull null
-            ReceiptTableColumn(
-                key = key,
-                title = setting.heading.ifBlank { key.name.replace('_', ' ') },
-                width = 1.dp,
                 alignment = formAlignmentToTextAlign(setting.alignment)
             )
         }
@@ -209,11 +213,22 @@ private fun fitReceiptColumnsToRow(
     // Reserve the row's horizontal padding and trailing delete/spacer area.
     val availableColumnWidth = (rowWidth - 16.dp - 48.dp).coerceAtLeast(1.dp)
     val minimumWidths = columns.map { minimumReceiptColumnWidth(it.key) }
-    val minimumTotalWidth = minimumWidths.fold(0.dp) { total, width -> total + width }
-    val extraWidthPerColumn =
-        ((availableColumnWidth - minimumTotalWidth).coerceAtLeast(0.dp) / columns.size.toFloat())
+    val requestedWidths = columns.mapIndexed { index, column ->
+        maxOf(minimumWidths[index], column.width)
+    }
+    val requestedTotal = requestedWidths.fold(0.dp) { total, width -> total + width }
+
+    if (requestedTotal <= availableColumnWidth) {
+        val extraWidthPerColumn =
+            (availableColumnWidth - requestedTotal) / columns.size.toFloat()
+        return columns.mapIndexed { index, column ->
+            column.copy(width = requestedWidths[index] + extraWidthPerColumn)
+        }
+    }
+
+    val scale = availableColumnWidth.value / requestedTotal.value
     return columns.mapIndexed { index, column ->
-        column.copy(width = minimumWidths[index] + extraWidthPerColumn)
+        column.copy(width = maxOf(minimumWidths[index], requestedWidths[index] * scale))
     }
 }
 
@@ -473,8 +488,7 @@ fun CreateReceiptScreen(
         salesFormSettings?.takeIf { it.isNotEmpty() }?.let(::salesReceiptColumns)
     }
     val configuredReceiptColumns = remember(salesFormSettings) {
-        salesFormSettings?.takeIf { it.isNotEmpty() }
-            ?.let(::salesReceiptColumnsWithoutFormWidths)
+        salesFormSettings?.takeIf { it.isNotEmpty() }?.let(::salesReceiptColumns)
     }
     val receiptTableColumns = configuredReceiptColumns
         ?: defaultReceiptColumns(isBoxEnabled, isQtyEnabled, confirmation = false)

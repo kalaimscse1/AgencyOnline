@@ -29,7 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import com.resb.agencyonline.util.CustomDialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.ui.components.ProductEntryDialogs
@@ -171,7 +171,7 @@ fun PhysicalStockEditScreen(
     }
 
     if (showLedgerDialog) {
-        Dialog(onDismissRequest = { showLedgerDialog = false }) {
+        CustomDialog(onDismissRequest = { showLedgerDialog = false }) {
             Card(shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(8.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
                     Text("Select Ledger", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = PrimaryGreen)

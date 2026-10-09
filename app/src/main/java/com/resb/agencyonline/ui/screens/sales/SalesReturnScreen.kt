@@ -31,7 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import com.resb.agencyonline.util.CustomDialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
@@ -659,7 +659,7 @@ private fun SalesDropdownField(label: String, value: String, placeholder: String
 
 @Composable
 private fun SalesSelectionDialog(title: String, searchHint: String, searchValue: String, onSearchChange: (String) -> Unit, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    Dialog(onDismissRequest = onDismiss) {
+    CustomDialog(onDismissRequest = onDismiss) {
         Card(shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(8.dp)) {
             Column(Modifier.fillMaxWidth()) {
                 Box(Modifier.fillMaxWidth().background(PrimaryGreen).padding(16.dp)) { Text(title, color = Color.White, fontWeight = FontWeight.Bold) }

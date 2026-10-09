@@ -1558,15 +1558,15 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): TblTmpItemMasterResponse
 
-    @GET("tmp-item-master/getTmpItemMastersByOrderId/order/{orderId}")
+    @GET("tmp-item-master/getTmpItemMastersByOrderId/order")
     suspend fun getTmpItemsByOrderId(
-        @Path("orderId") orderId: String,
+        @Query("orderId") orderId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): List<TblTmpItemMasterResponse>
 
-    @GET("tmp-item-master/getTmpItemMasterByOrderIdAndItemId/order/{orderId}/item/{itemId}")
+    @GET("tmp-item-master/getTmpItemMasterByOrderIdAndItemId/order/item/{itemId}")
     suspend fun getTmpItemByOrderAndItem(
-        @Path("orderId") orderId: String,
+        @Query("orderId") orderId: String,
         @Path("itemId") itemId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): TblTmpItemMasterResponse
@@ -1578,38 +1578,38 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): TblTmpItemMasterResponse
 
-    @DELETE("tmp-item-master/deleteByOrderId/order/{orderId}")
+    @DELETE("tmp-item-master/deleteByOrderId/order")
     suspend fun deleteByOrderId(
-        @Path("orderId") orderId: String,
+        @Query("orderId") orderId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Int
 
-    @DELETE("tmp-item-master/deleteByOrderIdAndItemId/order/{orderId}/item/{itemId}")
+    @DELETE("tmp-item-master/deleteByOrderIdAndItemId/order/item/{itemId}")
     suspend fun deleteByOrderIdAndItemId(
-        @Path("orderId") orderId: String,
+        @Query("orderId") orderId: String,
         @Path("itemId") itemId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Int
 
-    @PUT("tmp-item-master/updateTmpItemMasterQty/order/{orderId}/item/{itemId}/qty")
+    @PUT("tmp-item-master/updateTmpItemMasterQty/order/item/{itemId}/qty")
     suspend fun updateQty(
-        @Path("orderId") orderId: String,
-        @Path("itemId") itemId: Long,
+        @Query("orderId") orderId: String,
+        @Path("itemId") itemId: String,
         @Query("qty") qty: Double,
         @Header("X-Tenant-ID") tenantId: String
     ): Int
 
-    @GET("tmp-item-master/checkOrderIdAndItemId/order/{orderId}/item/{itemId}")
+    @GET("tmp-item-master/checkOrderIdAndItemId/order/item/{itemId}")
     suspend fun checkExists(
-        @Path("orderId") orderId: String,
-        @Path("itemId") itemId: Long,
+        @Query("orderId") orderId: String,
+        @Path("itemId") itemId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): ApiResponse<Boolean>
 
-    @GET("tmp-item-master/checkOrderIdAndItemIdAndBatchId/order/{orderId}/item/{itemId}/batch/{batchId}")
+    @GET("tmp-item-master/checkOrderIdAndItemIdAndBatchId/order/item/{itemId}/batch/{batchId}")
     suspend fun checkOrderIdAndItemIdAndBatchId(
-        @Path("orderId") orderId: String,
-        @Path("itemId") itemId: Long,
+        @Query("orderId") orderId: String,
+        @Path("itemId") itemId: String,
         @Path("batchId") batchId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<ApiResponse<Boolean>>
@@ -1622,37 +1622,37 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Map<String, Double>>
 
-    @GET("tmp-item-master/getTmpItemMasterByOrderIdAndItemIdAndBatchId/order/{orderId}/item/{itemId}/batch/{batchId}")
+    @GET("tmp-item-master/getTmpItemMasterByOrderIdAndItemIdAndBatchId/order/item/{itemId}/batch/{batchId}")
     suspend fun getTmpItemMasterByOrderIdAndItemIdAndBatchId(
-        @Path("orderId") orderId: String,
-        @Path("itemId") itemId: Long,
+        @Query("orderId") orderId: String,
+        @Path("itemId") itemId: String,
         @Path("batchId") batchId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<TblTmpItemMasterResponse>
 
 
-    @GET("tmp-item-master/getTmpItemMastersByOrderIdAndBatchId/order/{orderId}/batch/{batchId}")
+    @GET("tmp-item-master/getTmpItemMastersByOrderIdAndBatchId/order/batch/{batchId}")
     suspend fun getTmpItemMastersByOrderIdAndBatchId(
-        @Path("orderId") orderId: String,
+        @Query("orderId") orderId: String,
         @Path("batchId") batchId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<TblTmpItemMasterResponse>>
 
 
-    @PUT("tmp-item-master/updateTmpItemMasterQtyByBatchId/order/{orderId}/item/{itemId}/batch/{batchId}/qty")
+    @PUT("tmp-item-master/updateTmpItemMasterQtyByBatchId/order/item/{itemId}/batch/{batchId}/qty")
     suspend fun updateTmpItemMasterQtyByBatchId(
-        @Path("orderId") orderId: String,
-        @Path("itemId") itemId: Long,
+        @Query("orderId") orderId: String,
+        @Path("itemId") itemId: String,
         @Path("batchId") batchId: String,
         @Query("qty") qty: Double,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
 
-    @DELETE("tmp-item-master/deleteByOrderIdAndItemIdAndBatchId/order/{orderId}/item/{itemId}/batch/{batchId}")
+    @DELETE("tmp-item-master/deleteByOrderIdAndItemIdAndBatchId/order/item/{itemId}/batch/{batchId}")
     suspend fun deleteByOrderIdAndItemIdAndBatchId(
-        @Path("orderId") orderId: String,
-        @Path("itemId") itemId: Long,
+        @Query("orderId") orderId: String,
+        @Path("itemId") itemId: String,
         @Path("batchId") batchId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>

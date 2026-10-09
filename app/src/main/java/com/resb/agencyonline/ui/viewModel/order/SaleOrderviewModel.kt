@@ -1,5 +1,7 @@
 package com.resb.agencyonline.ui.viewModel.order
 
+import android.util.Log
+import androidx.annotation.OptIn
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.resb.agencyonline.model.*
@@ -164,26 +166,27 @@ class SaleOrderViewModel @Inject constructor(
                         setting.form_name.filter { it.isLetterOrDigit() }.uppercase()
                     }
                     val preferredFormNames = listOf(
-                        "ITEM SALES",
+                        "CREATERECEIPT",
+                        "ITEMSALES",
                         "ITEMSALESENTRY",
                         "SALES",
                         "SALESENTRY",
                         "SALESORDER",
                         "SALESBILL",
-                        "SALESINVOICE",
-                        "CREATERECEIPT"
+                        "SALESINVOICE"
                     )
                     val exactMatch = preferredFormNames.firstNotNullOfOrNull { settingsByFormName[it] }
                     val relatedSalesMatch = settingsByFormName.entries
                         .filter { (formName, _) ->
-                            formName.contains("SALE") &&
+                            (formName.contains("SALE") || formName.contains("RECEIPT")) &&
                                 listOf("RETURN", "PURCHASE", "WHOLESALE", "SALESMAN", "REPORT")
                                     .none { blockedName -> formName.contains(blockedName) }
                         }
                         .maxByOrNull { (formName, _) ->
                             when {
-                                formName == "ITEM SALES" -> 100
-                                formName.startsWith("ITEM SALES") -> 90
+                                formName == "CREATERECEIPT" || formName.contains("RECEIPT") -> 110
+                                formName == "ITEMSALES" -> 100
+                                formName.startsWith("ITEMSALES") -> 90
                                 formName == "SALES" -> 85
                                 formName.startsWith("SALES") -> 80
                                 formName.startsWith("SALE") -> 70
@@ -389,7 +392,7 @@ class SaleOrderViewModel @Inject constructor(
 
                 // Try to find if record already exists to get its ID for a full update
                 val existing = try {
-                    apiService.getTmpItemByOrderAndItem(orderId, itemId.toString(), tenant)
+                    apiService.getTmpItemByOrderAndItem(orderId, itemId, tenant)
                 } catch (e: Exception) {
                     null
                 }
@@ -785,28 +788,22 @@ class SaleOrderViewModel @Inject constructor(
                             val name = setting.name?.trim()?.lowercase().orEmpty()
                             row != null &&
                                 row in selectedSettingRows &&
-                                (tableName == "ledgerid" ||
-                                    (tableName == "ledger" && name !in setOf("-", "cash")))
+                                (tableName in setOf("ledgerid", "ledger") && name !in setOf("-", "cash"))
                         }
                         val settingLedgers = if (needsLedgerLookup) {
                             val response = apiService.findAllLedgerWithScheme(tenant)
-                            check(response.isSuccessful) {
-                                "Configured ledgers could not be loaded"
-                            }
-                            response.body().orEmpty()
+                            if (response.isSuccessful) response.body().orEmpty() else emptyList()
                         } else {
                             emptyList()
                         }
 
-                        fun resolveSettingLedgerId(value: String): String {
-                            val normalizedValue = value.trim()
+                        fun findLedgerInTable(value: String?): InvLedgerMaster? {
+                            val normalized = value?.trim().orEmpty()
+                            if (normalized.isBlank()) return null
                             return settingLedgers.firstOrNull {
-                                it.ledgerId?.equals(normalizedValue, ignoreCase = true) == true ||
-                                    it.ledgerName?.equals(normalizedValue, ignoreCase = true) == true
-                            }?.ledgerId
-                                ?: throw IllegalStateException(
-                                    "Select a valid ledger for transaction setting"
-                                )
+                                it.ledgerId?.equals(normalized, ignoreCase = true) == true ||
+                                    it.ledgerName?.equals(normalized, ignoreCase = true) == true
+                            }
                         }
 
                         val transDetailsRequests = transSettings.mapNotNull { setting ->
@@ -973,14 +970,14 @@ class SaleOrderViewModel @Inject constructor(
                                         } else {
                                             userSelectedValue
                                                 ?: setting.defaultValue
-                                                ?: if (tableName == "ledgerid") {
+                                                ?: if (tableName in setOf("ledgerid", "ledger")) {
                                                     setting.name.orEmpty()
                                                 } else {
                                                     "0.0"
                                                 }
                                         }
-                                        val enteredValue = if (tableName == "ledgerid") {
-                                            resolveSettingLedgerId(rawValue)
+                                        val enteredValue = if (tableName in setOf("ledgerid", "ledger")) {
+                                            findLedgerInTable(rawValue)?.ledgerId ?: rawValue
                                         } else {
                                             rawValue
                                         }
@@ -988,7 +985,6 @@ class SaleOrderViewModel @Inject constructor(
                                             setting.dataType?.trim()?.uppercase() in
                                                 setOf("P", "PCT", "PERCENT", "PERCENTAGE")
                                         val storedAmount = when {
-                                            tableName == "ledgerid" -> enteredValue
                                             isPercentageSetting -> {
                                                 val percentage =
                                                     enteredValue.toDoubleOrNull() ?: 0.0
@@ -1002,11 +998,7 @@ class SaleOrderViewModel @Inject constructor(
                                             member = transaction?.transactionGroup?.voucher_id ?: "",
                                             memberId = transaction?.transactionGroup?.starting_no ?: "",
                                             billNo = setting.row,
-                                            name = if (tableName == "ledgerid") {
-                                                enteredValue
-                                            } else {
-                                                setting.name
-                                            },
+                                            name = setting.name,
                                             percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
                                             amount = storedAmount,
                                             dataType = setting.dataType,
@@ -1108,33 +1100,43 @@ class SaleOrderViewModel @Inject constructor(
                                         "Employee details could not be saved for bill $salesMasterId"
                                     }
                                 }
-                                "ledger" -> {
+                                "ledgerid" -> {
                                     val settingName = setting.name?.trim().orEmpty()
-                                    val targetLedgerId = if (
-                                        settingName.equals("-", ignoreCase = true) ||
+                                    val isDashOrCash = settingName.equals("-", ignoreCase = true) ||
                                         settingName.equals("cash", ignoreCase = true)
-                                    ) {
+
+                                    val targetLedgerId = if (isDashOrCash) {
                                         ledger.ledgerId.orEmpty()
                                     } else {
-                                        resolveSettingLedgerId(settingName)
+                                        val matched = findLedgerInTable(settingName) ?: findLedgerInTable(savedValue)
+                                        matched?.ledgerId.orEmpty()
                                     }
-                                    val amount = savedValue.toDoubleOrNull() ?: 0.0
-                                    val isDebit = setting.accounts?.trim()?.uppercase().orEmpty() in
-                                        setOf("D", "DEBIT")
-                                    configuredLedgerDetails += TblLedgerDetailIdRequest(
-                                        id = targetLedgerId,
-                                        bill_no = salesMasterId,
-                                        date = getCurrentDateModern(),
-                                        time = getCurrentTimeModern(),
-                                        party_member = transaction?.transactionGroup?.voucher_name
-                                            ?: "",
-                                        member = transaction?.transactionGroup?.voucher_id ?: "",
-                                        member_id = transaction?.transactionGroup?.starting_no ?: "",
-                                        purpose = setting.name ?: "BILL-$salesMasterId",
-                                        amount_in = if (isDebit) 0.0 else amount,
-                                        amount_out = if (isDebit) amount else 0.0,
-                                        party_id = ledger.ledgerId ?: ""
-                                    )
+
+                                    val targetPartyId = if (isDashOrCash) {
+                                        salesLedger.ledger_id
+                                    } else {
+                                        ledger.ledgerId ?: ""
+                                    }
+
+                                    if (targetLedgerId.isNotBlank()) {
+                                        val amount = savedValue.toDoubleOrNull() ?: 0.0
+                                        val isDebit = setting.accounts?.trim()?.uppercase().orEmpty() in
+                                            setOf("D", "DEBIT")
+                                        configuredLedgerDetails += TblLedgerDetailIdRequest(
+                                            id = targetLedgerId,
+                                            bill_no = salesMasterId,
+                                            date = getCurrentDateModern(),
+                                            time = getCurrentTimeModern(),
+                                            party_member = transaction?.transactionGroup?.voucher_name
+                                                ?: "",
+                                            member = transaction?.transactionGroup?.voucher_id ?: "",
+                                            member_id = transaction?.transactionGroup?.starting_no ?: "",
+                                            purpose = setting.name ?: "BILL-$salesMasterId",
+                                            amount_in = if (isDebit) 0.0 else amount,
+                                            amount_out = if (isDebit) amount else 0.0,
+                                            party_id = targetPartyId
+                                        )
+                                    }
                                 }
                                 "billnoid", "billnoid1" -> {
                                     val response = apiService.createBillNoId(
@@ -1207,8 +1209,11 @@ class SaleOrderViewModel @Inject constructor(
                             "GST details could not be saved for bill $salesMasterId"
                         }
                     }
-
+                      Log.d("transledger","$configuredLedgerDetails")
                     val ledgerDetails = buildList {
+
+                        // Configured transaction setting ledger details
+                        addAll(configuredLedgerDetails)
 
                         // Sales ledger
                         add(
@@ -1280,6 +1285,21 @@ class SaleOrderViewModel @Inject constructor(
                                 )
                             )
                         }
+                        add(
+                            TblLedgerDetailIdRequest(
+                                id = ledger.ledgerId ?: "",
+                                bill_no = salesMasterId,
+                                date = getCurrentDateModern(),
+                                time = getCurrentTimeModern(),
+                                party_member = transaction?.transactionGroup?.voucher_name ?: "",
+                                member = transaction?.transactionGroup?.voucher_id ?: "",
+                                member_id = transaction?.transactionGroup?.starting_no ?: "",
+                                purpose = "",
+                                amount_in = 0.0,
+                                amount_out = totalNetAmount,
+                                party_id = salesLedger.ledger_id
+                            )
+                        )
                         }
                     val ledgerDetailsResponse =
                         apiService.insertSingleLedgerDetails(ledgerDetails, tenant)

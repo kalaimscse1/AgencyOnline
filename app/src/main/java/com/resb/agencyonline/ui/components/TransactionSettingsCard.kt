@@ -45,7 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import com.resb.agencyonline.util.CustomDialog
 import com.resb.agencyonline.model.EmpId
 import com.resb.agencyonline.model.InvLedgerMaster
 import com.resb.agencyonline.model.InvTransactionSettingsResponse
@@ -483,7 +483,7 @@ private fun TransactionDropdownField(
     )
 
     if (showDialog) {
-        Dialog(onDismissRequest = { showDialog = false }) {
+        CustomDialog(onDismissRequest = { showDialog = false }) {
             Card(
                 shape = RoundedCornerShape(12.dp),
                 elevation = CardDefaults.cardElevation(8.dp)

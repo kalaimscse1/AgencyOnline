@@ -70,6 +70,12 @@ class StockJournalViewModel @Inject constructor(
     private val _transactionEditorData = MutableStateFlow<TransactionEditorData?>(null)
     val transactionEditorData: StateFlow<TransactionEditorData?> = _transactionEditorData.asStateFlow()
 
+    private val _availableTransactions = MutableStateFlow<List<InvTransactionResponse>>(emptyList())
+    val availableTransactions: StateFlow<List<InvTransactionResponse>> = _availableTransactions.asStateFlow()
+
+    private val _selectedTransaction = MutableStateFlow<InvTransactionResponse?>(null)
+    val selectedTransaction: StateFlow<InvTransactionResponse?> = _selectedTransaction.asStateFlow()
+
     val itemMasters = _uiState.map { s -> if (s is UiState.Success) s.items else emptyList() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -88,18 +94,51 @@ class StockJournalViewModel @Inject constructor(
                     apiService.getAllGodowns(tenant).body()?.filter { it.is_active } ?: emptyList()
                 } catch (_: Exception) { emptyList() }
 
-                _transactionEditorData.value = loadTransactionEditorData(
-                    apiService = apiService,
-                    tenant = tenant,
-                    transactionName = "Stock Journal",
-                    fallbackTransactionId = "0L",
-                    billId = billId
-                )
+                val allTransactions = try {
+                    apiService.getAllInvTransactions(tenant)
+                } catch (_: Exception) { emptyList() }
+
+                val filtered = allTransactions.filter { trans ->
+                    trans.transactionGroup?.voucher_type?.contains("Stock Journal", ignoreCase = true) == true &&
+                    trans.status == true
+                }
+                _availableTransactions.value = filtered
+
+                val selected = filtered.firstOrNull() ?: allTransactions.find {
+                    it.transactionName?.contains("STOCK JOURNAL", ignoreCase = true) == true
+                }
+
+                if (selected != null) {
+                    selectTransaction(selected, billId)
+                } else {
+                    _transactionEditorData.value = loadTransactionEditorData(
+                        apiService = apiService,
+                        tenant = tenant,
+                        transactionName = "Stock Journal",
+                        fallbackTransactionId = "33L",
+                        billId = billId
+                    )
+                }
 
                 _uiState.value = UiState.Success(items, godowns)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to load data")
             }
+        }
+    }
+
+    fun selectTransaction(transaction: InvTransactionResponse, billId: String? = null) {
+        _selectedTransaction.value = transaction
+        viewModelScope.launch {
+            val tenant = sessionManager.getCompanyCode() ?: ""
+            _transactionEditorData.value = loadTransactionEditorData(
+                apiService = apiService,
+                tenant = tenant,
+                transactionId = transaction.transactionId,
+                transactionName = "Stock Journal",
+                fallbackTransactionId = "33L",
+                billId = billId
+            )
         }
     }
 
@@ -627,17 +666,14 @@ class StockJournalViewModel @Inject constructor(
                 val today = getCurrentDateModern()
                 val now = getCurrentTimeModern()
 
-                val billNo: String = try {
-                    val map = apiService.getOrderNo(tenant, counterId, "Stock Journal")
-                    map["order_master_id"] ?: "SJ-${System.currentTimeMillis()}"
-                } catch (_: Exception) { "SJ-${System.currentTimeMillis()}" }
+                val billNo: String = _selectedTransaction.value?.transactionGroup?.voucher_prefix + _selectedTransaction.value?.transactionGroup?.starting_no
                 val transactionId = try {
                     val allTransactions = apiService.getAllInvTransactions(tenant)
                     allTransactions.find { it.transactionName?.contains("Stock Journal", ignoreCase = true) == true }
                         ?.transactionId?.toLongOrNull() ?: 33L
                 } catch (_: Exception) { 33L }
 
-                val voucher = apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id?:"",sessionManager.getCompanyCode()?:"","STOCK_JOURNAL").body()!!
+//                val voucher = apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id?:"",sessionManager.getCompanyCode()?:"","STOCK_JOURNAL").body()!!
                 val totalAmount = cartItems.sumOf { it.amount }
                 val fromGodownLedger = apiService.getLedgerByName(fromGodown.godown_name, tenant).body()!!
                 val toGodownLedger = apiService.getLedgerByName(toGodown.godown_name, tenant).body()!!
@@ -651,8 +687,8 @@ class StockJournalViewModel @Inject constructor(
                             party_id     = fromGodownLedger.ledger_id.toString(),
                             bill_no      = billNo,
                             date         = today,
-                            member       = voucher.voucher_id.toString(),
-                            member_id    = billNo,
+                            member       = _selectedTransaction.value?.transactionGroup?.voucher_id?:"",
+                            member_id    = _selectedTransaction.value?.transactionGroup?.starting_no?:"",
                             bag_per_amt  = 0.0,
                             bag_in       = 0.0,
                             bag_out      = ci.totalQty,
@@ -669,8 +705,8 @@ class StockJournalViewModel @Inject constructor(
                             party_id     = fromGodownLedger.ledger_id.toString(),
                             bill_no      = billNo,
                             date         = today,
-                            member       = voucher.voucher_id.toString(),
-                            member_id    = billNo,
+                            member       = _selectedTransaction.value?.transactionGroup?.voucher_id?:"",
+                            member_id    = _selectedTransaction.value?.transactionGroup?.starting_no?:"",
                             bag_per_amt  = 0.0,
                             bag_in       = ci.totalQty,
                             bag_out      = 0.0,
@@ -713,8 +749,8 @@ class StockJournalViewModel @Inject constructor(
                                                  ledger_id = fromGodownLedger.ledger_id.toString(),
                                                  godown_id = fromGodown.godown_id.toString(),
                                                 product_date = today,
-                                                member = voucher.voucher_name,
-                                                member_id = billNo,
+                                                member       = _selectedTransaction.value?.transactionGroup?.voucher_id?:"",
+                                                member_id    = _selectedTransaction.value?.transactionGroup?.starting_no?:"",
                                                 bill_no = billNo,
                                                 purpose = "STOCK JOURNAL (OUT)",
                                                 bagin = 0.0,
@@ -731,8 +767,8 @@ class StockJournalViewModel @Inject constructor(
                                                  ledger_id = fromGodownLedger.ledger_id.toString(),
                                                  godown_id = toGodown.godown_id.toString(),
                                                 product_date = today,
-                                                member = voucher.voucher_name,
-                                                member_id = billNo,
+                                                member       = _selectedTransaction.value?.transactionGroup?.voucher_id?:"",
+                                                member_id    = _selectedTransaction.value?.transactionGroup?.starting_no?:"",
                                                 bill_no = billNo,
                                                 purpose = "STOCK JOURNAL (IN)",
                                                 bagin = 1.0,
@@ -755,10 +791,10 @@ class StockJournalViewModel @Inject constructor(
                         val value = editorData.values[setting.row]
                         if (value != null && setting.id != null) {
                             InvTransactionDetailsRequest(
-                                 transactionId = editorData.transactionId.toString(),
+                                transactionId = editorData.transactionId.toString(),
                                 transactionDate = today,
-                                member = voucher.voucher_name,
-                                memberId = billNo,
+                                member       = _selectedTransaction.value?.transactionGroup?.voucher_id?:"",
+                                memberId    = _selectedTransaction.value?.transactionGroup?.starting_no?:"",
                                 billNo = billNo,
                                 name = setting.name,
                                 percentage = java.math.BigDecimal.ZERO,
@@ -778,17 +814,20 @@ class StockJournalViewModel @Inject constructor(
                 }
 
                 val voucherNarration = remarks.ifBlank { "STOCK JOURNAL - $billNo" }
+
+                val voucherNameStr = _selectedTransaction.value?.transactionGroup?.voucher_name ?: "STOCK JOURNAL"
+
                 apiService.createVoucherDetails(
                     TblVoucherDetailsRequest(
-                         voucher_primary = voucher.voucher_id.toString(),
+                        voucher_primary = _selectedTransaction.value?.transactionGroup?.voucher_id?:"",
                         voucher_date    = today,
                         voucher_time    = now,
-                         id              = toGodownLedger.ledger_id.toString(),
-                         godown_id       = fromGodown.godown_id.toString(),
-                         counter_id      = counterId.toString(),
+                        id              = toGodownLedger.ledger_id,
+                        godown_id       = fromGodown.godown_id,
+                        counter_id      = counterId,
                         user_id         = staffId,
-                        member          = voucher.voucher_id.toString(),
-                        member_id       = billNo,
+                        member       = _selectedTransaction.value?.transactionGroup?.voucher_id?:"",
+                        member_id    = _selectedTransaction.value?.transactionGroup?.starting_no?:"",
                         narration       = voucherNarration,
                         debit           = totalAmount,
                         credit          = 0.0
@@ -796,34 +835,81 @@ class StockJournalViewModel @Inject constructor(
                     tenant
                 )
 
-                apiService.addLedgerDetails(
-                    TblLedgerDetailIdRequest(
-                         id           = toGodownLedger.ledger_id.toString(),
-                        bill_no      = billNo,
-                        date         = today,
-                        time         = now,
-                        party_member = billNo,
-                         party_id     = "1",
-                        member       = voucher.voucher_id.toString(),
-                        member_id    = billNo,
-                        purpose      = voucherNarration,
-                        amount_in    = 0.0,
-                        amount_out   = totalAmount
-                    ),
-                    tenant
-                )
+                val settingLedgers = try { apiService.findAllLedgerWithScheme(tenant).body().orEmpty() } catch (_: Exception) { emptyList() }
+                val configuredLedgerDetails = mutableListOf<TblLedgerDetailIdRequest>()
+                
+                _transactionEditorData.value?.settings?.forEach { setting ->
+                    val settingTableName = setting.tableName?.trim()?.lowercase()?.filter(Char::isLetterOrDigit).orEmpty()
+                    val settingName = setting.name?.trim().orEmpty()
+                    val savedVal = _transactionEditorData.value?.values?.get(setting.row).orEmpty()
+
+                    if (settingTableName in setOf("ledger", "ledgerid")) {
+                        val isDashOrCash = settingName.equals("-", ignoreCase = true) || settingName.equals("cash", ignoreCase = true)
+                        val targetLedgerId = if (isDashOrCash) {
+                            toGodownLedger.ledger_id.toString()
+                        } else {
+                            val matched = settingLedgers.firstOrNull {
+                                it.ledgerId?.equals(settingName, ignoreCase = true) == true ||
+                                it.ledgerName?.equals(settingName, ignoreCase = true) == true ||
+                                it.ledgerId?.equals(savedVal, ignoreCase = true) == true ||
+                                it.ledgerName?.equals(savedVal, ignoreCase = true) == true
+                            }
+                            matched?.ledgerId.orEmpty()
+                        }
+                        val targetPartyId = if (isDashOrCash) fromGodownLedger.ledger_id.toString() else toGodownLedger.ledger_id.toString()
+
+                        if (targetLedgerId.isNotBlank()) {
+                            val amt = savedVal.toDoubleOrNull() ?: 0.0
+                            val isDebit = setting.accounts?.trim()?.uppercase().orEmpty() in setOf("D", "DEBIT")
+                            configuredLedgerDetails += TblLedgerDetailIdRequest(
+                                id = targetLedgerId,
+                                bill_no = billNo,
+                                date = today,
+                                time = now,
+                                party_member = voucherNameStr,
+                                member       = _selectedTransaction.value?.transactionGroup?.voucher_id?:"",
+                                member_id    = _selectedTransaction.value?.transactionGroup?.starting_no?:"",
+                                purpose = setting.name ?: "BILL-$billNo",
+                                amount_in = if (isDebit) 0.0 else amt,
+                                amount_out = if (isDebit) amt else 0.0,
+                                party_id = targetPartyId
+                            )
+                        }
+                    }
+                }
+
+                val ledgerDetailsList = buildList {
+                    addAll(configuredLedgerDetails)
+                    add(
+                        TblLedgerDetailIdRequest(
+                            id           = toGodownLedger.ledger_id.toString(),
+                            bill_no      = billNo,
+                            date         = today,
+                            time         = now,
+                            party_member = billNo,
+                            party_id     = fromGodownLedger.ledger_id.toString(),
+                            member       = _selectedTransaction.value?.transactionGroup?.voucher_id?:"",
+                            member_id    = _selectedTransaction.value?.transactionGroup?.starting_no?:"",
+                            purpose      = voucherNarration,
+                            amount_in    = 0.0,
+                            amount_out   = totalAmount
+                        )
+                    )
+                }
+
+                apiService.insertSingleLedgerDetails(ledgerDetailsList, tenant)
 
                 apiService.createAuditing(
                     TblAuditingRequest(
-                         id           = fromGodown.godown_id.toString(),
+                        id           = fromGodown.godown_id.toString(),
                         modify_date  = today,
                         modify_time  = now,
                         groups       = "NEW",
-                         counter_id   = counterId,
+                        counter_id   = counterId,
                         user_id      = staffId,
                         created_date = today,
-                        member       = voucher.voucher_id.toString(),
-                        member_id    = billNo,
+                        member       = _selectedTransaction.value?.transactionGroup?.voucher_id?:"",
+                        member_id    = _selectedTransaction.value?.transactionGroup?.starting_no?:"",
                         narration    = voucherNarration,
                         credit       = 0.0,
                         debit        = totalAmount
@@ -831,10 +917,13 @@ class StockJournalViewModel @Inject constructor(
                     tenant
                 )
                 
-                try{
-                    var startingNo = voucher.starting_no.toLong()
-                    startingNo ++
-                     apiService.updateStartingNoByVoucherId(voucher.voucher_id,startingNo.toString(),tenant)
+                try {
+                    if (_selectedTransaction.value?.transactionGroup?.starting_no != null) {
+                        val startingNo =
+                            _selectedTransaction.value?.transactionGroup?.starting_no?.toLong()
+                                ?.plus(1)
+                        apiService.updateStartingNoByVoucherId(_selectedTransaction.value?.transactionGroup?.voucher_id?:"", startingNo.toString(), tenant)
+                    }
                 } catch (_: Exception) {}
 
                 _saveState.value = SaveState.Success(billNo)

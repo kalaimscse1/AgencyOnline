@@ -18,7 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import com.resb.agencyonline.util.CustomDialog
 import com.resb.agencyonline.model.InvProductDetailsResponse
 import com.resb.agencyonline.model.ProductEntry
 import com.resb.agencyonline.ui.theme.PrimaryGreen
@@ -44,7 +44,7 @@ fun ProductEntryDialogs(
     }
     var hasError by remember { mutableStateOf(false) }
 
-    Dialog(onDismissRequest = onDismiss) {
+    CustomDialog(onDismissRequest = onDismiss) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()

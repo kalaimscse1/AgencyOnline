@@ -32,7 +32,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import com.resb.agencyonline.util.CustomDialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -749,7 +749,7 @@ fun MenuItemDialog(
     }
 
     if (showScanner) {
-        Dialog(onDismissRequest = { showScanner = false }) {
+        CustomDialog(onDismissRequest = { showScanner = false }) {
             Box(Modifier.fillMaxSize()) {
                 CameraBarcodeScanner(
                     onResult = { barcode = it },
