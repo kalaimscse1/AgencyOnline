@@ -10,6 +10,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import android.util.Log
 
 @HiltViewModel
 class StockJournalViewModel @Inject constructor(
@@ -261,7 +262,7 @@ class StockJournalViewModel @Inject constructor(
             weight_out = item.weight_out,
             amount_in = item.amount_in,
             amount_out = item.amount_out,
-            transaction_id = "7"
+            transaction_id = _selectedTransaction.value?.transactionId?:""
         )
 
     fun deleteJournalItem(item: TblItemDetailsResponse) {
@@ -431,7 +432,7 @@ class StockJournalViewModel @Inject constructor(
                         val value = editorData.values[setting.row]
                         if (value != null && setting.id != null) {
                             InvTransactionDetailsRequest(
-                                transactionId = editorData.transactionId.toString(),
+                                transactionId = editorData.transactionId,
                                 transactionDate = date,
                                 member = member,
                                 memberId = billNo,
@@ -452,6 +453,65 @@ class StockJournalViewModel @Inject constructor(
                         apiService.addAllInvTransactionDetails(settingDetails, tenant)
                     }
                 }
+
+                // Update Voucher Details
+                try {
+                    val newTotalAmount = items.filter { it.amount_out > 0.0 }.sumOf { it.amount_out }.let {
+                        if (it > 0.0) it else items.sumOf { item -> item.amount_in }
+                    }
+                    val existingVouchers = apiService.getAllVoucherDetails(tenant)
+                        .body().orEmpty()
+                        .filter { it.member_id == billNo || it.narration.contains(billNo) }
+
+                    val staffId = sessionManager.getUser()?.staff_id ?: ""
+                    val counterId = sessionManager.getUser()?.counter_id ?: ""
+                    val now = getCurrentTimeModern()
+
+                    if (existingVouchers.isNotEmpty()) {
+                        val existing = existingVouchers.first()
+                        val toGodownLedgerId = if (toGodown != null) {
+                            try { apiService.getLedgerByName(toGodown.godown_name, tenant).body()?.ledger_id ?: existing.ledger.ledger_id } catch (_: Exception) { existing.ledger.ledger_id }
+                        } else existing.ledger.ledger_id
+
+                        val updateReq = TblVoucherDetailsRequest(
+                            voucher_details_id = existing.voucher_details_id,
+                            voucher_primary = existing.member.ifBlank { member },
+                            voucher_date = date,
+                            voucher_time = now,
+                            id = toGodownLedgerId,
+                            godown_id = fromGodown?.godown_id ?: existing.godown.godown_id,
+                            counter_id = counterId.ifBlank { existing.counter.counter_id },
+                            user_id = staffId.ifBlank { existing.user.staff_id },
+                            member = member.ifBlank { existing.member },
+                            member_id = billNo,
+                            narration = existing.narration.ifBlank { "STOCK JOURNAL - $billNo" },
+                            debit = newTotalAmount,
+                            credit = 0.0
+                        )
+                        apiService.updateVoucherDetails(existing.voucher_details_id, updateReq, tenant)
+                    } else {
+                        val toGodownLedgerId = if (toGodown != null) {
+                            try { apiService.getLedgerByName(toGodown.godown_name, tenant).body()?.ledger_id ?: "1" } catch (_: Exception) { "1" }
+                        } else "1"
+
+                        val createReq = TblVoucherDetailsRequest(
+                            voucher_details_id = 0L,
+                            voucher_primary = member,
+                            voucher_date = date,
+                            voucher_time = now,
+                            id = toGodownLedgerId,
+                            godown_id = fromGodown?.godown_id ?: "1",
+                            counter_id = counterId,
+                            user_id = staffId,
+                            member = member,
+                            member_id = billNo,
+                            narration = "STOCK JOURNAL - $billNo",
+                            debit = newTotalAmount,
+                            credit = 0.0
+                        )
+                        apiService.createVoucherDetails(createReq, tenant)
+                    }
+                } catch (_: Exception) {}
 
                 _itemActionState.value = ItemActionState.Success
             } catch (e: Exception) {
@@ -588,19 +648,15 @@ class StockJournalViewModel @Inject constructor(
         viewModelScope.launch {
             _itemActionState.value = ItemActionState.Saving
             try {
-                val transactionId = try {
-                    val allTransactions = apiService.getAllInvTransactions(sessionManager.getCompanyCode()?:"")
-                    allTransactions.find { it.transactionName?.contains("STOCK JOURNAL", ignoreCase = true) == true }
-                        ?.transactionId?.toLongOrNull() ?: 33L
-                } catch (_: Exception) { 33L }
+                val transactionId = _selectedTransaction.value?.transactionId?:""
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val amount = quantity * rate
                 val requests = listOf(
                     TblItemDetailsRequest(
                         item_id = menuItem.menu_item_id,
-                        godown_id = fromGodown.godown_id.toString(),
+                        godown_id = fromGodown.godown_id,
                         party_member = billNo,
-                        party_id = fromGodown.godown_id.toString(),
+                        party_id = fromGodown.godown_id,
                         bill_no = billNo,
                         date = date,
                         member = voucherPrimary,
@@ -612,13 +668,13 @@ class StockJournalViewModel @Inject constructor(
                         weight_out = 0.0,
                         amount_in = 0.0,
                         amount_out = amount,
-                        transaction_id = transactionId.toString()
+                        transaction_id = transactionId
                     ),
                     TblItemDetailsRequest(
                         item_id = menuItem.menu_item_id,
-                        godown_id = toGodown.godown_id.toString(),
+                        godown_id = toGodown.godown_id,
                         party_member = billNo,
-                        party_id = fromGodown.godown_id.toString(),
+                        party_id = fromGodown.godown_id,
                         bill_no = billNo,
                         date = date,
                         member = voucherPrimary,
@@ -630,7 +686,8 @@ class StockJournalViewModel @Inject constructor(
                         weight_out = 0.0,
                         amount_in = amount,
                         amount_out = 0.0,
-                        transaction_id = transactionId.toString()                    )
+                        transaction_id = transactionId
+                    )
                 )
                 val response = apiService.createBulkItemDetails(requests, tenant)
                 if (!response.isSuccessful) {
@@ -667,11 +724,7 @@ class StockJournalViewModel @Inject constructor(
                 val now = getCurrentTimeModern()
 
                 val billNo: String = _selectedTransaction.value?.transactionGroup?.voucher_prefix + _selectedTransaction.value?.transactionGroup?.starting_no
-                val transactionId = try {
-                    val allTransactions = apiService.getAllInvTransactions(tenant)
-                    allTransactions.find { it.transactionName?.contains("Stock Journal", ignoreCase = true) == true }
-                        ?.transactionId?.toLongOrNull() ?: 33L
-                } catch (_: Exception) { 33L }
+                val transactionId = _selectedTransaction.value?.transactionId?:""
 
 //                val voucher = apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id?:"",sessionManager.getCompanyCode()?:"","STOCK_JOURNAL").body()!!
                 val totalAmount = cartItems.sumOf { it.amount }
@@ -681,10 +734,10 @@ class StockJournalViewModel @Inject constructor(
                 val itemDetailRequests = cartItems.flatMap { ci ->
                     listOf(
                         TblItemDetailsRequest(
-                            item_id      = ci.item.itemId?.toString() ?: ci.menuItemResponse.menu_item_id,
-                            godown_id    = fromGodown.godown_id.toString(),
+                            item_id      = ci.item.itemId ?: ci.menuItemResponse.menu_item_id,
+                            godown_id    = fromGodown.godown_id,
                             party_member = billNo,
-                            party_id     = fromGodownLedger.ledger_id.toString(),
+                            party_id     = fromGodownLedger.ledger_id,
                             bill_no      = billNo,
                             date         = today,
                             member       = _selectedTransaction.value?.transactionGroup?.voucher_id?:"",
@@ -696,13 +749,13 @@ class StockJournalViewModel @Inject constructor(
                             weight_out   = 0.0,
                             amount_in    = 0.0,
                             amount_out   = ci.amount,
-                            transaction_id = transactionId.toString()
+                            transaction_id = transactionId
                         ),
                         TblItemDetailsRequest(
-                            item_id      = ci.item.itemId?.toString() ?: ci.menuItemResponse.menu_item_id,
-                            godown_id    = toGodown.godown_id.toString(),
+                            item_id      = ci.item.itemId ?: ci.menuItemResponse.menu_item_id,
+                            godown_id    = toGodown.godown_id,
                             party_member = billNo,
-                            party_id     = fromGodownLedger.ledger_id.toString(),
+                            party_id     = fromGodownLedger.ledger_id,
                             bill_no      = billNo,
                             date         = today,
                             member       = _selectedTransaction.value?.transactionGroup?.voucher_id?:"",
@@ -714,7 +767,7 @@ class StockJournalViewModel @Inject constructor(
                             weight_out   = 0.0,
                             amount_in    = ci.amount,
                             amount_out   = 0.0,
-                            transaction_id = transactionId.toString()
+                            transaction_id = transactionId
                         )
                     )
                 }
@@ -731,7 +784,7 @@ class StockJournalViewModel @Inject constructor(
                                     // If it doesn't, we'd need to fetch or create it.
                                     // Fetch by product_no
                                     val masterResponse = apiService.getInvProductMasterByProductNo(entry.imeiOrSerial, tenant)
-                                     val itemId = ci.item.itemId?.toString() ?: ci.menuItemResponse.menu_item_id
+                                     val itemId = ci.item.itemId ?: ci.menuItemResponse.menu_item_id
                                      val masterId = masterResponse.body()
                                          ?.firstOrNull {
                                               it.productMaster.item.menu_item_id == itemId &&
@@ -745,9 +798,9 @@ class StockJournalViewModel @Inject constructor(
                                         // OUT from source
                                         apiService.createInvProductDetails(
                                             InvProductDetailsRequest(
-                                                 product_master_id = masterId,
-                                                 ledger_id = fromGodownLedger.ledger_id.toString(),
-                                                 godown_id = fromGodown.godown_id.toString(),
+                                                product_master_id = masterId,
+                                                ledger_id = fromGodownLedger.ledger_id,
+                                                godown_id = fromGodown.godown_id,
                                                 product_date = today,
                                                 member       = _selectedTransaction.value?.transactionGroup?.voucher_id?:"",
                                                 member_id    = _selectedTransaction.value?.transactionGroup?.starting_no?:"",
@@ -757,15 +810,15 @@ class StockJournalViewModel @Inject constructor(
                                                 bagout = 1.0,
                                                 is_active = true,
                                                 batch_id = effectiveBatchId,
-                                                 row = itemId
+                                                row = itemId
                                             ), tenant
                                         )
                                         // IN to destination
                                         apiService.createInvProductDetails(
                                             InvProductDetailsRequest(
-                                                 product_master_id = masterId,
-                                                 ledger_id = fromGodownLedger.ledger_id.toString(),
-                                                 godown_id = toGodown.godown_id.toString(),
+                                                product_master_id = masterId,
+                                                ledger_id = fromGodownLedger.ledger_id,
+                                                godown_id = toGodown.godown_id,
                                                 product_date = today,
                                                 member       = _selectedTransaction.value?.transactionGroup?.voucher_id?:"",
                                                 member_id    = _selectedTransaction.value?.transactionGroup?.starting_no?:"",
@@ -775,7 +828,7 @@ class StockJournalViewModel @Inject constructor(
                                                 bagout = 0.0,
                                                 is_active = true,
                                                 batch_id = effectiveBatchId,
-                                                 row = itemId
+                                                row = itemId
                                             ), tenant
                                         )
                                     }
@@ -791,7 +844,7 @@ class StockJournalViewModel @Inject constructor(
                         val value = editorData.values[setting.row]
                         if (value != null && setting.id != null) {
                             InvTransactionDetailsRequest(
-                                transactionId = editorData.transactionId.toString(),
+                                transactionId = editorData.transactionId,
                                 transactionDate = today,
                                 member       = _selectedTransaction.value?.transactionGroup?.voucher_id?:"",
                                 memberId    = _selectedTransaction.value?.transactionGroup?.starting_no?:"",
@@ -846,7 +899,7 @@ class StockJournalViewModel @Inject constructor(
                     if (settingTableName in setOf("ledger", "ledgerid")) {
                         val isDashOrCash = settingName.equals("-", ignoreCase = true) || settingName.equals("cash", ignoreCase = true)
                         val targetLedgerId = if (isDashOrCash) {
-                            toGodownLedger.ledger_id.toString()
+                            toGodownLedger.ledger_id
                         } else {
                             val matched = settingLedgers.firstOrNull {
                                 it.ledgerId?.equals(settingName, ignoreCase = true) == true ||
@@ -882,12 +935,12 @@ class StockJournalViewModel @Inject constructor(
                     addAll(configuredLedgerDetails)
                     add(
                         TblLedgerDetailIdRequest(
-                            id           = toGodownLedger.ledger_id.toString(),
+                            id           = toGodownLedger.ledger_id,
                             bill_no      = billNo,
                             date         = today,
                             time         = now,
                             party_member = billNo,
-                            party_id     = fromGodownLedger.ledger_id.toString(),
+                            party_id     = fromGodownLedger.ledger_id,
                             member       = _selectedTransaction.value?.transactionGroup?.voucher_id?:"",
                             member_id    = _selectedTransaction.value?.transactionGroup?.starting_no?:"",
                             purpose      = voucherNarration,
@@ -901,7 +954,7 @@ class StockJournalViewModel @Inject constructor(
 
                 apiService.createAuditing(
                     TblAuditingRequest(
-                        id           = fromGodown.godown_id.toString(),
+                        id           = fromGodown.godown_id,
                         modify_date  = today,
                         modify_time  = now,
                         groups       = "NEW",
@@ -938,23 +991,75 @@ class StockJournalViewModel @Inject constructor(
             _saveState.value = SaveState.Saving
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
-                val productDetails = apiService
-                    .getInvProductDetailsByMemberId(billNo, tenant)
-                    .body()
-                    .orEmpty()
+                val staffId = sessionManager.getUser()?.staff_id ?: ""
+                val counterId = sessionManager.getUser()?.counter_id ?: ""
+                val today = getCurrentDateModern()
+                val now = getCurrentTimeModern()
+
+                // 1. Delete product details
+                val productDetails = try {
+                    apiService.getInvProductDetailsByMemberId(billNo, tenant).body().orEmpty()
+                } catch (_: Exception) { emptyList() }
                 productDetails
                     .filter { it.member_id == billNo && it.is_active }
                     .forEach { detail ->
-                        apiService.updateInvProductDetailsByActive(
-                            id = detail.product_details_id,
-                            productMasterId = detail.productMaster.product_master_id,
-                            tenantId = tenant
-                        )
+                        try {
+                            apiService.updateInvProductDetailsByActive(
+                                id = detail.product_details_id,
+                                productMasterId = detail.productMaster.product_master_id,
+                                tenantId = tenant
+                            )
+                        } catch (_: Exception) {}
                     }
-                // In many of your other screens, deleteByEntryNo is used for this purpose.
-                apiService.deleteByEntryNo(billNo, tenant)
-                _editingProductDetails.value =
-                    _editingProductDetails.value.filterNot { it.member_id == billNo }
+
+                // 2. Delete item details
+                val itemDetails = try {
+                    apiService.getAllItemDetailsByMemberId(billNo, tenant).body().orEmpty()
+                } catch (_: Exception) { emptyList() }
+                itemDetails.forEach { item ->
+                    try {
+                        apiService.deleteItemDetails(item.id, tenant)
+                    } catch (_: Exception) {}
+                }
+
+                // 3. Delete voucher details
+                val voucherDetails = try {
+                    apiService.getAllVoucherDetails(tenant).body().orEmpty().filter { it.member_id == billNo || it.narration.contains(billNo) }
+                } catch (_: Exception) { emptyList() }
+                voucherDetails.forEach { v ->
+                    try {
+                        apiService.deleteVoucherDetails(v.voucher_details_id, tenant)
+                    } catch (_: Exception) {}
+                }
+
+                // 4. Delete ledger details
+                try {
+                    apiService.deleteByEntryNo(billNo, tenant)
+                } catch (_: Exception) {}
+
+                // 5. Auditing
+                try {
+                    apiService.createAuditing(
+                        TblAuditingRequest(
+                            id = "1",
+                            modify_date = today,
+                            modify_time = now,
+                            groups = "DELETE",
+                            counter_id = counterId,
+                            user_id = staffId,
+                            created_date = today,
+                            member = "STOCK JOURNAL",
+                            member_id = billNo,
+                            narration = "DELETED STOCK JOURNAL - $billNo",
+                            credit = 0.0,
+                            debit = 0.0
+                        ),
+                        tenant
+                    )
+                } catch (_: Exception) {}
+
+                _editingProductDetails.value = _editingProductDetails.value.filterNot { it.member_id == billNo }
+                _editingJournalItems.value = emptyList()
                 _saveState.value = SaveState.Success("DELETED")
             } catch (e: Exception) {
                 _saveState.value = SaveState.Error(e.message ?: "Delete failed")

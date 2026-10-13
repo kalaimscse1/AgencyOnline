@@ -56,14 +56,8 @@ import com.resb.agencyonline.ui.theme.SurfaceLight
 import kotlinx.coroutines.launch
 import retrofit2.Response
 
-private val defaultColumnCaptions = listOf(
-    "S.No", "Item Code", "Item Name", "Unit", "Batch", "Expiry", "MRP",
-    "Rate", "Tax Rate", "Box", "Conv", "Pcss", "Nos", "Weight", "Dis%", "Free"
-)
-
-private fun currentColumnCaption(orderBy: Int, zeroBasedOrder: Boolean = false): String {
-    val index = if (zeroBasedOrder) orderBy else orderBy - 1
-    return defaultColumnCaptions.getOrNull(index) ?: "Column $orderBy"
+private fun currentColumnCaption(heading: String?, orderBy: Int): String {
+    return heading?.takeIf { it.isNotBlank() } ?: "Column $orderBy"
 }
 
 private fun <T> Response<T>.failureMessage(): String =
@@ -588,8 +582,8 @@ private fun FormSettingsEditorDialog(
     var formName by remember(setting, selectedFormName) {
         mutableStateOf(setting?.form_name ?: selectedFormName.orEmpty())
     }
-    var heading by remember(setting, nextOrder, zeroBasedOrder) {
-        mutableStateOf(setting?.heading ?: currentColumnCaption(nextOrder, zeroBasedOrder))
+    var heading by remember(setting, nextOrder) {
+        mutableStateOf(setting?.heading ?: currentColumnCaption(setting?.heading, nextOrder))
     }
     var widthText by remember(setting) { mutableStateOf(setting?.width?.toString() ?: "5") }
     var alignment by remember(setting) { mutableStateOf(setting?.alignment ?: "L") }
@@ -615,7 +609,7 @@ private fun FormSettingsEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    "Current column: ${currentColumnCaption(setting?.order_by ?: nextOrder, zeroBasedOrder)}",
+                    "Current column: ${currentColumnCaption(setting?.heading, setting?.order_by ?: nextOrder)}",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 OutlinedTextField(

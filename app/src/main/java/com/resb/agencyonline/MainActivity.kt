@@ -1281,6 +1281,15 @@ fun AppNavigation(
                 onBack = { navController.popBackStack() }
             )
         }
+        composable("stock_journal_list") {
+            StockJournalListScreen(
+                drawerState = drawerState,
+                onEditClick = { billNo ->
+                    navController.navigate("stock_journal_edit/$billNo")
+                },
+                onBack = { navController.popBackStack() }
+            )
+        }
         composable(
             route = "stock_journal_edit/{billNo}",
             arguments = listOf(navArgument("billNo") { type = NavType.StringType })

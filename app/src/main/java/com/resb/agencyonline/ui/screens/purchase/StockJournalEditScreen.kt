@@ -274,7 +274,8 @@ fun StockJournalEditScreen(
                     titleContentColor = Color.White,
                     navigationIconContentColor = Color.White,
                     actionIconContentColor = Color.White
-                )
+                ),
+                windowInsets = WindowInsets(0.dp)
             )
         }
     ) { padding ->
@@ -502,15 +503,15 @@ fun StockJournalEditScreen(
                     }
                 }
 
-                item {
-                    OutlinedTextField(
-                        value = remarks,
-                        onValueChange = { remarks = it },
-                        label = { Text("Remarks") },
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 2
-                    )
-                }
+//                item {
+//                    OutlinedTextField(
+//                        value = remarks,
+//                        onValueChange = { remarks = it },
+//                        label = { Text("Remarks") },
+//                        modifier = Modifier.fillMaxWidth(),
+//                        minLines = 2
+//                    )
+//                }
             }
 
             Button(

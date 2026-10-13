@@ -42,8 +42,21 @@ class TableFormSettingsViewModel @Inject constructor(
                     val exactSettings = allSettings.filter {
                         normalize(it.form_name) == requestedName
                     }
-                    val fallbackNames = when (requestedName) {
-                        "PURCHASERTUEDIT" -> setOf("PURCHASERETURNEDIT", "PURCHASERTNEDIT")
+                    val fallbackNames = when {
+                        requestedName in setOf("SALESRECEIPT", "RECEIPT", "CREATERECEIPT", "SALESRECEIPTITEM", "ITEMSALES", "SALES") ->
+                            setOf("SALESRECEIPT", "RECEIPT", "CREATERECEIPT", "SALESRECEIPTITEM", "ITEMSALES", "SALES")
+                        requestedName in setOf("ITEMPURCHASE", "PURCHASE", "PURCHASEITEM") ->
+                            setOf("ITEMPURCHASE", "PURCHASE", "PURCHASEITEM")
+                        requestedName in setOf("SALESRETURN", "SALESRTN", "SALESRETURNITEM") ->
+                            setOf("SALESRETURN", "SALESRTN", "SALESRETURNITEM")
+                        requestedName in setOf("ITEMPURCHASERETURN", "PURCHASERETURN", "PURCHASERTN", "PURCHASERETURNITEM", "PURCHASERTU") ->
+                            setOf("ITEMPURCHASERETURN", "PURCHASERETURN", "PURCHASERTN", "PURCHASERETURNITEM", "PURCHASERTU")
+                        requestedName in setOf("PHYSICALSTOCK", "PHYSICALSTOCKEDIT", "STOCKPHYSICAL", "PHYSICAL") ->
+                            setOf("PHYSICALSTOCK", "PHYSICALSTOCKEDIT", "STOCKPHYSICAL", "PHYSICAL")
+                        requestedName in setOf("STOCKJOURNAL", "STOCKJOURNALEDIT", "JOURNALSTOCK", "JOURNAL") ->
+                            setOf("STOCKJOURNAL", "STOCKJOURNALEDIT", "JOURNALSTOCK", "JOURNAL")
+                        requestedName == "PURCHASERTUEDIT" ->
+                            setOf("PURCHASERETURNEDIT", "PURCHASERTNEDIT")
                         else -> emptySet()
                     }
                     (exactSettings.ifEmpty {

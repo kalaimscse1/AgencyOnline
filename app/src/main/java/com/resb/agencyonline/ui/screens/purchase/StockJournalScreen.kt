@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,6 +39,7 @@ import com.resb.agencyonline.ui.components.ProductEntryDialogs
 import com.resb.agencyonline.ui.components.TransactionSettingsCard
 import com.resb.agencyonline.ui.components.PurchaseTotalRow
 import com.resb.agencyonline.ui.theme.PrimaryGreen
+import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.purchase.StockJournalViewModel
 import kotlinx.coroutines.launch
 
@@ -104,7 +106,11 @@ fun StockJournalScreen(
 
     // Sync menu item response from VM
     LaunchedEffect(menuItemResp) { selectedMenuItemResp = menuItemResp }
-
+    LaunchedEffect(availableTransactions, selectedTransaction) {
+        if (selectedTransaction == null && availableTransactions.size > 1) {
+            showTransactionDialog = true
+        }
+    }
     // Handle save result
     LaunchedEffect(saveState) {
         when (val s = saveState) {
@@ -126,8 +132,51 @@ fun StockJournalScreen(
     }
 
     fun addItemToCart(productEntries: List<ProductEntry> = emptyList()) {
-        val item = selectedItem ?: return
-        val menu = selectedMenuItemResp ?: return
+        val item = selectedItem
+        if (item == null) {
+            Toast.makeText(context, "Please select an item", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val menu = selectedMenuItemResp ?: TblMenuItemResponse(
+            menu_item_id = item.itemId ?: "",
+            menu_item_code = item.itemCode ?: "",
+            menu_item_name = item.itemName ?: "",
+            menu_item_name_tamil = "",
+            menu_id = "",
+            menu_name = "",
+            item_cat_id = item.category ?: "",
+            item_cat_name = "",
+            image = "",
+            rate = selectedBatch?.purchase_rate ?: item.mrp ?: 0.0,
+            ac_rate = 0.0,
+            parcel_rate = 0.0,
+            parcel_charge = 0.0,
+            tax_id = "1",
+            tax_name = "",
+            tax_percentage = "0",
+            kitchen_cat_id = 0L,
+            kitchen_cat_name = "",
+            is_available = "YES",
+            preparation_time = 0L,
+            is_favourite = false,
+            stock_maintain = "YES",
+            rate_lock = "NO",
+            unit_id = "1",
+            unit_name = item.pkg ?: "PCS",
+            min_stock = 0L,
+            hsn_code = "",
+            order_by = 0L,
+            is_inventory = 1L,
+            is_raw = "NO",
+            cess_per = "0",
+            cess_specific = 0.0,
+            is_active = 1L,
+            show_product = false,
+            expiry_lock = false,
+            mrp_rate = item.mrp ?: 0.0
+        )
+
         val batchNo = if (!isBatchEnabled) "" else selectedBatch?.batch_number ?: ""
         if (isBatchEnabled && batchNo.isBlank()) {
             Toast.makeText(context, "Please select a batch", Toast.LENGTH_SHORT).show()
@@ -135,7 +184,7 @@ fun StockJournalScreen(
         }
         val box = boxQty.text.toDoubleOrNull() ?: 0.0
         val nos = nosQty.text.toDoubleOrNull() ?: 0.0
-        val totalQty = nos + box  // treat box as additional units; adjust if conversion needed
+        val totalQty = nos + box
         if (totalQty <= 0) {
             Toast.makeText(context, "Enter a valid quantity", Toast.LENGTH_SHORT).show()
             return
@@ -198,67 +247,201 @@ fun StockJournalScreen(
         )
     }
 
+    // ── Transaction Type Dialog ─────────────────────────────────────────────
+    if (showTransactionDialog) {
+        val filteredTransactions = remember(availableTransactions, transactionSearch) {
+            if (transactionSearch.isBlank()) availableTransactions
+            else availableTransactions.filter {
+                it.transactionName?.contains(transactionSearch, ignoreCase = true) == true
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { showTransactionDialog = false; transactionSearch = "" },
+            title = { Text("Select Transaction Type") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = transactionSearch,
+                        onValueChange = { transactionSearch = it },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        placeholder = { Text("Search type...") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (transactionSearch.isNotEmpty()) {
+                                IconButton(onClick = { transactionSearch = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = null)
+                                }
+                            }
+                        },
+                        singleLine = true
+                    )
+                    Box(modifier = Modifier.heightIn(max = 400.dp)) {
+                        LazyColumn {
+                            items(filteredTransactions, key = { it.transactionId ?: it.hashCode() }) { trans ->
+                                ListItem(
+                                    headlineContent = { Text(trans.transactionName ?: "", fontWeight = FontWeight.Bold) },
+                                    supportingContent = { Text(trans.fullname ?: "", style = MaterialTheme.typography.bodySmall) },
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        viewModel.selectTransaction(trans)
+                                        showTransactionDialog = false
+                                        transactionSearch = ""
+                                    }
+                                )
+                                HorizontalDivider()
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTransactionDialog = false; transactionSearch = "" }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
+
     // ── From / To Godown Dialogs ────────────────────────────────────────────
     if (showFromGodownDialog || showToGodownDialog) {
         val isFrom = showFromGodownDialog
-        PurchaseSelectionDialog(
-            title = if (isFrom) "Select From Godown" else "Select To Godown",
-            searchHint = "Search godown...",
-            searchValue = godownSearch,
-            onSearchChange = { godownSearch = it },
-            onDismiss = { showFromGodownDialog = false; showToGodownDialog = false; godownSearch = "" }
-        ) {
-            godowns.filter {
+        val filteredGodowns = remember(godowns, godownSearch) {
+            if (godownSearch.isBlank()) godowns
+            else godowns.filter {
                 it.godown_name.contains(godownSearch, ignoreCase = true) ||
                 it.full_name.contains(godownSearch, ignoreCase = true)
-            }.forEach { godown ->
-                ListItem(
-                    headlineContent = { Text(godown.godown_name) },
-                    supportingContent = { Text(godown.full_name, style = MaterialTheme.typography.bodySmall) },
-                    modifier = Modifier.clickable {
-                        if (isFrom) fromGodown = godown else toGodown = godown
-                        showFromGodownDialog = false
-                        showToGodownDialog = false
-                        godownSearch = ""
-                    }
-                )
-                HorizontalDivider()
             }
         }
+        AlertDialog(
+            onDismissRequest = { showFromGodownDialog = false; showToGodownDialog = false; godownSearch = "" },
+            title = { Text(if (isFrom) "Select From Godown" else "Select To Godown") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = godownSearch,
+                        onValueChange = { godownSearch = it },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        placeholder = { Text("Search godown...") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (godownSearch.isNotEmpty()) {
+                                IconButton(onClick = { godownSearch = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = null)
+                                }
+                            }
+                        },
+                        singleLine = true
+                    )
+                    Box(modifier = Modifier.heightIn(max = 400.dp)) {
+                        LazyColumn {
+                            items(filteredGodowns, key = { it.godown_id }) { godown ->
+                                ListItem(
+                                    headlineContent = { Text(godown.godown_name, fontWeight = FontWeight.Bold) },
+                                    supportingContent = { Text(godown.full_name, style = MaterialTheme.typography.bodySmall) },
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        if (isFrom) fromGodown = godown else toGodown = godown
+                                        showFromGodownDialog = false
+                                        showToGodownDialog = false
+                                        godownSearch = ""
+                                    }
+                                )
+                                HorizontalDivider()
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showFromGodownDialog = false; showToGodownDialog = false; godownSearch = "" }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     // ── Item Dialog ─────────────────────────────────────────────────────────
     if (showItemDialog) {
-        PurchaseSelectionDialog(
-            title = "Select Item",
-            searchHint = "Search item...",
-            searchValue = itemSearch,
-            onSearchChange = { itemSearch = it },
-            onDismiss = { showItemDialog = false; itemSearch = "" }
-        ) {
-            items.filter {
+        val filteredItems = remember(items, itemSearch) {
+            if (itemSearch.isBlank()) items
+            else items.filter {
                 it.itemName?.contains(itemSearch, ignoreCase = true) == true ||
                 it.itemCode?.contains(itemSearch, ignoreCase = true) == true
-            }.forEach { item ->
-                ListItem(
-                    headlineContent = { Text(item.itemName ?: "") },
-                    supportingContent = {
-                        Text(
-                            "${item.itemCode ?: ""} | Stock: ${item.stock ?: 0.0}",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    },
-                    modifier = Modifier.clickable {
-                        selectedItem = item
-                        if (isBatchEnabled) viewModel.loadBatchesForItem(item.itemId ?: "")
-                        viewModel.loadMenuItemForSelection(item.itemId?: "")
-                        showItemDialog = false
-                        itemSearch = ""
-                    }
-                )
-                HorizontalDivider()
             }
         }
+        AlertDialog(
+            onDismissRequest = { showItemDialog = false; itemSearch = "" },
+            title = { Text("Select Item") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = itemSearch,
+                        onValueChange = { itemSearch = it },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        placeholder = { Text("Search Item") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (itemSearch.isNotEmpty()) {
+                                IconButton(onClick = { itemSearch = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = null)
+                                }
+                            }
+                        },
+                        singleLine = true
+                    )
+                    Box(modifier = Modifier.heightIn(max = 400.dp)) {
+                        LazyColumn {
+                            items(filteredItems, key = { it.itemId ?: it.hashCode() }) { item ->
+                                val isSelected = cartItems.any { it.item.itemId == item.itemId }
+                                ListItem(
+                                    headlineContent = {
+                                        Text(
+                                            item.itemName ?: "",
+                                            color = if (isSelected) PrimaryGreen else Color.Black,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    },
+                                    supportingContent = {
+                                        Text(
+                                            "${item.itemCode ?: ""} | Stock: ${item.stock ?: 0.0}",
+                                            color = if (isSelected) PrimaryGreen else Color.Black
+                                        )
+                                    },
+                                    trailingContent = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                "₹${item.mrp ?: item.saleRate ?: 0.0}",
+                                                color = if (isSelected) PrimaryGreen else Color.Black
+                                            )
+                                            if (isSelected) {
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Icon(
+                                                    Icons.Default.CheckCircle,
+                                                    contentDescription = "Added",
+                                                    tint = PrimaryGreen,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        selectedItem = item
+                                        if (isBatchEnabled) viewModel.loadBatchesForItem(item.itemId ?: "")
+                                        viewModel.loadMenuItemForSelection(item.itemId ?: "")
+                                        showItemDialog = false
+                                        itemSearch = ""
+                                    }
+                                )
+                                HorizontalDivider()
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showItemDialog = false; itemSearch = "" }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     // ── Batch Dialog ────────────────────────────────────────────────────────
@@ -328,9 +511,9 @@ fun StockJournalScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showTransactionDialog = true }) { Icon(Icons.Default.SettingsApplications, contentDescription = "Type", tint = SurfaceLight) }
                     IconButton(onClick = { 
-                        viewModel.loadJournalList()
-                        showJournalListDialog = true 
+                        navController.navigate("stock_journal_list")
                     }) {
                         Icon(Icons.Default.EditNote, contentDescription = "Edit")
                     }
@@ -386,22 +569,22 @@ fun StockJournalScreen(
                                 modifier = Modifier.padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    "Transfer Details",
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 14.sp,
-                                    color = PrimaryGreen
-                                )
-
-                                if (availableTransactions.isNotEmpty()) {
-                                    PurchaseDropdownField(
-                                        label = "Transaction Type",
-                                        value = selectedTransaction?.transactionName ?: "Select Transaction",
-                                        placeholder = "Select Transaction",
-                                        onClick = { showTransactionDialog = true },
-                                        icon = Icons.Default.ReceiptLong
-                                    )
-                                }
+//                                Text(
+//                                    "Transfer Details",
+//                                    fontWeight = FontWeight.SemiBold,
+//                                    fontSize = 14.sp,
+//                                    color = PrimaryGreen
+//                                )
+//
+//                                if (availableTransactions.isNotEmpty()) {
+//                                    PurchaseDropdownField(
+//                                        label = "Transaction Type",
+//                                        value = selectedTransaction?.transactionName ?: "Select Transaction",
+//                                        placeholder = "Select Transaction",
+//                                        onClick = { showTransactionDialog = true },
+//                                        icon = Icons.Default.ReceiptLong
+//                                    )
+//                                }
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -755,20 +938,20 @@ fun StockJournalScreen(
                             }
                         }
 
-                        // ── Remarks ────────────────────────────────────────
-                        OutlinedTextField(
-                            value = remarks,
-                            onValueChange = { remarks = it },
-                            label = { Text("Remarks") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = false,
-                            minLines = 2,
-                            textStyle = TextStyle(fontSize = 13.sp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = PrimaryGreen,
-                                focusedLabelColor = PrimaryGreen
-                            )
-                        )
+//                        // ── Remarks ────────────────────────────────────────
+//                        OutlinedTextField(
+//                            value = remarks,
+//                            onValueChange = { remarks = it },
+//                            label = { Text("Remarks") },
+//                            modifier = Modifier.fillMaxWidth(),
+//                            singleLine = false,
+//                            minLines = 2,
+//                            textStyle = TextStyle(fontSize = 13.sp),
+//                            colors = OutlinedTextFieldDefaults.colors(
+//                                focusedBorderColor = PrimaryGreen,
+//                                focusedLabelColor = PrimaryGreen
+//                            )
+//                        )
                     }
 
                     // ── Save Button ────────────────────────────────────────

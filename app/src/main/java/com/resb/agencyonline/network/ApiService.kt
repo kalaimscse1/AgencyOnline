@@ -161,14 +161,14 @@ interface ApiService {
 
     @PUT("menu/menuItem/updateMenuItems/{menu_item_id}")
     suspend fun updateMenuItem(
-        @Path("menu_item_id") id: Long,
+        @Path("menu_item_id") id: String,
         @Body menuItem: TblMenuItemRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
     @DELETE("menu/menuItem/deleteMenuItemById/{menu_item_id}")
     suspend fun deleteMenuItem(
-        @Path("menu_item_id") id: Int,
+        @Path("menu_item_id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<ResponseBody>
 
@@ -1401,7 +1401,7 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<TblItemDetailsResponse>>
 
-    @PUT("itemDetails/update/{id}")
+    @PUT("itemDetails/updateItemDetails/{id}")
     suspend fun updateItemDetails(
         @Path("id") id: Long,
         @Body itemDetails: TblItemDetailsRequest,

@@ -160,42 +160,9 @@ class SaleOrderViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
-                val response = apiService.getAllFormSettings(tenant)
+                val response = apiService.getFormSettingsByFormName("Item Sales",tenant)
                 if (response.isSuccessful) {
-                    val settingsByFormName = response.body().orEmpty().groupBy { setting ->
-                        setting.form_name.filter { it.isLetterOrDigit() }.uppercase()
-                    }
-                    val preferredFormNames = listOf(
-                        "CREATERECEIPT",
-                        "ITEMSALES",
-                        "ITEMSALESENTRY",
-                        "SALES",
-                        "SALESENTRY",
-                        "SALESORDER",
-                        "SALESBILL",
-                        "SALESINVOICE"
-                    )
-                    val exactMatch = preferredFormNames.firstNotNullOfOrNull { settingsByFormName[it] }
-                    val relatedSalesMatch = settingsByFormName.entries
-                        .filter { (formName, _) ->
-                            (formName.contains("SALE") || formName.contains("RECEIPT")) &&
-                                listOf("RETURN", "PURCHASE", "WHOLESALE", "SALESMAN", "REPORT")
-                                    .none { blockedName -> formName.contains(blockedName) }
-                        }
-                        .maxByOrNull { (formName, _) ->
-                            when {
-                                formName == "CREATERECEIPT" || formName.contains("RECEIPT") -> 110
-                                formName == "ITEMSALES" -> 100
-                                formName.startsWith("ITEMSALES") -> 90
-                                formName == "SALES" -> 85
-                                formName.startsWith("SALES") -> 80
-                                formName.startsWith("SALE") -> 70
-                                else -> 60
-                            }
-                        }?.value
-                    _salesFormSettings.value = (exactMatch ?: relatedSalesMatch)
-                        ?.sortedBy { it.order_by }
-                        .orEmpty()
+                    _salesFormSettings.value = response.body()?:emptyList()
                 } else {
                     _salesFormSettings.value = emptyList()
                 }

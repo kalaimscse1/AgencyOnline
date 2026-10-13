@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -179,27 +180,30 @@ fun PurchaseReturnScreen(
     }
 
     if (showTransactionTypeDialog) {
+        val filteredTransactions = remember(availableTransactions, transactionTypeSearch) {
+            if (transactionTypeSearch.isBlank()) availableTransactions
+            else availableTransactions.filter {
+                it.transactionName?.contains(transactionTypeSearch, ignoreCase = true) == true
+            }
+        }
         PurchaseSelectionDialog(
             title = "Select Transaction Type",
             searchHint = "Search type...",
             searchValue = transactionTypeSearch,
             onSearchChange = { transactionTypeSearch = it },
-            onDismiss = { if (selectedTransactionType != null) showTransactionTypeDialog = false }
-        ) {
-            val filtered = availableTransactions.filter {
-                it.transactionName?.contains(transactionTypeSearch, ignoreCase = true) == true
-            }
-            filtered.forEach { transaction ->
-                ListItem(
-                    headlineContent = { Text(transaction.transactionName ?: "") },
-                    supportingContent = { Text(transaction.fullname ?: "", style = MaterialTheme.typography.bodySmall) },
-                    modifier = Modifier.clickable {
-                        viewModel.onTransactionSelected(transaction)
-                        showTransactionTypeDialog = false
-                    }
-                )
-                HorizontalDivider()
-            }
+            onDismiss = { if (selectedTransactionType != null) showTransactionTypeDialog = false },
+            items = filteredTransactions,
+            key = { it.transactionId ?: it.hashCode() }
+        ) { transaction ->
+            ListItem(
+                headlineContent = { Text(transaction.transactionName ?: "") },
+                supportingContent = { Text(transaction.fullname ?: "", style = MaterialTheme.typography.bodySmall) },
+                modifier = Modifier.clickable {
+                    viewModel.onTransactionSelected(transaction)
+                    showTransactionTypeDialog = false
+                }
+            )
+            HorizontalDivider()
         }
     }
 
@@ -232,22 +236,40 @@ fun PurchaseReturnScreen(
     }
 
     if (showSupplierDialog) {
-        PurchaseSelectionDialog(title = "Select Supplier", searchHint = "Search...", searchValue = supplierSearch, onSearchChange = { supplierSearch = it }, onDismiss = { showSupplierDialog = false }) {
-            val filtered = ledgers.filter { it.ledger_name?.contains(supplierSearch, ignoreCase = true) == true }
-            filtered.forEach { ledger ->
-                ListItem(headlineContent = { Text(ledger.ledger_name ?: "") }, modifier = Modifier.clickable { selectedSupplier = ledger; selectedMaster = null; cartItems = emptyList(); viewModel.loadPurchasesBySupplier(ledger.ledger_id.toLong()); showSupplierDialog = false })
-                HorizontalDivider()
-            }
+        val filteredSuppliers = remember(ledgers, supplierSearch) {
+            if (supplierSearch.isBlank()) ledgers
+            else ledgers.filter { it.ledger_name?.contains(supplierSearch, ignoreCase = true) == true }
+        }
+        PurchaseSelectionDialog(
+            title = "Select Supplier",
+            searchHint = "Search...",
+            searchValue = supplierSearch,
+            onSearchChange = { supplierSearch = it },
+            onDismiss = { showSupplierDialog = false },
+            items = filteredSuppliers,
+            key = { it.ledger_id }
+        ) { ledger ->
+            ListItem(headlineContent = { Text(ledger.ledger_name ?: "") }, modifier = Modifier.clickable { selectedSupplier = ledger; selectedMaster = null; cartItems = emptyList(); viewModel.loadPurchasesBySupplier(ledger.ledger_id.toLong()); showSupplierDialog = false })
+            HorizontalDivider()
         }
     }
 
     if (showMasterDialog) {
-        PurchaseSelectionDialog(title = "Select Invoice", searchHint = "Search...", searchValue = masterSearch, onSearchChange = { masterSearch = it }, onDismiss = { showMasterDialog = false }) {
-            val filtered = purchaseMasters.filter { it.purchase_master_id.contains(masterSearch, ignoreCase = true) || it.invoice_no.contains(masterSearch, ignoreCase = true) }
-            filtered.forEach { master ->
-                ListItem(headlineContent = { Text(master.purchase_master_id) }, supportingContent = { Text("Inv: ${master.invoice_no} | Date: ${master.purchase_date}") }, modifier = Modifier.clickable { selectedMaster = master; invoiceNo = master.invoice_no; viewModel.loadPurchaseDetails(master.purchase_master_id); showMasterDialog = false })
-                HorizontalDivider()
-            }
+        val filteredMasters = remember(purchaseMasters, masterSearch) {
+            if (masterSearch.isBlank()) purchaseMasters
+            else purchaseMasters.filter { it.purchase_master_id.contains(masterSearch, ignoreCase = true) || it.invoice_no.contains(masterSearch, ignoreCase = true) }
+        }
+        PurchaseSelectionDialog(
+            title = "Select Invoice",
+            searchHint = "Search...",
+            searchValue = masterSearch,
+            onSearchChange = { masterSearch = it },
+            onDismiss = { showMasterDialog = false },
+            items = filteredMasters,
+            key = { it.purchase_master_id }
+        ) { master ->
+            ListItem(headlineContent = { Text(master.purchase_master_id) }, supportingContent = { Text("Inv: ${master.invoice_no} | Date: ${master.purchase_date}") }, modifier = Modifier.clickable { selectedMaster = master; invoiceNo = master.invoice_no; viewModel.loadPurchaseDetails(master.purchase_master_id); showMasterDialog = false })
+            HorizontalDivider()
         }
     }
 
@@ -281,7 +303,8 @@ fun PurchaseReturnScreen(
                     IconButton(onClick = { navController.navigate("purchase_return_list") }) { Icon(Icons.Default.EditNote, "Edit") }
                     IconButton(onClick = { scope.launch { drawerState.open() } }) { Icon(Icons.Default.Menu, "Menu") }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen, titleContentColor = Color.White, navigationIconContentColor = Color.White, actionIconContentColor = Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen, titleContentColor = Color.White, navigationIconContentColor = Color.White, actionIconContentColor = Color.White),
+                windowInsets = WindowInsets(0.dp)
             )
         }
     ) { paddingValues ->

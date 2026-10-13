@@ -10,11 +10,13 @@ import com.resb.agencyonline.model.TblStaff
 import androidx.core.content.edit
 import com.resb.agencyonline.model.*
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 /**
  * Session manager for handling authentication and user data
- * Uses EncryptedSharedPreferences for secure storage
+ * Uses EncryptedSharedPreferences for secure storage with an in-memory cache
+ * to prevent main thread ANRs and hangups (APP_SCOUT_HANG).
  */
 class SessionManager @Inject constructor(
     @ApplicationContext private val context: Context
@@ -43,6 +45,7 @@ class SessionManager @Inject constructor(
 
     private lateinit var prefs: SharedPreferences
     private val gson = Gson()
+    private val memoryCache = ConcurrentHashMap<String, Any>()
 
     /**
      * Initialize the session manager with application context
@@ -67,6 +70,16 @@ class SessionManager @Inject constructor(
             // Fall back to regular shared preferences if encryption fails
             prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         }
+
+        try {
+            for ((key, value) in prefs.all) {
+                if (value != null) {
+                    memoryCache[key] = value
+                }
+            }
+        } catch (e: Exception) {
+            // Fallback if prefs.all throws
+        }
     }
 
 
@@ -75,53 +88,59 @@ class SessionManager @Inject constructor(
      */
     fun saveAuthToken(token: String) {
         checkInitialization()
+        memoryCache[KEY_AUTH_TOKEN] = token
         prefs.edit { putString(KEY_AUTH_TOKEN, token) }
     }
 
     fun saveUserLogin(userLogin: Boolean) {
         checkInitialization()
         val userLoginValue = if (userLogin) "true" else "false"
+        memoryCache[KEY_USER_LOGIN] = userLoginValue
         prefs.edit { putString(KEY_USER_LOGIN, userLoginValue) }
     }
 
     fun saveBluetoothPrinter(macAddress: BluetoothDevice) {
         checkInitialization()
+        memoryCache[BLUETOOTH] = macAddress.address
         prefs.edit { putString(BLUETOOTH, macAddress.address) }
     }
 
     fun getBluetoothPrinter(): String? {
         checkInitialization()
-        return prefs.getString(BLUETOOTH, null)
+        return memoryCache[BLUETOOTH] as? String
     }
 
     fun clearBluetoothPrinter() {
         checkInitialization()
+        memoryCache.remove(BLUETOOTH)
         prefs.edit { remove(BLUETOOTH) }
     }
 
     fun savePrinterType(type: String) {
         checkInitialization()
+        memoryCache[PRINTER_TYPE] = type
         prefs.edit { putString(PRINTER_TYPE, type) }
     }
 
     fun getPrinterType(): String {
         checkInitialization()
-        return prefs.getString(PRINTER_TYPE, "TCP") ?: "BLUETOOTH"
+        return (memoryCache[PRINTER_TYPE] as? String) ?: "TCP"
     }
 
     fun savePaperWidth(width: Int) {
         checkInitialization()
+        memoryCache[KEY_PAPER_WIDTH] = width
         prefs.edit { putInt(KEY_PAPER_WIDTH, width) }
     }
 
     fun getPaperWidth(): Int {
         checkInitialization()
-        return prefs.getInt(KEY_PAPER_WIDTH, 80)
+        return (memoryCache[KEY_PAPER_WIDTH] as? Int) ?: 80
     }
 
     fun getUserLogin(): Boolean {
         checkInitialization()
-        val userLogin = prefs.getString(KEY_USER_LOGIN, "false")
+        val userLogin = memoryCache[KEY_USER_LOGIN] as? String ?: "false"
         return userLogin == "true"
     }
 
@@ -130,7 +149,7 @@ class SessionManager @Inject constructor(
      */
     fun getAuthToken(): String? {
         checkInitialization()
-        return prefs.getString(KEY_AUTH_TOKEN, null)
+        return memoryCache[KEY_AUTH_TOKEN] as? String
     }
 
     /**
@@ -139,6 +158,7 @@ class SessionManager @Inject constructor(
     fun saveUser(user: TblStaff) {
         checkInitialization()
         val userJson = gson.toJson(user)
+        memoryCache[KEY_USER] = userJson
         prefs.edit() { putString(KEY_USER, userJson) }
     }
 
@@ -147,7 +167,7 @@ class SessionManager @Inject constructor(
      */
     fun getUser(): TblStaff? {
         checkInitialization()
-        val userJson = prefs.getString(KEY_USER, null)
+        val userJson = memoryCache[KEY_USER] as? String
         return if (userJson != null) {
             try {
                 gson.fromJson(userJson, TblStaff::class.java)
@@ -161,33 +181,36 @@ class SessionManager @Inject constructor(
 
     fun saveEmail(mail:String){
         checkInitialization()
+        memoryCache[MAIL_ID] = mail
         prefs.edit { putString(MAIL_ID,mail) }
     }
 
-    fun getEmail(): String?{
+    fun getEmail(): String {
         checkInitialization()
-        return prefs.getString(MAIL_ID,"")
+        return (memoryCache[MAIL_ID] as? String) ?: ""
     }
 
     fun saveDecimalPlaces(decimalPlaces: Long) {
         checkInitialization()
+        memoryCache[DECIMAL] = decimalPlaces
         prefs.edit { putLong(DECIMAL, decimalPlaces) }
     }
 
     fun getDecimalPlaces(): Long {
         checkInitialization()
-        return prefs.getLong(DECIMAL, 2)
+        return (memoryCache[DECIMAL] as? Long) ?: 2L
     }
 
     fun saveGeneralSetting(setting: GeneralSettings) {
         checkInitialization()
         val settingJson = gson.toJson(setting)
+        memoryCache[KEY_GENERAL_SETTING] = settingJson
         prefs.edit { putString(KEY_GENERAL_SETTING, settingJson) }
     }
 
     fun getGeneralSetting(): GeneralSettings? {
         checkInitialization()
-        val settingJson = prefs.getString(KEY_GENERAL_SETTING, null)
+        val settingJson = memoryCache[KEY_GENERAL_SETTING] as? String
         return if (settingJson != null) {
             try {
                 gson.fromJson(settingJson, GeneralSettings::class.java)
@@ -201,12 +224,13 @@ class SessionManager @Inject constructor(
     fun saveRestaurantProfile(profile: RestaurantProfile) {
         checkInitialization()
         val profileJson = gson.toJson(profile)
+        memoryCache["restaurant_profile"] = profileJson
         prefs.edit { putString("restaurant_profile", profileJson) }
     }
 
     fun getRestaurantProfile(): RestaurantProfile? {
         checkInitialization()
-        val profileJson = prefs.getString("restaurant_profile", null)
+        val profileJson = memoryCache["restaurant_profile"] as? String
         return if (profileJson != null) {
             try {
                 gson.fromJson(profileJson, RestaurantProfile::class.java)
@@ -223,6 +247,7 @@ class SessionManager @Inject constructor(
      */
     fun saveCompanyCode(companyCode: String) {
         checkInitialization()
+        memoryCache[KEY_COMPANY_CODE] = companyCode
         prefs.edit { putString(KEY_COMPANY_CODE, companyCode) }
     }
 
@@ -231,7 +256,7 @@ class SessionManager @Inject constructor(
      */
     fun getCompanyCode(): String? {
         checkInitialization()
-        return prefs.getString(KEY_COMPANY_CODE, null)
+        return memoryCache[KEY_COMPANY_CODE] as? String
     }
 
     /**
@@ -239,6 +264,7 @@ class SessionManager @Inject constructor(
      */
     fun saveSubscriptionEndDate(endDate: String) {
         checkInitialization()
+        memoryCache["subscription_end_date"] = endDate
         prefs.edit { putString("subscription_end_date", endDate) }
     }
 
@@ -247,7 +273,7 @@ class SessionManager @Inject constructor(
      */
     fun getSubscriptionEndDate(): String? {
         checkInitialization()
-        return prefs.getString("subscription_end_date", null)
+        return memoryCache["subscription_end_date"] as? String
     }
 
     /**
@@ -255,6 +281,7 @@ class SessionManager @Inject constructor(
      */
     fun saveLastNotificationDate(date: String) {
         checkInitialization()
+        memoryCache["last_notification_date"] = date
         prefs.edit { putString("last_notification_date", date) }
     }
 
@@ -263,7 +290,7 @@ class SessionManager @Inject constructor(
      */
     fun getLastNotificationDate(): String? {
         checkInitialization()
-        return prefs.getString("last_notification_date", null)
+        return memoryCache["last_notification_date"] as? String
     }
 
     /**
@@ -271,6 +298,7 @@ class SessionManager @Inject constructor(
      */
     fun saveBaseUrl(url: String) {
         checkInitialization()
+        memoryCache[KEY_BASE_URL] = url
         prefs.edit { putString(KEY_BASE_URL, url) }
     }
 
@@ -279,7 +307,7 @@ class SessionManager @Inject constructor(
      */
     fun getBaseUrl(): String {
         checkInitialization()
-        return prefs.getString(KEY_BASE_URL, DEFAULT_BASE_URL) ?: DEFAULT_BASE_URL
+        return (memoryCache[KEY_BASE_URL] as? String) ?: DEFAULT_BASE_URL
     }
 
     /**
@@ -287,6 +315,7 @@ class SessionManager @Inject constructor(
      */
     fun clearSession() {
         checkInitialization()
+        memoryCache.clear()
         prefs.edit { clear() }
     }
 
@@ -295,7 +324,9 @@ class SessionManager @Inject constructor(
      */
     fun updateLastSyncTimestamp() {
         checkInitialization()
-        prefs.edit { putLong(KEY_LAST_SYNC, System.currentTimeMillis()) }
+        val time = System.currentTimeMillis()
+        memoryCache[KEY_LAST_SYNC] = time
+        prefs.edit { putLong(KEY_LAST_SYNC, time) }
     }
 
     /**
@@ -303,7 +334,7 @@ class SessionManager @Inject constructor(
      */
     fun getLastSyncTimestamp(): Long {
         checkInitialization()
-        return prefs.getLong(KEY_LAST_SYNC, 0)
+        return (memoryCache[KEY_LAST_SYNC] as? Long) ?: 0L
     }
 
     /**
@@ -330,6 +361,7 @@ class SessionManager @Inject constructor(
     fun saveInventorySetting(setting: InventorySettings) {
         checkInitialization()
         val settingJson = gson.toJson(setting)
+        memoryCache[KEY_INVENETORY_SETTING] = settingJson
         prefs.edit { putString(KEY_INVENETORY_SETTING, settingJson) }
     }
 
@@ -339,7 +371,7 @@ class SessionManager @Inject constructor(
 
     fun getInventorySetting(): InventorySettings? {
         checkInitialization()
-        val settingJson = prefs.getString(KEY_INVENETORY_SETTING, null)
+        val settingJson = memoryCache[KEY_INVENETORY_SETTING] as? String
         return if (settingJson != null) {
             try {
                 gson.fromJson(settingJson, InventorySettings::class.java)

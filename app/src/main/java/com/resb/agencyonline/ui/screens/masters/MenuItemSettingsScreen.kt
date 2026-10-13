@@ -284,7 +284,7 @@ fun MenuItemSettingsScreen(
                         onClick = {
                             menuItemToDelete?.let {
                                 scope.launch {
-                                    viewModel.deleteMenuItem(it.menu_item_id.toIntOrNull() ?: 0)
+                                    viewModel.deleteMenuItem(it.menu_item_id)
                                 }
                             }
                             menuItemToDelete = null

@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,6 +61,11 @@ fun PhysicalStockScreen(
     val menuItemResponse by viewModel.selectedMenuItemResponse.collectAsState()
     val physicalStockList by viewModel.physicalStockList.collectAsState()
     val transactionEditorData by viewModel.transactionEditorData.collectAsState()
+    val availableTransactions by viewModel.availableTransactions.collectAsState()
+    val selectedTransaction by viewModel.selectedTransaction.collectAsState()
+
+    var showTransactionDialog by remember { mutableStateOf(false) }
+    var transactionSearch by remember { mutableStateOf("") }
 
     val items = viewModel.itemMasters.collectAsState().value
     val ledgers = viewModel.ledgerMasters.collectAsState().value
@@ -224,6 +230,61 @@ fun PhysicalStockScreen(
         viewModel.clearSelectedMenuItemResponse()
         selectedBatch = null
         actualQty = TextFieldValue("0")
+    }
+
+    if (showTransactionDialog) {
+        val filteredTransactions = remember(availableTransactions, transactionSearch) {
+            if (transactionSearch.isBlank()) availableTransactions
+            else availableTransactions.filter {
+                it.transactionName?.contains(transactionSearch, ignoreCase = true) == true
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { if (selectedTransaction != null) { showTransactionDialog = false; transactionSearch = "" } },
+            title = { Text("Select Transaction Type") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = transactionSearch,
+                        onValueChange = { transactionSearch = it },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        placeholder = { Text("Search type...") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (transactionSearch.isNotEmpty()) {
+                                IconButton(onClick = { transactionSearch = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = null)
+                                }
+                            }
+                        },
+                        singleLine = true
+                    )
+                    Box(modifier = Modifier.heightIn(max = 400.dp)) {
+                        LazyColumn {
+                            items(filteredTransactions, key = { it.transactionId ?: it.hashCode() }) { trans ->
+                                ListItem(
+                                    headlineContent = { Text(trans.transactionName ?: "", fontWeight = FontWeight.Bold) },
+                                    supportingContent = { Text(trans.fullname ?: "", style = MaterialTheme.typography.bodySmall) },
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        viewModel.selectTransaction(trans)
+                                        showTransactionDialog = false
+                                        transactionSearch = ""
+                                    }
+                                )
+                                HorizontalDivider()
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (selectedTransaction != null) {
+                    TextButton(onClick = { showTransactionDialog = false; transactionSearch = "" }) {
+                        Text("Close")
+                    }
+                }
+            }
+        )
     }
 
     if (showSuccessDialog) {
@@ -393,13 +454,23 @@ fun PhysicalStockScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Physical Stock", fontWeight = FontWeight.Bold) },
+                title = {
+                    Column {
+                        Text("Physical Stock", fontWeight = FontWeight.Bold)
+                        if (selectedTransaction != null) {
+                            Text(selectedTransaction?.transactionName ?: "", fontSize = 11.sp, color = Color.White.copy(0.8f))
+                        }
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showTransactionDialog = true }) {
+                        Icon(Icons.Default.SettingsApplications, contentDescription = "Transaction Type", tint = Color.White)
+                    }
                     IconButton(onClick = { 
                         viewModel.loadPhysicalStockList()
                         showEditBillDialog = true 

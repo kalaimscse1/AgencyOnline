@@ -25,7 +25,7 @@ class PurchaseViewModel @Inject constructor(
     sealed class UiState {
         object Loading : UiState()
         data class Success(
-            val items: List<InvItemMaster>,
+            val items: List<TblMenuItemResponse>,
             val ledgers: List<TblLedgerDetails>
         ) : UiState()
         data class Error(val message: String) : UiState()
@@ -122,7 +122,7 @@ class PurchaseViewModel @Inject constructor(
                 _availableTransactions.value = filtered
 
                 // 4. Load base data
-                val items = apiService.getActiveSchemesByItem(tenant).body() ?: emptyList()
+                val items = apiService.getAllMenuItems(tenant).body() ?: emptyList()
                 val ledgers = apiService.getAllLedgers(tenant).body() ?: emptyList()
                 val settingsResponse = apiService.getGeneralSettings(tenant)
                 
@@ -203,9 +203,9 @@ class PurchaseViewModel @Inject constructor(
 
     fun generateNextBarcode(): String {
         val numericPart = startingno
-        val nextNumberStr = numericPart.toString().padStart(_voucher.value?.barcode_size?.toInt()?:7, '0')
+        val nextNumberStr = numericPart.toString().padStart(_selectedTransaction.value?.transactionGroup?.barcode_size?.toInt()?:7, '0')
         startingno++
-        return "${_voucher.value?.barcode_prefix}$nextNumberStr"
+        return "${_selectedTransaction.value?.transactionGroup?.barcode_prefix}$nextNumberStr"
     }
 
     fun savePurchase(

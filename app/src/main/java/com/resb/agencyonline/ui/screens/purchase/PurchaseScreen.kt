@@ -82,7 +82,7 @@ fun PurchaseScreen(
     var remarks by remember { mutableStateOf("") }
     var cartItems by remember { mutableStateOf<List<PurchaseCartItem>>(emptyList()) }
 
-    var selectedItem by remember { mutableStateOf<InvItemMaster?>(null) }
+    var selectedItem by remember { mutableStateOf<TblMenuItemResponse?>(null) }
     var selectedMenuItemResponse by remember { mutableStateOf<TblMenuItemResponse?>(null) }
     var selectedBatch by remember { mutableStateOf<TblBatchResponse?>(null) }
     var isNewBatch by remember { mutableStateOf(false) }
@@ -113,6 +113,32 @@ fun PurchaseScreen(
     val totalTax = cartItems.sumOf { it.taxAmount }
     val totalBox = cartItems.sumOf { it.boxQty }
     val totalQty = cartItems.sumOf { it.unitQty }
+
+    val isInterstate = selectedSupplier?.igst_status == "YES"
+    val cgstAmount = if (isInterstate) 0.0 else totalTax / 2.0
+    val sgstAmount = if (isInterstate) 0.0 else totalTax / 2.0
+    val igstAmount = if (isInterstate) totalTax else 0.0
+
+    var selectedTransactionSettingRows by remember { mutableStateOf(setOf<String>()) }
+    var showTransactionSettingsDialog by remember { mutableStateOf(false) }
+
+    val selectedReceiptSettings = remember(transactionSettings, selectedTransactionSettingRows) {
+        transactionSettings.filter {
+            it.row?.let { row -> row in selectedTransactionSettingRows } == true
+        }
+    }
+    val availableReceiptSettings = remember(transactionSettings, selectedTransactionSettingRows) {
+        transactionSettings.filter {
+            it.row?.let { row -> row !in selectedTransactionSettingRows } == true
+        }
+    }
+
+    val amountSettingValues = remember(selectedReceiptSettings, transactionValues) {
+        selectedReceiptSettings.map { setting ->
+            setting to (transactionValues[setting.id]?.toDoubleOrNull() ?: setting.defaultValue?.toDoubleOrNull() ?: 0.0)
+        }
+    }
+
     val discountVal = overDiscount.text.toDoubleOrNull() ?: 0.0
     val netAmount = totalAmount + totalTax + extraCharges - discountVal
 
@@ -148,14 +174,24 @@ fun PurchaseScreen(
     }
 
     fun addItemToCart(productEntries: List<ProductEntry> = emptyList()) {
-        val item = selectedItem ?: return
-        val menu = selectedMenuItemResponse ?: return
-        val batchNo = if (!isBatchEnabled) "" else if (isNewBatch) newBatchNumber else (selectedBatch?.batch_number ?: "")
+        val item = selectedItem
+        if (item == null) {
+            Toast.makeText(context, "Please select an item", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val menu = selectedMenuItemResponse ?: item
+
+        val batchNo = if (!isBatchEnabled) "" else if (isNewBatch) newBatchNumber.trim() else (selectedBatch?.batch_number?.trim() ?: "")
+        if (isBatchEnabled && batchNo.isBlank()) {
+            Toast.makeText(context, "Please enter or select a batch number", Toast.LENGTH_SHORT).show()
+            return
+        }
         val qty = purchaseQty.text.toDoubleOrNull() ?: 0.0
         val box = if (isProductEnabled && menu.show_product) 0.0 else purchaseBox.text.toDoubleOrNull() ?: 0.0
-        val rate = purchaseRate.text.toDoubleOrNull() ?: 0.0
-        val mrp = mrpRate.text.toDoubleOrNull() ?: 0.0
-        val saleRt = salesRate.text.toDoubleOrNull() ?: 0.0
+        val rate = purchaseRate.text.toDoubleOrNull() ?: item.rate
+        val mrp = mrpRate.text.toDoubleOrNull() ?: item.mrp_rate
+        val saleRt = salesRate.text.toDoubleOrNull() ?: item.rate
         val disc = itemDiscount.text.toDoubleOrNull() ?: 0.0
         
         if (qty <= 0 && box <= 0) {
@@ -163,14 +199,32 @@ fun PurchaseScreen(
             return
         }
 
-        val conversion = item.unitConversion?.toDoubleOrNull() ?: 1.0
+        val conversion = 1.0
         val totalQtyForCalc = qty + (box * conversion)
         val amount = (totalQtyForCalc * rate) - disc
         val taxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
         val taxAmount = amount * taxPer / 100.0
 
+        val invItemMaster = InvItemMaster(
+            itemId = item.menu_item_id,
+            itemCode = item.menu_item_code,
+            itemName = item.menu_item_name,
+            pkg = item.unit_name,
+            category = item.item_cat_name,
+            mrp = item.mrp_rate,
+            batchMrp = item.mrp_rate,
+            saleRate = item.rate,
+            schemeRates = emptyList(),
+            stock = 0.0,
+            offer = "",
+            unitConversion = "1",
+            stockLock = "NO",
+            rateLock = item.rate_lock,
+            batch = emptyList()
+        )
+
         cartItems = cartItems + PurchaseCartItem(
-            item = item,
+            item = invItemMaster,
             menuItemResponse = menu,
             batchNumber = batchNo,
             expiryDate = expiryDate,
@@ -188,6 +242,10 @@ fun PurchaseScreen(
         )
         selectedItem = null
         selectedMenuItemResponse = null
+        selectedBatch = null
+        isNewBatch = false
+        newBatchNumber = ""
+        expiryDate = ""
         viewModel.clearSelectedMenuItemResponse()
         purchaseQty = TextFieldValue("1")
         purchaseBox = TextFieldValue("0")
@@ -196,61 +254,240 @@ fun PurchaseScreen(
     }
 
     if (showTransactionTypeDialog) {
-        PurchaseSelectionDialog(
-            title = "Select Transaction Type",
-            searchHint = "Search type...",
-            searchValue = transactionTypeSearch,
-            onSearchChange = { transactionTypeSearch = it },
-            onDismiss = { if (selectedTransactionType != null) showTransactionTypeDialog = false }
-        ) {
-            val filtered = availableTransactions.filter {
+        val filteredTransactions = remember(availableTransactions, transactionTypeSearch) {
+            if (transactionTypeSearch.isBlank()) availableTransactions
+            else availableTransactions.filter {
                 it.transactionName?.contains(transactionTypeSearch, ignoreCase = true) == true
             }
-            filtered.forEach { transaction ->
-                ListItem(
-                    headlineContent = { Text(transaction.transactionName ?: "") },
-                    supportingContent = { Text(transaction.fullname ?: "", style = MaterialTheme.typography.bodySmall) },
-                    modifier = Modifier.clickable {
-                        viewModel.onTransactionSelected(transaction)
-                        showTransactionTypeDialog = false
-                    }
-                )
-                HorizontalDivider()
-            }
         }
+        AlertDialog(
+            onDismissRequest = { if (selectedTransactionType != null) { showTransactionTypeDialog = false; transactionTypeSearch = "" } },
+            title = { Text("Select Transaction Type") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = transactionTypeSearch,
+                        onValueChange = { transactionTypeSearch = it },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        placeholder = { Text("Search type...") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (transactionTypeSearch.isNotEmpty()) {
+                                IconButton(onClick = { transactionTypeSearch = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = null)
+                                }
+                            }
+                        },
+                        singleLine = true
+                    )
+                    Box(modifier = Modifier.heightIn(max = 400.dp)) {
+                        LazyColumn {
+                            items(filteredTransactions, key = { it.transactionId ?: it.hashCode() }) { trans ->
+                                ListItem(
+                                    headlineContent = { Text(trans.transactionName ?: "", fontWeight = FontWeight.Bold) },
+                                    supportingContent = { Text(trans.fullname ?: "", style = MaterialTheme.typography.bodySmall) },
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        viewModel.onTransactionSelected(trans)
+                                        showTransactionTypeDialog = false
+                                        transactionTypeSearch = ""
+                                    }
+                                )
+                                HorizontalDivider()
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (selectedTransactionType != null) {
+                    TextButton(onClick = { showTransactionTypeDialog = false; transactionTypeSearch = "" }) {
+                        Text("Close")
+                    }
+                }
+            }
+        )
     }
 
     if (showSupplierDialog) {
-        PurchaseSelectionDialog(title = "Select Supplier", searchHint = "Search...", searchValue = supplierSearch, onSearchChange = { supplierSearch = it }, onDismiss = { showSupplierDialog = false }) {
-            val filtered = ledgers.filter { it.ledger_name.contains(supplierSearch, ignoreCase = true) }
-            filtered.forEach { ledger ->
-                ListItem(headlineContent = { Text(ledger.ledger_name) }, modifier = Modifier.clickable { selectedSupplier = ledger; showSupplierDialog = false })
-                HorizontalDivider()
-            }
+        val filteredSuppliers = remember(ledgers, supplierSearch) {
+            if (supplierSearch.isBlank()) ledgers
+            else ledgers.filter { it.ledger_name.contains(supplierSearch, ignoreCase = true) }
         }
+        AlertDialog(
+            onDismissRequest = { showSupplierDialog = false; supplierSearch = "" },
+            title = { Text("Select Supplier") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = supplierSearch,
+                        onValueChange = { supplierSearch = it },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        placeholder = { Text("Search Supplier") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (supplierSearch.isNotEmpty()) {
+                                IconButton(onClick = { supplierSearch = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = null)
+                                }
+                            }
+                        },
+                        singleLine = true
+                    )
+                    Box(modifier = Modifier.heightIn(max = 400.dp)) {
+                        LazyColumn {
+                            items(filteredSuppliers, key = { it.ledger_id }) { ledger ->
+                                ListItem(
+                                    headlineContent = { Text(ledger.ledger_name, fontWeight = FontWeight.Bold) },
+                                    supportingContent = {
+                                        if (ledger.place.isNotBlank()) {
+                                            Text("Place: ${ledger.place}")
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        selectedSupplier = ledger
+                                        showSupplierDialog = false
+                                        supplierSearch = ""
+                                    }
+                                )
+                                HorizontalDivider()
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSupplierDialog = false; supplierSearch = "" }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showTransactionSettingsDialog) {
+        AlertDialog(
+            onDismissRequest = { showTransactionSettingsDialog = false },
+            title = { Text("Select Transaction Setting") },
+            text = {
+                Column {
+                    if (availableReceiptSettings.isEmpty()) {
+                        Text("No additional settings available.")
+                    } else {
+                        LazyColumn(modifier = Modifier.heightIn(max = 300.dp)) {
+                            items(availableReceiptSettings, key = { it.id ?: it.hashCode() }) { setting ->
+                                ListItem(
+                                    headlineContent = {
+                                        Text(setting.displayName?.takeIf { it.isNotBlank() } ?: setting.name.orEmpty())
+                                    },
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        setting.row?.let { row ->
+                                            selectedTransactionSettingRows = selectedTransactionSettingRows + row
+                                        }
+                                        showTransactionSettingsDialog = false
+                                    }
+                                )
+                                HorizontalDivider()
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTransactionSettingsDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     if (showItemDialog) {
-        PurchaseSelectionDialog(title = "Select Item", searchHint = "Search...", searchValue = itemSearch, onSearchChange = { itemSearch = it }, onDismiss = { showItemDialog = false }) {
-            val filtered = items.filter { it.itemName?.contains(itemSearch, ignoreCase = true) == true }
-            filtered.forEach { item ->
-                ListItem(headlineContent = { Text(item.itemName ?: "") }, modifier = Modifier.clickable {
-                    selectedItem = item
-                    selectedMenuItemResponse = null
-                    viewModel.clearSelectedMenuItemResponse()
-                    if (isBatchEnabled) {
-                        viewModel.loadBatchesForItem(item.itemId ?: "")
-                        newBatchNumber = viewModel.generateNextBarcode()
-                        isNewBatch = true
-                    }
-                    viewModel.loadMenuItemForSelection(item.itemId ?: "")
-                    mrpRate = TextFieldValue(item.mrp?.toString() ?: "0")
-                    salesRate = TextFieldValue(item.saleRate?.toString() ?: "0")
-                    showItemDialog = false
-                })
-                HorizontalDivider()
-            }
+        val filteredItems = remember(items, itemSearch) {
+            if (itemSearch.isBlank()) items
+            else items.filter { it.menu_item_name.contains(itemSearch, ignoreCase = true) }
         }
+        AlertDialog(
+            onDismissRequest = { showItemDialog = false; itemSearch = "" },
+            title = { Text("Select Item") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = itemSearch,
+                        onValueChange = { itemSearch = it },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        placeholder = { Text("Search Item") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (itemSearch.isNotEmpty()) {
+                                IconButton(onClick = { itemSearch = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = null)
+                                }
+                            }
+                        },
+                        singleLine = true
+                    )
+                    Box(modifier = Modifier.heightIn(max = 400.dp)) {
+                        LazyColumn {
+                            items(filteredItems, key = { it.menu_item_id ?: it.hashCode() }) { item ->
+                                val isSelected = cartItems.any { it.item.itemId == item.menu_item_id }
+                                ListItem(
+                                    headlineContent = {
+                                        Text(
+                                            item.menu_item_name ?: "",
+                                            color = if (isSelected) PrimaryGreen else Color.Black,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    },
+                                    supportingContent = {
+                                        Text(
+                                            "Unit: ${item.unit_name ?: "PCS"}",
+                                            color = if (isSelected) PrimaryGreen else Color.Black
+                                        )
+                                    },
+                                    trailingContent = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                "₹${item.rate}",
+                                                color = if (isSelected) PrimaryGreen else Color.Black
+                                            )
+                                            if (isSelected) {
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Icon(
+                                                    Icons.Default.CheckCircle,
+                                                    contentDescription = "Added",
+                                                    tint = PrimaryGreen,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        selectedItem = item
+                                        selectedMenuItemResponse = item
+                                        selectedBatch = null
+                                        viewModel.clearSelectedMenuItemResponse()
+                                        if (isBatchEnabled) {
+                                            viewModel.loadBatchesForItem(item.menu_item_id)
+                                            newBatchNumber = viewModel.generateNextBarcode()
+                                            isNewBatch = true
+                                        }
+                                        viewModel.loadMenuItemForSelection(item.menu_item_id)
+                                        mrpRate = TextFieldValue(item.mrp_rate.toString())
+                                        salesRate = TextFieldValue(item.rate.toString())
+                                        showItemDialog = false
+                                        itemSearch = ""
+                                    }
+                                )
+                                HorizontalDivider()
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showItemDialog = false; itemSearch = "" }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     if (showBatchDialog) {
@@ -262,7 +499,7 @@ fun PurchaseScreen(
     }
 
     if (showProductEntryDialog) {
-        ProductEntryDialog(itemName = selectedItem?.itemName ?: "", count = purchaseQty.text.toIntOrNull() ?: 1, onConfirm = { addItemToCart(it); showProductEntryDialog = false }, onDismiss = { showProductEntryDialog = false })
+        ProductEntryDialog(itemName = selectedItem?.menu_item_name ?: "", count = purchaseQty.text.toIntOrNull() ?: 1, onConfirm = { addItemToCart(it); showProductEntryDialog = false }, onDismiss = { showProductEntryDialog = false })
     }
 
     if (showInvoiceDatePicker) {
@@ -277,7 +514,7 @@ fun PurchaseScreen(
             TopAppBar(
                 title = { 
                     Column {
-                        Text("Purchase Entry", fontWeight = FontWeight.Bold)
+                        Text("Purchase", fontWeight = FontWeight.Bold)
                         if (selectedTransactionType != null) {
                             Text(selectedTransactionType?.transactionName ?: "", fontSize = 11.sp, color = Color.White.copy(0.8f))
                         }
@@ -289,7 +526,8 @@ fun PurchaseScreen(
                     IconButton(onClick = { navController.navigate("purchase_list") }) { Icon(Icons.Default.EditNote, "Edit") }
                     IconButton(onClick = { scope.launch { drawerState.open() } }) { Icon(Icons.Default.Menu, "Menu") }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen, titleContentColor = Color.White, navigationIconContentColor = Color.White, actionIconContentColor = Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen, titleContentColor = Color.White, navigationIconContentColor = Color.White, actionIconContentColor = Color.White),
+                windowInsets = WindowInsets(0.dp)
             )
         }
     ) { paddingValues ->
@@ -307,7 +545,7 @@ fun PurchaseScreen(
                                     OutlinedTextField(value = invoiceNo, onValueChange = { invoiceNo = it }, label = { Text("Inv No") }, modifier = Modifier.weight(1f))
                                     OutlinedTextField(value = invoiceDate, onValueChange = { invoiceDate = it }, label = { Text("Inv Date") }, modifier = Modifier.weight(1f), trailingIcon = { IconButton(onClick = { showInvoiceDatePicker = true }) { Icon(Icons.Default.CalendarMonth, null) } })
                                 }
-                                OutlinedTextField(value = remarks, onValueChange = { remarks = it }, label = { Text("Remarks") }, modifier = Modifier.fillMaxWidth())
+//                                OutlinedTextField(value = remarks, onValueChange = { remarks = it }, label = { Text("Remarks") }, modifier = Modifier.fillMaxWidth())
                             }
                         }
 
@@ -315,7 +553,7 @@ fun PurchaseScreen(
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Add Item", fontWeight = FontWeight.Bold, color = PrimaryGreen)
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    PurchaseDropdownField("Item *", selectedItem?.itemName ?: "", "Select Item", { showItemDialog = true }, Icons.Default.Inventory2, Modifier.weight(1f))
+                                    PurchaseDropdownField("Item *", selectedItem?.menu_item_name ?: "", "Select Item", { showItemDialog = true }, Icons.Default.Inventory2, Modifier.weight(1f))
                                 }
                                 if (selectedItem != null) {
                                     if (isBatchEnabled) {
@@ -384,26 +622,130 @@ fun PurchaseScreen(
                             }
                         }
                         
-                        TransactionSettingsPickerCard(
-                            settings = transactionSettings,
-                            values = transactionSettings.mapNotNull { setting ->
-                                val row = setting.row ?: return@mapNotNull null
-                                val id = setting.id ?: return@mapNotNull null
-                                transactionValues[id]?.let { row to it }
-                            }.toMap(),
-                            onValueChange = { row, value ->
-                                transactionSettings.firstOrNull { it.row == row }?.id?.let {
-                                    viewModel.onTransactionValueChange(it, value)
+                        if (cartItems.isNotEmpty()) {
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                                ),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "Summary",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        IconButton(
+                                            onClick = { showTransactionSettingsDialog = true },
+                                            enabled = availableReceiptSettings.isNotEmpty()
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Add,
+                                                contentDescription = "Add transaction setting",
+                                                tint = PrimaryGreen
+                                            )
+                                        }
+                                    }
+                                    ReceiptSummaryRow("Subtotal", totalAmount)
+                                    ReceiptSummaryRow("CGST", cgstAmount)
+                                    ReceiptSummaryRow("SGST", sgstAmount)
+                                    ReceiptSummaryRow("IGST", igstAmount)
+                                    amountSettingValues.forEach { (setting, amount) ->
+                                        ReceiptSummaryRow(
+                                            setting.displayName?.takeIf { it.isNotBlank() } ?: setting.name.orEmpty(),
+                                            amount
+                                        )
+                                    }
+//                                    Row(
+//                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+//                                        horizontalArrangement = Arrangement.SpaceBetween,
+//                                        verticalAlignment = Alignment.CenterVertically
+//                                    ) {
+//                                        Text("Total Discount:", style = MaterialTheme.typography.titleSmall)
+//                                        OutlinedTextField(
+//                                            value = overDiscount,
+//                                            onValueChange = { overDiscount = it },
+//                                            modifier = Modifier.width(100.dp).height(50.dp),
+//                                            textStyle = TextStyle(
+//                                                fontSize = 14.sp,
+//                                                textAlign = TextAlign.End
+//                                            ),
+//                                            keyboardOptions = KeyboardOptions(
+//                                                keyboardType = KeyboardType.Number
+//                                            ),
+//                                            singleLine = true
+//                                        )
+//                                    }
+                                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            "Total:",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            "₹ " + String.format(java.util.Locale.getDefault(), "%.2f", netAmount),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
-                            },
-                            title = "Extra Charges",
-                            emptyValue = "0.0",
-                            tableItems = items.mapNotNull { item ->
-                                val id = item.itemId ?: return@mapNotNull null
-                                val name = item.itemName ?: return@mapNotNull null
-                                id to name
                             }
-                        )
+
+                            if (selectedReceiptSettings.isNotEmpty()) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    selectedReceiptSettings.forEach { setting ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                setting.displayName?.takeIf { it.isNotBlank() } ?: setting.name.orEmpty(),
+                                                style = MaterialTheme.typography.labelMedium
+                                            )
+                                            IconButton(
+                                                onClick = {
+                                                    setting.row?.let { row ->
+                                                        selectedTransactionSettingRows = selectedTransactionSettingRows - row
+                                                    }
+                                                },
+                                                modifier = Modifier.size(32.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.Close,
+                                                    contentDescription = "Remove transaction setting",
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    TransactionSettingsCard(
+                                        settings = selectedReceiptSettings,
+                                        values = transactionValues.mapKeys { it.key.toString() },
+                                        onValueChange = { settingIdStr, value ->
+                                            settingIdStr.toLongOrNull()?.let { id ->
+                                                viewModel.onTransactionValueChange(id, value)
+                                            }
+                                        },
+                                        customers = emptyList(),
+                                        staff = emptyList(),
+                                        ledgers = emptyList(),
+                                        partyLedger = null,
+                                        storeSelectedIdsForLookupTables = true
+                                    )
+                                }
+                            }
+                        }
                     }
                     Button(
                         onClick = { viewModel.savePurchase(selectedSupplier!!, cartItems, invoiceNo, invoiceDate, discountVal, remarks) }, 
@@ -416,6 +758,22 @@ fun PurchaseScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ReceiptSummaryRow(label: String, amount: Double, color: Color = Color.Unspecified) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = color)
+        Text(
+            "₹ " + String.format(java.util.Locale.getDefault(), "%.2f", amount),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            color = color
+        )
     }
 }
 

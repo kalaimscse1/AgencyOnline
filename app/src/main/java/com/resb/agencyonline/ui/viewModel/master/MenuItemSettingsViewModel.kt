@@ -171,7 +171,7 @@ class MenuItemSettingsViewModel @Inject constructor(
         }
     }
     // ✅ Delete item
-    fun deleteMenuItem(menuItemId: Int) {
+    fun deleteMenuItem(menuItemId: String) {
         viewModelScope.launch {
             try {
                 val response = menuItemRepository.deleteMenuItem(menuItemId)

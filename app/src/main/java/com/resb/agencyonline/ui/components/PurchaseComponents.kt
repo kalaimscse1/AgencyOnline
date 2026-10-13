@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -87,6 +88,49 @@ fun PurchaseNumField(
 }
 
 @Composable
+fun <T> PurchaseSelectionDialog(
+    title: String,
+    searchHint: String,
+    searchValue: String,
+    onSearchChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    items: List<T>,
+    key: ((T) -> Any)? = null,
+    itemContent: @Composable (T) -> Unit
+) {
+    CustomDialog(onDismissRequest = onDismiss) {
+        Card(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.8f), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(8.dp)) {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().background(PrimaryGreen).padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
+                    }
+                }
+                OutlinedTextField(
+                    value = searchValue,
+                    onValueChange = onSearchChange,
+                    placeholder = { Text(searchHint, fontSize = 13.sp) },
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
+                )
+                LazyColumn(Modifier.weight(1f)) {
+                    items(items, key = key) { item ->
+                        itemContent(item)
+                    }
+                }
+                TextButton(onClick = onDismiss, Modifier.align(Alignment.End).padding(8.dp)) { Text("Close") }
+            }
+        }
+    }
+}
+
+@Composable
 fun PurchaseSelectionDialog(
     title: String,
     searchHint: String,
@@ -116,8 +160,10 @@ fun PurchaseSelectionDialog(
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, focusedLabelColor = PrimaryGreen)
                 )
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    content()
+                LazyColumn(Modifier.weight(1f)) {
+                    item {
+                        content()
+                    }
                 }
                 TextButton(onClick = onDismiss, Modifier.align(Alignment.End).padding(8.dp)) { Text("Close") }
             }

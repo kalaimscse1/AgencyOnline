@@ -57,6 +57,12 @@ class PhysicalStockViewModel @Inject constructor(
     private val _transactionEditorData = MutableStateFlow<TransactionEditorData?>(null)
     val transactionEditorData: StateFlow<TransactionEditorData?> = _transactionEditorData.asStateFlow()
 
+    private val _availableTransactions = MutableStateFlow<List<InvTransactionResponse>>(emptyList())
+    val availableTransactions: StateFlow<List<InvTransactionResponse>> = _availableTransactions.asStateFlow()
+
+    private val _selectedTransaction = MutableStateFlow<InvTransactionResponse?>(null)
+    val selectedTransaction: StateFlow<InvTransactionResponse?> = _selectedTransaction.asStateFlow()
+
     val itemMasters = _uiState.map { state ->
         if (state is UiState.Success) state.items else emptyList()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -83,18 +89,51 @@ class PhysicalStockViewModel @Inject constructor(
                     apiService.getMenuItemByIsInventory(tenant).body() ?: emptyList()
                 } catch (_: Exception) { emptyList() }
 
-                _transactionEditorData.value = loadTransactionEditorData(
-                    apiService = apiService,
-                    tenant = tenant,
-                    transactionName = "Physical Stock",
-                    fallbackTransactionId = "0L",
-                    billId = billId
-                )
+                val allTransactions = try {
+                    apiService.getAllInvTransactions(tenant)
+                } catch (_: Exception) { emptyList() }
+
+                val filtered = allTransactions.filter { trans ->
+                    trans.transactionGroup?.voucher_type?.contains("Physical Stock", ignoreCase = true) == true &&
+                    trans.status == true
+                }
+                _availableTransactions.value = filtered
+
+                val selected = filtered.firstOrNull() ?: allTransactions.find {
+                    it.transactionName?.contains("PHYSICAL STOCK", ignoreCase = true) == true
+                }
+
+                if (selected != null) {
+                    selectTransaction(selected, billId)
+                } else {
+                    _transactionEditorData.value = loadTransactionEditorData(
+                        apiService = apiService,
+                        tenant = tenant,
+                        transactionName = "Physical Stock",
+                        fallbackTransactionId = "0L",
+                        billId = billId
+                    )
+                }
 
                 _uiState.value = UiState.Success(items, ledgers, allMenuItems)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to load data")
             }
+        }
+    }
+
+    fun selectTransaction(transaction: InvTransactionResponse, billId: String? = null) {
+        _selectedTransaction.value = transaction
+        viewModelScope.launch {
+            val tenant = sessionManager.getCompanyCode() ?: ""
+            _transactionEditorData.value = loadTransactionEditorData(
+                apiService = apiService,
+                tenant = tenant,
+                transactionId = transaction.transactionId,
+                transactionName = "Physical Stock",
+                fallbackTransactionId = "0L",
+                billId = billId
+            )
         }
     }
 
@@ -235,13 +274,13 @@ class PhysicalStockViewModel @Inject constructor(
                     try {
                          apiService.addInvPhysicalStock(
                             InvPhysicalStockRequest(
-                                item_id       = itemId.toString(),
+                                item_id       = itemId,
                                 batch_id      = effectiveBatchId,
-                                godown_id     = (sessionManager.getUser()?.godown?.godown_id ?: 1L).toString(),
-                                party_id      = partyId.toString(),
+                                godown_id     = sessionManager.getUser()?.godown?.godown_id ?: "",
+                                party_id      = partyId,
                                 transaction_id = transactionId.toString(),
                                 physical_date = today,
-                                member        = voucher.voucher_id.toString(),
+                                member        = voucher.voucher_id,
                                 member_id     = billNo,
                                 bill          = sno,
                                 purpose       = remarks.ifBlank { "PHYSICAL STOCK" },
@@ -283,9 +322,9 @@ class PhysicalStockViewModel @Inject constructor(
                                     // Insert into product details (records the movement/session)
                                     apiService.createInvProductDetails(
                                         InvProductDetailsRequest(
-                                             product_master_id = productMasterId,
-                                             ledger_id = partyId.toString(),
-                                             godown_id = (sessionManager.getUser()?.godown?.godown_id ?: 1L).toString(),
+                                            product_master_id = productMasterId,
+                                            ledger_id = partyId,
+                                            godown_id = sessionManager.getUser()?.godown?.godown_id ?: "",
                                             product_date = today,
                                             member = voucher.voucher_name,
                                             member_id = billNo,
@@ -295,7 +334,7 @@ class PhysicalStockViewModel @Inject constructor(
                                             bagout = 0.0,
                                             is_active = true,
                                             batch_id = effectiveBatchId,
-                                             row = itemId
+                                            row = itemId
                                         ), tenant
                                     )
                                 }
@@ -329,13 +368,13 @@ class PhysicalStockViewModel @Inject constructor(
                         apiService.createBulkItemDetails(
                             listOf(
                                 TblItemDetailsRequest(
-                                    item_id      = itemId.toString(),
-                                    godown_id    = (sessionManager.getUser()?.godown?.godown_id ?:1L).toString(),
+                                    item_id      = itemId,
+                                    godown_id    = sessionManager.getUser()?.godown?.godown_id ?:"",
                                     party_member = billNo,
-                                    party_id     = partyId.toString(),
+                                    party_id     = partyId,
                                     bill_no      = billNo,
                                     date         = today,
-                                    member       = voucher.voucher_id.toString(),
+                                    member       = voucher.voucher_id,
                                     member_id    = billNo,
                                     bag_per_amt  = 0.0,
                                     bag_in       = if (stockDiff > 0) stockDiff else 0.0,
@@ -360,7 +399,7 @@ class PhysicalStockViewModel @Inject constructor(
                         val value = editorData.values[setting.row]
                         if (value != null && setting.id != null) {
                             InvTransactionDetailsRequest(
-                                transactionId = editorData.transactionId.toString(),
+                                transactionId = editorData.transactionId,
                                 transactionDate = today,
                                 member = voucher.voucher_name,
                                 memberId = billNo,
@@ -390,8 +429,8 @@ class PhysicalStockViewModel @Inject constructor(
                         apiService.updateLedgerBalance(
                             id      = partyId,
                             request = TblInvLedgerBalance(
-                                 ledger_id = partyId.toString(),
-                                balance   = currentBalance + totalNetAmount
+                                 ledger_id = partyId,
+                                 balance   = currentBalance + totalNetAmount
                             ),
                             tenantId = tenant
                         )
@@ -409,7 +448,7 @@ class PhysicalStockViewModel @Inject constructor(
                             counter_id   = counterId,
                             user_id      = staffId,
                             created_date = today,
-                            member       = voucher.voucher_id.toString(),
+                            member       = voucher.voucher_id,
                             member_id    = billNo,
                             narration    = "PHYSICAL STOCK - $billNo",
                             credit       = 0.0,
@@ -467,11 +506,11 @@ class PhysicalStockViewModel @Inject constructor(
                     try {
                         val request = InvPhysicalStockRequest(
                             physical_stock_id = cartItem.physicalStockId,
-                             item_id       = itemId.toString(),
+                            item_id       = itemId,
                             batch_id      = effectiveBatchId,
-                             godown_id     = (sessionManager.getUser()?.godown?.godown_id ?:1L).toString(),
-                             party_id      = partyId.toString(),
-                             transaction_id = transactionId.toString(),
+                            godown_id     = (sessionManager.getUser()?.godown?.godown_id ?:1L).toString(),
+                            party_id      = partyId.toString(),
+                            transaction_id = transactionId.toString(),
                             physical_date = today,
                             member        = originalEntry?.member ?: "1",
                             member_id     = billNo,
@@ -526,7 +565,7 @@ class PhysicalStockViewModel @Inject constructor(
                         val value = editorData.values[setting.row]
                         if (value != null && setting.id != null) {
                             InvTransactionDetailsRequest(
-                                 transactionId = editorData.transactionId.toString(),
+                                transactionId = editorData.transactionId,
                                 transactionDate = today,
                                 member = voucher.voucher_name,
                                 memberId = billNo,
@@ -561,8 +600,8 @@ private fun InvPhysicalStockResponse.toRequest(): InvPhysicalStockRequest {
         physical_stock_id = physical_stock_id,
         item_id = item.menu_item_id,
         batch_id = batch.batch_id,
-        godown_id = godown.godown_id.toString(),
-        party_id = party.ledger_id.toString(),
+        godown_id = godown.godown_id,
+        party_id = party.ledger_id,
         transaction_id = transaction.transactionId ?: "0",
         physical_date = physical_date,
         member = member,
