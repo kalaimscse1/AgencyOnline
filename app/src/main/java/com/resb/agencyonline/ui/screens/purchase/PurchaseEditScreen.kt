@@ -128,6 +128,7 @@ fun PurchaseEditScreen(
                     purchaseDetails = state.purchaseDetails,
                     existingProductDetails = state.existingProductDetails,
                     ledgers = state.ledgers,
+                    transactionLedgers = state.transactionLedgers,
                     availableItems = state.availableItems,
                     batchNumbersByDetailId = state.batchNumbersByDetailId,
                     isProductEnabled = viewModel.sessionManager.getInventorySetting()?.product == true,
@@ -169,6 +170,7 @@ private fun PurchaseEditContent(
     purchaseDetails: List<PurchaseDetailsResponse>,
     existingProductDetails: List<InvProductDetailsResponse>,
     ledgers: List<TblLedgerDetails>,
+    transactionLedgers: List<TblLedgerDetails>,
     availableItems: List<TblMenuItemResponse>,
     batchNumbersByDetailId: Map<Long, String>,
     isProductEnabled: Boolean,
@@ -225,11 +227,26 @@ private fun PurchaseEditContent(
     var cartItems by remember {
         mutableStateOf(
             purchaseDetails.map { d ->
+                val batchNo = (batchNumbersByDetailId[d.purchase_details_id] ?: d.batch_id)
+                    .ifBlank {
+                        if (isBatchEnabled) {
+                            "${purchaseMaster.purchase_master_id}-${d.menu_item.menu_item_code}-${d.purchase_details_id}"
+                        } else ""
+                    }
                 PurchaseEditCartItem(
                     detailId = d.purchase_details_id,
                     menuItemResponse = d.menu_item,
-                batchNumber = batchNumbersByDetailId[d.purchase_details_id] ?: d.batch_id,
-                batchId = d.batch_id,
+                    batchNumber = batchNo,
+                    batchId = d.batch_id.ifBlank {
+                        if (isBatchEnabled) {
+                            purchaseBatchId(
+                                d.menu_item.menu_item_id,
+                                purchaseMaster.purchase_master_id,
+                                counterId,
+                                batchNo
+                            )
+                        } else ""
+                    },
                     expiryDate = "",
                     boxQty = d.box,
                     unitQty = d.qty,
@@ -702,7 +719,7 @@ private fun PurchaseEditContent(
                 emptyValue = "0.0",
                 tableItems = availableItems.map { it.menu_item_id to it.menu_item_name },
                 storeSelectedIdsForLookupTables = true,
-                ledgerOptions = ledgers.mapNotNull { ledger ->
+                ledgerOptions = transactionLedgers.mapNotNull { ledger ->
                     val id = ledger.ledger_id
                     val name = ledger.ledger_name
                     if (id.isNotBlank() && name.isNotBlank()) id to name else null

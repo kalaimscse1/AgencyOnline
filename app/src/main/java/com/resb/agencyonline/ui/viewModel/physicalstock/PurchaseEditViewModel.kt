@@ -12,6 +12,7 @@ import com.resb.agencyonline.util.getCurrentTimeModern
 import com.resb.agencyonline.util.isTransactionSettingAmountField
 import com.resb.agencyonline.util.purchaseBatchId
 import com.resb.agencyonline.util.purchaseProductMasterId
+import com.resb.agencyonline.util.toSafeDouble
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -51,7 +52,8 @@ class PurchaseEditViewModel @Inject constructor(
             val ledgers: List<TblLedgerDetails>,
             val existingProductDetails: List<InvProductDetailsResponse> = emptyList(),
             val availableItems: List<TblMenuItemResponse> = emptyList(),
-            val batchNumbersByDetailId: Map<Long, String> = emptyMap()
+            val batchNumbersByDetailId: Map<Long, String> = emptyMap(),
+            val transactionLedgers: List<TblLedgerDetails> = emptyList()
         ) : UiState()
         data class Error(val message: String) : UiState()
     }
@@ -117,6 +119,7 @@ class PurchaseEditViewModel @Inject constructor(
                 }
 
                 val ledgers = apiService.findBySupplier(tenant).body() ?: emptyList()
+                val transactionLedgers = apiService.getAllLedgers(tenant).body().orEmpty()
                 val items = apiService.getAllMenuItems(tenant).body() ?: emptyList()
 
                 val settings = apiService.getGeneralSettings(tenant)
@@ -184,7 +187,8 @@ class PurchaseEditViewModel @Inject constructor(
                     ledgers,
                     productMovements,
                     items,
-                    batchNumbersByDetailId
+                    batchNumbersByDetailId,
+                    transactionLedgers
                 )
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to load purchase")
@@ -801,7 +805,7 @@ class PurchaseEditViewModel @Inject constructor(
                             emptyList()
                         }
 
-                        for (cartItem in cartItems) {
+                        for ((cartRow, cartItem) in cartItems.withIndex()) {
                             if (!cartItem.menuItemResponse.show_product) continue
 
                             val existingProductNos = existingProductDetails
@@ -812,55 +816,64 @@ class PurchaseEditViewModel @Inject constructor(
                             for (entry in cartItem.productEntries) {
                                 if (entry.imeiOrSerial.isBlank() || entry.imeiOrSerial in existingProductNos) continue
 
-                                try {
-                                    apiService.createTmpProduct(
-                                        TmpProductRequest(
-                                            purchase_master_id = purchaseMasterId,
-                                            menu_item_id = cartItem.menuItemResponse.menu_item_id,
-                                            product_no = entry.imeiOrSerial,
-                                            model = entry.model,
-                                            description = entry.description
-                                        ),
-                                        tenant
+                                apiService.createTmpProduct(
+                                    TmpProductRequest(
+                                        purchase_master_id = purchaseMasterId,
+                                        menu_item_id = cartItem.menuItemResponse.menu_item_id,
+                                        product_no = entry.imeiOrSerial,
+                                        model = entry.model,
+                                        description = entry.description
+                                    ),
+                                    tenant
+                                )
+                                val requestedProductMasterId = purchaseProductMasterId(
+                                    voucherId,
+                                    purchaseMasterId,
+                                    getCurrentDateModern(),
+                                    (cartRow + 1).toString(),
+                                    entry.imeiOrSerial
+                                )
+                                val mResp = apiService.createInvProductMaster(
+                                    InvProductMasterRequest(
+                                        product_master_id = requestedProductMasterId,
+                                        product_no = entry.imeiOrSerial,
+                                        model = entry.model,
+                                        color = entry.color,
+                                        description = entry.description,
+                                        item_id = cartItem.menuItemResponse.menu_item_id
+                                    ),
+                                    tenant
+                                )
+                                if (!mResp.isSuccessful) {
+                                    throw IllegalStateException(
+                                        "Could not save product master ${entry.imeiOrSerial}"
                                     )
-
-                                    val mResp = apiService.createInvProductMaster(
-                                        InvProductMasterRequest(
-                                            product_master_id = "",
-                                            product_no = entry.imeiOrSerial,
-                                            model = entry.model,
-                                            color = entry.color,
-                                            description = entry.description,
-                                            item_id = cartItem.menuItemResponse.menu_item_id
-                                        ),
-                                        tenant
+                                }
+                                val productMasterId = mResp.body()
+                                    ?.product_master_id
+                                    ?.takeIf(String::isNotBlank)
+                                    ?: requestedProductMasterId
+                                val response = apiService.createInvProductDetails(
+                                    InvProductDetailsRequest(
+                                        product_master_id = productMasterId,
+                                        ledger_id = supplier.ledger_id.toString(),
+                                        godown_id = originalMaster.godown_id,
+                                        product_date = getCurrentDateModern(),
+                                        member = voucherId,
+                                        member_id = purchaseMasterId,
+                                        row = cartItem.menuItemResponse.menu_item_id,
+                                        bill_no = purchaseMasterId,
+                                        purpose = "PURCHASE",
+                                        bagin = 1.0,
+                                        batch_id = batchIdsByDetailId[cartItem.detailId] ?: "B1"
+                                    ),
+                                    tenant
+                                )
+                                if (!response.isSuccessful) {
+                                    throw IllegalStateException(
+                                        "Could not link product ${entry.imeiOrSerial} to the purchase"
                                     )
-
-                                    val productMasterId = if (mResp.isSuccessful) {
-                                        mResp.body()?.product_master_id ?: ""
-                                    } else {
-                                       "0L"
-                                    }
-
-                                    if (productMasterId.isNotEmpty()) {
-                                        apiService.createInvProductDetails(
-                                            InvProductDetailsRequest(
-                                                 product_master_id = productMasterId.toString(),
-                                                 ledger_id = supplier.ledger_id.toString(),
-                                                godown_id = originalMaster.godown_id,
-                                                product_date = getCurrentDateModern(),
-                                                member = originalMaster.transaction.transactionId?.toString() ?: "",
-                                                member_id = purchaseMasterId,
-                                                 row = cartItem.menuItemResponse.menu_item_id,
-                                                bill_no = purchaseMasterId,
-                                                purpose = "PURCHASE",
-                                                bagin = 1.0,
-                                                batch_id = if (isBatchEnabled) cartItem.batchNumber else "B1"
-                                            ),
-                                            tenant
-                                        )
-                                    }
-                                } catch (_: Exception) {}
+                                }
                             }
                         }
 

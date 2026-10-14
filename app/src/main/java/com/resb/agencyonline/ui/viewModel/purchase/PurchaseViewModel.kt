@@ -29,7 +29,8 @@ class PurchaseViewModel @Inject constructor(
         object Loading : UiState()
         data class Success(
             val items: List<TblMenuItemResponse>,
-            val ledgers: List<TblLedgerDetails>
+            val ledgers: List<TblLedgerDetails>,
+            val transactionLedgers: List<TblLedgerDetails> = emptyList()
         ) : UiState()
         data class Error(val message: String) : UiState()
     }
@@ -97,6 +98,9 @@ class PurchaseViewModel @Inject constructor(
     val ledgerMasters = _uiState.map { state ->
         if (state is UiState.Success) state.ledgers else emptyList()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val transactionLedgerMasters = _uiState.map { state ->
+        if (state is UiState.Success) state.transactionLedgers else emptyList()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     var startingno = 1
 
@@ -129,7 +133,13 @@ class PurchaseViewModel @Inject constructor(
                     _generalSettings.value = settingsResponse.body()?.firstOrNull()
                 }
                 
-                _uiState.value = UiState.Success(items, ledgers.filter { it.group.group_name == "Suppliers" || it.group.group_name == "Cash" })
+                _uiState.value = UiState.Success(
+                    items,
+                    ledgers.filter {
+                        it.group.group_name == "Suppliers" || it.group.group_name == "Cash"
+                    },
+                    ledgers
+                )
                 
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to load initial data")
@@ -555,7 +565,17 @@ class PurchaseViewModel @Inject constructor(
                     throw IllegalStateException("Purchase saved, but its audit record could not be saved")
                 }
                 
-                try { apiService.updateBarcodeStartingNo(_selectedTransaction.value?.transactionGroup?.voucher_id?:"", startingno.toString(), tenant) } catch (_: Exception) {}
+                try {
+                    apiService.updateBarcodeStartingNo(voucherId, startingno.toString(), tenant)
+                    val nextStartingNo = voucher?.starting_no?.toLongOrNull()?.plus(1)
+                    if (nextStartingNo != null) {
+                        apiService.updateStartingNoByVoucherId(
+                            voucherId,
+                            nextStartingNo.toString(),
+                            tenant
+                        )
+                    }
+                } catch (_: Exception) {}
 
                 val voucherDetailResponse = apiService.createVoucherDetails(
                     TblVoucherDetailsRequest(
@@ -584,28 +604,66 @@ class PurchaseViewModel @Inject constructor(
                         val cartItem = cartItems[i]
                         if (cartItem.menuItemResponse.show_product && cartItem.productEntries.isNotEmpty()) {
                             for (entry in cartItem.productEntries) {
-                                try {
-                                    apiService.createTmpProduct(TmpProductRequest(purchase_master_id = purchaseMasterId, menu_item_id = cartItem.menuItemResponse.menu_item_id, product_no = entry.imeiOrSerial, model = entry.model, description = entry.description), tenant)
-                                    val productMasterId = purchaseProductMasterId(
-                                        voucherId,
-                                        purchaseMasterId,
-                                        getCurrentDateModern(),
-                                        (i + 1).toString(),
-                                        entry.imeiOrSerial
+                                apiService.createTmpProduct(
+                                    TmpProductRequest(
+                                        purchase_master_id = purchaseMasterId,
+                                        menu_item_id = cartItem.menuItemResponse.menu_item_id,
+                                        product_no = entry.imeiOrSerial,
+                                        model = entry.model,
+                                        description = entry.description
+                                    ),
+                                    tenant
+                                )
+                                val productMasterId = purchaseProductMasterId(
+                                    voucherId,
+                                    purchaseMasterId,
+                                    getCurrentDateModern(),
+                                    (i + 1).toString(),
+                                    entry.imeiOrSerial
+                                )
+                                val masterResp = apiService.createInvProductMaster(
+                                    InvProductMasterRequest(
+                                        product_master_id = productMasterId,
+                                        product_no = entry.imeiOrSerial,
+                                        model = entry.model,
+                                        description = entry.description,
+                                        color = entry.color,
+                                        item_id = cartItem.menuItemResponse.menu_item_id
+                                    ),
+                                    tenant
+                                )
+                                if (!masterResp.isSuccessful) {
+                                    throw IllegalStateException(
+                                        "Purchase saved, but product master ${entry.imeiOrSerial} could not be saved"
                                     )
-                                    val masterResp = apiService.createInvProductMaster(InvProductMasterRequest(product_master_id = productMasterId, product_no = entry.imeiOrSerial, model = entry.model, description = entry.description, color = entry.color, item_id = cartItem.menuItemResponse.menu_item_id), tenant)
-                                    val savedProductMasterId = if (masterResp.isSuccessful) {
-                                        masterResp.body()?.product_master_id?.takeIf(String::isNotBlank) ?: productMasterId
-                                    } else {
-                                        throw IllegalStateException("Purchase saved, but product master ${entry.imeiOrSerial} could not be saved")
-                                    }
-                                    if (savedProductMasterId.isNotBlank()) {
-                                        val productDetailResponse = apiService.createInvProductDetails(InvProductDetailsRequest(product_master_id = savedProductMasterId, ledger_id = supplier.ledger_id.toString(), godown_id = (sessionManager.getUser()?.godown?.godown_id ?:1L).toString(), product_date = getCurrentDateModern(), member = voucherId, member_id = purchaseMasterId, bill_no = purchaseMasterId, purpose = "PURCHASE", bagin = 1.0, bagout = 0.0, is_active = true, batch_id = detail.batch_id, row = cartItem.menuItemResponse.menu_item_id), tenant)
-                                        if (!productDetailResponse.isSuccessful) {
-                                            throw IllegalStateException("Purchase saved, but product ${entry.imeiOrSerial} could not be linked")
-                                        }
-                                    }
-                                } catch (_: Exception) { }
+                                }
+                                val savedProductMasterId = masterResp.body()
+                                    ?.product_master_id
+                                    ?.takeIf(String::isNotBlank)
+                                    ?: productMasterId
+                                val productDetailResponse = apiService.createInvProductDetails(
+                                    InvProductDetailsRequest(
+                                        product_master_id = savedProductMasterId,
+                                        ledger_id = supplier.ledger_id.toString(),
+                                        godown_id = (sessionManager.getUser()?.godown?.godown_id ?: 1L).toString(),
+                                        product_date = getCurrentDateModern(),
+                                        member = voucherId,
+                                        member_id = purchaseMasterId,
+                                        bill_no = purchaseMasterId,
+                                        purpose = "PURCHASE",
+                                        bagin = 1.0,
+                                        bagout = 0.0,
+                                        is_active = true,
+                                        batch_id = detail.batch_id,
+                                        row = cartItem.menuItemResponse.menu_item_id
+                                    ),
+                                    tenant
+                                )
+                                if (!productDetailResponse.isSuccessful) {
+                                    throw IllegalStateException(
+                                        "Purchase saved, but product ${entry.imeiOrSerial} could not be linked"
+                                    )
+                                }
                             }
                             try { apiService.deleteTmpProductsByPurchaseMasterId(purchaseMasterId, tenant) } catch (_: Exception) { }
                         }

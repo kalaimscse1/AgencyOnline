@@ -65,6 +65,7 @@ fun PurchaseScreen(
 
     val items = viewModel.itemMasters.collectAsState().value
     val ledgers = viewModel.ledgerMasters.collectAsState().value
+    val transactionLedgers = viewModel.transactionLedgerMasters.collectAsState().value
 
     var selectedSupplier by remember { mutableStateOf<TblLedgerDetails?>(null) }
     var invoiceNo by remember { mutableStateOf("") }
@@ -818,7 +819,7 @@ fun PurchaseScreen(
                                         ledgers = emptyList(),
                                         partyLedger = null,
                                         storeSelectedIdsForLookupTables = true,
-                                        ledgerOptions = ledgers.mapNotNull { ledger ->
+                                        ledgerOptions = transactionLedgers.mapNotNull { ledger ->
                                             val id = ledger.ledger_id
                                             val name = ledger.ledger_name
                                             if (id.isNotBlank() && name.isNotBlank()) id to name else null
