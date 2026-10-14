@@ -540,7 +540,7 @@ class PurchaseEditViewModel @Inject constructor(
                         tenant
                     ).body().orEmpty()
                     for (oldRow in oldItemDetails) {
-                        val response = apiService.deleteItemDetails(oldRow.item_details_id, tenant)
+                        val response = apiService.deleteItemDetails(oldRow.id, tenant)
                         if (!response.isSuccessful) {
                             throw IllegalStateException("Could not replace purchase inventory details")
                         }
