@@ -35,35 +35,52 @@ class TableFormSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             val settings = try {
                 val tenant = sessionManager.getCompanyCode().orEmpty()
-                val response = apiService.getAllFormSettings(tenant)
-                if (response.isSuccessful) {
-                    val allSettings = response.body().orEmpty()
-                    val requestedName = normalize(formName)
-                    val exactSettings = allSettings.filter {
-                        normalize(it.form_name) == requestedName
+                val exactNamedForms = setOf(
+                    "ITEMSALES",
+                    "ITEMPURCHASE",
+                    "PHYSICALSTOCK",
+                    "STOCKJOURNAL",
+                    "ITEMSALESRETURN",
+                    "ITEMPURCHASERETURN"
+                )
+                if (normalize(formName) in exactNamedForms) {
+                    val response = apiService.getFormSettingsByFormName(formName, tenant)
+                    if (response.isSuccessful) {
+                        response.body().orEmpty().sortedBy { it.order_by }
+                    } else {
+                        emptyList()
                     }
-                    val fallbackNames = when {
-                        requestedName in setOf("SALESRECEIPT", "RECEIPT", "CREATERECEIPT", "SALESRECEIPTITEM", "ITEMSALES", "SALES") ->
-                            setOf("SALESRECEIPT", "RECEIPT", "CREATERECEIPT", "SALESRECEIPTITEM", "ITEMSALES", "SALES")
-                        requestedName in setOf("ITEMPURCHASE", "PURCHASE", "PURCHASEITEM") ->
-                            setOf("ITEMPURCHASE", "PURCHASE", "PURCHASEITEM")
-                        requestedName in setOf("SALESRETURN", "SALESRTN", "SALESRETURNITEM") ->
-                            setOf("SALESRETURN", "SALESRTN", "SALESRETURNITEM")
-                        requestedName in setOf("ITEMPURCHASERETURN", "PURCHASERETURN", "PURCHASERTN", "PURCHASERETURNITEM", "PURCHASERTU") ->
-                            setOf("ITEMPURCHASERETURN", "PURCHASERETURN", "PURCHASERTN", "PURCHASERETURNITEM", "PURCHASERTU")
-                        requestedName in setOf("PHYSICALSTOCK", "PHYSICALSTOCKEDIT", "STOCKPHYSICAL", "PHYSICAL") ->
-                            setOf("PHYSICALSTOCK", "PHYSICALSTOCKEDIT", "STOCKPHYSICAL", "PHYSICAL")
-                        requestedName in setOf("STOCKJOURNAL", "STOCKJOURNALEDIT", "JOURNALSTOCK", "JOURNAL") ->
-                            setOf("STOCKJOURNAL", "STOCKJOURNALEDIT", "JOURNALSTOCK", "JOURNAL")
-                        requestedName == "PURCHASERTUEDIT" ->
-                            setOf("PURCHASERETURNEDIT", "PURCHASERTNEDIT")
-                        else -> emptySet()
-                    }
-                    (exactSettings.ifEmpty {
-                        allSettings.filter { normalize(it.form_name) in fallbackNames }
-                    }).sortedBy { it.order_by }
                 } else {
-                    emptyList()
+                    val response = apiService.getAllFormSettings(tenant)
+                    if (response.isSuccessful) {
+                        val allSettings = response.body().orEmpty()
+                        val requestedName = normalize(formName)
+                        val exactSettings = allSettings.filter {
+                            normalize(it.form_name) == requestedName
+                        }
+                        val fallbackNames = when {
+                            requestedName in setOf("SALESRECEIPT", "RECEIPT", "CREATERECEIPT", "SALESRECEIPTITEM", "ITEMSALES", "SALES") ->
+                                setOf("SALESRECEIPT", "RECEIPT", "CREATERECEIPT", "SALESRECEIPTITEM", "ITEMSALES", "SALES")
+                            requestedName in setOf("ITEMPURCHASE", "PURCHASE", "PURCHASEITEM") ->
+                                setOf("ITEMPURCHASE", "PURCHASE", "PURCHASEITEM")
+                            requestedName in setOf("SALESRETURN", "SALESRTN", "SALESRETURNITEM") ->
+                                setOf("SALESRETURN", "SALESRTN", "SALESRETURNITEM")
+                            requestedName in setOf("ITEMPURCHASERETURN", "PURCHASERETURN", "PURCHASERTN", "PURCHASERETURNITEM", "PURCHASERTU") ->
+                                setOf("ITEMPURCHASERETURN", "PURCHASERETURN", "PURCHASERTN", "PURCHASERETURNITEM", "PURCHASERTU")
+                            requestedName in setOf("PHYSICALSTOCK", "PHYSICALSTOCKEDIT", "STOCKPHYSICAL", "PHYSICAL") ->
+                                setOf("PHYSICALSTOCK", "PHYSICALSTOCKEDIT", "STOCKPHYSICAL", "PHYSICAL")
+                            requestedName in setOf("STOCKJOURNAL", "STOCKJOURNALEDIT", "JOURNALSTOCK", "JOURNAL") ->
+                                setOf("STOCKJOURNAL", "STOCKJOURNALEDIT", "JOURNALSTOCK", "JOURNAL")
+                            requestedName == "PURCHASERTUEDIT" ->
+                                setOf("PURCHASERETURNEDIT", "PURCHASERTNEDIT")
+                            else -> emptySet()
+                        }
+                        (exactSettings.ifEmpty {
+                            allSettings.filter { normalize(it.form_name) in fallbackNames }
+                        }).sortedBy { it.order_by }
+                    } else {
+                        emptyList()
+                    }
                 }
             } catch (_: Exception) {
                 emptyList()

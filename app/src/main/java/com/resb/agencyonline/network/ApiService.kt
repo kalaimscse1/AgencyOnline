@@ -2182,7 +2182,13 @@ interface ApiService {
     ): Response<List<InvTransactionDetailsResponse>> {
         val response = addAllInvTransactionDetailsRaw(request, tenantId)
         if (response.isSuccessful) {
-            persistConfiguredTransactionDetails(this, tenantId, emptyList(), request)
+            val transactionId = request.firstOrNull()?.transactionId
+            val settings = if (transactionId.isNullOrBlank()) {
+                emptyList()
+            } else {
+                getInvTransactionSettingsByTransactionId(transactionId, tenantId)
+            }
+            persistConfiguredTransactionDetails(this, tenantId, settings, request)
         }
         return response
     }

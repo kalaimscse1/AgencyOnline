@@ -161,7 +161,7 @@ suspend fun persistConfiguredTransactionDetails(
         .orEmpty()
 
     val customerDetailRows = details.filter {
-        normalize(it.tableName) == "customerid"
+        normalize(it.tableName) == "customerdetails"
     }
     if (customerDetailRows.isNotEmpty() && customerId.isBlank()) {
         throw IllegalStateException(
@@ -187,7 +187,7 @@ suspend fun persistConfiguredTransactionDetails(
     }
 
     val employeeDetailRows = details.filter {
-        normalize(it.tableName) == "empid"
+        normalize(it.tableName) == "empdetails"
     }
     if (employeeDetailRows.isNotEmpty() && employeeId.isBlank()) {
         throw IllegalStateException(

@@ -14,3 +14,9 @@ For the requested sales, purchase, return, stock-journal, and physical-stock for
 **Why:** The user explicitly chose configurable item columns and the CreateReceipt interaction across all listed screens.
 
 **How to apply:** Match each screen to its form-settings name (including the Purchase RTU Edit name) and retain its current edit controls, calculations, and persistence path.
+
+For transaction detail inserts, `customerid` and `empid` settings supply the IDs; `customerdetails` and `empdetails` settings trigger their corresponding detail rows; GST detail rows are derived from TAX/GST transaction rows and are required.
+
+**Why:** The user specified this mapping for the app's transaction detail APIs.
+
+**How to apply:** Preserve the existing transaction payload and only add the mapped detail records when saving transaction settings.
