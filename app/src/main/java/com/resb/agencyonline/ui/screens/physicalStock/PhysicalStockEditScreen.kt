@@ -1,8 +1,9 @@
-package com.resb.agencyonline.ui.screens.purchase
+package com.resb.agencyonline.ui.screens.physicalStock
 import com.resb.agencyonline.ui.components.*
 
 import android.annotation.SuppressLint
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -24,7 +25,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -33,10 +33,9 @@ import com.resb.agencyonline.util.CustomDialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.ui.components.ProductEntryDialogs
-import com.resb.agencyonline.ui.components.TransactionSettingsCard
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.PhysicalStockViewModel
-import kotlinx.coroutines.launch
+import kotlin.collections.get
 
 @SuppressLint("DefaultLocale")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -267,7 +266,7 @@ fun PhysicalStockEditScreen(
                             OutlinedCard(
                                 modifier = Modifier.fillMaxWidth().clickable { showLedgerDialog = true },
                                 shape = RoundedCornerShape(8.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                             ) {
                                 Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, modifier = Modifier.size(16.dp), tint = PrimaryGreen)

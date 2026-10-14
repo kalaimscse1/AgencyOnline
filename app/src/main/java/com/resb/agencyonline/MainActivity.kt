@@ -65,12 +65,17 @@ import com.resb.agencyonline.ui.screens.order.CreateReceiptScreen
 import com.resb.agencyonline.ui.screens.purchase.*
 import com.resb.agencyonline.ui.screens.sales.*
 import com.resb.agencyonline.ui.screens.payment.CustomerPaymentScreen
+import com.resb.agencyonline.ui.screens.physicalStock.PhysicalStockEditScreen
+import com.resb.agencyonline.ui.screens.physicalStock.PhysicalStockScreen
 import com.resb.agencyonline.ui.screens.profile.ProfileScreen
 import com.resb.agencyonline.ui.screens.settings.SettingsScreen
 import com.resb.agencyonline.ui.screens.settings.common.*
 import com.resb.agencyonline.ui.screens.settings.common.printer.*
 import com.resb.agencyonline.ui.screens.settings.inventory.*
 import com.resb.agencyonline.ui.screens.splash.SplashScreen
+import com.resb.agencyonline.ui.screens.stockJournal.StockJournalEditScreen
+import com.resb.agencyonline.ui.screens.stockJournal.StockJournalListScreen
+import com.resb.agencyonline.ui.screens.stockJournal.StockJournalScreen
 import com.resb.agencyonline.ui.screens.support.SupportScreen
 import com.resb.agencyonline.ui.theme.AgencyOnlineTheme
 import com.resb.agencyonline.ui.theme.ErrorRed

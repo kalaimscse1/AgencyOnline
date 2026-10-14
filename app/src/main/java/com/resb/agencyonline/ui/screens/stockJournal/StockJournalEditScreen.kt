@@ -1,14 +1,12 @@
-package com.resb.agencyonline.ui.screens.purchase
+package com.resb.agencyonline.ui.screens.stockJournal
 import com.resb.agencyonline.ui.components.*
 
 import android.widget.Toast
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -18,27 +16,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.resb.agencyonline.model.InvItemMaster
-import com.resb.agencyonline.model.InvProductDetailsResponse
 import com.resb.agencyonline.model.ProductEntry
 import com.resb.agencyonline.model.TblGodown
 import com.resb.agencyonline.model.TblItemDetailsResponse
 import com.resb.agencyonline.model.TblMenuItemResponse
+import com.resb.agencyonline.model.TblVoucherDetailsResponse
 import com.resb.agencyonline.ui.components.ProductEntryDialogs
-import com.resb.agencyonline.ui.components.TransactionSettingsCard
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.StockJournalViewModel
 import com.resb.agencyonline.util.getCurrentDateModern
-import kotlinx.coroutines.launch
+import kotlin.collections.get
 
 private data class JournalItemEdit(
     val itemId: String,
@@ -71,7 +65,7 @@ fun StockJournalEditScreen(
     val transactionEditorData by viewModel.transactionEditorData.collectAsState()
     val isProductEnabled = viewModel.sessionManager.getInventorySetting()?.product == true
 
-    var journalHeader by remember { mutableStateOf<com.resb.agencyonline.model.TblVoucherDetailsResponse?>(null) }
+    var journalHeader by remember { mutableStateOf<TblVoucherDetailsResponse?>(null) }
     var remarks by remember { mutableStateOf("") }
     var fromGodown by remember { mutableStateOf<TblGodown?>(null) }
     var toGodown by remember { mutableStateOf<TblGodown?>(null) }

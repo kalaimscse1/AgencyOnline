@@ -1,8 +1,9 @@
-package com.resb.agencyonline.ui.screens.purchase
+package com.resb.agencyonline.ui.screens.stockJournal
 import com.resb.agencyonline.ui.components.*
 
 import android.annotation.SuppressLint
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -22,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -36,7 +38,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.ui.components.ProductEntryDialogs
-import com.resb.agencyonline.ui.components.TransactionSettingsCard
 import com.resb.agencyonline.ui.components.PurchaseTotalRow
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
@@ -662,7 +663,7 @@ fun StockJournalScreen(
                                                     .weight(1.2f)
                                                     .clickable { showBatchDialog = true },
                                                 shape = RoundedCornerShape(8.dp),
-                                                border = androidx.compose.foundation.BorderStroke(
+                                                border = BorderStroke(
                                                     1.dp,
                                                     MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
                                                 )
@@ -1011,13 +1012,13 @@ fun PurchaseDropdownField(
     value: String,
     placeholder: String,
     onClick: () -> Unit,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     modifier: Modifier = Modifier
 ) {
     OutlinedCard(
         modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(8.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
     ) {
         Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = PrimaryGreen)
@@ -1116,7 +1117,7 @@ fun PurchaseBatchDialog(
                 OutlinedCard(
                     modifier = Modifier.fillMaxWidth().padding(12.dp).clickable { onNewBatch() },
                     shape = RoundedCornerShape(8.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, PrimaryGreen)
+                    border = BorderStroke(1.dp, PrimaryGreen)
                 ) {
                     Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.AddBox, contentDescription = null, tint = PrimaryGreen, modifier = Modifier.size(20.dp))

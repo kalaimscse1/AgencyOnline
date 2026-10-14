@@ -3,16 +3,12 @@ import com.resb.agencyonline.ui.components.*
 
 import android.annotation.SuppressLint
 import android.widget.Toast
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -23,26 +19,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.resb.agencyonline.util.CustomDialog
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.resb.agencyonline.ui.components.TransactionTableItemDropdown
-import com.resb.agencyonline.ui.components.isItemTableTransactionSetting
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
-import com.resb.agencyonline.ui.components.*
+import com.resb.agencyonline.ui.screens.stockJournal.PurchaseBatchDialog
+import com.resb.agencyonline.ui.screens.stockJournal.PurchaseDropdownField
+import com.resb.agencyonline.ui.screens.stockJournal.PurchaseNumField
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.purchase.PurchaseViewModel
 import kotlinx.coroutines.launch
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 
 @SuppressLint("DefaultLocale")
@@ -491,11 +482,20 @@ fun PurchaseScreen(
     }
 
     if (showBatchDialog) {
-        PurchaseBatchDialog(batches = batchList, onSelectExisting = { batch ->
-            selectedBatch = batch; isNewBatch = false; purchaseRate = TextFieldValue(batch.purchase_rate.toString())
-            mrpRate = TextFieldValue(batch.mrp_rate.toString()); salesRate = TextFieldValue(batch.sales_rate.toString())
-            showBatchDialog = false
-        }, onNewBatch = { isNewBatch = true; if (newBatchNumber.isEmpty()) newBatchNumber = viewModel.generateNextBarcode(); showBatchDialog = false }, onDismiss = { showBatchDialog = false })
+        PurchaseBatchDialog(
+            batches = batchList,
+            onSelectExisting = { batch ->
+                selectedBatch = batch; isNewBatch = false; purchaseRate =
+                TextFieldValue(batch.purchase_rate.toString())
+                mrpRate = TextFieldValue(batch.mrp_rate.toString()); salesRate =
+                TextFieldValue(batch.sales_rate.toString())
+                showBatchDialog = false
+            },
+            onNewBatch = {
+                isNewBatch = true; if (newBatchNumber.isEmpty()) newBatchNumber =
+                viewModel.generateNextBarcode(); showBatchDialog = false
+            },
+            onDismiss = { showBatchDialog = false })
     }
 
     if (showProductEntryDialog) {
@@ -540,7 +540,13 @@ fun PurchaseScreen(
                         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp)) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("Purchase Header", fontWeight = FontWeight.Bold, color = PrimaryGreen)
-                                PurchaseDropdownField("Supplier *", selectedSupplier?.ledger_name ?: "", "Select Supplier", { showSupplierDialog = true }, Icons.Default.Business)
+                                PurchaseDropdownField(
+                                    "Supplier *",
+                                    selectedSupplier?.ledger_name ?: "",
+                                    "Select Supplier",
+                                    { showSupplierDialog = true },
+                                    Icons.Default.Business
+                                )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedTextField(value = invoiceNo, onValueChange = { invoiceNo = it }, label = { Text("Inv No") }, modifier = Modifier.weight(1f))
                                     OutlinedTextField(value = invoiceDate, onValueChange = { invoiceDate = it }, label = { Text("Inv Date") }, modifier = Modifier.weight(1f), trailingIcon = { IconButton(onClick = { showInvoiceDatePicker = true }) { Icon(Icons.Default.CalendarMonth, null) } })
@@ -553,7 +559,14 @@ fun PurchaseScreen(
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Add Item", fontWeight = FontWeight.Bold, color = PrimaryGreen)
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    PurchaseDropdownField("Item *", selectedItem?.menu_item_name ?: "", "Select Item", { showItemDialog = true }, Icons.Default.Inventory2, Modifier.weight(1f))
+                                    PurchaseDropdownField(
+                                        "Item *",
+                                        selectedItem?.menu_item_name ?: "",
+                                        "Select Item",
+                                        { showItemDialog = true },
+                                        Icons.Default.Inventory2,
+                                        Modifier.weight(1f)
+                                    )
                                 }
                                 if (selectedItem != null) {
                                     if (isBatchEnabled) {
@@ -573,9 +586,24 @@ fun PurchaseScreen(
                                         }
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        PurchaseNumField("Box", purchaseBox, { purchaseBox = it }, Modifier.weight(1f))
-                                        PurchaseNumField("Qty", purchaseQty, { purchaseQty = it }, Modifier.weight(1f))
-                                        PurchaseNumField("Rate", purchaseRate, { purchaseRate = it }, Modifier.weight(1f))
+                                        PurchaseNumField(
+                                            "Box",
+                                            purchaseBox,
+                                            { purchaseBox = it },
+                                            Modifier.weight(1f)
+                                        )
+                                        PurchaseNumField(
+                                            "Qty",
+                                            purchaseQty,
+                                            { purchaseQty = it },
+                                            Modifier.weight(1f)
+                                        )
+                                        PurchaseNumField(
+                                            "Rate",
+                                            purchaseRate,
+                                            { purchaseRate = it },
+                                            Modifier.weight(1f)
+                                        )
                                     }
                                     Button(onClick = { if (isProductEnabled && selectedMenuItemResponse?.show_product == true) showProductEntryDialog = true else addItemToCart() }, Modifier.align(Alignment.End), colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)) { Text("Add Item") }
                                 }
