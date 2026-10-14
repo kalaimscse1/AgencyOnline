@@ -75,7 +75,8 @@ fun TransactionSettingsCard(
     emptyValue: String = "",
     ledgers: List<InvLedgerMaster> = emptyList(),
     partyLedger: InvLedgerMaster? = null,
-    storeSelectedIdsForLookupTables: Boolean = false
+    storeSelectedIdsForLookupTables: Boolean = false,
+    ledgerOptions: List<Pair<String, String>> = emptyList()
 ) {
     if (settings.isEmpty() && onAddSettingClick == null) return
 
@@ -120,9 +121,14 @@ fun TransactionSettingsCard(
             settings.forEach { setting ->
                 val settingId = setting.row ?: return@forEach
                 val tableKey = setting.tableName.orEmpty().lowercase().filter(Char::isLetterOrDigit)
+                val selectsTransactionLedger =
+                    tableKey == "ledgerid" &&
+                        (setting.name?.contains("-") == true ||
+                            setting.name?.contains("cash", ignoreCase = true) == true)
                 val requiresExplicitLookupSelection =
                     storeSelectedIdsForLookupTables &&
-                        tableKey in setOf("customer", "customerid", "empid")
+                        (tableKey in setOf("customer", "customerid", "empid") ||
+                            selectsTransactionLedger)
                 val value = values[settingId]
                     ?: if (requiresExplicitLookupSelection) {
                         ""
@@ -164,6 +170,27 @@ fun TransactionSettingsCard(
                             value = value,
                             tableItems = tableItems,
                             onSelected = { selected -> onValueChange(settingId, selected) }
+                        )
+                    } else if (selectsTransactionLedger && ledgerOptions.isNotEmpty()) {
+                        val selectedLedger = ledgerOptions.firstOrNull {
+                            it.first == value || it.second.equals(value, ignoreCase = true)
+                        }
+                        TransactionDropdownField(
+                            label = setting.displayName?.takeIf { it.isNotBlank() }
+                                ?: setting.name ?: "Ledger",
+                            value = selectedLedger?.second ?: value,
+                            onSearch = { query ->
+                                ledgerOptions.filter { (id, name) ->
+                                    id.contains(query, ignoreCase = true) ||
+                                        name.contains(query, ignoreCase = true)
+                                }
+                            },
+                            onSelected = { id, name ->
+                                onValueChange(
+                                    settingId,
+                                    if (storeSelectedIdsForLookupTables) id else name
+                                )
+                            }
                         )
                     } else if (usesPartyLedger) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -312,7 +339,9 @@ fun TransactionSettingsPickerCard(
     customers: List<TblCustomer> = emptyList(),
     staff: List<EmpId> = emptyList(),
     tableItems: List<Pair<String, String>> = emptyList(),
-    emptyValue: String = ""
+    emptyValue: String = "",
+    storeSelectedIdsForLookupTables: Boolean = false,
+    ledgerOptions: List<Pair<String, String>> = emptyList()
 ) {
     val availableSettings = remember(settings) {
         settings.filter { setting ->
@@ -352,6 +381,8 @@ fun TransactionSettingsPickerCard(
         staff = staff,
         tableItems = tableItems,
         emptyValue = emptyValue,
+        storeSelectedIdsForLookupTables = storeSelectedIdsForLookupTables,
+        ledgerOptions = ledgerOptions,
         onAddSettingClick = { showPicker = true },
         onRemoveSettingClick = { row ->
             selectionTouched = true

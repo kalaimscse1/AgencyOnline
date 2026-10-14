@@ -110,6 +110,7 @@ data class PurchaseCartItem(
     val item: InvItemMaster,
     val menuItemResponse: TblMenuItemResponse,
     val batchNumber: String,
+    val batchId: String = "",
     val expiryDate: String,
     val boxQty: Double,
     val unitQty: Double,

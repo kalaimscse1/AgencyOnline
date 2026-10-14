@@ -9,6 +9,9 @@ import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.viewModel.order.calculateGst
 import com.resb.agencyonline.util.getCurrentDateModern
 import com.resb.agencyonline.util.getCurrentTimeModern
+import com.resb.agencyonline.util.isTransactionSettingAmountField
+import com.resb.agencyonline.util.purchaseBatchId
+import com.resb.agencyonline.util.purchaseProductMasterId
 import com.resb.agencyonline.util.toSafeDouble
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -78,7 +81,7 @@ class PurchaseViewModel @Inject constructor(
      * - Debit: Subtracts from the taxable amount (negative)
      */
     val extraCharges: StateFlow<Double> = combine(_allTransactionSettings, _transactionValues) { settings, values ->
-        settings.sumOf { setting ->
+        settings.filter(::isTransactionSettingAmountField).sumOf { setting ->
             val valueStr = values[setting.id] ?: setting.defaultValue ?: "0.0"
             val value = valueStr.toDoubleOrNull() ?: 0.0
             if (setting.accounts?.uppercase() == "DEBIT") -value else value
@@ -106,10 +109,6 @@ class PurchaseViewModel @Inject constructor(
             _uiState.value = UiState.Loading
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
-                val counterId = sessionManager.getUser()?.counter_id ?: ""
-                
-
-
                 // 2. Load all available transaction definitions
                 val allTransactions = try {
                     apiService.getAllInvTransactions(tenant)
@@ -132,10 +131,6 @@ class PurchaseViewModel @Inject constructor(
                 
                 _uiState.value = UiState.Success(items, ledgers.filter { it.group.group_name == "Suppliers" || it.group.group_name == "Cash" })
                 
-                // Auto-select if there is exactly one option
-                if (filtered.size == 1) {
-                    onTransactionSelected(filtered.first())
-                }
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to load initial data")
             }
@@ -144,6 +139,8 @@ class PurchaseViewModel @Inject constructor(
 
     fun onTransactionSelected(transaction: InvTransactionResponse) {
         _selectedTransaction.value = transaction
+        _voucher.value = transaction.transactionGroup
+        startingno = transaction.transactionGroup?.barcode_starting_no?.toIntOrNull() ?: startingno
         viewModelScope.launch {
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
@@ -230,9 +227,13 @@ class PurchaseViewModel @Inject constructor(
                 val counterId = sessionManager.getUser()?.counter_id ?:""
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
-
-
-                val purchaseMasterId = _selectedTransaction.value?.transactionGroup?.voucher_prefix + _selectedTransaction.value?.transactionGroup?.starting_no
+                val voucher = _voucher.value
+                val voucherId = voucher?.voucher_id.orEmpty()
+                val purchaseMasterId = (voucher?.voucher_prefix.orEmpty() + voucher?.starting_no.orEmpty())
+                if (purchaseMasterId.isBlank()) {
+                    _saveState.value = SaveState.Error("The selected purchase transaction has no voucher number configured")
+                    return@launch
+                }
 
                 var totalTaxAmount = 0.0
                 var totalAmount = 0.0
@@ -273,7 +274,16 @@ class PurchaseViewModel @Inject constructor(
                             sales_rate = cartItem.salesRate,
                             amount = gstResult.basePrice,
                             discount = cartItem.discount,
-                            batch_id = if (isBatchEnabled) cartItem.batchNumber else "B1",
+                            batch_id = if (isBatchEnabled) {
+                                cartItem.batchId.ifBlank {
+                                    purchaseBatchId(
+                                        menu.menu_item_id,
+                                        purchaseMasterId,
+                                        counterId,
+                                        cartItem.batchNumber
+                                    )
+                                }
+                            } else "B1",
                             tax_id = menu.tax_id,
                             tax_amount = gstResult.gstAmount,
                             cgst_per = if (isIgst) "0" else cgstPer.toString(),
@@ -334,7 +344,10 @@ class PurchaseViewModel @Inject constructor(
                     val cartItem = cartItems[i]
                     val menu = cartItem.menuItemResponse
 
-                    apiService.createPurchaseDetails(detail, tenant)
+                    val purchaseDetailResponse = apiService.createPurchaseDetails(detail, tenant)
+                    if (!purchaseDetailResponse.isSuccessful) {
+                        throw IllegalStateException("Purchase saved, but a purchase item could not be saved")
+                    }
                     val stock = apiService.findByItemId(detail.menu_item_id, tenant).body()
                     if (stock.isNotNull())
                         apiService.updateStockPlus(detail.menu_item_id, detail.qty + (detail.box * (apiService.getUnitById(menu.unit_id, tenant).body()?.conversion ?: 1L)), tenant)
@@ -354,34 +367,43 @@ class PurchaseViewModel @Inject constructor(
 
                     if (isBatchEnabled) {
                         val existingBatch = try {
-                            apiService.getBatchByBatchNumber(detail.batch_id, tenant).body()
+                            apiService.getBatchByBatchNumber(cartItem.batchNumber, tenant).body()
                         } catch (_: Exception) { null }
 
                         if (existingBatch != null && !cartItem.isNewBatch) {
                             val newStockQty = existingBatch.stock_qty + totalPurchasedQty
-                            apiService.updateStockQtyByBatchNumber(detail.batch_id, newStockQty, tenant)
+                            val batchUpdate = apiService.updateStockQtyByBatchNumber(
+                                cartItem.batchNumber,
+                                newStockQty,
+                                tenant
+                            )
+                            if (!batchUpdate.isSuccessful) {
+                                throw IllegalStateException("Purchase saved, but batch stock could not be updated")
+                            }
                         } else {
-                            try {
-                                apiService.createBatch(
-                                    TblBatchRequest(
-                                        batch_id = detail.batch_id,
-                                        item_id = detail.menu_item_id,
-                                        batch_number = detail.batch_id,
-                                        expiry_date = cartItem.expiryDate,
-                                        mrp_rate = cartItem.mrpRate,
-                                        purchase_rate = cartItem.rate,
-                                        cost_rate = cartItem.rate,
-                                        sales_rate = cartItem.salesRate,
-                                        purchase_tax = detail.tax_amount,
-                                        complement = "",
-                                        design = 0.0,
-                                         ledger_id = supplier.ledger_id.toString(),
-                                        stock_qty = totalPurchasedQty,
-                                        is_active = true
-                                    ),
-                                    tenant
+                            val batchResponse = apiService.createBatch(
+                                TblBatchRequest(
+                                    batch_id = detail.batch_id,
+                                    item_id = detail.menu_item_id,
+                                    batch_number = cartItem.batchNumber,
+                                    expiry_date = cartItem.expiryDate,
+                                    mrp_rate = cartItem.mrpRate,
+                                    purchase_rate = cartItem.rate,
+                                    cost_rate = cartItem.rate,
+                                    sales_rate = cartItem.salesRate,
+                                    purchase_tax = detail.tax_amount,
+                                    complement = "",
+                                    design = 0.0,
+                                    ledger_id = supplier.ledger_id.toString(),
+                                    stock_qty = totalPurchasedQty,
+                                    is_active = true
                                 )
-                            } catch (_: Exception) { }
+                                ,
+                                tenant
+                            )
+                            if (!batchResponse.isSuccessful) {
+                                throw IllegalStateException("Purchase saved, but the new batch could not be created")
+                            }
                         }
                     }
                 }
@@ -399,7 +421,7 @@ class PurchaseViewModel @Inject constructor(
                         party_id = supplier.ledger_id,
                         bill_no = purchaseMasterId,
                         date = getCurrentDateModern(),
-                        member = _voucher.value?.voucher_id.toString(),
+                        member = voucherId,
                         member_id = purchaseMasterId,
                         bag_per_amt = 0.0,
                         bag_in = totalQty,
@@ -411,7 +433,10 @@ class PurchaseViewModel @Inject constructor(
                         transaction_id = transactionId
                     )
                 }
-                try { apiService.createBulkItemDetails(itemDetailsList, tenant) } catch (_: Exception) { }
+                val itemDetailsResponse = apiService.createBulkItemDetails(itemDetailsList, tenant)
+                if (!itemDetailsResponse.isSuccessful) {
+                    throw IllegalStateException("Purchase saved, but inventory item details could not be saved")
+                }
 
                 try {
                     val allTransSettings = apiService.getInvTransactionSettingsByTransactionId(transactionId, tenant)
@@ -444,9 +469,17 @@ class PurchaseViewModel @Inject constructor(
                         )
                     }
                     if (transDetailsRequests.isNotEmpty()) {
-                        apiService.addAllInvTransactionDetails(transDetailsRequests, tenant)
+                        val response = apiService.addAllInvTransactionDetails(transDetailsRequests, tenant)
+                        if (!response.isSuccessful) {
+                            throw IllegalStateException("Purchase saved, but transaction details could not be saved")
+                        }
                     }
-                } catch (_: Exception) { }
+                } catch (e: Exception) {
+                    throw IllegalStateException(
+                        e.message ?: "Purchase saved, but transaction details could not be saved",
+                        e
+                    )
+                }
 
                 try {
                     val newBalance = supplier.opening_balance.toSafeDouble() + totalNetAmount
@@ -458,22 +491,92 @@ class PurchaseViewModel @Inject constructor(
                 } catch (_: Exception) { }
 
                 try {
-                    val ledgerDetails = listOf(
-                        TblLedgerDetailIdRequest(id = "4", bill_no = purchaseMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = purchaseMasterId, member = _voucher.value?.voucher_id.toString(), member_id = purchaseMasterId, purpose = "PURCHASE - $purchaseMasterId", amount_in = 0.0, amount_out = totalNetAmount, party_id = supplier.ledger_id.toString()),
-                        TblLedgerDetailIdRequest(id = supplier.ledger_id, bill_no = purchaseMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = purchaseMasterId, member = _voucher.value?.voucher_id.toString(), member_id = purchaseMasterId, purpose = "PURCHASE - $purchaseMasterId", amount_in = totalNetAmount, amount_out = 0.0, party_id = "4")
+                    val ledgerDetails = mutableListOf(
+                        TblLedgerDetailIdRequest(id = "4", bill_no = purchaseMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = purchaseMasterId, member = voucherId, member_id = purchaseMasterId, purpose = "PURCHASE - $purchaseMasterId", amount_in = 0.0, amount_out = totalNetAmount, party_id = supplier.ledger_id.toString()),
+                        TblLedgerDetailIdRequest(id = supplier.ledger_id, bill_no = purchaseMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = purchaseMasterId, member = voucherId, member_id = purchaseMasterId, purpose = "PURCHASE - $purchaseMasterId", amount_in = totalNetAmount, amount_out = 0.0, party_id = "4")
                     )
-                    apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
-                } catch (_: Exception) { }
+                    val selectedLedgers = _allTransactionSettings.value.mapNotNull { setting ->
+                        val tableName = setting.tableName.orEmpty()
+                            .filter(Char::isLetterOrDigit)
+                            .lowercase()
+                        val settingName = setting.name.orEmpty()
+                        if (
+                            tableName != "ledgerid" ||
+                            !(settingName.contains("-") || settingName.contains("cash", ignoreCase = true))
+                        ) return@mapNotNull null
 
-                try {
-                    apiService.createAuditing(TblAuditingRequest(id = "4L", modify_date = getCurrentDateModern(), modify_time = getCurrentTimeModern(), groups = "NEW", counter_id = counterId, user_id = staffId, created_date = getCurrentDateModern(), member = _voucher.value?.voucher_id.toString(), member_id = purchaseMasterId, narration = "PURCHASE-$purchaseMasterId", credit = 0.0, debit = totalNetAmount), tenant)
-                } catch (_: Exception) { }
+                        val selectedLedgerId = _transactionValues.value[setting.id]
+                            ?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+                        val isDebit = setting.accounts?.trim()?.uppercase() in setOf("D", "DEBIT")
+                        TblLedgerDetailIdRequest(
+                            id = selectedLedgerId,
+                            bill_no = purchaseMasterId,
+                            date = getCurrentDateModern(),
+                            time = getCurrentTimeModern(),
+                            party_member = purchaseMasterId,
+                            member = voucherId,
+                            member_id = purchaseMasterId,
+                            purpose = "PURCHASE - $purchaseMasterId",
+                            amount_in = if (isDebit) 0.0 else totalNetAmount,
+                            amount_out = if (isDebit) totalNetAmount else 0.0,
+                            party_id = "4"
+                        )
+                    }
+                    ledgerDetails += selectedLedgers
+                    val response = apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
+                    if (!response.isSuccessful) {
+                        throw IllegalStateException("Purchase saved, but ledger details could not be saved")
+                    }
+                } catch (e: Exception) {
+                    throw IllegalStateException(
+                        e.message ?: "Purchase saved, but ledger details could not be saved",
+                        e
+                    )
+                }
+
+                val auditResponse = apiService.createAuditing(
+                    TblAuditingRequest(
+                        id = "4L",
+                        modify_date = getCurrentDateModern(),
+                        modify_time = getCurrentTimeModern(),
+                        groups = "NEW",
+                        counter_id = counterId,
+                        user_id = staffId,
+                        created_date = getCurrentDateModern(),
+                        member = voucherId,
+                        member_id = purchaseMasterId,
+                        narration = "PURCHASE-$purchaseMasterId",
+                        credit = 0.0,
+                        debit = totalNetAmount
+                    ),
+                    tenant
+                )
+                if (!auditResponse.isSuccessful) {
+                    throw IllegalStateException("Purchase saved, but its audit record could not be saved")
+                }
                 
                 try { apiService.updateBarcodeStartingNo(_selectedTransaction.value?.transactionGroup?.voucher_id?:"", startingno.toString(), tenant) } catch (_: Exception) {}
 
-                try {
-                    apiService.createVoucherDetails(TblVoucherDetailsRequest(voucher_primary = (_voucher.value?.voucher_id ?:1L).toString(), voucher_date = getCurrentDateModern(), voucher_time = getCurrentTimeModern(), id = supplier.ledger_id.toString(), godown_id = (sessionManager.getUser()?.godown?.godown_id?:1L).toString(), counter_id = counterId, user_id = staffId, member = _voucher.value?.voucher_id.toString(), member_id = purchaseMasterId, narration = "PURCHASE - $purchaseMasterId", debit = totalAmount + currentExtraCharges, credit = 0.0), tenant)
-                } catch (_: Exception) {}
+                val voucherDetailResponse = apiService.createVoucherDetails(
+                    TblVoucherDetailsRequest(
+                        voucher_primary = voucherId,
+                        voucher_date = getCurrentDateModern(),
+                        voucher_time = getCurrentTimeModern(),
+                        id = supplier.ledger_id.toString(),
+                        godown_id = (sessionManager.getUser()?.godown?.godown_id ?: 1L).toString(),
+                        counter_id = counterId,
+                        user_id = staffId,
+                        member = voucherId,
+                        member_id = purchaseMasterId,
+                        narration = "PURCHASE - $purchaseMasterId",
+                        debit = totalAmount + currentExtraCharges,
+                        credit = 0.0
+                    ),
+                    tenant
+                )
+                if (!voucherDetailResponse.isSuccessful) {
+                    throw IllegalStateException("Purchase saved, but its voucher record could not be saved")
+                }
 
                 if (sessionManager.getInventorySetting()?.product == true) {
                     for (i in detailsToSave.indices) {
@@ -483,10 +586,24 @@ class PurchaseViewModel @Inject constructor(
                             for (entry in cartItem.productEntries) {
                                 try {
                                     apiService.createTmpProduct(TmpProductRequest(purchase_master_id = purchaseMasterId, menu_item_id = cartItem.menuItemResponse.menu_item_id, product_no = entry.imeiOrSerial, model = entry.model, description = entry.description), tenant)
-                                    val masterResp = apiService.createInvProductMaster(InvProductMasterRequest(product_master_id = "", product_no = entry.imeiOrSerial, model = entry.model, description = entry.description, color = entry.color, item_id = cartItem.menuItemResponse.menu_item_id), tenant)
-                                    val productMasterId = if (masterResp.isSuccessful) masterResp.body()?.product_master_id ?: "" else ""
-                                    if (productMasterId.isNotBlank()) {
-                                        apiService.createInvProductDetails(InvProductDetailsRequest(product_master_id = productMasterId, ledger_id = supplier.ledger_id.toString(), godown_id = (sessionManager.getUser()?.godown?.godown_id ?:1L).toString(), product_date = getCurrentDateModern(), member = _voucher.value?.voucher_id.toString(), member_id = purchaseMasterId, bill_no = purchaseMasterId, purpose = "PURCHASE", bagin = 1.0, bagout = 0.0, is_active = true, batch_id = detail.batch_id, row = cartItem.menuItemResponse.menu_item_id), tenant)
+                                    val productMasterId = purchaseProductMasterId(
+                                        voucherId,
+                                        purchaseMasterId,
+                                        getCurrentDateModern(),
+                                        (i + 1).toString(),
+                                        entry.imeiOrSerial
+                                    )
+                                    val masterResp = apiService.createInvProductMaster(InvProductMasterRequest(product_master_id = productMasterId, product_no = entry.imeiOrSerial, model = entry.model, description = entry.description, color = entry.color, item_id = cartItem.menuItemResponse.menu_item_id), tenant)
+                                    val savedProductMasterId = if (masterResp.isSuccessful) {
+                                        masterResp.body()?.product_master_id?.takeIf(String::isNotBlank) ?: productMasterId
+                                    } else {
+                                        throw IllegalStateException("Purchase saved, but product master ${entry.imeiOrSerial} could not be saved")
+                                    }
+                                    if (savedProductMasterId.isNotBlank()) {
+                                        val productDetailResponse = apiService.createInvProductDetails(InvProductDetailsRequest(product_master_id = savedProductMasterId, ledger_id = supplier.ledger_id.toString(), godown_id = (sessionManager.getUser()?.godown?.godown_id ?:1L).toString(), product_date = getCurrentDateModern(), member = voucherId, member_id = purchaseMasterId, bill_no = purchaseMasterId, purpose = "PURCHASE", bagin = 1.0, bagout = 0.0, is_active = true, batch_id = detail.batch_id, row = cartItem.menuItemResponse.menu_item_id), tenant)
+                                        if (!productDetailResponse.isSuccessful) {
+                                            throw IllegalStateException("Purchase saved, but product ${entry.imeiOrSerial} could not be linked")
+                                        }
                                     }
                                 } catch (_: Exception) { }
                             }

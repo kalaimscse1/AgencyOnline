@@ -8,19 +8,32 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -237,6 +250,121 @@ fun ConfiguredItemTableForForm(
         rows = rows,
         modifier = modifier
     )
+}
+
+@Composable
+fun EditableConfiguredItemTableForForm(
+    formName: String,
+    order: List<ItemTableColumnKey>,
+    rows: List<Map<ItemTableColumnKey, String>>,
+    editableKeys: Set<ItemTableColumnKey>,
+    onValueChange: (Int, ItemTableColumnKey, String) -> Unit,
+    onRemoveRow: ((Int) -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val settings = rememberTableFormSettings(formName)
+    val configuredColumns = configuredItemTableColumns(settings, order)
+    val columns = when {
+        settings.isNullOrEmpty() ->
+            order.map { key ->
+                ItemTableColumn(
+                    key = key,
+                    title = key.defaultTitle(),
+                    width = minimumItemTableColumnWidth(key),
+                    alignment = defaultItemTableAlignment(key)
+                )
+            }
+        else -> configuredColumns.orEmpty()
+    }
+
+    if (columns.isEmpty()) {
+        Text(
+            text = "No item columns are enabled for this form.",
+            modifier = modifier.padding(vertical = 8.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 12.sp
+        )
+        return
+    }
+
+    val scrollState = rememberScrollState()
+    var draftValues by remember(formName, rows.size) {
+        mutableStateOf<Map<Pair<Int, ItemTableColumnKey>, String>>(emptyMap())
+    }
+    val removeWidth = if (onRemoveRow == null) 0.dp else 40.dp
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        ConfiguredItemTableHeader(
+            columns = columns,
+            scrollState = scrollState,
+            backgroundColor = PrimaryGreen.copy(alpha = 0.08f),
+            trailingWidth = removeWidth
+        )
+        rows.forEachIndexed { rowIndex, row ->
+            ConfiguredItemTableRow(
+                columns = columns,
+                scrollState = scrollState,
+                trailingWidth = removeWidth,
+                verticalPadding = 3.dp,
+                endContent = {
+                    if (onRemoveRow != null) {
+                        IconButton(
+                            onClick = { onRemoveRow(rowIndex) },
+                            modifier = Modifier.size(removeWidth)
+                        ) {
+                            Icon(
+                                Icons.Default.DeleteOutline,
+                                contentDescription = "Remove item",
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            ) { column ->
+                val cellKey = rowIndex to column.key
+                val value = draftValues[cellKey] ?: row[column.key].orEmpty()
+                if (column.key in editableKeys) {
+                    OutlinedTextField(
+                        value = value,
+                        onValueChange = { newValue ->
+                            if (
+                                newValue.isEmpty() ||
+                                newValue.matches(Regex("^\\d*\\.?\\d*$"))
+                            ) {
+                                draftValues = draftValues + (cellKey to newValue)
+                                onValueChange(rowIndex, column.key, newValue)
+                            }
+                        },
+                        modifier = Modifier
+                            .width(column.width)
+                            .height(48.dp)
+                            .padding(horizontal = 2.dp),
+                        singleLine = true,
+                        textStyle = TextStyle(
+                            fontSize = 11.sp,
+                            textAlign = column.alignment
+                        ),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal
+                        )
+                    )
+                } else {
+                    Text(
+                        text = value,
+                        modifier = Modifier.width(column.width),
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = column.alignment,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (rowIndex < rows.lastIndex) {
+                HorizontalDivider(thickness = 0.5.dp)
+            }
+        }
+    }
 }
 
 @Composable

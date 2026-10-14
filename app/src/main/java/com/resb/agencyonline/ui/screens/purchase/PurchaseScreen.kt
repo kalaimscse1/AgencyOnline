@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.resb.agencyonline.util.CustomDialog
+import com.resb.agencyonline.util.isTransactionSettingAmountField
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
@@ -125,7 +126,7 @@ fun PurchaseScreen(
     }
 
     val amountSettingValues = remember(selectedReceiptSettings, transactionValues) {
-        selectedReceiptSettings.map { setting ->
+        selectedReceiptSettings.filter(::isTransactionSettingAmountField).map { setting ->
             setting to (transactionValues[setting.id]?.toDoubleOrNull() ?: setting.defaultValue?.toDoubleOrNull() ?: 0.0)
         }
     }
@@ -133,9 +134,9 @@ fun PurchaseScreen(
     val discountVal = overDiscount.text.toDoubleOrNull() ?: 0.0
     val netAmount = totalAmount + totalTax + extraCharges - discountVal
 
-    // Show transaction selection dialog if multiple types are available and none selected
-    LaunchedEffect(availableTransactions, selectedTransactionType) {
-        if (selectedTransactionType == null && availableTransactions.size > 1) {
+    // Always choose the applicable transaction before entering Purchase, including when there is one choice.
+    LaunchedEffect(uiState, selectedTransactionType) {
+        if (uiState is PurchaseViewModel.UiState.Success && selectedTransactionType == null) {
             showTransactionTypeDialog = true
         }
     }
@@ -218,6 +219,7 @@ fun PurchaseScreen(
             item = invItemMaster,
             menuItemResponse = menu,
             batchNumber = batchNo,
+            batchId = if (isBatchEnabled && !isNewBatch) selectedBatch?.batch_id.orEmpty() else "",
             expiryDate = expiryDate,
             boxQty = box,
             unitQty = qty,
@@ -242,6 +244,33 @@ fun PurchaseScreen(
         purchaseBox = TextFieldValue("0")
         purchaseRate = TextFieldValue("0")
         itemDiscount = TextFieldValue("0")
+    }
+
+    fun updateCartCell(index: Int, key: ItemTableColumnKey, rawValue: String) {
+        val value = rawValue.toDoubleOrNull() ?: return
+        cartItems = cartItems.mapIndexed { row, current ->
+            if (row != index) return@mapIndexed current
+            val box = if (key == ItemTableColumnKey.BOX) value else current.boxQty
+            val qty = if (key in setOf(ItemTableColumnKey.QUANTITY, ItemTableColumnKey.NOS, ItemTableColumnKey.PCS)) value else current.unitQty
+            val rate = if (key == ItemTableColumnKey.RATE) value else current.rate
+            val mrp = if (key == ItemTableColumnKey.MRP) value else current.mrpRate
+            val salesRate = if (key == ItemTableColumnKey.SALES) value else current.salesRate
+            val discount = if (key == ItemTableColumnKey.DISCOUNT) value else current.discount
+            val amount = (qty + box) * rate - discount
+            val taxRate = current.menuItemResponse.tax_percentage.toDoubleOrNull() ?: 0.0
+            val tax = amount * taxRate / 100.0
+            current.copy(
+                boxQty = box,
+                unitQty = qty,
+                rate = rate,
+                mrpRate = mrp,
+                salesRate = salesRate,
+                discount = discount,
+                amount = amount,
+                taxAmount = tax,
+                total = amount + tax
+            )
+        }
     }
 
     if (showTransactionTypeDialog) {
@@ -272,28 +301,34 @@ fun PurchaseScreen(
                         singleLine = true
                     )
                     Box(modifier = Modifier.heightIn(max = 400.dp)) {
-                        LazyColumn {
-                            items(filteredTransactions, key = { it.transactionId ?: it.hashCode() }) { trans ->
-                                ListItem(
-                                    headlineContent = { Text(trans.transactionName ?: "", fontWeight = FontWeight.Bold) },
-                                    supportingContent = { Text(trans.fullname ?: "", style = MaterialTheme.typography.bodySmall) },
-                                    modifier = Modifier.fillMaxWidth().clickable {
-                                        viewModel.onTransactionSelected(trans)
-                                        showTransactionTypeDialog = false
-                                        transactionTypeSearch = ""
-                                    }
-                                )
-                                HorizontalDivider()
+                        if (filteredTransactions.isEmpty()) {
+                            Text(
+                                "No active Item Purchase transactions are configured.",
+                                modifier = Modifier.padding(16.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            LazyColumn {
+                                items(filteredTransactions, key = { it.transactionId ?: it.hashCode() }) { trans ->
+                                    ListItem(
+                                        headlineContent = { Text(trans.transactionName ?: "", fontWeight = FontWeight.Bold) },
+                                        supportingContent = { Text(trans.fullname ?: "", style = MaterialTheme.typography.bodySmall) },
+                                        modifier = Modifier.fillMaxWidth().clickable {
+                                            viewModel.onTransactionSelected(trans)
+                                            showTransactionTypeDialog = false
+                                            transactionTypeSearch = ""
+                                        }
+                                    )
+                                    HorizontalDivider()
+                                }
                             }
                         }
                     }
                 }
             },
             confirmButton = {
-                if (selectedTransactionType != null) {
-                    TextButton(onClick = { showTransactionTypeDialog = false; transactionTypeSearch = "" }) {
-                        Text("Close")
-                    }
+                TextButton(onClick = { showTransactionTypeDialog = false; transactionTypeSearch = "" }) {
+                    Text("Close")
                 }
             }
         )
@@ -610,13 +645,23 @@ fun PurchaseScreen(
                             }
                         }
 
-                        if (cartItems.isNotEmpty()) {
+        if (cartItems.isNotEmpty()) {
                             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp)) {
                                 Column(Modifier.padding(12.dp)) {
                                     Text("Cart Items", fontWeight = FontWeight.Bold, color = PrimaryGreen)
-                                    ConfiguredItemTableForForm(
+                                    EditableConfiguredItemTableForForm(
                                         formName = "Item Purchase",
                                         order = defaultTransactionItemColumnOrder,
+                                        editableKeys = setOf(
+                                            ItemTableColumnKey.BOX,
+                                            ItemTableColumnKey.QUANTITY,
+                                            ItemTableColumnKey.NOS,
+                                            ItemTableColumnKey.PCS,
+                                            ItemTableColumnKey.MRP,
+                                            ItemTableColumnKey.RATE,
+                                            ItemTableColumnKey.SALES,
+                                            ItemTableColumnKey.DISCOUNT
+                                        ),
                                         rows = cartItems.mapIndexed { index, item ->
                                             itemTableValues(
                                                 ItemTableColumnKey.SERIAL to (index + 1).toString(),
@@ -630,10 +675,13 @@ fun PurchaseScreen(
                                                 ItemTableColumnKey.MRP to item.mrpRate.toString(),
                                                 ItemTableColumnKey.RATE to item.rate.toString(),
                                                 ItemTableColumnKey.TAX_RATE to item.menuItemResponse.tax_percentage,
+                                                ItemTableColumnKey.SALES to item.salesRate.toString(),
                                                 ItemTableColumnKey.DISCOUNT to item.discount.toString(),
                                                 ItemTableColumnKey.AMOUNT to item.total.toString()
                                             )
-                                        }
+                                        },
+                                        onValueChange = ::updateCartCell,
+                                        onRemoveRow = { row -> cartItems = cartItems.filterIndexed { i, _ -> i != row } }
                                     )
 //                                    Column(Modifier.horizontalScroll(rememberScrollState())) {
 //                                        cartItems.forEachIndexed { i, item ->
@@ -769,7 +817,12 @@ fun PurchaseScreen(
                                         staff = emptyList(),
                                         ledgers = emptyList(),
                                         partyLedger = null,
-                                        storeSelectedIdsForLookupTables = true
+                                        storeSelectedIdsForLookupTables = true,
+                                        ledgerOptions = ledgers.mapNotNull { ledger ->
+                                            val id = ledger.ledger_id
+                                            val name = ledger.ledger_name
+                                            if (id.isNotBlank() && name.isNotBlank()) id to name else null
+                                        }
                                     )
                                 }
                             }
