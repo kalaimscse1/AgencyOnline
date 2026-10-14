@@ -37,7 +37,7 @@ import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.ui.components.ProductEntryDialogs
 import com.resb.agencyonline.ui.theme.PrimaryGreen
-import com.resb.agencyonline.ui.viewModel.purchase.PhysicalStockViewModel
+import com.resb.agencyonline.ui.viewModel.physicalstock.PhysicalStockViewModel
 import kotlinx.coroutines.launch
 
 @SuppressLint("DefaultLocale")

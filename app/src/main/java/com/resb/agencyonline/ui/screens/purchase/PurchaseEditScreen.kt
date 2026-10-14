@@ -32,11 +32,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.ui.components.BarcodeScannerButton
 import com.resb.agencyonline.ui.components.ProductEntryDialogs
-import com.resb.agencyonline.ui.components.TransactionTableItemDropdown
-import com.resb.agencyonline.ui.components.isItemTableTransactionSetting
 import com.resb.agencyonline.ui.theme.PrimaryGreen
-import com.resb.agencyonline.ui.viewModel.purchase.PurchaseEditCartItem
-import com.resb.agencyonline.ui.viewModel.purchase.PurchaseEditViewModel
+import com.resb.agencyonline.ui.viewModel.physicalstock.PurchaseEditCartItem
+import com.resb.agencyonline.ui.viewModel.physicalstock.PurchaseEditViewModel
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId

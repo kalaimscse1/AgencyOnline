@@ -41,7 +41,7 @@ import com.resb.agencyonline.ui.components.ProductEntryDialogs
 import com.resb.agencyonline.ui.components.PurchaseTotalRow
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
-import com.resb.agencyonline.ui.viewModel.purchase.StockJournalViewModel
+import com.resb.agencyonline.ui.viewModel.stockJournal.StockJournalViewModel
 import kotlinx.coroutines.launch
 
 @SuppressLint("DefaultLocale")

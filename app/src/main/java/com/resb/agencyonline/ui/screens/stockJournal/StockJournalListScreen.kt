@@ -24,7 +24,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SecondaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
-import com.resb.agencyonline.ui.viewModel.purchase.StockJournalViewModel
+import com.resb.agencyonline.ui.viewModel.stockJournal.StockJournalViewModel
 import com.resb.agencyonline.util.CurrencySettings
 import kotlinx.coroutines.launch
 

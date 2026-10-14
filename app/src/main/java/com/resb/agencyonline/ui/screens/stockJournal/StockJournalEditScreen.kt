@@ -30,7 +30,7 @@ import com.resb.agencyonline.model.TblMenuItemResponse
 import com.resb.agencyonline.model.TblVoucherDetailsResponse
 import com.resb.agencyonline.ui.components.ProductEntryDialogs
 import com.resb.agencyonline.ui.theme.PrimaryGreen
-import com.resb.agencyonline.ui.viewModel.purchase.StockJournalViewModel
+import com.resb.agencyonline.ui.viewModel.stockJournal.StockJournalViewModel
 import com.resb.agencyonline.util.getCurrentDateModern
 import kotlin.collections.get
 

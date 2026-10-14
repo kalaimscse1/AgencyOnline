@@ -1,4 +1,4 @@
-package com.resb.agencyonline.ui.viewModel.purchase
+package com.resb.agencyonline.ui.viewModel.physicalstock
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,7 +9,9 @@ import com.resb.agencyonline.util.*
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
 import javax.inject.Inject
+import kotlin.collections.get
 
 @HiltViewModel
 class PhysicalStockViewModel @Inject constructor(
@@ -405,7 +407,7 @@ class PhysicalStockViewModel @Inject constructor(
                                 memberId = billNo,
                                 billNo = billNo,
                                 name = setting.name,
-                                percentage = java.math.BigDecimal.ZERO,
+                                percentage = BigDecimal.ZERO,
                                 amount = value,
                                 dataType = setting.dataType,
                                 locked = setting.locked,
@@ -571,7 +573,7 @@ class PhysicalStockViewModel @Inject constructor(
                                 memberId = billNo,
                                 billNo = billNo,
                                 name = setting.name,
-                                percentage = java.math.BigDecimal.ZERO,
+                                percentage = BigDecimal.ZERO,
                                 amount = value,
                                 dataType = setting.dataType,
                                 locked = setting.locked,

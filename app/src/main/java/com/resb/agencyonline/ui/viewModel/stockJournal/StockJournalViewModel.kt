@@ -1,4 +1,4 @@
-package com.resb.agencyonline.ui.viewModel.purchase
+package com.resb.agencyonline.ui.viewModel.stockJournal
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,7 +10,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import android.util.Log
+import java.math.BigDecimal
+import kotlin.collections.get
 
 @HiltViewModel
 class StockJournalViewModel @Inject constructor(
@@ -438,7 +439,7 @@ class StockJournalViewModel @Inject constructor(
                                 memberId = billNo,
                                 billNo = billNo,
                                 name = setting.name,
-                                percentage = java.math.BigDecimal.ZERO,
+                                percentage = BigDecimal.ZERO,
                                 amount = value,
                                 dataType = setting.dataType,
                                 locked = setting.locked,
@@ -850,7 +851,7 @@ class StockJournalViewModel @Inject constructor(
                                 memberId    = _selectedTransaction.value?.transactionGroup?.starting_no?:"",
                                 billNo = billNo,
                                 name = setting.name,
-                                percentage = java.math.BigDecimal.ZERO,
+                                percentage = BigDecimal.ZERO,
                                 amount = value,
                                 dataType = setting.dataType,
                                 locked = setting.locked,

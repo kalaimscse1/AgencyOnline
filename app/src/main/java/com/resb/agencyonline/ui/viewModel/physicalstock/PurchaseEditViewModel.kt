@@ -1,4 +1,4 @@
-package com.resb.agencyonline.ui.viewModel.purchase
+package com.resb.agencyonline.ui.viewModel.physicalstock
 
 import android.annotation.SuppressLint
 import androidx.lifecycle.ViewModel
@@ -8,13 +8,12 @@ import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.viewModel.order.calculateGst
 import com.resb.agencyonline.util.getCurrentDateModern
-import com.resb.agencyonline.util.getCurrentTimeModern
-import com.resb.agencyonline.util.toSafeDouble
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import javax.inject.Inject
+import kotlin.collections.get
 
 data class PurchaseEditCartItem(
     val detailId: Long,
