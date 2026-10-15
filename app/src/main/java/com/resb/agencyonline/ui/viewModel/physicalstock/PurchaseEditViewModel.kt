@@ -240,6 +240,30 @@ class PurchaseEditViewModel @Inject constructor(
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch == true
                 val isProductEnabled = sessionManager.getInventorySetting()?.product == true
 
+                if (isProductEnabled) {
+                    val invalidProductItem = cartItems.firstOrNull { item ->
+                        if (!item.menuItemResponse.show_product) {
+                            false
+                        } else {
+                            val quantity = item.unitQty
+                            val serialCount = quantity.toInt()
+                            quantity <= 0 ||
+                                quantity != serialCount.toDouble() ||
+                                item.productEntries.size != serialCount ||
+                                item.productEntries.any { it.imeiOrSerial.isBlank() } ||
+                                item.productEntries
+                                    .map { it.imeiOrSerial.trim().lowercase() }
+                                    .distinct()
+                                    .size != item.productEntries.size
+                        }
+                    }
+                    if (invalidProductItem != null) {
+                        throw IllegalStateException(
+                            "Enter one unique IMEI / serial number for each whole product quantity"
+                        )
+                    }
+                }
+
                 // 1. Identify and Delete Removed Items
                 val cartDetailIds = cartItems.map { it.detailId }.filter { it > 0 }.toSet()
                 val removedDetails = originalDetails.filter { it.purchase_details_id !in cartDetailIds }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -260,6 +261,8 @@ fun EditableConfiguredItemTableForForm(
     editableKeys: Set<ItemTableColumnKey>,
     onValueChange: (Int, ItemTableColumnKey, String) -> Unit,
     onRemoveRow: ((Int) -> Unit)? = null,
+    onEditProducts: ((Int) -> Unit)? = null,
+    canEditProductsForRow: (Int) -> Boolean = { true },
     modifier: Modifier = Modifier
 ) {
     val settings = rememberTableFormSettings(formName)
@@ -291,26 +294,40 @@ fun EditableConfiguredItemTableForForm(
     var draftValues by remember(formName, rows.size) {
         mutableStateOf<Map<Pair<Int, ItemTableColumnKey>, String>>(emptyMap())
     }
-    val removeWidth = if (onRemoveRow == null) 0.dp else 40.dp
+    val trailingWidth =
+        (if (onRemoveRow == null) 0.dp else 40.dp) +
+            (if (onEditProducts == null) 0.dp else 40.dp)
 
     Column(modifier = modifier.fillMaxWidth()) {
         ConfiguredItemTableHeader(
             columns = columns,
             scrollState = scrollState,
             backgroundColor = PrimaryGreen.copy(alpha = 0.08f),
-            trailingWidth = removeWidth
+            trailingWidth = trailingWidth
         )
         rows.forEachIndexed { rowIndex, row ->
             ConfiguredItemTableRow(
                 columns = columns,
                 scrollState = scrollState,
-                trailingWidth = removeWidth,
+                trailingWidth = trailingWidth,
                 verticalPadding = 3.dp,
                 endContent = {
+                    if (onEditProducts != null && canEditProductsForRow(rowIndex)) {
+                        IconButton(
+                            onClick = { onEditProducts(rowIndex) },
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Edit,
+                                contentDescription = "Edit product entries",
+                                tint = PrimaryGreen
+                            )
+                        }
+                    }
                     if (onRemoveRow != null) {
                         IconButton(
                             onClick = { onRemoveRow(rowIndex) },
-                            modifier = Modifier.size(removeWidth)
+                            modifier = Modifier.size(40.dp)
                         ) {
                             Icon(
                                 Icons.Default.DeleteOutline,

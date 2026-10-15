@@ -191,6 +191,23 @@ fun PurchaseScreen(
             Toast.makeText(context, "Please enter quantity", Toast.LENGTH_SHORT).show()
             return
         }
+        if (isProductEnabled && menu.show_product) {
+            val serialCount = qty.toInt()
+            if (
+                qty <= 0 ||
+                qty != serialCount.toDouble() ||
+                productEntries.size != serialCount ||
+                productEntries.any { it.imeiOrSerial.isBlank() } ||
+                productEntries.map { it.imeiOrSerial.trim().lowercase() }.distinct().size != productEntries.size
+            ) {
+                Toast.makeText(
+                    context,
+                    "Enter one unique IMEI / serial number for each whole product quantity",
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
+        }
 
         val conversion = 1.0
         val totalQtyForCalc = qty + (box * conversion)
@@ -245,6 +262,34 @@ fun PurchaseScreen(
         purchaseBox = TextFieldValue("0")
         purchaseRate = TextFieldValue("0")
         itemDiscount = TextFieldValue("0")
+    }
+
+    fun addSelectedItem() {
+        val item = selectedItem
+        if (item == null) {
+            Toast.makeText(context, "Please select an item", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val menu = selectedMenuItemResponse ?: item
+        val qty = purchaseQty.text.toDoubleOrNull() ?: 0.0
+        val batchNo = if (isNewBatch) newBatchNumber.trim() else selectedBatch?.batch_number.orEmpty().trim()
+        if (isBatchEnabled && batchNo.isBlank()) {
+            Toast.makeText(context, "Please enter or select a batch number", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (isProductEnabled && menu.show_product) {
+            if (qty <= 0 || qty != qty.toInt().toDouble()) {
+                Toast.makeText(
+                    context,
+                    "Product-tracked quantity must be a positive whole number",
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
+            showProductEntryDialog = true
+        } else {
+            addItemToCart()
+        }
     }
 
     fun updateCartCell(index: Int, key: ItemTableColumnKey, rawValue: String) {
@@ -535,7 +580,15 @@ fun PurchaseScreen(
     }
 
     if (showProductEntryDialog) {
-        ProductEntryDialog(itemName = selectedItem?.menu_item_name ?: "", count = purchaseQty.text.toIntOrNull() ?: 1, onConfirm = { addItemToCart(it); showProductEntryDialog = false }, onDismiss = { showProductEntryDialog = false })
+        ProductEntryDialogs(
+            itemName = selectedItem?.menu_item_name.orEmpty(),
+            count = purchaseQty.text.toDoubleOrNull()?.toInt() ?: 0,
+            onConfirm = { entries ->
+                addItemToCart(entries)
+                if (selectedItem == null) showProductEntryDialog = false
+            },
+            onDismiss = { showProductEntryDialog = false }
+        )
     }
 
     if (showInvoiceDatePicker) {
@@ -641,7 +694,11 @@ fun PurchaseScreen(
                                             Modifier.weight(1f)
                                         )
                                     }
-                                    Button(onClick = { if (isProductEnabled && selectedMenuItemResponse?.show_product == true) showProductEntryDialog = true else addItemToCart() }, Modifier.align(Alignment.End), colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)) { Text("Add Item") }
+                                    Button(
+                                        onClick = { addSelectedItem() },
+                                        modifier = Modifier.align(Alignment.End),
+                                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
+                                    ) { Text("Add Item") }
                                 }
                             }
                         }

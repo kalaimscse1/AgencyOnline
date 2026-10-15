@@ -207,10 +207,10 @@ private fun PurchaseEditContent(
     var remarks by remember { mutableStateOf(purchaseMaster.remarks) }
     var deletedProductMasterIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
-    val existingEntriesByItem = remember(existingProductDetails, deletedProductMasterIds) {
+    val existingEntriesByItemAndBatch = remember(existingProductDetails, deletedProductMasterIds) {
         existingProductDetails
             .filter { it.is_active && it.productMaster.product_master_id !in deletedProductMasterIds }
-            .groupBy { it.row }
+            .groupBy { it.row to it.batch.batch_id }
             .mapValues { (_, details) ->
                 details.distinctBy { it.productMaster.product_master_id }.map {
                     ProductEntry(
@@ -257,7 +257,9 @@ private fun PurchaseEditContent(
                     discount = d.discount,
                     taxAmount = d.tax_amount,
                     total = d.total,
-                    productEntries = existingEntriesByItem[d.menu_item.menu_item_id].orEmpty()
+                    productEntries = existingEntriesByItemAndBatch[
+                        d.menu_item.menu_item_id to d.batch_id
+                    ].orEmpty()
                 )
             }
         )
@@ -279,7 +281,7 @@ private fun PurchaseEditContent(
     var supplierSearch by remember { mutableStateOf("") }
     var itemSearch by remember { mutableStateOf("") }
     var showProductEntryDialog by remember { mutableStateOf(false) }
-    var activeProductItemId by remember { mutableStateOf<String?>(null) }
+    var activeProductDetailId by remember { mutableStateOf<Long?>(null) }
     var activeProductItemName by remember { mutableStateOf("") }
     var activeProductQuantity by remember { mutableIntStateOf(0) }
 
@@ -322,10 +324,18 @@ private fun PurchaseEditContent(
         )
     }
 
-    fun openProductDialog(item: TblMenuItemResponse, quantity: Int) {
-        if (!isProductEnabled || !item.show_product || quantity <= 0) return
-        activeProductItemId = item.menu_item_id
-        activeProductItemName = item.menu_item_name
+    fun openProductDialog(item: PurchaseEditCartItem, quantity: Int) {
+        if (!isProductEnabled || !item.menuItemResponse.show_product || quantity <= 0) return
+        if (item.unitQty != quantity.toDouble()) {
+            Toast.makeText(
+                context,
+                "Product-tracked quantity must be a positive whole number",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        activeProductDetailId = item.detailId
+        activeProductItemName = item.menuItemResponse.menu_item_name
         activeProductQuantity = quantity
         showProductEntryDialog = true
     }
@@ -333,6 +343,19 @@ private fun PurchaseEditContent(
     fun updateEditCell(index: Int, key: ItemTableColumnKey, rawValue: String) {
         val current = cartItems.getOrNull(index) ?: return
         val id = current.detailId
+        if (
+            key in setOf(ItemTableColumnKey.QUANTITY, ItemTableColumnKey.NOS, ItemTableColumnKey.PCS) &&
+            isProductEnabled &&
+            current.menuItemResponse.show_product &&
+            rawValue.toDoubleOrNull()?.let { it <= 0 || it != it.toInt().toDouble() } == true
+        ) {
+            Toast.makeText(
+                context,
+                "Product-tracked quantity must be a positive whole number",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
         val newValue = TextFieldValue(rawValue)
         when (key) {
             ItemTableColumnKey.BOX -> editBoxMap = editBoxMap + (id to newValue)
@@ -357,7 +380,9 @@ private fun PurchaseEditContent(
                 newQty > 0 &&
                 newQty != currentProductCount
             ) {
-                openProductDialog(current.menuItemResponse, newQty)
+                cartItems.firstOrNull { it.detailId == id }?.let {
+                    openProductDialog(it, newQty)
+                }
             }
         }
     }
@@ -444,6 +469,7 @@ private fun PurchaseEditContent(
                         
                         showItemSelectionDialog = false
                         itemSearch = ""
+                        openProductDialog(newCartItem, 1)
                     }
                 )
                 HorizontalDivider()
@@ -452,52 +478,64 @@ private fun PurchaseEditContent(
     }
 
     if (showProductEntryDialog) {
-        val itemId = activeProductItemId
-        ProductEntryDialogs(
-            itemName = activeProductItemName,
-            count = activeProductQuantity,
-            initialEntries = cartItems
-                .find { it.menuItemResponse.menu_item_id == itemId }
-                ?.productEntries
-                .orEmpty(),
-            existingProductDetails = existingProductDetails.filter {
+        val activeItem = cartItems.firstOrNull { it.detailId == activeProductDetailId }
+        if (activeItem != null) {
+            val existingDetailsForActiveItem = existingProductDetails.filter {
                 it.is_active &&
-                    it.row == itemId &&
+                    it.row == activeItem.menuItemResponse.menu_item_id &&
+                    (
+                        !isBatchEnabled ||
+                            activeItem.batchId.isBlank() ||
+                            it.batch.batch_id == activeItem.batchId
+                        ) &&
                     it.productMaster.product_master_id !in deletedProductMasterIds
-            },
-            onDeleteExisting = { detail ->
-                deletedProductMasterIds = deletedProductMasterIds + detail.productMaster.product_master_id
-                onDeleteProductEntry(detail)
-                cartItems = cartItems.map { item ->
-                    if (item.menuItemResponse.menu_item_id == detail.row) {
-                        item.copy(
-                            productEntries = item.productEntries.filterNot {
-                                it.imeiOrSerial == detail.productMaster.product_no
-                            }
-                        )
-                    } else {
-                        item
-                    }
-                }
-            },
-            onConfirm = { entries ->
-                if (itemId != null) {
+            }
+            ProductEntryDialogs(
+                itemName = activeProductItemName,
+                count = activeProductQuantity,
+                initialEntries = activeItem.productEntries,
+                existingProductDetails = existingDetailsForActiveItem,
+                onDeleteExisting = { detail ->
+                    deletedProductMasterIds = deletedProductMasterIds + detail.productMaster.product_master_id
+                    onDeleteProductEntry(detail)
                     cartItems = cartItems.map { item ->
-                        if (item.menuItemResponse.menu_item_id == itemId) {
-                            item.copy(productEntries = entries)
+                        if (item.detailId == activeItem.detailId) {
+                            item.copy(
+                                productEntries = item.productEntries.filterNot {
+                                    it.imeiOrSerial == detail.productMaster.product_no
+                                }
+                            )
                         } else {
                             item
                         }
                     }
+                },
+                onConfirm = { entries ->
+                    val serialNumbers = entries.map { it.imeiOrSerial.trim().lowercase() }
+                    if (serialNumbers.distinct().size != serialNumbers.size) {
+                        Toast.makeText(
+                            context,
+                            "Each product must have a unique IMEI / serial number",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } else {
+                        cartItems = cartItems.map { item ->
+                            if (item.detailId == activeItem.detailId) {
+                                item.copy(productEntries = entries)
+                            } else {
+                                item
+                            }
+                        }
+                        showProductEntryDialog = false
+                        activeProductDetailId = null
+                    }
+                },
+                onDismiss = {
+                    showProductEntryDialog = false
+                    activeProductDetailId = null
                 }
-                showProductEntryDialog = false
-                activeProductItemId = null
-            },
-            onDismiss = {
-                showProductEntryDialog = false
-                activeProductItemId = null
-            }
-        )
+            )
+        }
     }
 
     if (showInvoiceDatePicker) {
@@ -630,6 +668,7 @@ private fun PurchaseEditContent(
                                         editMrpMap = editMrpMap + (newId to TextFieldValue(item.rate.toString()))
                                         editSaleRateMap = editSaleRateMap + (newId to TextFieldValue(item.rate.toString()))
                                         editDiscountMap = editDiscountMap + (newId to TextFieldValue("0.0"))
+                                        openProductDialog(newCartItem, 1)
                                         Toast.makeText(context, "Item added: ${item.menu_item_name}", Toast.LENGTH_SHORT).show()
                                     } else {
                                         Toast.makeText(context, "Item not found for barcode: $code", Toast.LENGTH_SHORT).show()
@@ -688,6 +727,20 @@ private fun PurchaseEditContent(
                                 )
                             },
                             onValueChange = ::updateEditCell,
+                            onEditProducts = if (
+                                isProductEnabled &&
+                                    cartItems.any { it.menuItemResponse.show_product }
+                            ) {
+                                { index ->
+                                    cartItems.getOrNull(index)?.let { item ->
+                                        openProductDialog(item, item.unitQty.toInt())
+                                    }
+                                }
+                            } else null,
+                            canEditProductsForRow = { index ->
+                                isProductEnabled &&
+                                    cartItems.getOrNull(index)?.menuItemResponse?.show_product == true
+                            },
                             onRemoveRow = { index ->
                                 val id = cartItems.getOrNull(index)?.detailId ?: return@EditableConfiguredItemTableForForm
                                 cartItems = cartItems.filterNot { it.detailId == id }
