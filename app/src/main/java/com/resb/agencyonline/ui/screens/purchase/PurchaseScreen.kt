@@ -2,6 +2,7 @@ package com.resb.agencyonline.ui.screens.purchase
 import com.resb.agencyonline.ui.components.*
 
 import android.annotation.SuppressLint
+import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -23,7 +24,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.resb.agencyonline.util.CustomDialog
 import com.resb.agencyonline.util.isTransactionSettingAmountField
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
@@ -75,7 +75,6 @@ fun PurchaseScreen(
     var remarks by remember { mutableStateOf("") }
     var cartItems by remember { mutableStateOf<List<PurchaseCartItem>>(emptyList()) }
 
-    var selectedItem by remember { mutableStateOf<TblMenuItemResponse?>(null) }
     var selectedMenuItemResponse by remember { mutableStateOf<TblMenuItemResponse?>(null) }
     var selectedBatch by remember { mutableStateOf<TblBatchResponse?>(null) }
     var isNewBatch by remember { mutableStateOf(false) }
@@ -167,13 +166,13 @@ fun PurchaseScreen(
     }
 
     fun addItemToCart(productEntries: List<ProductEntry> = emptyList()) {
-        val item = selectedItem
-        if (item == null) {
+        val menu = selectedMenuItemResponse
+        if (menu == null) {
             Toast.makeText(context, "Please select an item", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val menu = selectedMenuItemResponse ?: item
+
 
         val batchNo = if (!isBatchEnabled) "" else if (isNewBatch) newBatchNumber.trim() else (selectedBatch?.batch_number?.trim() ?: "")
         if (isBatchEnabled && batchNo.isBlank()) {
@@ -182,9 +181,9 @@ fun PurchaseScreen(
         }
         val qty = purchaseQty.text.toDoubleOrNull() ?: 0.0
         val box = if (isProductEnabled && menu.show_product) 0.0 else purchaseBox.text.toDoubleOrNull() ?: 0.0
-        val rate = purchaseRate.text.toDoubleOrNull() ?: item.rate
-        val mrp = mrpRate.text.toDoubleOrNull() ?: item.mrp_rate
-        val saleRt = salesRate.text.toDoubleOrNull() ?: item.rate
+        val rate = purchaseRate.text.toDoubleOrNull() ?: 0.0
+        val mrp = mrpRate.text.toDoubleOrNull() ?: 0.0
+        val saleRt = salesRate.text.toDoubleOrNull() ?: 0.0
         val disc = itemDiscount.text.toDoubleOrNull() ?: 0.0
         
         if (qty <= 0 && box <= 0) {
@@ -216,20 +215,20 @@ fun PurchaseScreen(
         val taxAmount = amount * taxPer / 100.0
 
         val invItemMaster = InvItemMaster(
-            itemId = item.menu_item_id,
-            itemCode = item.menu_item_code,
-            itemName = item.menu_item_name,
-            pkg = item.unit_name,
-            category = item.item_cat_name,
-            mrp = item.mrp_rate,
-            batchMrp = item.mrp_rate,
-            saleRate = item.rate,
+            itemId = menu.menu_item_id,
+            itemCode = menu.menu_item_code,
+            itemName = menu.menu_item_name,
+            pkg = menu.unit_name,
+            category = menu.item_cat_name,
+            mrp = menu.mrp_rate,
+            batchMrp = menu.mrp_rate,
+            saleRate = menu.rate,
             schemeRates = emptyList(),
             stock = 0.0,
             offer = "",
             unitConversion = "1",
             stockLock = "NO",
-            rateLock = item.rate_lock,
+            rateLock = menu.rate_lock,
             batch = emptyList()
         )
 
@@ -251,7 +250,6 @@ fun PurchaseScreen(
             isNewBatch = isNewBatch,
             productEntries = productEntries
         )
-        selectedItem = null
         selectedMenuItemResponse = null
         selectedBatch = null
         isNewBatch = false
@@ -265,12 +263,12 @@ fun PurchaseScreen(
     }
 
     fun addSelectedItem() {
-        val item = selectedItem
-        if (item == null) {
+        val menu = selectedMenuItemResponse
+        if (menu == null) {
             Toast.makeText(context, "Please select an item", Toast.LENGTH_SHORT).show()
             return
         }
-        val menu = selectedMenuItemResponse ?: item
+        Log.d("selected item","$menu")
         val qty = purchaseQty.text.toDoubleOrNull() ?: 0.0
         val batchNo = if (isNewBatch) newBatchNumber.trim() else selectedBatch?.batch_number.orEmpty().trim()
         if (isBatchEnabled && batchNo.isBlank()) {
@@ -532,7 +530,6 @@ fun PurchaseScreen(
                                         }
                                     },
                                     modifier = Modifier.fillMaxWidth().clickable {
-                                        selectedItem = item
                                         selectedMenuItemResponse = item
                                         selectedBatch = null
                                         viewModel.clearSelectedMenuItemResponse()
@@ -581,11 +578,11 @@ fun PurchaseScreen(
 
     if (showProductEntryDialog) {
         ProductEntryDialogs(
-            itemName = selectedItem?.menu_item_name.orEmpty(),
+            itemName = selectedMenuItemResponse?.menu_item_name.orEmpty(),
             count = purchaseQty.text.toDoubleOrNull()?.toInt() ?: 0,
             onConfirm = { entries ->
                 addItemToCart(entries)
-                if (selectedItem == null) showProductEntryDialog = false
+                if (selectedMenuItemResponse == null) showProductEntryDialog = false
             },
             onDismiss = { showProductEntryDialog = false }
         )
@@ -650,14 +647,14 @@ fun PurchaseScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     PurchaseDropdownField(
                                         "Item *",
-                                        selectedItem?.menu_item_name ?: "",
+                                        selectedMenuItemResponse?.menu_item_name ?: "",
                                         "Select Item",
                                         { showItemDialog = true },
                                         Icons.Default.Inventory2,
                                         Modifier.weight(1f)
                                     )
                                 }
-                                if (selectedItem != null) {
+                                if (selectedMenuItemResponse != null) {
                                     if (isBatchEnabled) {
                                         if (isNewBatch) {
                                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -916,23 +913,3 @@ private fun ReceiptSummaryRow(label: String, amount: Double, color: Color = Colo
     }
 }
 
-@Composable
-fun ProductEntryDialog(itemName: String, count: Int, onConfirm: (List<ProductEntry>) -> Unit, onDismiss: () -> Unit) { 
-    val imeis = remember(count) { List(count) { mutableStateOf("") } }
-    CustomDialog(onDismissRequest = onDismiss) {
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(16.dp)) {
-                Text("Product Details - $itemName", fontWeight = FontWeight.Bold)
-                LazyColumn(Modifier.weight(1f, false).heightIn(max = 400.dp)) {
-                    items(count) { i ->
-                        OutlinedTextField(value = imeis[i].value, onValueChange = { imeis[i].value = it }, label = { Text("IMEI ${i+1}") }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
-                    Button(onClick = { onConfirm(imeis.map { ProductEntry(it.value, "", "") }) }, colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)) { Text("Done") }
-                }
-            }
-        }
-    }
-}
