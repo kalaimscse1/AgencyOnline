@@ -417,6 +417,12 @@ class PurchaseViewModel @Inject constructor(
                         }
                     }
                 }
+                val purchaseLedgerResponse = apiService.getLedgerByName("Purchase", tenant)
+                val purchaseLedger = purchaseLedgerResponse.body()
+                    ?: throw IllegalStateException(
+                        "Sales ledger could not be loaded. HTTP ${purchaseLedgerResponse.code()}"
+                    )
+
 
                 val itemDetailsList = detailsToSave.mapIndexed { i, detail ->
                     val cartItem = cartItems[i]
@@ -433,7 +439,7 @@ class PurchaseViewModel @Inject constructor(
                         date = getCurrentDateModern(),
                         member = voucherId,
                         member_id = purchaseMasterId,
-                        bag_per_amt = 0.0,
+                        bag_per_amt = detail.amount,
                         bag_in = totalQty,
                         bag_out = 0.0,
                         weight_in = totalQty,
@@ -479,7 +485,7 @@ class PurchaseViewModel @Inject constructor(
                         )
                     }
                     if (transDetailsRequests.isNotEmpty()) {
-                        val response = apiService.addAllInvTransactionDetails(transDetailsRequests, tenant)
+                        val response = apiService.addAllInvTransactionDetailsRaw(transDetailsRequests, tenant)
                         if (!response.isSuccessful) {
                             throw IllegalStateException("Purchase saved, but transaction details could not be saved")
                         }
@@ -502,8 +508,8 @@ class PurchaseViewModel @Inject constructor(
 
                 try {
                     val ledgerDetails = mutableListOf(
-                        TblLedgerDetailIdRequest(id = "4", bill_no = purchaseMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = purchaseMasterId, member = voucherId, member_id = purchaseMasterId, purpose = "PURCHASE - $purchaseMasterId", amount_in = 0.0, amount_out = totalNetAmount, party_id = supplier.ledger_id.toString()),
-                        TblLedgerDetailIdRequest(id = supplier.ledger_id, bill_no = purchaseMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = purchaseMasterId, member = voucherId, member_id = purchaseMasterId, purpose = "PURCHASE - $purchaseMasterId", amount_in = totalNetAmount, amount_out = 0.0, party_id = "4")
+                        TblLedgerDetailIdRequest(id = purchaseLedger.ledger_id, bill_no = purchaseMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = purchaseMasterId, member = voucherId, member_id = purchaseMasterId, purpose = "PURCHASE - $purchaseMasterId", amount_in = 0.0, amount_out = totalNetAmount, party_id = supplier.ledger_id.toString()),
+                        TblLedgerDetailIdRequest(id = supplier.ledger_id, bill_no = purchaseMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = purchaseMasterId, member = voucherId, member_id = purchaseMasterId, purpose = "PURCHASE - $purchaseMasterId", amount_in = totalNetAmount, amount_out = 0.0, party_id = purchaseLedger.ledger_id)
                     )
                     val selectedLedgers = _allTransactionSettings.value.mapNotNull { setting ->
                         val tableName = setting.tableName.orEmpty()
@@ -529,7 +535,7 @@ class PurchaseViewModel @Inject constructor(
                             purpose = "PURCHASE - $purchaseMasterId",
                             amount_in = if (isDebit) 0.0 else totalNetAmount,
                             amount_out = if (isDebit) totalNetAmount else 0.0,
-                            party_id = "4"
+                            party_id = purchaseLedger.ledger_id
                         )
                     }
                     ledgerDetails += selectedLedgers
@@ -546,7 +552,7 @@ class PurchaseViewModel @Inject constructor(
 
                 val auditResponse = apiService.createAuditing(
                     TblAuditingRequest(
-                        id = "4L",
+                        id = purchaseLedger.ledger_id,
                         modify_date = getCurrentDateModern(),
                         modify_time = getCurrentTimeModern(),
                         groups = "NEW",
@@ -582,7 +588,7 @@ class PurchaseViewModel @Inject constructor(
                         voucher_primary = voucherId,
                         voucher_date = getCurrentDateModern(),
                         voucher_time = getCurrentTimeModern(),
-                        id = supplier.ledger_id.toString(),
+                        id = supplier.ledger_id,
                         godown_id = (sessionManager.getUser()?.godown?.godown_id ?: 1L).toString(),
                         counter_id = counterId,
                         user_id = staffId,
