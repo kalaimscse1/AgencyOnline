@@ -164,7 +164,7 @@ fun TransactionSettingsCard(
                 }
 
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    if (isItemTableTransactionSetting(tableKey) && tableItems.isNotEmpty()) {
+                    if (isItemTableTransactionSetting(setting) && tableItems.isNotEmpty()) {
                         TransactionTableItemDropdown(
                             label = setting.name ?: "Item",
                             value = value,
@@ -438,6 +438,16 @@ fun TransactionSettingsPickerCard(
             }
         )
     }
+}
+
+fun isItemTableTransactionSetting(setting: InvTransactionSettingsResponse): Boolean {
+    val dataType = setting.dataType.orEmpty().trim().uppercase()
+    val isAmountType = dataType in setOf(
+        "N", "NUMBER", "NUMERIC", "AMOUNT", "DECIMAL", "DOUBLE", "FLOAT",
+        "P", "PCT", "PERCENT", "PERCENTAGE"
+    ) || dataType.isBlank()
+    if (isAmountType) return false
+    return isItemTableTransactionSetting(setting.tableName)
 }
 
 fun isItemTableTransactionSetting(tableName: String?): Boolean {

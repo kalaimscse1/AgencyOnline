@@ -279,7 +279,7 @@ class PurchaseReturnViewModel @Inject constructor(
                         TblPurchaseReturnDetailsRequest(
                             purchase_return_master_id = returnMasterId,
                             menu_item_id = menu.menu_item_id,
-                             unit_id = detail.unit.unit_id.toString(),
+                             unit_id = detail.unit.unit_id,
                             qty = cartItem.returnQty,
                             box = cartItem.returnBox,
                             free_qty = 0.0,
@@ -320,7 +320,7 @@ class PurchaseReturnViewModel @Inject constructor(
                     purchase_return_master_id = returnMasterId,
                     purchase_return_date = getCurrentDateModern(),
                     purchase_return_time = getCurrentTimeModern(),
-                     ledger_id = supplier.ledger_id.toString(),
+                     ledger_id = supplier.ledger_id,
                     invoice_no = invoiceNo,
                     invoice_date = invoiceDate.ifBlank { getCurrentDateModern() },
                     total_qty = totalQty,
@@ -362,7 +362,7 @@ class PurchaseReturnViewModel @Inject constructor(
                             party_id = supplier.ledger_id,
                             bill_no = returnMasterId,
                             date = getCurrentDateModern(),
-                            member = supplier.ledger_id.toString(),
+                            member = supplier.ledger_id,
                             member_id = returnMasterId,
                             bag_per_amt = 0.0,
                             bag_in = 0.0,
@@ -385,7 +385,7 @@ class PurchaseReturnViewModel @Inject constructor(
                     try {
                         val ledgerDetails = listOf(
                             TblLedgerDetailIdRequest(id = "6", bill_no = returnMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = returnMasterId, member = returnMasterId, member_id = returnMasterId, purpose = "PURCHASE RETURN - $returnMasterId", amount_in = totalNetAmount, amount_out = 0.0, party_id = supplier.ledger_id.toString()),
-                            TblLedgerDetailIdRequest(id = supplier.ledger_id.toString(), bill_no = returnMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = returnMasterId, member = returnMasterId, member_id = returnMasterId, purpose = "PURCHASE RETURN - $returnMasterId", amount_in = 0.0, amount_out = totalNetAmount, party_id = "6")
+                            TblLedgerDetailIdRequest(id = supplier.ledger_id, bill_no = returnMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = returnMasterId, member = returnMasterId, member_id = returnMasterId, purpose = "PURCHASE RETURN - $returnMasterId", amount_in = 0.0, amount_out = totalNetAmount, party_id = "6")
                         )
                         apiService.insertSingleLedgerDetails(ledgerDetails, tenant)
                     } catch (_: Exception) { }
@@ -405,7 +405,7 @@ class PurchaseReturnViewModel @Inject constructor(
                         InvTransactionDetailsRequest(
                                  transactionId = transactionId,
                             transactionDate = getCurrentDateModern(),
-                            member = supplier.ledger_id.toString(),
+                            member = supplier.ledger_id,
                             memberId = returnMasterId,
                             billNo = setting.row,
                             name = setting.name,

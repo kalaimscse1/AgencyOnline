@@ -277,3 +277,20 @@ suspend fun persistConfiguredTransactionDetails(
     )
     check(gstResponse.isSuccessful) { "Unable to save GST details" }
 }
+
+fun signedTransactionSettingAmountForPurchase(
+    setting: InvTransactionSettingsResponse,
+    rawValue: String,
+    baseAmount: Double
+): Double {
+    val value = rawValue.toDoubleOrNull() ?: 0.0
+    val dataType = setting.dataType.orEmpty().trim().uppercase()
+    val amount = if (dataType in setOf("P", "PCT", "PERCENT", "PERCENTAGE")) {
+        baseAmount * value / 100.0
+    } else {
+        value
+    }
+    val isCredit = setting.accounts?.trim()?.uppercase() in setOf("C", "CREDIT")
+    return if (isCredit) -amount else amount
+}
+

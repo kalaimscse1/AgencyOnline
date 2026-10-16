@@ -5,7 +5,6 @@ import android.annotation.SuppressLint
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,8 +32,8 @@ import com.resb.agencyonline.model.*
 import com.resb.agencyonline.ui.components.BarcodeScannerButton
 import com.resb.agencyonline.ui.components.ProductEntryDialogs
 import com.resb.agencyonline.ui.theme.PrimaryGreen
-import com.resb.agencyonline.ui.viewModel.physicalstock.PurchaseEditCartItem
-import com.resb.agencyonline.ui.viewModel.physicalstock.PurchaseEditViewModel
+import com.resb.agencyonline.ui.viewModel.purchase.PurchaseEditCartItem
+import com.resb.agencyonline.ui.viewModel.purchase.PurchaseEditViewModel
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -224,7 +223,7 @@ private fun PurchaseEditContent(
     }
 
     // Build editable cart items from existing details
-    var cartItems by remember {
+    var cartItems by remember(purchaseDetails) {
         mutableStateOf(
             purchaseDetails.map { d ->
                 val batchNo = (batchNumbersByDetailId[d.purchase_details_id] ?: d.batch_id)
@@ -269,12 +268,12 @@ private fun PurchaseEditContent(
     val tableScrollState = rememberScrollState()
 
     // Per-row editable TextFieldValue states keyed by detailId (or negative timestamp for new items)
-    var editQtyMap by remember { mutableStateOf(purchaseDetails.associate { it.purchase_details_id to TextFieldValue(it.qty.toString()) }) }
-    var editBoxMap by remember { mutableStateOf(purchaseDetails.associate { it.purchase_details_id to TextFieldValue(it.box.toString()) }) }
-    var editRateMap by remember { mutableStateOf(purchaseDetails.associate { it.purchase_details_id to TextFieldValue(it.rate.toString()) }) }
-    var editMrpMap by remember { mutableStateOf(purchaseDetails.associate { it.purchase_details_id to TextFieldValue(it.mrp_rate.toString()) }) }
-    var editSaleRateMap by remember { mutableStateOf(purchaseDetails.associate { it.purchase_details_id to TextFieldValue(it.sales_rate.toString()) }) }
-    var editDiscountMap by remember { mutableStateOf(purchaseDetails.associate { it.purchase_details_id to TextFieldValue(it.discount.toString()) }) }
+    var editQtyMap by remember(purchaseDetails) { mutableStateOf(purchaseDetails.associate { it.purchase_details_id to TextFieldValue(it.qty.toString()) }) }
+    var editBoxMap by remember(purchaseDetails) { mutableStateOf(purchaseDetails.associate { it.purchase_details_id to TextFieldValue(it.box.toString()) }) }
+    var editRateMap by remember(purchaseDetails) { mutableStateOf(purchaseDetails.associate { it.purchase_details_id to TextFieldValue(it.rate.toString()) }) }
+    var editMrpMap by remember(purchaseDetails) { mutableStateOf(purchaseDetails.associate { it.purchase_details_id to TextFieldValue(it.mrp_rate.toString()) }) }
+    var editSaleRateMap by remember(purchaseDetails) { mutableStateOf(purchaseDetails.associate { it.purchase_details_id to TextFieldValue(it.sales_rate.toString()) }) }
+    var editDiscountMap by remember(purchaseDetails) { mutableStateOf(purchaseDetails.associate { it.purchase_details_id to TextFieldValue(it.discount.toString()) }) }
 
     var showSupplierDialog by remember { mutableStateOf(false) }
     var showItemSelectionDialog by remember { mutableStateOf(false) }

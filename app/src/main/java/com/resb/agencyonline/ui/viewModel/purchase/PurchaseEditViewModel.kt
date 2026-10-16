@@ -1,4 +1,4 @@
-package com.resb.agencyonline.ui.viewModel.physicalstock
+package com.resb.agencyonline.ui.viewModel.purchase
 
 import android.annotation.SuppressLint
 import androidx.lifecycle.ViewModel
@@ -94,7 +94,8 @@ class PurchaseEditViewModel @Inject constructor(
         settings.filter(::isTransactionSettingAmountField).sumOf { setting ->
             val valueStr = values[setting.id] ?: setting.defaultValue ?: "0.0"
             val value = valueStr.toDoubleOrNull() ?: 0.0
-            if (setting.accounts?.uppercase() == "DEBIT") -value else value
+            val isCredit = setting.accounts?.trim()?.uppercase() in setOf("C", "CREDIT")
+            if (isCredit) -value else value
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
@@ -118,7 +119,7 @@ class PurchaseEditViewModel @Inject constructor(
                         ?.filter { it.purchase_master.purchase_master_id == purchaseMasterId } ?: emptyList()
                 }
 
-                val ledgers = apiService.findBySupplier(tenant).body() ?: emptyList()
+                val ledgers = apiService.getAllLedgers(tenant).body() ?: emptyList()
                 val transactionLedgers = apiService.getAllLedgers(tenant).body().orEmpty()
                 val items = apiService.getAllMenuItems(tenant).body() ?: emptyList()
 
@@ -173,7 +174,7 @@ class PurchaseEditViewModel @Inject constructor(
                     }
                     val valueMap = mutableMapOf<Long, String>()
                     _allTransactionSettings.value.forEach { setting ->
-                        val detail = billDetails.find { it.name?.uppercase() == setting.name?.uppercase() }
+                        val detail = billDetails.find { it.name.equals(setting.name, ignoreCase = true) }
                         if (detail != null) {
                             valueMap[setting.id ?: 0L] = detail.amount ?: "0.0"
                         }
@@ -184,7 +185,9 @@ class PurchaseEditViewModel @Inject constructor(
                 _uiState.value = UiState.Success(
                     master,
                     details,
-                    ledgers,
+                    ledgers.filter {
+                        it.group.group_name == "Suppliers" || it.group.group_name == "Cash"
+                    },
                     productMovements,
                     items,
                     batchNumbersByDetailId,
@@ -397,7 +400,7 @@ class PurchaseEditViewModel @Inject constructor(
                     purchase_master_id = purchaseMasterId,
                     purchase_date = originalMaster.purchase_date,
                     purchase_time = originalMaster.purchase_time,
-                    ledger_id = supplier.ledger_id.toString(),
+                    ledger_id = supplier.ledger_id,
                     invoice_no = invoiceNo,
                     invoice_date = invoiceDate.ifBlank { originalMaster.invoice_date },
                     total_box = totalBox,
@@ -545,7 +548,7 @@ class PurchaseEditViewModel @Inject constructor(
                                             purchase_tax = request.tax_amount,
                                             complement = "",
                                             design = 0.0,
-                                            ledger_id = supplier.ledger_id.toString(),
+                                            ledger_id = supplier.ledger_id,
                                             stock_qty = newQty
                                         ),
                                         tenant
@@ -582,7 +585,7 @@ class PurchaseEditViewModel @Inject constructor(
                             item_id = detail.menu_item_id,
                             godown_id = originalMaster.godown_id,
                             party_member = purchaseMasterId,
-                            party_id = supplier.ledger_id.toString(),
+                            party_id = supplier.ledger_id,
                             bill_no = purchaseMasterId,
                             date = getCurrentDateModern(),
                             member = voucherId,
@@ -692,10 +695,10 @@ class PurchaseEditViewModel @Inject constructor(
                             purpose = "PURCHASE - $purchaseMasterId",
                             amount_in = 0.0,
                             amount_out = totalNetAmount,
-                            party_id = supplier.ledger_id.toString()
+                            party_id = supplier.ledger_id
                         ),
                         TblLedgerDetailIdRequest(
-                            id = supplier.ledger_id.toString(),
+                            id = supplier.ledger_id,
                             bill_no = purchaseMasterId,
                             date = originalMaster.purchase_date,
                             time = getCurrentTimeModern(),
@@ -765,7 +768,7 @@ class PurchaseEditViewModel @Inject constructor(
                         voucher_primary = voucherId,
                         voucher_date = originalMaster.purchase_date,
                         voucher_time = getCurrentTimeModern(),
-                        id = supplier.ledger_id.toString(),
+                        id = supplier.ledger_id,
                         godown_id = originalMaster.godown_id,
                         counter_id = counterId,
                         user_id = sessionManager.getUser()?.staff_id.orEmpty(),
@@ -799,7 +802,7 @@ class PurchaseEditViewModel @Inject constructor(
 
                     val auditResponse = apiService.createAuditing(
                         TblAuditingRequest(
-                            id = supplier.ledger_id.toString(),
+                            id = supplier.ledger_id,
                             modify_date = getCurrentDateModern(),
                             modify_time = getCurrentTimeModern(),
                             groups = "UPDATE",
@@ -880,7 +883,7 @@ class PurchaseEditViewModel @Inject constructor(
                                 val response = apiService.createInvProductDetails(
                                     InvProductDetailsRequest(
                                         product_master_id = productMasterId,
-                                        ledger_id = supplier.ledger_id.toString(),
+                                        ledger_id = supplier.ledger_id,
                                         godown_id = originalMaster.godown_id,
                                         product_date = getCurrentDateModern(),
                                         member = voucherId,

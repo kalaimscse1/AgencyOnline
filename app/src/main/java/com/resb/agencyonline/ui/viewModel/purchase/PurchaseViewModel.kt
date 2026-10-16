@@ -12,6 +12,7 @@ import com.resb.agencyonline.util.getCurrentTimeModern
 import com.resb.agencyonline.util.isTransactionSettingAmountField
 import com.resb.agencyonline.util.purchaseBatchId
 import com.resb.agencyonline.util.purchaseProductMasterId
+import com.resb.agencyonline.util.signedTransactionSettingAmountForPurchase
 import com.resb.agencyonline.util.toSafeDouble
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -72,8 +73,8 @@ class PurchaseViewModel @Inject constructor(
         list.filter { it.locked?.uppercase() != "H" }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    private val _transactionValues = MutableStateFlow<Map<Long, String>>(emptyMap())
-    val transactionValues: StateFlow<Map<Long, String>> = _transactionValues.asStateFlow()
+    private val _transactionValues = MutableStateFlow<Map<String, String>>(emptyMap())
+    val transactionValues: StateFlow<Map<String, String>> = _transactionValues.asStateFlow()
 
     /**
      * Calculated extra charges based on all applicable transaction settings.
@@ -81,11 +82,25 @@ class PurchaseViewModel @Inject constructor(
      * - Credit: Adds to the taxable amount (positive)
      * - Debit: Subtracts from the taxable amount (negative)
      */
+    fun calculateExtraCharges(baseAmount: Double, values: Map<String, String>): Double {
+        return _allTransactionSettings.value
+            .filter(::isTransactionSettingAmountField)
+            .sumOf { setting ->
+                val valueStr = setting.row?.let { values[it] }
+                    ?: setting.id?.let { values[it.toString()] }
+                    ?: setting.defaultValue
+                    ?: "0.0"
+                signedTransactionSettingAmountForPurchase(setting, valueStr, baseAmount)
+            }
+    }
+
     val extraCharges: StateFlow<Double> = combine(_allTransactionSettings, _transactionValues) { settings, values ->
         settings.filter(::isTransactionSettingAmountField).sumOf { setting ->
-            val valueStr = values[setting.id] ?: setting.defaultValue ?: "0.0"
-            val value = valueStr.toDoubleOrNull() ?: 0.0
-            if (setting.accounts?.uppercase() == "D") -value else value
+            val valueStr = setting.row?.let { values[it] }
+                ?: setting.id?.let { values[it.toString()] }
+                ?: setting.defaultValue
+                ?: "0.0"
+            signedTransactionSettingAmountForPurchase(setting, valueStr, 0.0)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
@@ -171,8 +186,12 @@ class PurchaseViewModel @Inject constructor(
         }
     }
 
-    fun onTransactionValueChange(settingId: Long, value: String) {
+    fun onTransactionValueChange(settingId: String, value: String) {
         _transactionValues.update { it + (settingId to value) }
+    }
+
+    fun onTransactionValueChange(settingId: Long, value: String) {
+        onTransactionValueChange(settingId.toString(), value)
     }
 
     fun loadBatchesForItem(itemId: String) {
@@ -464,7 +483,10 @@ class PurchaseViewModel @Inject constructor(
                             "IGST" -> if(supplier.igst_status =="YES") totalTaxAmount.toString() else ""
                             "SGST"-> if(supplier.igst_status =="YES") "" else (totalTaxAmount/2).toString()
                             "CGST"-> if(supplier.igst_status =="YES") "" else (totalTaxAmount/2).toString()
-                            else -> _transactionValues.value[setting.id] ?: setting.defaultValue ?: "0.0"
+                            else -> setting.row?.let { _transactionValues.value[it] }
+                                ?: setting.id?.let { _transactionValues.value[it.toString()] }
+                                ?: setting.defaultValue
+                                ?: "0.0"
                         }
                         
                         InvTransactionDetailsRequest(
@@ -664,7 +686,6 @@ class PurchaseViewModel @Inject constructor(
                         }
                     }
                 }
-
                 _saveState.value = SaveState.Success(purchaseMasterId)
             } catch (e: Exception) {
                 _saveState.value = SaveState.Error(e.message ?: "Unknown error occurred")

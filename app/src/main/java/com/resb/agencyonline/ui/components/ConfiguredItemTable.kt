@@ -77,14 +77,27 @@ fun itemTableValues(
 ): Map<ItemTableColumnKey, String> =
     values.mapNotNull { (key, value) -> value?.let { key to it } }.toMap()
 
+fun getBaseFormName(formName: String): String {
+    return when (formName.trim().uppercase()) {
+        "PURCHASE EDIT" -> "Item Purchase"
+        "SALES EDIT" -> "Item Sales"
+        "PURCHASE RTU EDIT", "PURCHASE RETURN EDIT" -> "Item Purchase Return"
+        "SALES RETURN EDIT" -> "Item Sales Return"
+        "PHYSICAL STOCK EDIT" -> "Physical Stock"
+        "STOCK JOURNAL EDIT" -> "Stock Journal"
+        else -> formName
+    }
+}
+
 @Composable
 fun rememberTableFormSettings(formName: String): List<FormSettings>? {
     val viewModel: TableFormSettingsViewModel = hiltViewModel()
     val state = viewModel.state.collectAsState().value
-    LaunchedEffect(formName) {
-        viewModel.load(formName, forceRefresh = true)
+    val targetForm = remember(formName) { getBaseFormName(formName) }
+    LaunchedEffect(targetForm) {
+        viewModel.load(targetForm, forceRefresh = true)
     }
-    return state.settings.takeIf { state.formName == formName }
+    return state.settings.takeIf { state.formName == targetForm }
 }
 
 data class ItemTableColumn(
@@ -152,27 +165,47 @@ private fun itemTableColumnKeyForHeading(
     }
 }
 
+fun defaultItemTableColumns(formName: String): List<ItemTableColumn> {
+    return listOf(
+        ItemTableColumn(ItemTableColumnKey.SERIAL, "#", 48.dp, TextAlign.Center),
+        ItemTableColumn(ItemTableColumnKey.ITEM_CODE, "Code", 88.dp, TextAlign.Start),
+        ItemTableColumn(ItemTableColumnKey.ITEM_NAME, "Item Name", 140.dp, TextAlign.Start),
+        ItemTableColumn(ItemTableColumnKey.UNIT, "Unit", 56.dp, TextAlign.Start),
+        ItemTableColumn(ItemTableColumnKey.BATCH, "Batch", 72.dp, TextAlign.Start),
+        ItemTableColumn(ItemTableColumnKey.BOX, "Box", 64.dp, TextAlign.End),
+        ItemTableColumn(ItemTableColumnKey.QUANTITY, "Qty", 64.dp, TextAlign.End),
+        ItemTableColumn(ItemTableColumnKey.RATE, "Rate", 72.dp, TextAlign.End),
+        ItemTableColumn(ItemTableColumnKey.TAX_RATE, "Tax %", 64.dp, TextAlign.End),
+        ItemTableColumn(ItemTableColumnKey.DISCOUNT, "Disc", 64.dp, TextAlign.End),
+        ItemTableColumn(ItemTableColumnKey.AMOUNT, "Amount", 88.dp, TextAlign.End)
+    )
+}
+
 fun configuredItemTableColumns(
     settings: List<FormSettings>?,
     formName: String
 ): List<ItemTableColumn> {
-    if (settings.isNullOrEmpty()) return emptyList()
-    return settings
-        .filter { it.width > 0 }
-        .sortedBy { it.order_by }
-        .map { setting ->
-            val key = itemTableColumnKeyForHeading(setting.heading, formName)
-            ItemTableColumn(
-                key = key,
-                title = setting.heading,
-                width = (setting.width * 10).dp,
-                alignment = when (setting.alignment.trim().uppercase()) {
-                    "R", "RIGHT", "END" -> TextAlign.End
-                    "C", "CENTER" -> TextAlign.Center
-                    else -> TextAlign.Start
+    if (!settings.isNullOrEmpty()) {
+        val filtered = settings.filter { it.width > 0 }
+        if (filtered.isNotEmpty()) {
+            return filtered
+                .sortedBy { it.order_by }
+                .map { setting ->
+                    val key = itemTableColumnKeyForHeading(setting.heading, formName)
+                    ItemTableColumn(
+                        key = key,
+                        title = setting.heading,
+                        width = (setting.width * 10).dp,
+                        alignment = when (setting.alignment.trim().uppercase()) {
+                            "R", "RIGHT", "END" -> TextAlign.End
+                            "C", "CENTER" -> TextAlign.Center
+                            else -> TextAlign.Start
+                        }
+                    )
                 }
-            )
         }
+    }
+    return defaultItemTableColumns(formName)
 }
 
 fun fitItemTableColumns(

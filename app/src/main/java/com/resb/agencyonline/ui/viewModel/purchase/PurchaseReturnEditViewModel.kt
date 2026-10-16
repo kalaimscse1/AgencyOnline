@@ -184,7 +184,7 @@ class PurchaseReturnEditViewModel @Inject constructor(
                             purchase_return_details_id = cartItem.returnDetailId,
                             purchase_return_master_id = returnMasterId,
                             menu_item_id = menu.menu_item_id,
-                             unit_id = cartItem.unitId.toString(),
+                             unit_id = cartItem.unitId,
                             qty = cartItem.returnQty,
                             box = cartItem.returnBox,
                             free_qty = 0.0,
@@ -236,9 +236,9 @@ class PurchaseReturnEditViewModel @Inject constructor(
                         val transactionSettings = apiService.getInvTransactionSettingsByTransactionId(_transactionId.value, tenant)
                         val transactionDetails = transactionSettings.map { setting ->
                             InvTransactionDetailsRequest(
-                                 transactionId = _transactionId.value.toString(),
+                                 transactionId = _transactionId.value,
                                 transactionDate = getCurrentDateModern(),
-                                member = supplier.ledger_id.toString(),
+                                member = supplier.ledger_id,
                                 memberId = returnMasterId,
                                 billNo = setting.row,
                                 name = setting.name,

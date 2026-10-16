@@ -22,9 +22,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.resb.agencyonline.util.isTransactionSettingAmountField
+import com.resb.agencyonline.util.signedTransactionSettingAmountForPurchase
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
@@ -58,7 +60,6 @@ fun PurchaseScreen(
     val menuItemResponse by viewModel.selectedMenuItemResponse.collectAsState()
     val transactionSettings by viewModel.transactionSettings.collectAsState()
     val transactionValues by viewModel.transactionValues.collectAsState()
-    val extraCharges by viewModel.extraCharges.collectAsState()
     
     val availableTransactions by viewModel.availableTransactions.collectAsState()
     val selectedTransactionType by viewModel.selectedTransaction.collectAsState()
@@ -125,9 +126,17 @@ fun PurchaseScreen(
         }
     }
 
-    val amountSettingValues = remember(selectedReceiptSettings, transactionValues) {
+    val extraCharges = remember(transactionSettings, transactionValues, totalAmount) {
+        viewModel.calculateExtraCharges(totalAmount, transactionValues)
+    }
+
+    val amountSettingValues = remember(selectedReceiptSettings, transactionValues, totalAmount) {
         selectedReceiptSettings.filter(::isTransactionSettingAmountField).map { setting ->
-            setting to (transactionValues[setting.id]?.toDoubleOrNull() ?: setting.defaultValue?.toDoubleOrNull() ?: 0.0)
+            val valueStr = setting.row?.let { transactionValues[it] }
+                ?: setting.id?.let { transactionValues[it.toString()] }
+                ?: setting.defaultValue
+                ?: "0.0"
+            setting to signedTransactionSettingAmountForPurchase(setting, valueStr, totalAmount)
         }
     }
 
@@ -315,6 +324,47 @@ fun PurchaseScreen(
                 total = amount + tax
             )
         }
+    }
+
+    if (showSuccessDialog) {
+        AlertDialog(
+            onDismissRequest = {},
+            icon = { Icon(Icons.Default.CheckCircle, contentDescription = null, tint = PrimaryGreen, modifier = Modifier.size(48.dp)) },
+            title = { Text("Purchase Saved!", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) },
+            text = { Text("Bill No: $successBillNo", textAlign = TextAlign.Center) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val prevTrans = selectedTransactionType
+                        showSuccessDialog = false
+                        cartItems = emptyList()
+                        selectedSupplier = null
+                        selectedMenuItemResponse = null
+                        purchaseQty = TextFieldValue("0")
+                        purchaseBox = TextFieldValue("0")
+                        purchaseRate = TextFieldValue("0")
+                        mrpRate = TextFieldValue("0")
+                        salesRate = TextFieldValue("0")
+                        itemDiscount = TextFieldValue("0")
+                        overDiscount = TextFieldValue("0")
+                        remarks = ""
+                        invoiceNo = ""
+                        invoiceDate = ""
+                        selectedTransactionSettingRows = emptySet()
+                        if (prevTrans != null) {
+                            viewModel.onTransactionSelected(prevTrans)
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
+                ) { Text("New Purchase") }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = {
+                    showSuccessDialog = false
+                    onBack()
+                }) { Text("Close") }
+            }
+        )
     }
 
     if (showTransactionTypeDialog) {
@@ -832,11 +882,9 @@ fun PurchaseScreen(
                                     }
                                     TransactionSettingsCard(
                                         settings = selectedReceiptSettings,
-                                        values = transactionValues.mapKeys { it.key.toString() },
+                                        values = transactionValues,
                                         onValueChange = { settingIdStr, value ->
-                                            settingIdStr.toLongOrNull()?.let { id ->
-                                                viewModel.onTransactionValueChange(id, value)
-                                            }
+                                            viewModel.onTransactionValueChange(settingIdStr, value)
                                         },
                                         customers = emptyList(),
                                         staff = emptyList(),
@@ -905,13 +953,18 @@ fun PurchaseScreen(
 
 @Composable
 private fun ReceiptSummaryRow(label: String, amount: Double, color: Color = Color.Unspecified) {
+    val formattedAmount = if (amount < 0) {
+        "- ₹ " + String.format(java.util.Locale.getDefault(), "%.2f", kotlin.math.abs(amount))
+    } else {
+        "₹ " + String.format(java.util.Locale.getDefault(), "%.2f", amount)
+    }
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = color)
         Text(
-            "₹ " + String.format(java.util.Locale.getDefault(), "%.2f", amount),
+            formattedAmount,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
             color = color
