@@ -71,11 +71,8 @@ fun getEffectiveRate(item: InvItemMaster, ledger: InvLedgerMaster?): Double {
     if (ledgerRateType.isEmpty()) return item.saleRate ?: 0.0
     val schemeRateByName = item.schemeRates?.find { it.schemeName.equals(ledgerRateType, ignoreCase = true) }?.rate
     if (schemeRateByName != null) return schemeRateByName
-    val rateId = ledgerRateType
-    if (rateId != null) {
-        val schemeRateById = item.schemeRates?.find { it.schemeId == rateId }?.rate
-        if (schemeRateById != null) return schemeRateById
-    }
+    val schemeRateById = item.schemeRates?.find { it.schemeId == ledgerRateType }?.rate
+    if (schemeRateById != null) return schemeRateById
     return item.saleRate ?: 0.0
 }
 
