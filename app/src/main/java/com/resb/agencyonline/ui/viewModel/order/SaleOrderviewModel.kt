@@ -161,6 +161,7 @@ class SaleOrderViewModel @Inject constructor(
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
                 val response = apiService.getFormSettingsByFormName("Item Sales",tenant)
+                Log.d("test","${response.body()}")
                 if (response.isSuccessful) {
                     _salesFormSettings.value = response.body()?:emptyList()
                 } else {
