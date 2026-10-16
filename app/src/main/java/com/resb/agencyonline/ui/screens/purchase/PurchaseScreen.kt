@@ -559,35 +559,6 @@ fun PurchaseScreen(
         )
     }
 
-    if (showBatchDialog) {
-        PurchaseBatchDialog(
-            batches = batchList,
-            onSelectExisting = { batch ->
-                selectedBatch = batch; isNewBatch = false; purchaseRate =
-                TextFieldValue(batch.purchase_rate.toString())
-                mrpRate = TextFieldValue(batch.mrp_rate.toString()); salesRate =
-                TextFieldValue(batch.sales_rate.toString())
-                showBatchDialog = false
-            },
-            onNewBatch = {
-                isNewBatch = true; if (newBatchNumber.isEmpty()) newBatchNumber =
-                viewModel.generateNextBarcode(); showBatchDialog = false
-            },
-            onDismiss = { showBatchDialog = false })
-    }
-
-    if (showProductEntryDialog) {
-        ProductEntryDialogs(
-            itemName = selectedMenuItemResponse?.menu_item_name.orEmpty(),
-            count = purchaseQty.text.toDoubleOrNull()?.toInt() ?: 0,
-            onConfirm = { entries ->
-                addItemToCart(entries)
-                if (selectedMenuItemResponse == null) showProductEntryDialog = false
-            },
-            onDismiss = { showProductEntryDialog = false }
-        )
-    }
-
     if (showInvoiceDatePicker) {
         val datePickerState = rememberDatePickerState()
         DatePickerDialog(onDismissRequest = { showInvoiceDatePicker = false }, confirmButton = {
@@ -893,6 +864,42 @@ fun PurchaseScreen(
                 }
             }
         }
+    }
+
+    // These custom overlays must be composed after the Scaffold so it cannot
+    // paint over them and make the batch/product-entry flow appear stuck.
+    if (showBatchDialog) {
+        PurchaseBatchDialog(
+            batches = batchList,
+            onSelectExisting = { batch ->
+                selectedBatch = batch
+                isNewBatch = false
+                purchaseRate = TextFieldValue(batch.purchase_rate.toString())
+                mrpRate = TextFieldValue(batch.mrp_rate.toString())
+                salesRate = TextFieldValue(batch.sales_rate.toString())
+                showBatchDialog = false
+            },
+            onNewBatch = {
+                isNewBatch = true
+                if (newBatchNumber.isEmpty()) {
+                    newBatchNumber = viewModel.generateNextBarcode()
+                }
+                showBatchDialog = false
+            },
+            onDismiss = { showBatchDialog = false }
+        )
+    }
+
+    if (showProductEntryDialog) {
+        ProductEntryDialogs(
+            itemName = selectedMenuItemResponse?.menu_item_name.orEmpty(),
+            count = purchaseQty.text.toDoubleOrNull()?.toInt() ?: 0,
+            onConfirm = { entries ->
+                addItemToCart(entries)
+                if (selectedMenuItemResponse == null) showProductEntryDialog = false
+            },
+            onDismiss = { showProductEntryDialog = false }
+        )
     }
 }
 
