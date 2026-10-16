@@ -109,7 +109,7 @@ private fun ReceiptSummaryRow(
 
 private enum class ReceiptColumnKey {
     SERIAL, ITEM_CODE, ITEM_NAME, UNIT, BATCH, EXPIRY, MRP, RATE, TAX_RATE, BOX,
-    CONVERSION, PCS, NOS, WEIGHT, DISCOUNT, FREE, AMOUNT, QUANTITY
+    CONVERSION, PCS, NOS, WEIGHT, DISCOUNT, FREE, AMOUNT, QUANTITY, CUSTOM
 }
 
 private data class ReceiptTableColumn(
@@ -119,26 +119,6 @@ private data class ReceiptTableColumn(
     val alignment: TextAlign = TextAlign.Start
 )
 
-private val salesReceiptColumnOrder = listOf(
-    ReceiptColumnKey.SERIAL,
-    ReceiptColumnKey.ITEM_CODE,
-    ReceiptColumnKey.ITEM_NAME,
-    ReceiptColumnKey.UNIT,
-    ReceiptColumnKey.BATCH,
-    ReceiptColumnKey.EXPIRY,
-    ReceiptColumnKey.MRP,
-    ReceiptColumnKey.RATE,
-    ReceiptColumnKey.TAX_RATE,
-    ReceiptColumnKey.BOX,
-    ReceiptColumnKey.CONVERSION,
-    ReceiptColumnKey.PCS,
-    ReceiptColumnKey.NOS,
-    ReceiptColumnKey.WEIGHT,
-    ReceiptColumnKey.DISCOUNT,
-    ReceiptColumnKey.FREE,
-    ReceiptColumnKey.AMOUNT
-)
-
 private fun formAlignmentToTextAlign(alignment: String): TextAlign =
     when (alignment.trim().uppercase()) {
         "R", "RIGHT", "END" -> TextAlign.End
@@ -146,7 +126,7 @@ private fun formAlignmentToTextAlign(alignment: String): TextAlign =
         else -> TextAlign.Start
     }
 
-private fun matchColumnKey(heading: String, index: Int): ReceiptColumnKey? {
+private fun matchColumnKey(heading: String): ReceiptColumnKey {
     val normalizedHeading = heading.filter { it.isLetterOrDigit() }.uppercase()
     return when {
         normalizedHeading in setOf("SNO", "SERIAL", "SLNO", "S", "NO") -> ReceiptColumnKey.SERIAL
@@ -167,21 +147,19 @@ private fun matchColumnKey(heading: String, index: Int): ReceiptColumnKey? {
         normalizedHeading in setOf("DISC", "DISCOUNT", "DIS", "DISCPER", "DISPER") -> ReceiptColumnKey.DISCOUNT
         normalizedHeading in setOf("FREE", "FREEQTY") -> ReceiptColumnKey.FREE
         normalizedHeading in setOf("AMOUNT", "TOTAL", "NETAMOUNT", "TOTALAMOUNT", "AMT") -> ReceiptColumnKey.AMOUNT
-        else -> salesReceiptColumnOrder.getOrNull(index)
+        else -> ReceiptColumnKey.CUSTOM
     }
 }
 
 private fun salesReceiptColumns(settings: List<FormSettings>): List<ReceiptTableColumn> {
-    val zeroBasedOrder = settings.any { it.order_by == 0 }
     return settings
         .filter { it.width > 0 }
         .sortedBy { it.order_by }
-        .mapNotNull { setting ->
-            val index = if (zeroBasedOrder) setting.order_by else setting.order_by - 1
-            val key = matchColumnKey(setting.heading, index) ?: return@mapNotNull null
+        .map { setting ->
+            val key = matchColumnKey(setting.heading)
             ReceiptTableColumn(
                 key = key,
-                title = setting.heading.ifBlank { key.name.replace('_', ' ') },
+                title = setting.heading,
                 // Form-setting widths are character-like column sizes; 10dp per unit keeps
                 // the configured proportions usable in the horizontally-scrolling tables.
                 width = (setting.width * 10).dp,
@@ -201,6 +179,7 @@ private fun minimumReceiptColumnWidth(key: ReceiptColumnKey): androidx.compose.u
         ReceiptColumnKey.MRP, ReceiptColumnKey.RATE, ReceiptColumnKey.DISCOUNT,
         ReceiptColumnKey.BOX, ReceiptColumnKey.QUANTITY -> 78.dp
         ReceiptColumnKey.AMOUNT -> 88.dp
+        ReceiptColumnKey.CUSTOM -> 72.dp
     }
 
 private fun fitReceiptColumnsToRow(
@@ -228,26 +207,6 @@ private fun fitReceiptColumnsToRow(
     return columns.mapIndexed { index, column ->
         column.copy(width = maxOf(minimumWidths[index], requestedWidths[index] * scale))
     }
-}
-
-private fun defaultReceiptColumns(
-    isBoxEnabled: Boolean,
-    isQtyEnabled: Boolean,
-    confirmation: Boolean
-): List<ReceiptTableColumn> = buildList {
-    if (confirmation) {
-        add(ReceiptTableColumn(ReceiptColumnKey.SERIAL, "SNo", 35.dp, TextAlign.Start))
-    }
-    add(ReceiptTableColumn(ReceiptColumnKey.ITEM_NAME, if (confirmation) "Item" else "Item Name", if (confirmation) 120.dp else 150.dp))
-    if (isBoxEnabled) {
-        add(ReceiptTableColumn(ReceiptColumnKey.BOX, "Box", if (confirmation) 55.dp else 60.dp, TextAlign.Center))
-    }
-    if (isQtyEnabled) {
-        add(ReceiptTableColumn(ReceiptColumnKey.QUANTITY, "Qty", if (confirmation) 55.dp else 60.dp, TextAlign.Center))
-    }
-    add(ReceiptTableColumn(ReceiptColumnKey.RATE, "Rate", if (confirmation) 78.dp else 88.dp, TextAlign.End))
-    add(ReceiptTableColumn(ReceiptColumnKey.DISCOUNT, "Disc", if (confirmation) 55.dp else 60.dp, TextAlign.Center))
-    add(ReceiptTableColumn(ReceiptColumnKey.AMOUNT, "Amount", if (confirmation) 80.dp else 90.dp, TextAlign.End))
 }
 
 @Composable
@@ -427,6 +386,8 @@ private fun ReceiptTableCell(
                 overflow = valueOverflow,
                 textAlign = column.alignment
             )
+        ReceiptColumnKey.CUSTOM ->
+            Text("", modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
     }
 }
 
@@ -482,16 +443,11 @@ fun CreateReceiptScreen(
     val isBoxEnabled = true 
     val isQtyEnabled = true
     val isRateLock = true
-    val configuredSalesColumns = remember(salesFormSettings) {
-        salesFormSettings?.takeIf { it.isNotEmpty() }?.let(::salesReceiptColumns)
-    }
     val configuredReceiptColumns = remember(salesFormSettings) {
         salesFormSettings?.takeIf { it.isNotEmpty() }?.let(::salesReceiptColumns)
     }
-    val receiptTableColumns = configuredReceiptColumns
-        ?: defaultReceiptColumns(isBoxEnabled, isQtyEnabled, confirmation = false)
-    val confirmationTableColumns = configuredSalesColumns
-        ?: defaultReceiptColumns(isBoxEnabled, isQtyEnabled, confirmation = true)
+    val receiptTableColumns = configuredReceiptColumns.orEmpty()
+    val confirmationTableColumns = configuredReceiptColumns.orEmpty()
 
     var selectedArea by remember { mutableStateOf<String?>(null) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }

@@ -27,8 +27,12 @@ class TableFormSettingsViewModel @Inject constructor(
 
     private var requestedFormName: String? = null
 
-    fun load(formName: String) {
-        if (requestedFormName == formName) return
+    fun load(formName: String, forceRefresh: Boolean = false) {
+        if (
+            !forceRefresh &&
+            requestedFormName == formName &&
+            _state.value.settings != null
+        ) return
         requestedFormName = formName
         _state.value = TableFormSettingsState(formName = formName)
 
@@ -44,7 +48,9 @@ class TableFormSettingsViewModel @Inject constructor(
             } catch (_: Exception) {
                 emptyList()
             }
-            _state.value = TableFormSettingsState(formName, settings)
+            if (requestedFormName == formName) {
+                _state.value = TableFormSettingsState(formName, settings)
+            }
         }
     }
 

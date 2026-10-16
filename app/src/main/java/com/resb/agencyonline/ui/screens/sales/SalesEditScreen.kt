@@ -290,6 +290,49 @@ private fun SalesEditContent(
         )
     }
 
+    fun updateSalesTableCell(index: Int, key: ItemTableColumnKey, rawValue: String) {
+        val current = cartItems.getOrNull(index) ?: return
+        if (rawValue.toDoubleOrNull() == null) return
+        val fieldValue = TextFieldValue(rawValue)
+        val isQuantity = key in setOf(
+            ItemTableColumnKey.QUANTITY,
+            ItemTableColumnKey.NOS,
+            ItemTableColumnKey.PCS
+        )
+        when {
+            key == ItemTableColumnKey.BOX ->
+                editBoxMap = editBoxMap + (current.detailId to fieldValue)
+            isQuantity ->
+                editQtyMap = editQtyMap + (current.detailId to fieldValue)
+            key == ItemTableColumnKey.RATE ->
+                editRateMap = editRateMap + (current.detailId to fieldValue)
+            key == ItemTableColumnKey.DISCOUNT ->
+                editDiscountMap = editDiscountMap + (current.detailId to fieldValue)
+            else -> return
+        }
+        val updated = rebuildCartItem(
+            current.detailId,
+            current.menuItemResponse,
+            current
+        )
+        cartItems = cartItems.toMutableList().also { it[index] = updated }
+        val newQty = updated.unitQty + updated.boxQty
+        if (
+            isQuantity &&
+            isProductEnabled &&
+            current.menuItemResponse.show_product &&
+            newQty > 0.0 &&
+            newQty == newQty.toInt().toDouble() &&
+            updated.productEntries.size != newQty.toInt()
+        ) {
+            activeProductEntryId = current.detailId
+            tempProductItem = current.menuItemResponse
+            tempProductQty = newQty.toInt()
+            isAddingNewItem = false
+            showProductEntryDialog = true
+        }
+    }
+
     if (showCustomerDialog) {
         LocalSalesEditSelectionDialog(
             title = "Select Customer",
@@ -505,9 +548,8 @@ private fun SalesEditContent(
                         }
                     }
                     
-                    ConfiguredItemTableForForm(
+                    EditableConfiguredItemTableForForm(
                         formName = "SALES EDIT",
-                        order = defaultTransactionItemColumnOrder,
                         rows = cartItems.mapIndexed { index, item ->
                             itemTableValues(
                                 ItemTableColumnKey.SERIAL to (index + 1).toString(),
@@ -524,7 +566,16 @@ private fun SalesEditContent(
                                 ItemTableColumnKey.FREE to item.freeQty.toString(),
                                 ItemTableColumnKey.AMOUNT to item.total.toString()
                             )
-                        }
+                        },
+                        editableKeys = setOf(
+                            ItemTableColumnKey.BOX,
+                            ItemTableColumnKey.QUANTITY,
+                            ItemTableColumnKey.NOS,
+                            ItemTableColumnKey.PCS,
+                            ItemTableColumnKey.RATE,
+                            ItemTableColumnKey.DISCOUNT
+                        ),
+                        onValueChange = ::updateSalesTableCell
                     )
 
                     if (cartItems.isEmpty()) {

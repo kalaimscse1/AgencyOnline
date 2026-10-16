@@ -68,52 +68,9 @@ enum class ItemTableColumnKey {
     STOCK,
     ACTUAL,
     SALES,
-    TAX
+    TAX,
+    CUSTOM
 }
-
-val defaultTransactionItemColumnOrder = listOf(
-    ItemTableColumnKey.SERIAL,
-    ItemTableColumnKey.ITEM_CODE,
-    ItemTableColumnKey.ITEM_NAME,
-    ItemTableColumnKey.UNIT,
-    ItemTableColumnKey.BATCH,
-    ItemTableColumnKey.EXPIRY,
-    ItemTableColumnKey.MRP,
-    ItemTableColumnKey.RATE,
-    ItemTableColumnKey.TAX_RATE,
-    ItemTableColumnKey.BOX,
-    ItemTableColumnKey.CONVERSION,
-    ItemTableColumnKey.PCS,
-    ItemTableColumnKey.NOS,
-    ItemTableColumnKey.WEIGHT,
-    ItemTableColumnKey.DISCOUNT,
-    ItemTableColumnKey.FREE,
-    ItemTableColumnKey.AMOUNT,
-    ItemTableColumnKey.QUANTITY
-)
-
-val stockJournalItemColumnOrder = listOf(
-    ItemTableColumnKey.SERIAL,
-    ItemTableColumnKey.ITEM_NAME,
-    ItemTableColumnKey.UNIT,
-    ItemTableColumnKey.BATCH,
-    ItemTableColumnKey.RATE,
-    ItemTableColumnKey.BOX,
-    ItemTableColumnKey.NOS,
-    ItemTableColumnKey.AMOUNT
-)
-
-val physicalStockItemColumnOrder = listOf(
-    ItemTableColumnKey.SERIAL,
-    ItemTableColumnKey.ITEM_NAME,
-    ItemTableColumnKey.BATCH,
-    ItemTableColumnKey.RATE,
-    ItemTableColumnKey.STOCK,
-    ItemTableColumnKey.ACTUAL,
-    ItemTableColumnKey.SALES,
-    ItemTableColumnKey.TAX,
-    ItemTableColumnKey.AMOUNT
-)
 
 fun itemTableValues(
     vararg values: Pair<ItemTableColumnKey, String?>
@@ -125,7 +82,7 @@ fun rememberTableFormSettings(formName: String): List<FormSettings>? {
     val viewModel: TableFormSettingsViewModel = hiltViewModel()
     val state = viewModel.state.collectAsState().value
     LaunchedEffect(formName) {
-        viewModel.load(formName)
+        viewModel.load(formName, forceRefresh = true)
     }
     return state.settings.takeIf { state.formName == formName }
 }
@@ -134,24 +91,80 @@ data class ItemTableColumn(
     val key: ItemTableColumnKey,
     val title: String,
     val width: Dp = minimumItemTableColumnWidth(key),
-    val alignment: TextAlign = defaultItemTableAlignment(key)
+    val alignment: TextAlign = TextAlign.Start
 )
+
+private fun itemTableColumnKeyForHeading(
+    heading: String,
+    formName: String
+): ItemTableColumnKey {
+    val normalized = heading.filter(Char::isLetterOrDigit).uppercase()
+    return when (normalized) {
+        "SNO", "SLNO", "SRNO", "SERIAL", "SERIALNO", "NO" ->
+            ItemTableColumnKey.SERIAL
+        "ITEMCODE", "CODE", "SKU", "PRODUCTCODE" ->
+            ItemTableColumnKey.ITEM_CODE
+        "ITEMNAME", "ITEM", "PARTICULARS", "DESCRIPTION", "PRODUCTNAME", "NAME" ->
+            ItemTableColumnKey.ITEM_NAME
+        "UNIT", "PKG", "PACKAGE", "UOM" ->
+            ItemTableColumnKey.UNIT
+        "BATCH", "BATCHNO", "BATCHNUMBER", "LOT", "LOTNO" ->
+            ItemTableColumnKey.BATCH
+        "EXPIRY", "EXP", "EXPDATE", "EXPIRYDATE" ->
+            ItemTableColumnKey.EXPIRY
+        "MRP" -> ItemTableColumnKey.MRP
+        "RATE", "PRICE", "UNITRATE", "PURCHASERATE", "COSTRATE", "UNITPRICE" ->
+            ItemTableColumnKey.RATE
+        "TAXRATE", "TAXPER", "TAXPERCENT", "GSTPER", "GSTRATE", "GSTPERCENT" ->
+            ItemTableColumnKey.TAX_RATE
+        "TAX" ->
+            if (formName.equals("Physical Stock", ignoreCase = true)) {
+                ItemTableColumnKey.TAX
+            } else {
+                ItemTableColumnKey.TAX_RATE
+            }
+        "BOX", "BOXQTY", "BOXQUANTITY", "CASE", "CTN", "CARTON" ->
+            ItemTableColumnKey.BOX
+        "CONV", "CONVERSION", "UNITCONVERSION" ->
+            ItemTableColumnKey.CONVERSION
+        "PCS", "PCSS", "PIECES" ->
+            ItemTableColumnKey.PCS
+        "NOS", "TOTALQTY", "NETQTY" ->
+            ItemTableColumnKey.NOS
+        "WEIGHT", "WT" ->
+            ItemTableColumnKey.WEIGHT
+        "DISC", "DISCOUNT", "DIS", "DISCPER", "DISPER" ->
+            ItemTableColumnKey.DISCOUNT
+        "FREE", "FREEQTY" ->
+            ItemTableColumnKey.FREE
+        "AMOUNT", "TOTAL", "NETAMOUNT", "TOTALAMOUNT", "AMT" ->
+            ItemTableColumnKey.AMOUNT
+        "QTY", "QUANTITY", "UNITS", "UNITQTY", "RETURNQTY" ->
+            ItemTableColumnKey.QUANTITY
+        "STOCK", "STOCKQTY", "BALANCE" ->
+            ItemTableColumnKey.STOCK
+        "ACTUAL", "ACTUALQTY", "COUNTED" ->
+            ItemTableColumnKey.ACTUAL
+        "SALES" ->
+            ItemTableColumnKey.SALES
+        "SALESRATE" -> ItemTableColumnKey.SALES
+        else -> ItemTableColumnKey.CUSTOM
+    }
+}
 
 fun configuredItemTableColumns(
     settings: List<FormSettings>?,
-    order: List<ItemTableColumnKey>
-): List<ItemTableColumn>? {
-    if (settings.isNullOrEmpty()) return null
-    val zeroBasedOrder = settings.any { it.order_by == 0 }
+    formName: String
+): List<ItemTableColumn> {
+    if (settings.isNullOrEmpty()) return emptyList()
     return settings
         .filter { it.width > 0 }
         .sortedBy { it.order_by }
-        .mapNotNull { setting ->
-            val index = if (zeroBasedOrder) setting.order_by else setting.order_by - 1
-            val key = order.getOrNull(index) ?: return@mapNotNull null
+        .map { setting ->
+            val key = itemTableColumnKeyForHeading(setting.heading, formName)
             ItemTableColumn(
                 key = key,
-                title = setting.heading.ifBlank { key.defaultTitle() },
+                title = setting.heading,
                 width = (setting.width * 10).dp,
                 alignment = when (setting.alignment.trim().uppercase()) {
                     "R", "RIGHT", "END" -> TextAlign.End
@@ -193,12 +206,21 @@ fun fitItemTableColumns(
 @Composable
 fun ConfiguredItemTablePreview(
     settings: List<FormSettings>?,
-    order: List<ItemTableColumnKey>,
+    formName: String,
     rows: List<Map<ItemTableColumnKey, String>>,
     modifier: Modifier = Modifier
 ) {
-    val columns = configuredItemTableColumns(settings, order) ?: return
-    if (columns.isEmpty() || rows.isEmpty()) return
+    val columns = configuredItemTableColumns(settings, formName)
+    if (columns.isEmpty()) {
+        Text(
+            text = if (settings == null) "Loading item columns…" else "No visible item columns are configured.",
+            modifier = modifier.padding(vertical = 8.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 12.sp
+        )
+        return
+    }
+    if (rows.isEmpty()) return
 
     val scrollState = rememberScrollState()
     Column(modifier = modifier.fillMaxWidth()) {
@@ -240,14 +262,13 @@ fun ConfiguredItemTablePreview(
 @Composable
 fun ConfiguredItemTableForForm(
     formName: String,
-    order: List<ItemTableColumnKey>,
     rows: List<Map<ItemTableColumnKey, String>>,
     modifier: Modifier = Modifier
 ) {
     val settings = rememberTableFormSettings(formName)
     ConfiguredItemTablePreview(
         settings = settings,
-        order = order,
+        formName = formName,
         rows = rows,
         modifier = modifier
     )
@@ -256,29 +277,17 @@ fun ConfiguredItemTableForForm(
 @Composable
 fun EditableConfiguredItemTableForForm(
     formName: String,
-    order: List<ItemTableColumnKey>,
     rows: List<Map<ItemTableColumnKey, String>>,
     editableKeys: Set<ItemTableColumnKey>,
     onValueChange: (Int, ItemTableColumnKey, String) -> Unit,
     onRemoveRow: ((Int) -> Unit)? = null,
     onEditProducts: ((Int) -> Unit)? = null,
     canEditProductsForRow: (Int) -> Boolean = { true },
+    canEditCell: ((Int, ItemTableColumnKey) -> Boolean)? = null,
     modifier: Modifier = Modifier
 ) {
     val settings = rememberTableFormSettings(formName)
-    val configuredColumns = configuredItemTableColumns(settings, order)
-    val columns = when {
-        settings.isNullOrEmpty() ->
-            order.map { key ->
-                ItemTableColumn(
-                    key = key,
-                    title = key.defaultTitle(),
-                    width = minimumItemTableColumnWidth(key),
-                    alignment = defaultItemTableAlignment(key)
-                )
-            }
-        else -> configuredColumns.orEmpty()
-    }
+    val columns = configuredItemTableColumns(settings, formName)
 
     if (columns.isEmpty()) {
         Text(
@@ -340,7 +349,9 @@ fun EditableConfiguredItemTableForForm(
             ) { column ->
                 val cellKey = rowIndex to column.key
                 val value = draftValues[cellKey] ?: row[column.key].orEmpty()
-                if (column.key in editableKeys) {
+                val isEditable = column.key in editableKeys &&
+                    (canEditCell?.invoke(rowIndex, column.key) ?: true)
+                if (isEditable) {
                     OutlinedTextField(
                         value = value,
                         onValueChange = { newValue ->
@@ -476,50 +487,5 @@ private fun minimumItemTableColumnWidth(key: ItemTableColumnKey): Dp =
         ItemTableColumnKey.BOX,
         ItemTableColumnKey.QUANTITY -> 72.dp
         ItemTableColumnKey.AMOUNT -> 88.dp
-    }
-
-private fun defaultItemTableAlignment(key: ItemTableColumnKey): TextAlign =
-    when (key) {
-        ItemTableColumnKey.SERIAL -> TextAlign.Start
-        ItemTableColumnKey.AMOUNT,
-        ItemTableColumnKey.RATE,
-        ItemTableColumnKey.MRP,
-        ItemTableColumnKey.TAX,
-        ItemTableColumnKey.TAX_RATE,
-        ItemTableColumnKey.STOCK,
-        ItemTableColumnKey.ACTUAL,
-        ItemTableColumnKey.SALES,
-        ItemTableColumnKey.NOS,
-        ItemTableColumnKey.PCS,
-        ItemTableColumnKey.BOX,
-        ItemTableColumnKey.QUANTITY,
-        ItemTableColumnKey.DISCOUNT,
-        ItemTableColumnKey.WEIGHT -> TextAlign.End
-        else -> TextAlign.Start
-    }
-
-private fun ItemTableColumnKey.defaultTitle(): String =
-    when (this) {
-        ItemTableColumnKey.SERIAL -> "SNo"
-        ItemTableColumnKey.ITEM_CODE -> "Item Code"
-        ItemTableColumnKey.ITEM_NAME -> "Item Name"
-        ItemTableColumnKey.UNIT -> "Unit"
-        ItemTableColumnKey.BATCH -> "Batch"
-        ItemTableColumnKey.EXPIRY -> "Expiry"
-        ItemTableColumnKey.MRP -> "MRP"
-        ItemTableColumnKey.RATE -> "Rate"
-        ItemTableColumnKey.TAX_RATE -> "Tax %"
-        ItemTableColumnKey.BOX -> "Box"
-        ItemTableColumnKey.CONVERSION -> "Conversion"
-        ItemTableColumnKey.PCS -> "Pcs"
-        ItemTableColumnKey.NOS -> "Nos"
-        ItemTableColumnKey.WEIGHT -> "Weight"
-        ItemTableColumnKey.DISCOUNT -> "Disc"
-        ItemTableColumnKey.FREE -> "Free"
-        ItemTableColumnKey.AMOUNT -> "Amount"
-        ItemTableColumnKey.QUANTITY -> "Qty"
-        ItemTableColumnKey.STOCK -> "Stock"
-        ItemTableColumnKey.ACTUAL -> "Actual"
-        ItemTableColumnKey.SALES -> "Sales"
-        ItemTableColumnKey.TAX -> "Tax"
+        ItemTableColumnKey.CUSTOM -> 72.dp
     }

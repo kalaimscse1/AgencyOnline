@@ -333,6 +333,59 @@ private fun PurchaseReturnEditContent(
         )
     }
 
+    fun updateReturnTableCell(index: Int, key: ItemTableColumnKey, rawValue: String) {
+        val current = cartItems.getOrNull(index) ?: return
+        val value = rawValue.toDoubleOrNull() ?: return
+        val isQuantity = key in setOf(
+            ItemTableColumnKey.QUANTITY,
+            ItemTableColumnKey.NOS,
+            ItemTableColumnKey.PCS
+        )
+        if (!isQuantity && key != ItemTableColumnKey.BOX) return
+        val qty = if (isQuantity) value else current.returnQty
+        val box = if (key == ItemTableColumnKey.BOX) value else current.returnBox
+        val totalQty = qty + box
+        if (
+            isProductEnabled &&
+            current.menuItemResponse.show_product &&
+            (totalQty <= 0.0 || totalQty != totalQty.toInt().toDouble())
+        ) {
+            Toast.makeText(context, "Product-tracked quantity must be a positive whole number", Toast.LENGTH_LONG).show()
+            return
+        }
+        val matchingPurchaseDetail = baseRows.firstOrNull {
+            it.menu_item.menu_item_id == current.menuItemResponse.menu_item_id
+        }
+        matchingPurchaseDetail?.let { detail ->
+            if (isQuantity) {
+                returnQtyMap = returnQtyMap + (detail.purchase_details_id to TextFieldValue(rawValue))
+            } else {
+                returnBoxMap = returnBoxMap + (detail.purchase_details_id to TextFieldValue(rawValue))
+            }
+        }
+        val amount = (qty * current.rate) + (box * current.rate)
+        val tax = amount * (current.menuItemResponse.tax_percentage.toDoubleOrNull() ?: 0.0) / 100.0
+        val updated = current.copy(
+            returnQty = qty,
+            returnBox = box,
+            returnAmount = amount,
+            returnTaxAmount = tax,
+            returnTotal = amount + tax
+        )
+        cartItems = cartItems.toMutableList().also { it[index] = updated }
+        if (
+            isProductEnabled &&
+            current.menuItemResponse.show_product &&
+            totalQty.toInt() != current.productEntries.size
+        ) {
+            activeProductEntryId = current.returnDetailId
+            tempProductItem = current.menuItemResponse
+            tempProductQty = totalQty.toInt()
+            isAddingNewItem = false
+            showProductEntryDialog = true
+        }
+    }
+
     val totalReturnAmount = cartItems.sumOf { it.returnAmount }
     val totalReturnTax = cartItems.sumOf { it.returnTaxAmount }
     val discountVal = overDiscount.text.toDoubleOrNull() ?: 0.0
@@ -555,9 +608,8 @@ private fun PurchaseReturnEditContent(
                     }
                     Text("Update return qty/box for each item", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-                    ConfiguredItemTableForForm(
+                    EditableConfiguredItemTableForForm(
                         formName = "PURCHASE RTU EDIT",
-                        order = defaultTransactionItemColumnOrder,
                         rows = cartItems.mapIndexed { index, item ->
                             itemTableValues(
                                 ItemTableColumnKey.SERIAL to (index + 1).toString(),
@@ -574,7 +626,14 @@ private fun PurchaseReturnEditContent(
                                 ItemTableColumnKey.DISCOUNT to item.discount.toString(),
                                 ItemTableColumnKey.AMOUNT to item.returnAmount.toString()
                             )
-                        }
+                        },
+                        editableKeys = setOf(
+                            ItemTableColumnKey.BOX,
+                            ItemTableColumnKey.QUANTITY,
+                            ItemTableColumnKey.NOS,
+                            ItemTableColumnKey.PCS
+                        ),
+                        onValueChange = ::updateReturnTableCell
                     )
 
                     if (cartItems.isEmpty()) {

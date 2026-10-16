@@ -432,7 +432,6 @@ fun StockJournalEditScreen(
                             )
                             ConfiguredItemTableForForm(
                                 formName = "STOCK JOURNAL EDIT",
-                                order = stockJournalItemColumnOrder,
                                 rows = editableItems.mapIndexed { index, item ->
                                     itemTableValues(
                                         ItemTableColumnKey.SERIAL to (index + 1).toString(),

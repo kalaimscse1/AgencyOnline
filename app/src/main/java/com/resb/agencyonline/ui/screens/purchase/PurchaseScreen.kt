@@ -706,7 +706,6 @@ fun PurchaseScreen(
                                     Text("Cart Items", fontWeight = FontWeight.Bold, color = PrimaryGreen)
                                     EditableConfiguredItemTableForForm(
                                         formName = "Item Purchase",
-                                        order = defaultTransactionItemColumnOrder,
                                         editableKeys = setOf(
                                             ItemTableColumnKey.BOX,
                                             ItemTableColumnKey.QUANTITY,

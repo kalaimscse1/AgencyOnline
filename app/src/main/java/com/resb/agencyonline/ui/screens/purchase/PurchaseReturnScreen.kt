@@ -179,6 +179,63 @@ fun PurchaseReturnScreen(
         }
     }
 
+    fun updateReturnTableCell(index: Int, key: ItemTableColumnKey, rawValue: String) {
+        val current = cartItems.getOrNull(index) ?: return
+        val value = rawValue.toDoubleOrNull() ?: return
+        val isQuantity = key in setOf(
+            ItemTableColumnKey.QUANTITY,
+            ItemTableColumnKey.NOS,
+            ItemTableColumnKey.PCS
+        )
+        val qty = if (isQuantity) value else current.returnQty
+        val box = if (key == ItemTableColumnKey.BOX) value else current.returnBox
+        if (qty > current.detail.qty) {
+            Toast.makeText(context, "Return qty cannot exceed purchased qty (${current.detail.qty})", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (
+            isQuantity &&
+            isProductEnabled &&
+            current.detail.menu_item.show_product &&
+            (qty <= 0.0 || qty != qty.toInt().toDouble())
+        ) {
+            Toast.makeText(context, "Product-tracked return quantity must be a positive whole number", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (isQuantity) {
+            returnQtyMap = returnQtyMap + (current.detail.purchase_details_id to TextFieldValue(rawValue))
+        }
+        if (key == ItemTableColumnKey.BOX) {
+            returnBoxMap = returnBoxMap + (current.detail.purchase_details_id to TextFieldValue(rawValue))
+        }
+        val amount = (qty * current.detail.rate) + (box * current.detail.rate)
+        val tax = amount * (
+            current.detail.tax_amount / current.detail.amount.coerceAtLeast(0.01)
+        )
+        cartItems = cartItems.mapIndexed { row, item ->
+            if (row == index) {
+                item.copy(
+                    returnQty = qty,
+                    returnBox = box,
+                    returnAmount = amount,
+                    returnTaxAmount = tax,
+                    returnTotal = amount + tax
+                )
+            } else item
+        }
+        if (
+            isQuantity &&
+            isProductEnabled &&
+            current.detail.menu_item.show_product &&
+            qty.toInt() != current.productEntries.size
+        ) {
+            activeProductEntryId = current.detail.purchase_details_id
+            tempProductItem = current.detail.menu_item
+            tempProductQty = qty.toInt()
+            showProductEntryDialog = true
+        }
+    }
+
     if (showTransactionTypeDialog) {
         val filteredTransactions = remember(availableTransactions, transactionTypeSearch) {
             if (transactionTypeSearch.isBlank()) availableTransactions
@@ -361,9 +418,8 @@ fun PurchaseReturnScreen(
                     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp)) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Summary", fontWeight = FontWeight.Bold, color = PrimaryGreen)
-                            ConfiguredItemTableForForm(
+                            EditableConfiguredItemTableForForm(
                                 formName = "Item Purchase Return",
-                                order = defaultTransactionItemColumnOrder,
                                 rows = cartItems.mapIndexed { index, item ->
                                     itemTableValues(
                                         ItemTableColumnKey.SERIAL to (index + 1).toString(),
@@ -380,7 +436,14 @@ fun PurchaseReturnScreen(
                                         ItemTableColumnKey.FREE to item.detail.free_qty.toString(),
                                         ItemTableColumnKey.AMOUNT to item.returnAmount.toString()
                                     )
-                                }
+                                },
+                                editableKeys = setOf(
+                                    ItemTableColumnKey.BOX,
+                                    ItemTableColumnKey.QUANTITY,
+                                    ItemTableColumnKey.NOS,
+                                    ItemTableColumnKey.PCS
+                                ),
+                                onValueChange = ::updateReturnTableCell
                             )
                             PurchaseTotalRow("Sub Total", "₹${String.format("%.2f", totalReturnAmount)}")
                             PurchaseTotalRow("Tax", "₹${String.format("%.2f", totalReturnTax)}")

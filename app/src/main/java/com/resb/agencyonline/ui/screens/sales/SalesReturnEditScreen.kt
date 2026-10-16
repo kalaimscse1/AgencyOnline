@@ -312,6 +312,51 @@ private fun SalesReturnEditContent(
         )
     }
 
+    fun updateReturnTableCell(index: Int, key: ItemTableColumnKey, rawValue: String) {
+        val current = cartItems.getOrNull(index) ?: return
+        val value = rawValue.toDoubleOrNull() ?: return
+        val isQuantity = key in setOf(
+            ItemTableColumnKey.QUANTITY,
+            ItemTableColumnKey.NOS,
+            ItemTableColumnKey.PCS
+        )
+        if (isQuantity) {
+            val totalQty = value + current.returnBox
+            if (
+                isProductEnabled &&
+                current.menuItemResponse.show_product &&
+                (totalQty <= 0.0 || totalQty != totalQty.toInt().toDouble())
+            ) {
+                Toast.makeText(context, "Product-tracked quantity must be a positive whole number", Toast.LENGTH_LONG).show()
+                return
+            }
+            editQtyMap = editQtyMap + (current.detailId to TextFieldValue(rawValue))
+        } else if (key == ItemTableColumnKey.BOX) {
+            editBoxMap = editBoxMap + (current.detailId to TextFieldValue(rawValue))
+        } else {
+            return
+        }
+        val updated = rebuildCartItem(
+            current.detailId,
+            current.menuItemResponse,
+            current
+        )
+        cartItems = cartItems.toMutableList().also { it[index] = updated }
+        val totalQty = updated.returnQty + updated.returnBox
+        if (
+            isQuantity &&
+            isProductEnabled &&
+            current.menuItemResponse.show_product &&
+            current.productEntries.size != totalQty.toInt()
+        ) {
+            activeProductEntryId = current.detailId
+            tempProductItem = current.menuItemResponse
+            tempProductQty = totalQty.toInt()
+            isAddingNewItem = false
+            showProductEntryDialog = true
+        }
+    }
+
     if (showCustomerDialog) {
         SalesReturnEditSelectionDialog(
             title = "Select Customer",
@@ -544,9 +589,8 @@ private fun SalesReturnEditContent(
                         }
                     }
                     
-                    ConfiguredItemTableForForm(
+                    EditableConfiguredItemTableForForm(
                         formName = "SALES RETURN EDIT",
-                        order = defaultTransactionItemColumnOrder,
                         rows = cartItems.mapIndexed { index, item ->
                             itemTableValues(
                                 ItemTableColumnKey.SERIAL to (index + 1).toString(),
@@ -563,7 +607,14 @@ private fun SalesReturnEditContent(
                                 ItemTableColumnKey.FREE to item.freeQty.toString(),
                                 ItemTableColumnKey.AMOUNT to item.total.toString()
                             )
-                        }
+                        },
+                        editableKeys = setOf(
+                            ItemTableColumnKey.BOX,
+                            ItemTableColumnKey.QUANTITY,
+                            ItemTableColumnKey.NOS,
+                            ItemTableColumnKey.PCS
+                        ),
+                        onValueChange = ::updateReturnTableCell
                     )
 
                     if (cartItems.isEmpty()) {

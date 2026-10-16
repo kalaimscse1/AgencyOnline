@@ -669,7 +669,6 @@ fun PhysicalStockScreen(
                             item {
                                 ConfiguredItemTableForForm(
                                     formName = "Physical Stock",
-                                    order = physicalStockItemColumnOrder,
                                     rows = displayData.mapIndexed { index, item ->
                                         itemTableValues(
                                             ItemTableColumnKey.SERIAL to (index + 1).toString(),

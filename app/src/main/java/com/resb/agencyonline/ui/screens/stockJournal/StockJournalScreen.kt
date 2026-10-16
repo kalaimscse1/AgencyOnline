@@ -777,7 +777,6 @@ fun StockJournalScreen(
                                     )
                                     ConfiguredItemTableForForm(
                                         formName = "Stock Journal",
-                                        order = stockJournalItemColumnOrder,
                                         rows = cartItems.mapIndexed { index, item ->
                                             itemTableValues(
                                                 ItemTableColumnKey.SERIAL to (index + 1).toString(),

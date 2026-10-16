@@ -296,7 +296,6 @@ fun PhysicalStockEditScreen(
                     item {
                         ConfiguredItemTableForForm(
                             formName = "PHYSICAL STOCK EDIT",
-                            order = physicalStockItemColumnOrder,
                             rows = cartItems.mapIndexed { index, item ->
                                 itemTableValues(
                                     ItemTableColumnKey.SERIAL to (index + 1).toString(),

@@ -691,7 +691,6 @@ private fun PurchaseEditContent(
                     } else {
                         EditableConfiguredItemTableForForm(
                             formName = "PURCHASE EDIT",
-                            order = defaultTransactionItemColumnOrder,
                             editableKeys = buildSet {
                                 if (!isProductEnabled) add(ItemTableColumnKey.BOX)
                                 addAll(
