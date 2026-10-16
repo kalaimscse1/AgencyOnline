@@ -69,7 +69,7 @@ class PurchaseViewModel @Inject constructor(
     
     // Exposed for UI - filters out HIDE fields
     val transactionSettings: StateFlow<List<InvTransactionSettingsResponse>> = _allTransactionSettings.map { list ->
-        list.filter { it.locked?.uppercase() != "HIDE" }
+        list.filter { it.locked?.uppercase() != "H" }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _transactionValues = MutableStateFlow<Map<Long, String>>(emptyMap())
@@ -85,7 +85,7 @@ class PurchaseViewModel @Inject constructor(
         settings.filter(::isTransactionSettingAmountField).sumOf { setting ->
             val valueStr = values[setting.id] ?: setting.defaultValue ?: "0.0"
             val value = valueStr.toDoubleOrNull() ?: 0.0
-            if (setting.accounts?.uppercase() == "DEBIT") -value else value
+            if (setting.accounts?.uppercase() == "D") -value else value
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
@@ -238,7 +238,7 @@ class PurchaseViewModel @Inject constructor(
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
                 val voucher = _voucher.value
-                val voucherId = voucher?.voucher_id.orEmpty()
+                val voucherId = _selectedTransaction.value?.transactionGroup?.voucher_id?:""
                 val purchaseMasterId = (voucher?.voucher_prefix.orEmpty() + voucher?.starting_no.orEmpty())
                 if (purchaseMasterId.isBlank()) {
                     _saveState.value = SaveState.Error("The selected purchase transaction has no voucher number configured")
@@ -288,7 +288,7 @@ class PurchaseViewModel @Inject constructor(
                                 cartItem.batchId.ifBlank {
                                     purchaseBatchId(
                                         menu.menu_item_id,
-                                        purchaseMasterId,
+                                        _selectedTransaction.value?.transactionGroup?.starting_no?:"",
                                         counterId,
                                         cartItem.batchNumber
                                     )
@@ -340,7 +340,7 @@ class PurchaseViewModel @Inject constructor(
                     transaction_id = transactionId,
                     is_active = 1L,
                     member = _selectedTransaction.value?.transactionGroup?.voucher_id?:"",
-                    member_id = purchaseMasterId
+                    member_id = _selectedTransaction.value?.transactionGroup?.starting_no?:""
                 )
 
                 val masterResponse = apiService.createPurchaseMaster(masterRequest, tenant)
@@ -404,7 +404,7 @@ class PurchaseViewModel @Inject constructor(
                                     purchase_tax = detail.tax_amount,
                                     complement = "",
                                     design = 0.0,
-                                    ledger_id = supplier.ledger_id.toString(),
+                                    ledger_id = supplier.ledger_id,
                                     stock_qty = totalPurchasedQty,
                                     is_active = true
                                 )
@@ -438,7 +438,7 @@ class PurchaseViewModel @Inject constructor(
                         bill_no = purchaseMasterId,
                         date = getCurrentDateModern(),
                         member = voucherId,
-                        member_id = purchaseMasterId,
+                        member_id = _selectedTransaction.value?.transactionGroup?.starting_no?:"",
                         bag_per_amt = detail.amount,
                         bag_in = totalQty,
                         bag_out = 0.0,
@@ -471,7 +471,7 @@ class PurchaseViewModel @Inject constructor(
                             transactionId = transactionId,
                             transactionDate = getCurrentDateModern(),
                             member = _voucher.value?.voucher_id ?:"",
-                            memberId = purchaseMasterId,
+                            memberId = _selectedTransaction.value?.transactionGroup?.starting_no?:"",
                             billNo = setting.row,
                             name = setting.name,
                             percentage = setting.percentage?.let { BigDecimal.valueOf(it) },
@@ -508,8 +508,8 @@ class PurchaseViewModel @Inject constructor(
 
                 try {
                     val ledgerDetails = mutableListOf(
-                        TblLedgerDetailIdRequest(id = purchaseLedger.ledger_id, bill_no = purchaseMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = purchaseMasterId, member = voucherId, member_id = purchaseMasterId, purpose = "PURCHASE - $purchaseMasterId", amount_in = 0.0, amount_out = totalNetAmount, party_id = supplier.ledger_id.toString()),
-                        TblLedgerDetailIdRequest(id = supplier.ledger_id, bill_no = purchaseMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = purchaseMasterId, member = voucherId, member_id = purchaseMasterId, purpose = "PURCHASE - $purchaseMasterId", amount_in = totalNetAmount, amount_out = 0.0, party_id = purchaseLedger.ledger_id)
+                        TblLedgerDetailIdRequest(id = purchaseLedger.ledger_id, bill_no = purchaseMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = purchaseMasterId, member = voucherId, member_id = _selectedTransaction.value?.transactionGroup?.starting_no?:"", purpose = "PURCHASE - $purchaseMasterId", amount_in = 0.0, amount_out = totalAmount, party_id = supplier.ledger_id),
+                        TblLedgerDetailIdRequest(id = supplier.ledger_id, bill_no = purchaseMasterId, date = getCurrentDateModern(), time = getCurrentTimeModern(), party_member = purchaseMasterId, member = voucherId, member_id = _selectedTransaction.value?.transactionGroup?.starting_no?:"", purpose = "PURCHASE - $purchaseMasterId", amount_in = totalNetAmount, amount_out = 0.0, party_id = purchaseLedger.ledger_id)
                     )
                     val selectedLedgers = _allTransactionSettings.value.mapNotNull { setting ->
                         val tableName = setting.tableName.orEmpty()
@@ -521,21 +521,20 @@ class PurchaseViewModel @Inject constructor(
                             !(settingName.contains("-") || settingName.contains("cash", ignoreCase = true))
                         ) return@mapNotNull null
 
-                        val selectedLedgerId = _transactionValues.value[setting.id]
-                            ?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+                        val selectedLedgerId = apiService.getLedgerByName(settingName,tenant).body()!!
                         val isDebit = setting.accounts?.trim()?.uppercase() in setOf("D", "DEBIT")
                         TblLedgerDetailIdRequest(
-                            id = selectedLedgerId,
+                            id = selectedLedgerId.ledger_id,
                             bill_no = purchaseMasterId,
                             date = getCurrentDateModern(),
                             time = getCurrentTimeModern(),
                             party_member = purchaseMasterId,
                             member = voucherId,
-                            member_id = purchaseMasterId,
+                            member_id = _selectedTransaction.value?.transactionGroup?.starting_no?:"",
                             purpose = "PURCHASE - $purchaseMasterId",
                             amount_in = if (isDebit) 0.0 else totalNetAmount,
                             amount_out = if (isDebit) totalNetAmount else 0.0,
-                            party_id = purchaseLedger.ledger_id
+                            party_id = supplier.ledger_id
                         )
                     }
                     ledgerDetails += selectedLedgers
@@ -560,7 +559,7 @@ class PurchaseViewModel @Inject constructor(
                         user_id = staffId,
                         created_date = getCurrentDateModern(),
                         member = voucherId,
-                        member_id = purchaseMasterId,
+                        member_id = _selectedTransaction.value?.transactionGroup?.starting_no?:"",
                         narration = "PURCHASE-$purchaseMasterId",
                         credit = 0.0,
                         debit = totalNetAmount
@@ -593,7 +592,7 @@ class PurchaseViewModel @Inject constructor(
                         counter_id = counterId,
                         user_id = staffId,
                         member = voucherId,
-                        member_id = purchaseMasterId,
+                        member_id = _selectedTransaction.value?.transactionGroup?.starting_no?:"",
                         narration = "PURCHASE - $purchaseMasterId",
                         debit = totalAmount + currentExtraCharges,
                         credit = 0.0
@@ -610,19 +609,10 @@ class PurchaseViewModel @Inject constructor(
                         val cartItem = cartItems[i]
                         if (cartItem.menuItemResponse.show_product && cartItem.productEntries.isNotEmpty()) {
                             for (entry in cartItem.productEntries) {
-                                apiService.createTmpProduct(
-                                    TmpProductRequest(
-                                        purchase_master_id = purchaseMasterId,
-                                        menu_item_id = cartItem.menuItemResponse.menu_item_id,
-                                        product_no = entry.imeiOrSerial,
-                                        model = entry.model,
-                                        description = entry.description
-                                    ),
-                                    tenant
-                                )
+
                                 val productMasterId = purchaseProductMasterId(
                                     voucherId,
-                                    purchaseMasterId,
+                                    _selectedTransaction.value?.transactionGroup?.starting_no?:"",
                                     getCurrentDateModern(),
                                     (i + 1).toString(),
                                     entry.imeiOrSerial
@@ -650,11 +640,11 @@ class PurchaseViewModel @Inject constructor(
                                 val productDetailResponse = apiService.createInvProductDetails(
                                     InvProductDetailsRequest(
                                         product_master_id = savedProductMasterId,
-                                        ledger_id = supplier.ledger_id.toString(),
+                                        ledger_id = supplier.ledger_id,
                                         godown_id = (sessionManager.getUser()?.godown?.godown_id ?: 1L).toString(),
                                         product_date = getCurrentDateModern(),
                                         member = voucherId,
-                                        member_id = purchaseMasterId,
+                                        member_id = _selectedTransaction.value?.transactionGroup?.starting_no?:"",
                                         bill_no = purchaseMasterId,
                                         purpose = "PURCHASE",
                                         bagin = 1.0,
@@ -671,7 +661,6 @@ class PurchaseViewModel @Inject constructor(
                                     )
                                 }
                             }
-                            try { apiService.deleteTmpProductsByPurchaseMasterId(purchaseMasterId, tenant) } catch (_: Exception) { }
                         }
                     }
                 }

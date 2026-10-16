@@ -88,7 +88,8 @@ data class SalesDetailsRequest(
     val total: Double,
     val is_active: Boolean,
     val sales_details_id: Long=0,
-    val free_qty: Double
+    val free_qty: Double,
+    val batchNumber: String=""
 )
 
 data class SalesDetailsResponse(

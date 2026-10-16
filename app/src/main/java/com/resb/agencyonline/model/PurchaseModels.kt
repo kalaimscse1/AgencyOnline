@@ -111,7 +111,7 @@ data class PurchaseCartItem(
     val menuItemResponse: TblMenuItemResponse,
     val batchNumber: String,
     val batchId: String = "",
-    val expiryDate: String,
+    val expiryDate: String="1990-01-01",
     val boxQty: Double,
     val unitQty: Double,
     val rate: Double,

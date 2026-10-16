@@ -237,7 +237,7 @@ fun PurchaseScreen(
             menuItemResponse = menu,
             batchNumber = batchNo,
             batchId = if (isBatchEnabled && !isNewBatch) selectedBatch?.batch_id.orEmpty() else "",
-            expiryDate = expiryDate,
+            expiryDate = expiryDate.ifEmpty { "1990-01-01" },
             boxQty = box,
             unitQty = qty,
             rate = rate,

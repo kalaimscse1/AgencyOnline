@@ -599,7 +599,7 @@ class SaleOrderViewModel @Inject constructor(
                             sales_master_id = salesMasterId,
                             menu_item_id = itemId,
                             unit_id = menu.unit_id,
-                            qty = salesItem.unitQty.toDouble(),
+                            qty = salesItem.unitQty,
                             box = salesItem.boxQty,
                             rate = salesItem.rate,
                             amount = gstResult.basePrice,
@@ -617,7 +617,8 @@ class SaleOrderViewModel @Inject constructor(
                             profit_amt = 0.0,
                             total = gstResult.totalPrice,
                             is_active = true,
-                            free_qty = 0.0
+                            free_qty = 0.0,
+                            batchNumber = salesItem.batchNumber
                         )
                     )
 
@@ -674,7 +675,7 @@ class SaleOrderViewModel @Inject constructor(
                         }
                         if (isBatchEnabled && detail.batch_id.isNotBlank()) {
                             val batchResponse =
-                                apiService.getBatchByBatchNumber(detail.batch_id, tenant)
+                                apiService.getBatchByBatchNumber(detail.batchNumber, tenant)
                             check(batchResponse.isSuccessful) {
                                 "Batch ${detail.batch_id} could not be loaded"
                             }
@@ -686,12 +687,12 @@ class SaleOrderViewModel @Inject constructor(
                                 batch.stock_qty - (detail.qty + (unit.conversion * detail.box))
                             val batchStockResponse =
                                 apiService.updateStockQtyByBatchNumber(
-                                    detail.batch_id,
+                                    detail.batchNumber,
                                     newBatchQty,
                                     tenant
                                 )
                             check(batchStockResponse.isSuccessful) {
-                                "Batch stock could not be updated for ${detail.batch_id}"
+                                "Batch stock could not be updated for ${detail.batchNumber}"
                             }
                         }
                     }
@@ -1361,6 +1362,7 @@ data class SalesOrderItem(
     val amount: Double,
     val discount: Double = 0.0,
     val batchId: String = "",
+    val batchNumber: String="",
     val productEntries: List<ProductEntry> = emptyList()
 )
 

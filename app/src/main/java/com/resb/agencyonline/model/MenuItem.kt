@@ -272,7 +272,8 @@ data class InvItemMaster(
 
 data class Batches(
     val batchNo:String,
-    val stock:Double
+    val stock:Double,
+    val batchNumber:String
 )
 
 data class SchemeRate(

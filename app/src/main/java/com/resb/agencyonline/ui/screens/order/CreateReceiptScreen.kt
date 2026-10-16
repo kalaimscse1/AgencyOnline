@@ -56,7 +56,8 @@ class ReceiptItemState(
     initialRate: Double,
     initialMrp: Double = 0.0,
     initialDiscount: Double = 0.0,
-    initialBatch: String = ""
+    initialBatch: String = "",
+    initialBatchId: String=""
 ) {
     var boxQty by mutableStateOf(TextFieldValue(initialBoxQty.toString()))
     var qty by mutableStateOf(TextFieldValue(initialQty.toString()))
@@ -64,6 +65,7 @@ class ReceiptItemState(
     var mrp by mutableStateOf(TextFieldValue(initialMrp.toString()))
     var itemDiscount by mutableStateOf(TextFieldValue(initialDiscount.toString()))
     var selectedBatch by mutableStateOf(initialBatch)
+    var selectedBatchId by mutableStateOf(initialBatchId)
     var productEntries by mutableStateOf<List<ProductEntry>>(emptyList())
 }
 
@@ -489,6 +491,7 @@ fun CreateReceiptScreen(
     var categorySearchQuery by remember { mutableStateOf("") }
     var transactionTypeSearch by remember { mutableStateOf("") }
     var selectedBatchForAdd by remember { mutableStateOf("") }
+    var selectedBatchIdForAdd by remember { mutableStateOf("") }
     var pendingProductItem by remember { mutableStateOf<ReceiptItemState?>(null) }
     var pendingProductCount by remember { mutableStateOf(0) }
 
@@ -529,7 +532,7 @@ fun CreateReceiptScreen(
         showItemDialog = true
     }
 
-    fun beginAddReceiptItem(item: InvItemMaster, batchId: String) {
+    fun beginAddReceiptItem(item: InvItemMaster, batchId: String,batchNumber:String) {
         val boxQty = if (isBoxEnabled) boxQuantity.text.toIntOrNull() ?: 0 else 0
         val qty = if (isQtyEnabled) quantity.text.toIntOrNull() ?: 0 else if (!isBoxEnabled) 1 else 0
         val effectiveRate = getEffectiveRate(item, selectedLedger)
@@ -542,7 +545,8 @@ fun CreateReceiptScreen(
             effectiveRate,
             mrpForItem,
             discount,
-            batchId
+            batchId,
+            initialBatchId = batchNumber
         )
         val itemId = item.itemId
         if (!isProductEnabled || itemId.isNullOrBlank()) {
@@ -605,7 +609,7 @@ fun CreateReceiptScreen(
         if (showItemDialog) {
             allItems.forEach { item ->
                 item.itemId?.let { id ->
-                    val sum = viewModel.fetchReservedQty(id, batchId = item.batch?.firstOrNull()?.batchNo?:"B1")
+                    val sum = viewModel.fetchReservedQty(id, batchId = item.batch?.firstOrNull()?.batchNumber?:"B1")
                     reservedQtys[id] = sum
                 }
             }
@@ -843,10 +847,10 @@ fun CreateReceiptScreen(
                                                 if (selectedBatchForAdd.isBlank()) {
                                                     showBatchSelectionDialog = true
                                                 } else {
-                                                    beginAddReceiptItem(item, selectedBatchForAdd)
+                                                    beginAddReceiptItem(item, selectedBatchForAdd,selectedBatchIdForAdd)
                                                 }
                                             } else {
-                                                beginAddReceiptItem(item, "B1")
+                                                beginAddReceiptItem(item, "B1","B1")
                                             }
                                         },
                                         modifier = Modifier.padding(bottom = 4.dp)
@@ -1121,14 +1125,14 @@ fun CreateReceiptScreen(
                     } else {
                         availableBatches.forEach { batch ->
                             ListItem(
-                                headlineContent = { Text(batch.batchNo) },
+                                headlineContent = { Text(batch.batchNumber) },
                                 supportingContent = { Text("Stock: ${batch.stock}") },
                                 modifier = Modifier.fillMaxWidth().clickable {
                                     val existingEntry = receiptItems.find {
                                         it.item.itemId == selectedItem?.itemId
                                     }
                                     if (existingEntry != null) {
-                                        existingEntry.selectedBatch = batch.batchNo
+                                        existingEntry.selectedBatch = batch.batchNumber
                                         val boxQty =
                                             existingEntry.boxQty.text.toDoubleOrNull() ?: 0.0
                                         val qty = existingEntry.qty.text.toDoubleOrNull() ?: 0.0
@@ -1139,13 +1143,14 @@ fun CreateReceiptScreen(
                                             viewModel.syncTmpItem(
                                                 itemId,
                                                 (boxQty * conversion) + qty,
-                                                batchId = batch.batchNo
+                                                batchId = batch.batchNumber
                                             )
                                         }
                                         selectedItem = null
                                         selectedBatchForAdd = ""
                                     } else {
-                                        selectedBatchForAdd = batch.batchNo
+                                        selectedBatchForAdd = batch.batchNumber
+                                        selectedBatchIdForAdd = batch.batchNo
                                     }
                                     showBatchSelectionDialog = false
                                 }
@@ -1297,7 +1302,8 @@ fun CreateReceiptScreen(
                                     receiptItem.itemDiscount.text
                                 ),
                                 discount = discount,
-                                batchId = receiptItem.selectedBatch,
+                                batchId = receiptItem.selectedBatchId,
+                                batchNumber = receiptItem.selectedBatch,
                                 productEntries = receiptItem.productEntries
                             )
                         }
