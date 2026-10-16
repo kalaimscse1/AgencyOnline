@@ -47,6 +47,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.time.Duration.Companion.milliseconds
 
 class ReceiptItemState(
     val item: InvItemMaster,
@@ -348,7 +349,7 @@ private fun ReceiptTableCell(
                 enabled = isRateLock,
                 modifier = textModifier.onFocusChanged {
                     if (it.isFocused) scope.launch {
-                        delay(50)
+                        delay(50.milliseconds)
                         entry.rate = entry.rate.copy(selection = TextRange(0, entry.rate.text.length))
                     }
                 },
@@ -364,7 +365,7 @@ private fun ReceiptTableCell(
                     onValueChange = onBoxQtyChange,
                     modifier = textModifier.onFocusChanged {
                         if (it.isFocused) scope.launch {
-                            delay(50)
+                            delay(50.milliseconds)
                             entry.boxQty = entry.boxQty.copy(selection = TextRange(0, entry.boxQty.text.length))
                         }
                     },
@@ -386,7 +387,7 @@ private fun ReceiptTableCell(
                     onValueChange = onQtyChange,
                     modifier = textModifier.onFocusChanged {
                         if (it.isFocused) scope.launch {
-                            delay(50)
+                            delay(50.milliseconds)
                             entry.qty = entry.qty.copy(selection = TextRange(0, entry.qty.text.length))
                         }
                     },
@@ -407,7 +408,7 @@ private fun ReceiptTableCell(
                 onValueChange = onDiscountChange,
                 modifier = textModifier.onFocusChanged {
                     if (it.isFocused) scope.launch {
-                        delay(50)
+                        delay(50.milliseconds)
                         entry.itemDiscount = entry.itemDiscount.copy(selection = TextRange(0, entry.itemDiscount.text.length))
                     }
                 },
