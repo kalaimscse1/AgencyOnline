@@ -15,6 +15,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.collections.filter
 
 data class PurchaseReturnCartItem(
     val detail: PurchaseDetailsResponse,
@@ -84,7 +85,7 @@ class PurchaseReturnViewModel @Inject constructor(
     val extraCharges: StateFlow<Double> = combine(_allTransactionSettings, _transactionValues) { settings, values ->
         settings.sumOf { setting ->
             val value = (values[setting.row] ?: setting.defaultValue ?: "0.0").toDoubleOrNull() ?: 0.0
-            if (setting.accounts?.uppercase() == "DEBIT") -value else value
+            if (setting.accounts?.uppercase() == "D") -value else value
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
@@ -120,7 +121,7 @@ class PurchaseReturnViewModel @Inject constructor(
                 _availableTransactions.value = filtered
 
                 // 3. Load base data
-                val ledgerList = apiService.findBySupplier(tenant).body() ?: emptyList()
+                val ledgerList = apiService.getAllLedgers(tenant).body() ?: emptyList()
                 _tableItems.value = try {
                     apiService.getAllMenuItems(tenant).body().orEmpty()
                 } catch (_: Exception) {
@@ -129,7 +130,9 @@ class PurchaseReturnViewModel @Inject constructor(
                 val settings = apiService.getGeneralSettings(tenant)
                 if (settings.isSuccessful) _generalSettings.value = settings.body()?.firstOrNull()
                 
-                _uiState.value = UiState.Success(ledgerList)
+                _uiState.value = UiState.Success(ledgerList.filter {
+                    it.group.group_name == "Suppliers" || it.group.group_name == "Cash"
+                })
                 
                 // Auto-select if there's only one option
                 if (filtered.size == 1) {

@@ -1793,9 +1793,9 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<TblBatchResponse>>
 
-    @GET("batches/updateStockQtyByBatchNumber/{batch_number}")
+    @GET("batches/updateStockQtyByBatchNumber")
     suspend fun updateStockQtyByBatchNumber(
-        @Path("batch_number") batchNumber: String,
+        @Query("batchNumber") batchNumber: String,
         @Query("stockQty") stockQty: Double,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>

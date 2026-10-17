@@ -80,7 +80,7 @@ class SalesReturnViewModel @Inject constructor(
     val extraCharges: StateFlow<Double> = combine(_allTransactionSettings, _transactionValues) { settings, values ->
         settings.sumOf { setting ->
             val value = (values[setting.row] ?: setting.defaultValue ?: "0.0").toDoubleOrNull() ?: 0.0
-            if (setting.accounts?.uppercase() == "DEBIT") -value else value
+            if (setting.accounts?.uppercase() == "D") -value else value
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
@@ -127,7 +127,7 @@ class SalesReturnViewModel @Inject constructor(
                 _empValues.value = empResponse
 
                 // 3. Load base data
-                val ledgerList = apiService.findByCustomer(tenant).body() ?: emptyList()
+                val ledgerList = apiService.getAllLedgers(tenant).body() ?: emptyList()
                 _tableItems.value = try {
                     apiService.getAllMenuItems(tenant).body().orEmpty()
                 } catch (_: Exception) {
@@ -136,7 +136,9 @@ class SalesReturnViewModel @Inject constructor(
                 val settings = apiService.getGeneralSettings(tenant)
                 if (settings.isSuccessful) _generalSettings.value = settings.body()?.firstOrNull()
                 
-                _uiState.value = UiState.Success(ledgerList)
+                _uiState.value = UiState.Success(ledgerList.filter {
+                    it.group.group_name == "Customer" || it.group.group_name == "Cash"
+                })
                 
                 // Auto-select if there's only one option
                 if (filtered.size == 1) {

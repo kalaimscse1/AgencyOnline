@@ -6,7 +6,6 @@ import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -87,33 +86,40 @@ fun PhysicalStockScreen(
     // Cart (manually added items)
     var cartItems by remember { mutableStateOf<List<PhysicalStockCartItem>>(emptyList()) }
 
-    // Share scroll state between header and rows
-    val tableScrollState = rememberScrollState()
+    var showAllSearch by remember { mutableStateOf("") }
+    var showAllLimit by remember { mutableIntStateOf(50) }
+
+    LaunchedEffect(showAll, showAllSearch) {
+        showAllLimit = 50
+    }
+
+    val menuMap = remember(uiState) {
+        val successState = uiState as? PhysicalStockViewModel.UiState.Success
+        successState?.allMenuItems?.associateBy { it.menu_item_id } ?: emptyMap()
+    }
 
     // Derived list for display and totals
-    val displayData = remember(showAll, cartItems, actualQtyMap, uiState, items) {
+    val displayData = remember(showAll, cartItems, actualQtyMap, uiState, items, menuMap) {
         val successState = uiState as? PhysicalStockViewModel.UiState.Success
         if (!showAll || successState == null) {
             cartItems
         } else {
-            val list = mutableListOf<PhysicalStockCartItem>()
+            val list = ArrayList<PhysicalStockCartItem>(items.size)
             items.forEach { master ->
-                val menu = successState.allMenuItems.find {
-                    it.menu_item_id == (master.itemId ?: "")
-                }
+                val menu = menuMap[master.itemId ?: ""]
                 if (menu != null) {
                     if (!master.batch.isNullOrEmpty()) {
                         master.batch.forEach { b ->
                             val key = "${master.itemId}_${b.batchNo}"
                             val inputStr = actualQtyMap[key] ?: ""
                             val inputQty = inputStr.toDoubleOrNull() ?: 0.0
-                            
+
                             val stockQty = b.stock
                             val salesDiff = stockQty - inputQty
                             val rate = master.saleRate ?: menu.rate
                             val salesRateVal = if (inputStr.isNotEmpty()) salesDiff else 0.0
                             val rowAmount = rate * salesRateVal
-                            
+
                             val taxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
                             val taxAmt = rowAmount * taxPer / 100.0
 
@@ -134,20 +140,20 @@ fun PhysicalStockScreen(
                         val key = "${master.itemId}_"
                         val inputStr = actualQtyMap[key] ?: ""
                         val inputQty = inputStr.toDoubleOrNull() ?: 0.0
-                        
+
                         val stockQty = master.stock ?: 0.0
                         val salesDiff = stockQty - inputQty
                         val rate = master.saleRate ?: menu.rate
                         val salesRateVal = if (inputStr.isNotEmpty()) salesDiff else 0.0
                         val rowAmount = rate * salesRateVal
-                        
+
                         val taxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
                         val taxAmt = rowAmount * taxPer / 100.0
 
                         list.add(PhysicalStockCartItem(
                             item = master,
                             menuItemResponse = menu,
-                            batchId ="",
+                            batchId = "",
                             batchNumber = "",
                             actualQty = inputQty,
                             stockQty = stockQty,
@@ -160,6 +166,27 @@ fun PhysicalStockScreen(
                 }
             }
             list
+        }
+    }
+
+    val filteredDisplayData = remember(displayData, showAll, showAllSearch) {
+        if (!showAll || showAllSearch.isBlank()) {
+            displayData
+        } else {
+            val q = showAllSearch.trim()
+            displayData.filter {
+                it.item.itemName?.contains(q, ignoreCase = true) == true ||
+                it.item.itemCode?.contains(q, ignoreCase = true) == true ||
+                it.batchNumber.contains(q, ignoreCase = true)
+            }
+        }
+    }
+
+    val visibleDisplayData = remember(filteredDisplayData, showAll, showAllLimit) {
+        if (!showAll || filteredDisplayData.size <= showAllLimit) {
+            filteredDisplayData
+        } else {
+            filteredDisplayData.take(showAllLimit)
         }
     }
 
@@ -313,87 +340,207 @@ fun PhysicalStockScreen(
     }
 
     if (showLedgerDialog) {
-        CustomDialog(onDismissRequest = { showLedgerDialog = false }) {
-            Card(shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(8.dp)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("Select Ledger", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = PrimaryGreen)
+        val filteredBySearch = remember(ledgers, ledgerSearch) {
+            if (ledgerSearch.isBlank()) ledgers
+            else ledgers.filter {
+                it.ledger_name.contains(ledgerSearch, ignoreCase = true) ||
+                it.place.contains(ledgerSearch, ignoreCase = true)
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { showLedgerDialog = false; ledgerSearch = "" },
+            title = { Text("Select Ledger") },
+            text = {
+                Column {
                     OutlinedTextField(
                         value = ledgerSearch,
                         onValueChange = { ledgerSearch = it },
-                        placeholder = { Text("Search ledger...") },
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-                    )
-                    LazyColumn(Modifier.heightIn(max = 400.dp)) {
-                        val filtered = ledgers.filter {
-                            it.ledger_name.contains(ledgerSearch, ignoreCase = true) ||
-                            it.place.contains(ledgerSearch, ignoreCase = true)
-                        }
-                        itemsIndexed(filtered) { _, ledger ->
-                            ListItem(
-                                headlineContent = { Text(ledger.ledger_name) },
-                                supportingContent = { Text(ledger.place, style = MaterialTheme.typography.bodySmall) },
-                                modifier = Modifier.clickable {
-                                    selectedLedger = ledger
-                                    showLedgerDialog = false
-                                    ledgerSearch = ""
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        placeholder = { Text("Search Ledger") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (ledgerSearch.isNotEmpty()) {
+                                IconButton(onClick = { ledgerSearch = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = null)
                                 }
-                            )
-                            HorizontalDivider()
+                            }
+                        },
+                        singleLine = true
+                    )
+                    Box(modifier = Modifier.heightIn(max = 400.dp)) {
+                        LazyColumn {
+                            items(filteredBySearch, key = { it.ledger_id }) { ledger ->
+                                val isSelected = selectedLedger?.ledger_id == ledger.ledger_id
+                                ListItem(
+                                    headlineContent = {
+                                        Text(
+                                            ledger.ledger_name,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isSelected) PrimaryGreen else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    },
+                                    supportingContent = {
+                                        Text(
+                                            if (ledger.place.isNotBlank()) ledger.place
+                                            else ledger.group.group_name.orEmpty(),
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    },
+                                    trailingContent = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            if (ledger.opening_balance.isNotBlank()) {
+                                                Text(
+                                                    "Balance: ${ledger.opening_balance}",
+                                                    style = MaterialTheme.typography.bodySmall
+                                                )
+                                            }
+                                            if (isSelected) {
+                                                Spacer(Modifier.width(8.dp))
+                                                Icon(
+                                                    Icons.Default.CheckCircle,
+                                                    contentDescription = "Selected",
+                                                    tint = PrimaryGreen,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        selectedLedger = ledger
+                                        showLedgerDialog = false
+                                        ledgerSearch = ""
+                                    }
+                                )
+                                HorizontalDivider()
+                            }
                         }
                     }
                 }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLedgerDialog = false; ledgerSearch = "" }) {
+                    Text("Cancel")
+                }
             }
-        }
+        )
     }
 
     if (showItemDialog) {
-        CustomDialog(onDismissRequest = { showItemDialog = false }) {
-            Card(shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(8.dp)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("Select Item", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = PrimaryGreen)
+        val filteredBySearch = remember(items, itemSearch) {
+            if (itemSearch.isBlank()) items
+            else items.filter {
+                it.itemName?.contains(itemSearch, ignoreCase = true) == true ||
+                it.itemCode?.contains(itemSearch, ignoreCase = true) == true
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { showItemDialog = false; itemSearch = "" },
+            title = { Text("Select Item") },
+            text = {
+                Column {
                     OutlinedTextField(
                         value = itemSearch,
                         onValueChange = { itemSearch = it },
-                        placeholder = { Text("Search item...") },
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-                    )
-                    LazyColumn(Modifier.heightIn(max = 400.dp)) {
-                        val filtered = items.filter {
-                            it.itemName?.contains(itemSearch, ignoreCase = true) == true ||
-                            it.itemCode?.contains(itemSearch, ignoreCase = true) == true
-                        }
-                        itemsIndexed(filtered) { _, item ->
-                            ListItem(
-                                headlineContent = { Text(item.itemName ?: "") },
-                                supportingContent = { Text("${item.itemCode ?: ""} | Stock: ${item.stock ?: 0.0}", style = MaterialTheme.typography.bodySmall) },
-                                modifier = Modifier.clickable {
-                                    selectedItem = item
-                                    if (isBatchEnabled) viewModel.loadBatchesForItem(item.itemId ?: "")
-                                    viewModel.loadMenuItemForSelection(item.itemId ?: "")
-                                    showItemDialog = false
-                                    itemSearch = ""
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        placeholder = { Text("Search Item") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (itemSearch.isNotEmpty()) {
+                                IconButton(onClick = { itemSearch = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = null)
                                 }
-                            )
-                            HorizontalDivider()
+                            }
+                        },
+                        singleLine = true
+                    )
+                    Box(modifier = Modifier.heightIn(max = 400.dp)) {
+                        LazyColumn {
+                            items(filteredBySearch, key = { it.itemId ?: it.hashCode() }) { item ->
+                                val isSelected = cartItems.any { it.item.itemId == item.itemId } || selectedItem?.itemId == item.itemId
+                                ListItem(
+                                    headlineContent = {
+                                        Text(
+                                            item.itemName ?: "",
+                                            color = if (isSelected) PrimaryGreen else MaterialTheme.colorScheme.onSurface,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    },
+                                    supportingContent = {
+                                        Column {
+                                            Text(
+                                                "${item.itemCode ?: ""} | Stock: ${item.stock ?: 0.0}",
+                                                color = if (isSelected) PrimaryGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    },
+                                    trailingContent = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                "₹${item.saleRate ?: 0.0}",
+                                                color = if (isSelected) PrimaryGreen else MaterialTheme.colorScheme.onSurface
+                                            )
+                                            if (isSelected) {
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Icon(
+                                                    Icons.Default.CheckCircle,
+                                                    contentDescription = "Added",
+                                                    tint = PrimaryGreen,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        selectedItem = item
+                                        if (isBatchEnabled) viewModel.loadBatchesForItem(item.itemId ?: "")
+                                        viewModel.loadMenuItemForSelection(item.itemId ?: "")
+                                        showItemDialog = false
+                                        itemSearch = ""
+                                    }
+                                )
+                                HorizontalDivider()
+                            }
                         }
                     }
                 }
+            },
+            confirmButton = {
+                TextButton(onClick = { showItemDialog = false; itemSearch = "" }) {
+                    Text("Cancel")
+                }
             }
-        }
+        )
     }
 
     if (showBatchDialog) {
-        CustomDialog(onDismissRequest = { showBatchDialog = false }) {
-            Card(shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(8.dp)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("Select Batch", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = PrimaryGreen)
-                    Spacer(Modifier.height(8.dp))
-                    LazyColumn(Modifier.heightIn(max = 400.dp)) {
+        AlertDialog(
+            onDismissRequest = { showBatchDialog = false },
+            title = { Text("Select Batch") },
+            text = {
+                Box(modifier = Modifier.heightIn(max = 400.dp)) {
+                    LazyColumn {
                         itemsIndexed(batchList) { _, batch ->
+                            val isSelected = selectedBatch?.batch_id == batch.batch_id
                             ListItem(
-                                headlineContent = { Text(batch.batch_number) },
+                                headlineContent = {
+                                    Text(
+                                        batch.batch_number,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isSelected) PrimaryGreen else MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
                                 supportingContent = { Text("Stock: ${batch.stock_qty}", style = MaterialTheme.typography.bodySmall) },
-                                modifier = Modifier.clickable {
+                                trailingContent = {
+                                    if (isSelected) {
+                                        Icon(
+                                            Icons.Default.CheckCircle,
+                                            contentDescription = "Selected",
+                                            tint = PrimaryGreen,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().clickable {
                                     selectedBatch = batch
                                     showBatchDialog = false
                                 }
@@ -402,8 +549,13 @@ fun PhysicalStockScreen(
                         }
                     }
                 }
+            },
+            confirmButton = {
+                TextButton(onClick = { showBatchDialog = false }) {
+                    Text("Cancel")
+                }
             }
-        }
+        )
     }
 
     if (showEditBillDialog) {
@@ -539,14 +691,29 @@ fun PhysicalStockScreen(
                                                     Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, modifier = Modifier.size(16.dp), tint = PrimaryGreen)
                                                     Spacer(Modifier.width(8.dp))
                                                     Column(Modifier.weight(1f)) {
-                                                        Text("Ledger", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                        Row {
+                                                            Text("Ledger", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                            if (selectedLedger == null) {
+                                                                Text(" *", color = Color.Red, fontSize = 10.sp)
+                                                            }
+                                                        }
                                                         Text(
-                                                             selectedLedger?.ledger_name ?: "Select Ledger",
+                                                            selectedLedger?.ledger_name ?: "Tap to Select Ledger",
                                                             fontSize = 13.sp,
+                                                            fontWeight = if (selectedLedger != null) FontWeight.Bold else FontWeight.Normal,
                                                             color = if (selectedLedger == null) MaterialTheme.colorScheme.onSurfaceVariant.copy(0.5f) else MaterialTheme.colorScheme.onSurface,
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
                                                         )
+                                                        if (selectedLedger != null && selectedLedger?.place?.isNotBlank() == true) {
+                                                            Text(
+                                                                selectedLedger?.place ?: "",
+                                                                fontSize = 11.sp,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        }
                                                     }
                                                     Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = PrimaryGreen)
                                                 }
@@ -560,6 +727,8 @@ fun PhysicalStockScreen(
                                                     showAll = it
                                                     if (it) {
                                                         cartItems = emptyList()
+                                                        showAllSearch = ""
+                                                        showAllLimit = 50
                                                     }
                                                 },
                                                 colors = CheckboxDefaults.colors(checkedColor = PrimaryGreen)
@@ -588,14 +757,29 @@ fun PhysicalStockScreen(
                                                 Icon(Icons.Default.Inventory2, contentDescription = null, modifier = Modifier.size(16.dp), tint = PrimaryGreen)
                                                 Spacer(Modifier.width(8.dp))
                                                 Column(Modifier.weight(1f)) {
-                                                    Text("Item", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Row {
+                                                        Text("Item", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                        if (selectedItem == null) {
+                                                            Text(" *", color = Color.Red, fontSize = 10.sp)
+                                                        }
+                                                    }
                                                     Text(
-                                                        selectedItem?.itemName ?: "Select Item",
+                                                        selectedItem?.itemName ?: "Tap to Select Item",
                                                         fontSize = 13.sp,
+                                                        fontWeight = if (selectedItem != null) FontWeight.Bold else FontWeight.Normal,
                                                         color = if (selectedItem == null) MaterialTheme.colorScheme.onSurfaceVariant.copy(0.5f) else MaterialTheme.colorScheme.onSurface,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
+                                                    if (selectedItem != null) {
+                                                        Text(
+                                                            "${selectedItem?.itemCode ?: ""} | Stock: ${selectedItem?.stock ?: 0.0}",
+                                                            fontSize = 11.sp,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
                                                 }
                                                 Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = PrimaryGreen)
                                             }
@@ -663,108 +847,129 @@ fun PhysicalStockScreen(
 
                         if (displayData.isNotEmpty()) {
                             item {
-                                Text("Items (${displayData.size})", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = PrimaryGreen, modifier = Modifier.padding(top = 4.dp))
-                            }
-
-                            item {
-                                ConfiguredItemTableForForm(
-                                    formName = "Physical Stock",
-                                    rows = displayData.mapIndexed { index, item ->
-                                        itemTableValues(
-                                            ItemTableColumnKey.SERIAL to (index + 1).toString(),
-                                            ItemTableColumnKey.ITEM_CODE to item.item.itemCode,
-                                            ItemTableColumnKey.ITEM_NAME to item.menuItemResponse.menu_item_name,
-                                            ItemTableColumnKey.UNIT to item.menuItemResponse.unit_name,
-                                            ItemTableColumnKey.BATCH to item.batchNumber,
-                                            ItemTableColumnKey.RATE to item.rate.toString(),
-                                            ItemTableColumnKey.STOCK to item.stockQty.toString(),
-                                            ItemTableColumnKey.ACTUAL to item.actualQty.toString(),
-                                            ItemTableColumnKey.SALES to item.salesRate.toString(),
-                                            ItemTableColumnKey.TAX to item.taxAmount.toString(),
-                                            ItemTableColumnKey.AMOUNT to item.amount.toString()
-                                        )
-                                    }
-                                )
-                            }
-
-                            item {
-                                // Scrollable Table Header
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(tableScrollState)
-                                        .background(PrimaryGreen.copy(alpha = 0.1f), RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-                                        .padding(horizontal = 6.dp, vertical = 5.dp)
-                                ) {
-                                    Text("Name", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(150.dp))
-                                    if (isBatchEnabled) Text("Batch", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(100.dp))
-                                    Text("Rate", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
-                                    Text("Stock", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
-                                    Text("Actual", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(90.dp), textAlign = TextAlign.End)
-                                    Text("Sales", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
-                                    Text("Tax", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(60.dp), textAlign = TextAlign.End)
-                                    Text("Amt", fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
-                                    if (!showAll) Spacer(Modifier.width(40.dp))
-                                }
-                            }
-
-                            itemsIndexed(displayData) { index, ci ->
-                                // Scrollable Table Row
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(tableScrollState)
-                                        .background(Color.White)
-                                        .padding(horizontal = 6.dp, vertical = 5.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(ci.item.itemName ?: "", fontSize = 10.sp, modifier = Modifier.width(150.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    if (isBatchEnabled) Text(ci.batchNumber, fontSize = 10.sp, modifier = Modifier.width(100.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(String.format("%.2f", ci.rate), fontSize = 10.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
-                                    Text(String.format("%.2f", ci.stockQty), fontSize = 10.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
-                                    
-                                    Box(modifier = Modifier.width(90.dp).padding(horizontal = 4.dp)) {
-                                        if (showAll) {
-                                            val rowKey = "${ci.item.itemId}_${ci.batchNumber}"
-                                            OutlinedTextField(
-                                                value = actualQtyMap[rowKey] ?: if (ci.actualQty != 0.0) ci.actualQty.toString() else "",
-                                                onValueChange = { newVal ->
-                                                    if (newVal.isEmpty() || newVal.matches(Regex("^\\d*\\.?\\d*$"))) {
-                                                        actualQtyMap = actualQtyMap + (rowKey to newVal)
-                                                    }
-                                                },
-                                                modifier = Modifier.fillMaxWidth().height(60.dp),
-                                                textStyle = TextStyle(fontSize = 10.sp, textAlign = TextAlign.End),
-                                                singleLine = true,
-                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryGreen, unfocusedBorderColor = Color.Gray.copy(0.3f))
-                                            )
-                                        } else {
-                                            Text(
-                                                String.format("%.2f", ci.actualQty),
-                                                fontSize = 10.sp,
-                                                modifier = Modifier.fillMaxWidth(),
-                                                textAlign = TextAlign.End,
-                                                color = when {
-                                                    ci.actualQty > ci.stockQty -> Color(0xFF388E3C)
-                                                    ci.actualQty < ci.stockQty -> MaterialTheme.colorScheme.error
-                                                    else -> MaterialTheme.colorScheme.onSurface
-                                                }
-                                            )
-                                        }
+                                    Text(
+                                        if (showAll && filteredDisplayData.size != displayData.size)
+                                            "Items (${filteredDisplayData.size} of ${displayData.size})"
+                                        else
+                                            "Items (${displayData.size})",
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 14.sp,
+                                        color = PrimaryGreen
+                                    )
+                                    if (showAll && actualQtyMap.isNotEmpty()) {
+                                        Text(
+                                            "Counted: ${actualQtyMap.size}",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = PrimaryGreen
+                                        )
                                     }
+                                }
+                            }
 
-                                    Text(String.format("%.2f", ci.stockQty - ci.actualQty), fontSize = 10.sp, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)
-                                    Text(String.format("%.2f", ci.taxAmount), fontSize = 10.sp, modifier = Modifier.width(60.dp), textAlign = TextAlign.End)
-                                    Text(String.format("%.2f", ci.amount), fontSize = 10.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(80.dp), textAlign = TextAlign.End)
-                                    
-                                    if (!showAll) {
-                                        IconButton(onClick = { cartItems = cartItems.toMutableList().also { it.removeAt(index) } }, modifier = Modifier.size(40.dp)) {
-                                            Icon(Icons.Default.DeleteOutline, contentDescription = "Remove", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+                            if (showAll) {
+                                item {
+                                    OutlinedTextField(
+                                        value = showAllSearch,
+                                        onValueChange = { showAllSearch = it },
+                                        placeholder = { Text("Search items by name, code, batch...", fontSize = 12.sp) },
+                                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search", tint = PrimaryGreen, modifier = Modifier.size(18.dp)) },
+                                        trailingIcon = {
+                                            if (showAllSearch.isNotEmpty()) {
+                                                IconButton(onClick = { showAllSearch = "" }) {
+                                                    Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(18.dp))
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                        singleLine = true,
+                                        textStyle = TextStyle(fontSize = 12.sp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor = PrimaryGreen,
+                                            unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                                        )
+                                    )
+                                }
+                            }
+
+                            item {
+                                fun updatePhysicalStockCell(index: Int, key: ItemTableColumnKey, rawValue: String) {
+                                    val ci = visibleDisplayData.getOrNull(index) ?: return
+                                    if (key == ItemTableColumnKey.ACTUAL) {
+                                        val rowKey = "${ci.item.itemId}_${ci.batchNumber}"
+                                        actualQtyMap = actualQtyMap + (rowKey to rawValue)
+                                        if (!showAll && index < cartItems.size) {
+                                            cartItems = cartItems.mapIndexed { i, c ->
+                                                if (i == index) c.copy(actualQty = rawValue.toDoubleOrNull() ?: c.actualQty)
+                                                else c
+                                            }
+                                        }
+                                    } else if (key == ItemTableColumnKey.RATE) {
+                                        val rateVal = rawValue.toDoubleOrNull() ?: ci.rate
+                                        if (!showAll && index < cartItems.size) {
+                                            cartItems = cartItems.mapIndexed { i, c ->
+                                                if (i == index) c.copy(rate = rateVal) else c
+                                            }
                                         }
                                     }
                                 }
-                                if (index < displayData.size - 1) HorizontalDivider(thickness = 0.5.dp)
+
+                                EditableConfiguredItemTableForForm(
+                                    formName = "Physical Stock",
+                                    editableKeys = remember(showAll) {
+                                        if (showAll) {
+                                            setOf(ItemTableColumnKey.ACTUAL)
+                                        } else {
+                                            setOf(ItemTableColumnKey.ACTUAL, ItemTableColumnKey.RATE)
+                                        }
+                                    },
+                                    rows = remember(visibleDisplayData) {
+                                        visibleDisplayData.mapIndexed { index, item ->
+                                            itemTableValues(
+                                                ItemTableColumnKey.SERIAL to (index + 1).toString(),
+                                                ItemTableColumnKey.ITEM_CODE to item.item.itemCode,
+                                                ItemTableColumnKey.FULL_NAME to item.menuItemResponse.menu_item_name,
+                                                ItemTableColumnKey.UNIT to item.menuItemResponse.unit_name,
+                                                ItemTableColumnKey.BATCH to item.batchNumber,
+                                                ItemTableColumnKey.RATE to item.rate.toString(),
+                                                ItemTableColumnKey.STOCK to item.stockQty.toString(),
+                                                ItemTableColumnKey.ACTUAL to item.actualQty.toString(),
+                                                ItemTableColumnKey.SALES to item.salesRate.toString(),
+                                                ItemTableColumnKey.TAX to item.taxAmount.toString(),
+                                                ItemTableColumnKey.AMOUNT to item.amount.toString()
+                                            )
+                                        }
+                                    },
+                                    onValueChange = ::updatePhysicalStockCell,
+                                    onRemoveRow = if (!showAll) {
+                                        { index ->
+                                            cartItems = cartItems.toMutableList().also { if (index < it.size) it.removeAt(index) }
+                                        }
+                                    } else null
+                                )
+
+                                if (showAll && filteredDisplayData.size > visibleDisplayData.size) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        TextButton(
+                                            onClick = { showAllLimit += 50 }
+                                        ) {
+                                            Text(
+                                                "Showing ${visibleDisplayData.size} of ${filteredDisplayData.size}. Load more…",
+                                                fontSize = 12.sp,
+                                                color = PrimaryGreen
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
 

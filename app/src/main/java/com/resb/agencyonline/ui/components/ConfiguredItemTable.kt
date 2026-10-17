@@ -1,8 +1,9 @@
 package com.resb.agencyonline.ui.components
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
@@ -19,15 +21,14 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,6 +46,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import com.resb.agencyonline.model.FormSettings
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.viewModel.TableFormSettingsViewModel
+
+private val DECIMAL_REGEX = Regex("^\\d*\\.?\\d*$")
 
 enum class ItemTableColumnKey {
     SERIAL,
@@ -69,7 +72,8 @@ enum class ItemTableColumnKey {
     ACTUAL,
     SALES,
     TAX,
-    CUSTOM
+    CUSTOM,
+    FULL_NAME
 }
 
 fun itemTableValues(
@@ -95,7 +99,7 @@ fun rememberTableFormSettings(formName: String): List<FormSettings>? {
     val state = viewModel.state.collectAsState().value
     val targetForm = remember(formName) { getBaseFormName(formName) }
     LaunchedEffect(targetForm) {
-        viewModel.load(targetForm, forceRefresh = true)
+        viewModel.load(targetForm, forceRefresh = false)
     }
     return state.settings.takeIf { state.formName == targetForm }
 }
@@ -161,6 +165,7 @@ private fun itemTableColumnKeyForHeading(
         "SALES" ->
             ItemTableColumnKey.SALES
         "SALESRATE" -> ItemTableColumnKey.SALES
+        "FULLNAME"-> ItemTableColumnKey.FULL_NAME
         else -> ItemTableColumnKey.CUSTOM
     }
 }
@@ -208,34 +213,6 @@ fun configuredItemTableColumns(
     return defaultItemTableColumns(formName)
 }
 
-fun fitItemTableColumns(
-    columns: List<ItemTableColumn>,
-    rowWidth: Dp,
-    trailingWidth: Dp = 0.dp,
-    horizontalPadding: Dp = 6.dp
-): List<ItemTableColumn> {
-    if (columns.isEmpty()) return emptyList()
-    val availableWidth =
-        (rowWidth - horizontalPadding * 2 - trailingWidth).coerceAtLeast(1.dp)
-    val minimumWidths = columns.map { minimumItemTableColumnWidth(it.key) }
-    val requestedWidths = columns.mapIndexed { index, column ->
-        maxOf(minimumWidths[index], column.width)
-    }
-    val requestedTotal = requestedWidths.fold(0.dp) { total, width -> total + width }
-
-    if (requestedTotal <= availableWidth) {
-        val extraPerColumn = (availableWidth - requestedTotal) / columns.size.toFloat()
-        return columns.mapIndexed { index, column ->
-            column.copy(width = requestedWidths[index] + extraPerColumn)
-        }
-    }
-
-    val scale = availableWidth.value / requestedTotal.value
-    return columns.mapIndexed { index, column ->
-        column.copy(width = maxOf(minimumWidths[index], requestedWidths[index] * scale))
-    }
-}
-
 @Composable
 fun ConfiguredItemTablePreview(
     settings: List<FormSettings>?,
@@ -270,23 +247,25 @@ fun ConfiguredItemTablePreview(
             backgroundColor = PrimaryGreen.copy(alpha = 0.08f)
         )
         rows.forEachIndexed { index, row ->
-            ConfiguredItemTableRow(
-                columns = columns,
-                scrollState = scrollState,
-                verticalPadding = 4.dp
-            ) { column ->
-                Text(
-                    text = row[column.key].orEmpty(),
-                    modifier = Modifier.width(column.width),
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = column.alignment,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (index < rows.lastIndex) {
-                HorizontalDivider(thickness = 0.5.dp)
+            key(index) {
+                ConfiguredItemTableRow(
+                    columns = columns,
+                    scrollState = scrollState,
+                    verticalPadding = 4.dp
+                ) { column ->
+                    Text(
+                        text = row[column.key].orEmpty(),
+                        modifier = Modifier.width(column.width),
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = column.alignment,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (index < rows.lastIndex) {
+                    HorizontalDivider(thickness = 0.5.dp)
+                }
             }
         }
     }
@@ -333,8 +312,8 @@ fun EditableConfiguredItemTableForForm(
     }
 
     val scrollState = rememberScrollState()
-    var draftValues by remember(formName, rows.size) {
-        mutableStateOf<Map<Pair<Int, ItemTableColumnKey>, String>>(emptyMap())
+    val draftValues = remember(formName, rows.size) {
+        mutableStateMapOf<Pair<Int, ItemTableColumnKey>, String>()
     }
     val trailingWidth =
         (if (onRemoveRow == null) 0.dp else 40.dp) +
@@ -348,83 +327,128 @@ fun EditableConfiguredItemTableForForm(
             trailingWidth = trailingWidth
         )
         rows.forEachIndexed { rowIndex, row ->
-            ConfiguredItemTableRow(
-                columns = columns,
-                scrollState = scrollState,
-                trailingWidth = trailingWidth,
-                verticalPadding = 3.dp,
-                endContent = {
-                    if (onEditProducts != null && canEditProductsForRow(rowIndex)) {
-                        IconButton(
-                            onClick = { onEditProducts(rowIndex) },
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Edit,
-                                contentDescription = "Edit product entries",
-                                tint = PrimaryGreen
-                            )
-                        }
-                    }
-                    if (onRemoveRow != null) {
-                        IconButton(
-                            onClick = { onRemoveRow(rowIndex) },
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.DeleteOutline,
-                                contentDescription = "Remove item",
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    }
-                }
-            ) { column ->
-                val cellKey = rowIndex to column.key
-                val value = draftValues[cellKey] ?: row[column.key].orEmpty()
-                val isEditable = column.key in editableKeys &&
-                    (canEditCell?.invoke(rowIndex, column.key) ?: true)
-                if (isEditable) {
-                    OutlinedTextField(
-                        value = value,
-                        onValueChange = { newValue ->
-                            if (
-                                newValue.isEmpty() ||
-                                newValue.matches(Regex("^\\d*\\.?\\d*$"))
+            val rowKey = row[ItemTableColumnKey.SERIAL]
+                ?: row[ItemTableColumnKey.ITEM_CODE]?.let { "$it-${row[ItemTableColumnKey.BATCH]}" }
+                ?: rowIndex.toString()
+            key(rowKey) {
+                ConfiguredItemTableRow(
+                    columns = columns,
+                    scrollState = scrollState,
+                    trailingWidth = trailingWidth,
+                    verticalPadding = 3.dp,
+                    endContent = {
+                        if (onEditProducts != null && canEditProductsForRow(rowIndex)) {
+                            IconButton(
+                                onClick = { onEditProducts(rowIndex) },
+                                modifier = Modifier.size(40.dp)
                             ) {
-                                draftValues = draftValues + (cellKey to newValue)
-                                onValueChange(rowIndex, column.key, newValue)
+                                Icon(
+                                    Icons.Default.Edit,
+                                    contentDescription = "Edit product entries",
+                                    tint = PrimaryGreen
+                                )
                             }
-                        },
-                        modifier = Modifier
-                            .width(column.width)
-                            .height(48.dp)
-                            .padding(horizontal = 2.dp),
-                        singleLine = true,
-                        textStyle = TextStyle(
-                            fontSize = 11.sp,
-                            textAlign = column.alignment
-                        ),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Decimal
-                        )
-                    )
-                } else {
-                    Text(
-                        text = value,
-                        modifier = Modifier.width(column.width),
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = column.alignment,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        }
+                        if (onRemoveRow != null) {
+                            IconButton(
+                                onClick = { onRemoveRow(rowIndex) },
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.DeleteOutline,
+                                    contentDescription = "Remove item",
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    }
+                ) { column ->
+                    val isEditable = column.key in editableKeys &&
+                        (canEditCell?.invoke(rowIndex, column.key) ?: true)
+                    val externalValue = row[column.key].orEmpty()
+                    TableCell(
+                        rowIndex = rowIndex,
+                        column = column,
+                        externalValue = externalValue,
+                        draftValues = draftValues,
+                        isEditable = isEditable,
+                        onValueChange = onValueChange
                     )
                 }
-            }
-            if (rowIndex < rows.lastIndex) {
-                HorizontalDivider(thickness = 0.5.dp)
+                if (rowIndex < rows.lastIndex) {
+                    HorizontalDivider(thickness = 0.5.dp)
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun TableCell(
+    rowIndex: Int,
+    column: ItemTableColumn,
+    externalValue: String,
+    draftValues: SnapshotStateMap<Pair<Int, ItemTableColumnKey>, String>,
+    isEditable: Boolean,
+    onValueChange: (Int, ItemTableColumnKey, String) -> Unit
+) {
+    if (isEditable) {
+        val cellKey = remember(rowIndex, column.key) { rowIndex to column.key }
+        val displayValue = draftValues[cellKey] ?: externalValue
+
+        LaunchedEffect(externalValue) {
+            val draft = draftValues[cellKey]
+            if (draft != null) {
+                if (draft == externalValue ||
+                    (draft.toDoubleOrNull() == externalValue.toDoubleOrNull() && !draft.endsWith("."))
+                ) {
+                    draftValues.remove(cellKey)
+                }
+            }
+        }
+
+        val textStyle = remember(column.alignment) {
+            TextStyle(
+                fontSize = 11.sp,
+                textAlign = column.alignment
+            )
+        }
+        val textColor = MaterialTheme.colorScheme.onSurface
+
+        Box(
+            modifier = Modifier
+                .width(column.width)
+                .height(28.dp)
+                .border(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                .padding(horizontal = 4.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            BasicTextField(
+                value = displayValue,
+                onValueChange = { newValue ->
+                    if (newValue.isEmpty() || DECIMAL_REGEX.matches(newValue)) {
+                        draftValues[cellKey] = newValue
+                        onValueChange(rowIndex, column.key, newValue)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                textStyle = textStyle.copy(color = textColor),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Decimal
+                )
+            )
+        }
+    } else {
+        Text(
+            text = externalValue,
+            modifier = Modifier.width(column.width),
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = column.alignment,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -440,25 +464,21 @@ fun ConfiguredItemTableRow(
     endContent: @Composable RowScope.() -> Unit = {},
     cellContent: @Composable RowScope.(ItemTableColumn) -> Unit
 ) {
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val fittedColumns = remember(
-            columns,
-            maxWidth,
-            trailingWidth,
-            horizontalPadding
-        ) {
-            fitItemTableColumns(columns, maxWidth, trailingWidth, horizontalPadding)
-        }
-        Row(
-            modifier = Modifier
-                .horizontalScroll(scrollState)
-                .padding(horizontal = horizontalPadding, vertical = verticalPadding),
-            verticalAlignment = verticalAlignment
-        ) {
-            for (column in fittedColumns) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(scrollState)
+            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+        verticalAlignment = verticalAlignment
+    ) {
+        for (column in columns) {
+            key(column.key) {
                 cellContent(column)
             }
-            endContent()
+        }
+        endContent()
+        if (trailingWidth > 0.dp) {
+            Spacer(Modifier.width(trailingWidth))
         }
     }
 }
@@ -501,6 +521,7 @@ private fun minimumItemTableColumnWidth(key: ItemTableColumnKey): Dp =
         ItemTableColumnKey.SERIAL -> 48.dp
         ItemTableColumnKey.ITEM_CODE -> 88.dp
         ItemTableColumnKey.ITEM_NAME -> 112.dp
+        ItemTableColumnKey.FULL_NAME -> 112.dp
         ItemTableColumnKey.UNIT,
         ItemTableColumnKey.PCS,
         ItemTableColumnKey.NOS,

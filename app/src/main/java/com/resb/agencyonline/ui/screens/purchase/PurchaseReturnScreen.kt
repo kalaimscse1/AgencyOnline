@@ -295,39 +295,175 @@ fun PurchaseReturnScreen(
     if (showSupplierDialog) {
         val filteredSuppliers = remember(ledgers, supplierSearch) {
             if (supplierSearch.isBlank()) ledgers
-            else ledgers.filter { it.ledger_name?.contains(supplierSearch, ignoreCase = true) == true }
+            else ledgers.filter {
+                (it.ledger_name?.contains(supplierSearch, ignoreCase = true) == true) ||
+                (it.place?.contains(supplierSearch, ignoreCase = true) == true)
+            }
         }
-        PurchaseSelectionDialog(
-            title = "Select Supplier",
-            searchHint = "Search...",
-            searchValue = supplierSearch,
-            onSearchChange = { supplierSearch = it },
-            onDismiss = { showSupplierDialog = false },
-            items = filteredSuppliers,
-            key = { it.ledger_id }
-        ) { ledger ->
-            ListItem(headlineContent = { Text(ledger.ledger_name ?: "") }, modifier = Modifier.clickable { selectedSupplier = ledger; selectedMaster = null; cartItems = emptyList(); viewModel.loadPurchasesBySupplier(ledger.ledger_id.toLong()); showSupplierDialog = false })
-            HorizontalDivider()
-        }
+        AlertDialog(
+            onDismissRequest = { showSupplierDialog = false; supplierSearch = "" },
+            title = { Text("Select Supplier") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = supplierSearch,
+                        onValueChange = { supplierSearch = it },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        placeholder = { Text("Search Supplier") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (supplierSearch.isNotEmpty()) {
+                                IconButton(onClick = { supplierSearch = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = null)
+                                }
+                            }
+                        },
+                        singleLine = true
+                    )
+                    Box(modifier = Modifier.heightIn(max = 400.dp)) {
+                        LazyColumn {
+                            items(filteredSuppliers, key = { it.ledger_id }) { ledger ->
+                                val isSelected = selectedSupplier?.ledger_id == ledger.ledger_id
+                                ListItem(
+                                    headlineContent = {
+                                        Text(
+                                            ledger.ledger_name ?: "",
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isSelected) PrimaryGreen else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    },
+                                    supportingContent = {
+                                        Text(
+                                            if (!ledger.place.isNullOrBlank()) ledger.place
+                                            else ledger.group?.group_name.orEmpty(),
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    },
+                                    trailingContent = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            if (!ledger.opening_balance.isNullOrBlank()) {
+                                                Text(
+                                                    "Balance: ${ledger.opening_balance}",
+                                                    style = MaterialTheme.typography.bodySmall
+                                                )
+                                            }
+                                            if (isSelected) {
+                                                Spacer(Modifier.width(8.dp))
+                                                Icon(
+                                                    Icons.Default.CheckCircle,
+                                                    contentDescription = "Selected",
+                                                    tint = PrimaryGreen,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        selectedSupplier = ledger
+                                        selectedMaster = null
+                                        cartItems = emptyList()
+                                        viewModel.loadPurchasesBySupplier(ledger.ledger_id.toLong())
+                                        showSupplierDialog = false
+                                        supplierSearch = ""
+                                    }
+                                )
+                                HorizontalDivider()
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSupplierDialog = false; supplierSearch = "" }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     if (showMasterDialog) {
         val filteredMasters = remember(purchaseMasters, masterSearch) {
             if (masterSearch.isBlank()) purchaseMasters
-            else purchaseMasters.filter { it.purchase_master_id.contains(masterSearch, ignoreCase = true) || it.invoice_no.contains(masterSearch, ignoreCase = true) }
+            else purchaseMasters.filter {
+                it.purchase_master_id.contains(masterSearch, ignoreCase = true) ||
+                it.invoice_no.contains(masterSearch, ignoreCase = true)
+            }
         }
-        PurchaseSelectionDialog(
-            title = "Select Invoice",
-            searchHint = "Search...",
-            searchValue = masterSearch,
-            onSearchChange = { masterSearch = it },
-            onDismiss = { showMasterDialog = false },
-            items = filteredMasters,
-            key = { it.purchase_master_id }
-        ) { master ->
-            ListItem(headlineContent = { Text(master.purchase_master_id) }, supportingContent = { Text("Inv: ${master.invoice_no} | Date: ${master.purchase_date}") }, modifier = Modifier.clickable { selectedMaster = master; invoiceNo = master.invoice_no; viewModel.loadPurchaseDetails(master.purchase_master_id); showMasterDialog = false })
-            HorizontalDivider()
-        }
+        AlertDialog(
+            onDismissRequest = { showMasterDialog = false; masterSearch = "" },
+            title = { Text("Select Invoice") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = masterSearch,
+                        onValueChange = { masterSearch = it },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        placeholder = { Text("Search Invoice") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (masterSearch.isNotEmpty()) {
+                                IconButton(onClick = { masterSearch = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = null)
+                                }
+                            }
+                        },
+                        singleLine = true
+                    )
+                    Box(modifier = Modifier.heightIn(max = 400.dp)) {
+                        LazyColumn {
+                            items(filteredMasters, key = { it.purchase_master_id }) { master ->
+                                val isSelected = selectedMaster?.purchase_master_id == master.purchase_master_id
+                                ListItem(
+                                    headlineContent = {
+                                        Text(
+                                            master.purchase_master_id,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isSelected) PrimaryGreen else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    },
+                                    supportingContent = {
+                                        Text(
+                                            "Inv: ${master.invoice_no} | Date: ${master.purchase_date}",
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    },
+                                    trailingContent = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                "₹${master.net_amount}",
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                            if (isSelected) {
+                                                Spacer(Modifier.width(8.dp))
+                                                Icon(
+                                                    Icons.Default.CheckCircle,
+                                                    contentDescription = "Selected",
+                                                    tint = PrimaryGreen,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        selectedMaster = master
+                                        invoiceNo = master.invoice_no
+                                        viewModel.loadPurchaseDetails(master.purchase_master_id)
+                                        showMasterDialog = false
+                                        masterSearch = ""
+                                    }
+                                )
+                                HorizontalDivider()
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showMasterDialog = false; masterSearch = "" }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     if (showProductEntryDialog) {

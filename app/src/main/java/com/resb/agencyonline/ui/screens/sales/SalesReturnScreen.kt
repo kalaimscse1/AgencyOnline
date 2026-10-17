@@ -3,11 +3,13 @@ import com.resb.agencyonline.ui.components.*
 
 import android.annotation.SuppressLint
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -287,63 +289,175 @@ fun SalesReturnScreen(
     }
 
     if (showCustomerDialog) {
-        SalesSelectionDialog(
-            title = "Select Customer",
-            searchHint = "Search customer...",
-            searchValue = customerSearch,
-            onSearchChange = { customerSearch = it },
-            onDismiss = { showCustomerDialog = false }
-        ) {
-            ledgers.filter {
+        val filteredCustomers = remember(ledgers, customerSearch) {
+            if (customerSearch.isBlank()) ledgers
+            else ledgers.filter {
                 it.ledger_name.contains(customerSearch, ignoreCase = true) ||
                 it.place.contains(customerSearch, ignoreCase = true)
-            }.forEach { ledger ->
-                ListItem(
-                    headlineContent = { Text(ledger.ledger_name) },
-                    supportingContent = { Text(ledger.place, style = MaterialTheme.typography.bodySmall) },
-                    modifier = Modifier.clickable {
-                        selectedCustomer = ledger
-                        selectedMaster = null
-                        cartItems = emptyList()
-                        viewModel.loadSalesByCustomer(ledger.ledger_id.toLong())
-                        showCustomerDialog = false
-                        customerSearch = ""
-                    }
-                )
-                HorizontalDivider()
             }
         }
+        AlertDialog(
+            onDismissRequest = { showCustomerDialog = false; customerSearch = "" },
+            title = { Text("Select Customer") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = customerSearch,
+                        onValueChange = { customerSearch = it },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        placeholder = { Text("Search Customer") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (customerSearch.isNotEmpty()) {
+                                IconButton(onClick = { customerSearch = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = null)
+                                }
+                            }
+                        },
+                        singleLine = true
+                    )
+                    Box(modifier = Modifier.heightIn(max = 400.dp)) {
+                        LazyColumn {
+                            items(filteredCustomers, key = { it.ledger_id }) { ledger ->
+                                val isSelected = selectedCustomer?.ledger_id == ledger.ledger_id
+                                ListItem(
+                                    headlineContent = {
+                                        Text(
+                                            ledger.ledger_name,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isSelected) PrimaryGreen else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    },
+                                    supportingContent = {
+                                        Text(
+                                            if (ledger.place.isNotBlank()) ledger.place
+                                            else ledger.group.group_name.orEmpty(),
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    },
+                                    trailingContent = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            if (ledger.opening_balance.isNotBlank()) {
+                                                Text(
+                                                    "Balance: ${ledger.opening_balance}",
+                                                    style = MaterialTheme.typography.bodySmall
+                                                )
+                                            }
+                                            if (isSelected) {
+                                                Spacer(Modifier.width(8.dp))
+                                                Icon(
+                                                    Icons.Default.CheckCircle,
+                                                    contentDescription = "Selected",
+                                                    tint = PrimaryGreen,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        selectedCustomer = ledger
+                                        selectedMaster = null
+                                        cartItems = emptyList()
+                                        viewModel.loadSalesByCustomer(ledger.ledger_id.toLong())
+                                        showCustomerDialog = false
+                                        customerSearch = ""
+                                    }
+                                )
+                                HorizontalDivider()
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCustomerDialog = false; customerSearch = "" }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     if (showMasterDialog) {
-        SalesSelectionDialog(
-            title = "Select Sales Invoice",
-            searchHint = "Search invoice...",
-            searchValue = masterSearch,
-            onSearchChange = { masterSearch = it },
-            onDismiss = { showMasterDialog = false }
-        ) {
-            salesMasters.filter {
+        val filteredMasters = remember(salesMasters, masterSearch) {
+            if (masterSearch.isBlank()) salesMasters
+            else salesMasters.filter {
                 it.sales_master_id.contains(masterSearch, ignoreCase = true)
-            }.forEach { master ->
-                ListItem(
-                    headlineContent = { Text(master.sales_master_id) },
-                    supportingContent = {
-                        Text(
-                            "Date: ${master.sales_date} | ₹${master.net_amount}",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    },
-                    modifier = Modifier.clickable {
-                        selectedMaster = master
-                        viewModel.loadSalesDetails(master.sales_master_id)
-                        showMasterDialog = false
-                        masterSearch = ""
-                    }
-                )
-                HorizontalDivider()
             }
         }
+        AlertDialog(
+            onDismissRequest = { showMasterDialog = false; masterSearch = "" },
+            title = { Text("Select Sales Invoice") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = masterSearch,
+                        onValueChange = { masterSearch = it },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        placeholder = { Text("Search Sales Invoice") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (masterSearch.isNotEmpty()) {
+                                IconButton(onClick = { masterSearch = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = null)
+                                }
+                            }
+                        },
+                        singleLine = true
+                    )
+                    Box(modifier = Modifier.heightIn(max = 400.dp)) {
+                        LazyColumn {
+                            items(filteredMasters, key = { it.sales_master_id }) { master ->
+                                val isSelected = selectedMaster?.sales_master_id == master.sales_master_id
+                                ListItem(
+                                    headlineContent = {
+                                        Text(
+                                            master.sales_master_id,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isSelected) PrimaryGreen else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    },
+                                    supportingContent = {
+                                        Text(
+                                            "Date: ${master.sales_date}",
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    },
+                                    trailingContent = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                "₹${master.net_amount}",
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                            if (isSelected) {
+                                                Spacer(Modifier.width(8.dp))
+                                                Icon(
+                                                    Icons.Default.CheckCircle,
+                                                    contentDescription = "Selected",
+                                                    tint = PrimaryGreen,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        selectedMaster = master
+                                        viewModel.loadSalesDetails(master.sales_master_id)
+                                        showMasterDialog = false
+                                        masterSearch = ""
+                                    }
+                                )
+                                HorizontalDivider()
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showMasterDialog = false; masterSearch = "" }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     if (showProductEntryDialog) {
@@ -548,7 +662,6 @@ fun SalesReturnScreen(
                                     Text("Select Items to Return", fontWeight = FontWeight.Bold, color = PrimaryGreen)
                                     salesDetails.forEach { detail ->
                                         val isAdded = cartItems.any { it.detail.sales_details_id == detail.sales_details_id }
-                                        val currentCartItem = cartItems.find { it.detail.sales_details_id == detail.sales_details_id }
 
                                         SalesReturnItemRow(
                                             detail = detail,
@@ -708,12 +821,23 @@ private fun SalesReturnItemRow(detail: SalesDetailsResponse, isProductEnabled: B
 
 @Composable
 private fun SalesDropdownField(label: String, value: String, placeholder: String, onClick: () -> Unit, icon: ImageVector) {
-    OutlinedCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = PrimaryGreen, modifier = Modifier.size(18.dp))
-            Column(Modifier.padding(start = 8.dp).weight(1f)) {
-                Text(label, fontSize = 10.sp)
-                Text(value.ifEmpty { placeholder }, fontSize = 13.sp, maxLines = 1)
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+    ) {
+        Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = PrimaryGreen, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    value.ifEmpty { placeholder },
+                    fontSize = 13.sp,
+                    color = if (value.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant.copy(0.5f) else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             Icon(Icons.Default.ArrowDropDown, null, tint = PrimaryGreen)
         }
