@@ -124,8 +124,14 @@ fun PurchaseReturnScreen(
         val newQtyMap = mutableMapOf<Long, TextFieldValue>()
         val newBoxMap = mutableMapOf<Long, TextFieldValue>()
         purchaseDetails.forEach { d ->
-            newQtyMap[d.purchase_details_id] = TextFieldValue("0")
-            newBoxMap[d.purchase_details_id] = TextFieldValue("0")
+            val formattedQty = if (d.qty > 0) {
+                if (d.qty == d.qty.toLong().toDouble()) d.qty.toLong().toString() else d.qty.toString()
+            } else "0"
+            val formattedBox = if (d.box > 0) {
+                if (d.box == d.box.toLong().toDouble()) d.box.toLong().toString() else d.box.toString()
+            } else "0"
+            newQtyMap[d.purchase_details_id] = TextFieldValue(formattedQty)
+            newBoxMap[d.purchase_details_id] = TextFieldValue(formattedBox)
         }
         returnQtyMap = newQtyMap
         returnBoxMap = newBoxMap
@@ -154,7 +160,7 @@ fun PurchaseReturnScreen(
             Toast.makeText(context, "Enter return qty or box", Toast.LENGTH_SHORT).show()
             return
         }
-        if (retQty > detail.qty) {
+        if (detail.qty > 0 && retQty > detail.qty) {
             Toast.makeText(context, "Return qty cannot exceed purchased qty (${detail.qty})", Toast.LENGTH_SHORT).show()
             return
         }
@@ -362,7 +368,7 @@ fun PurchaseReturnScreen(
                                         selectedSupplier = ledger
                                         selectedMaster = null
                                         cartItems = emptyList()
-                                        viewModel.loadPurchasesBySupplier(ledger.ledger_id.toLong())
+                                        viewModel.loadPurchasesBySupplier(ledger.ledger_id)
                                         showSupplierDialog = false
                                         supplierSearch = ""
                                     }
@@ -535,12 +541,7 @@ fun PurchaseReturnScreen(
                                         }
                                     },
                                     onReturnBoxChange = { returnBoxMap = returnBoxMap + (detail.purchase_details_id to it) },
-                                    onAdd = {
-                                        val qtyVal = returnQtyMap[detail.purchase_details_id]?.text?.toDoubleOrNull() ?: 0.0
-                                        if (isProductEnabled && detail.menu_item.show_product && qtyVal > 0) {
-                                            activeProductEntryId = detail.purchase_details_id; tempProductItem = detail.menu_item; tempProductQty = qtyVal.toInt(); pendingDetailToAdd = detail; showProductEntryDialog = true
-                                        } else addToCart(detail)
-                                    },
+                                    onAdd = { addToCart(detail) },
                                     onRemove = { cartItems = cartItems.filter { it.detail.purchase_details_id != detail.purchase_details_id } },
                                     onShowProductEntries = { activeProductEntryId = detail.purchase_details_id; tempProductItem = detail.menu_item; tempProductQty = (returnQtyMap[detail.purchase_details_id]?.text?.toDoubleOrNull() ?: 0.0).toInt(); showProductEntryDialog = true }
                                 )
@@ -604,7 +605,16 @@ fun PurchaseReturnScreen(
                     }
                 }
             }
-            Button(onClick = { viewModel.savePurchaseReturn(selectedSupplier!!, selectedMaster!!, cartItems, invoiceNo, invoiceDate, discountVal, remarks) }, enabled = selectedTransactionType != null && selectedSupplier != null && cartItems.isNotEmpty(), modifier = Modifier.fillMaxWidth().padding(12.dp).height(50.dp), colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)) { Text("Save Return (₹${String.format("%.2f", netReturnAmount)})") }
+            Button(
+                onClick = {
+                    val supplier = selectedSupplier ?: return@Button
+                    val master = selectedMaster ?: return@Button
+                    viewModel.savePurchaseReturn(supplier, master, cartItems, invoiceNo, invoiceDate, discountVal, remarks)
+                },
+                enabled = selectedSupplier != null && cartItems.isNotEmpty() && saveState !is PurchaseReturnViewModel.SaveState.Saving,
+                modifier = Modifier.fillMaxWidth().padding(12.dp).height(50.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
+            ) { Text(if (saveState is PurchaseReturnViewModel.SaveState.Saving) "Saving..." else "Save Return (₹${String.format("%.2f", netReturnAmount)})") }
         }
     }
 }

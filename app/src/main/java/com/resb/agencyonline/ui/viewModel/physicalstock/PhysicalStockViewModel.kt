@@ -488,7 +488,7 @@ class PhysicalStockViewModel @Inject constructor(
                         ?.transactionId?.toLongOrNull() ?: 0L
                 } catch (_: Exception) { 0L }
 
-                val partyId = ledger?.ledger_id?.toLong() ?: 0L
+                val partyId = ledger?.ledger_id ?: ""
                 val today = getCurrentDateModern()
                 val voucher = apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id?:"",sessionManager.getCompanyCode()?:"","PHYSICAL_STOCK").body()!!
 
@@ -511,7 +511,7 @@ class PhysicalStockViewModel @Inject constructor(
                             item_id       = itemId,
                             batch_id      = effectiveBatchId,
                             godown_id     = (sessionManager.getUser()?.godown?.godown_id ?:1L).toString(),
-                            party_id      = partyId.toString(),
+                            party_id      = partyId,
                             transaction_id = transactionId.toString(),
                             physical_date = today,
                             member        = originalEntry?.member ?: "1",

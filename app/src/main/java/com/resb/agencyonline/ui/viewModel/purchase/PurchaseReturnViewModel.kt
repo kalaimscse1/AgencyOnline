@@ -134,10 +134,10 @@ class PurchaseReturnViewModel @Inject constructor(
                     it.group.group_name == "Suppliers" || it.group.group_name == "Cash"
                 })
                 
-                // Auto-select if there's only one option
-                if (filtered.size == 1) {
+                // Auto-select first available transaction or fallback
+                if (filtered.isNotEmpty()) {
                     onTransactionSelected(filtered.first())
-                } else if (filtered.isEmpty()) {
+                } else {
                     // Fallback to default
                     val fallbackData = loadTransactionEditorData(apiService, tenant, transactionName = "PURCHASE RETURN", fallbackTransactionId = "34L")
                     allTransactions.find { it.transactionId == fallbackData.transactionId }?.let {
@@ -171,7 +171,7 @@ class PurchaseReturnViewModel @Inject constructor(
         }
     }
 
-    fun loadPurchasesBySupplier(ledgerId: Long) {
+    fun loadPurchasesBySupplier(ledgerId: String) {
         viewModelScope.launch {
             _purchaseMasters.value = emptyList()
             _purchaseDetails.value = emptyList()
@@ -182,7 +182,7 @@ class PurchaseReturnViewModel @Inject constructor(
                     apiService.getPurchaseMastersByLedgerId(ledgerId, tenant).body() ?: emptyList()
                 } catch (_: Exception) {
                     apiService.getAllPurchaseMasters(tenant).body()
-                        ?.filter { it.ledger.ledger_id.toLong() == ledgerId } ?: emptyList()
+                        ?.filter { it.ledger.ledger_id == ledgerId } ?: emptyList()
                 }
                 _purchaseMasters.value = result
             } catch (_: Exception) {
@@ -197,11 +197,30 @@ class PurchaseReturnViewModel @Inject constructor(
             _existingProductDetails.value = emptyList()
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
-                val result = try {
-                    apiService.getPurchaseDetailsByMasterId(masterId, tenant).body() ?: emptyList()
-                } catch (_: Exception) {
-                    apiService.getAllPurchaseDetails(tenant).body()
-                        ?.filter { it.purchase_master.purchase_master_id == masterId } ?: emptyList()
+                val direct = try {
+                    val response = apiService.getPurchaseDetailsByMasterId(masterId, tenant)
+                    if (response.isSuccessful && !response.body().isNullOrEmpty()) {
+                        response.body()
+                    } else null
+                } catch (_: Exception) { null }
+
+                val result = if (!direct.isNullOrEmpty()) {
+                    direct
+                } else {
+                    val allDetails = try {
+                        val response = apiService.getAllPurchaseDetails(tenant)
+                        if (response.isSuccessful) response.body() ?: emptyList() else emptyList()
+                    } catch (_: Exception) { emptyList() }
+
+                    allDetails.filter { detail ->
+                        val pm = detail.purchase_master
+                        pm != null && (
+                            pm.purchase_master_id.equals(masterId, ignoreCase = true) ||
+                            pm.invoice_no.equals(masterId, ignoreCase = true) ||
+                            pm.member_id.equals(masterId, ignoreCase = true) ||
+                            pm.member.equals(masterId, ignoreCase = true)
+                        )
+                    }
                 }
                 _purchaseDetails.value = result
                 if (sessionManager.getInventorySetting()?.product == true) {
@@ -245,11 +264,7 @@ class PurchaseReturnViewModel @Inject constructor(
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
 
-                val orderNoMap = try {
-                    apiService.getOrderNo(tenant, counterId, "PURCHASE RETURN")
-                } catch (_: Exception) { emptyMap() }
-                val returnMasterId = orderNoMap["order_master_id"]
-                    ?: "PR-${System.currentTimeMillis()}"
+                val returnMasterId = _selectedTransaction.value?.transactionGroup?.voucher_prefix + _selectedTransaction.value?.transactionGroup?.starting_no
 
                 var totalTaxAmount = 0.0
                 var totalAmount = 0.0
@@ -282,7 +297,7 @@ class PurchaseReturnViewModel @Inject constructor(
                         TblPurchaseReturnDetailsRequest(
                             purchase_return_master_id = returnMasterId,
                             menu_item_id = menu.menu_item_id,
-                             unit_id = detail.unit.unit_id,
+                            unit_id = detail.unit.unit_id,
                             qty = cartItem.returnQty,
                             box = cartItem.returnBox,
                             free_qty = 0.0,

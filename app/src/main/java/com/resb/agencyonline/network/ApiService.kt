@@ -2425,9 +2425,9 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Boolean>
 
-    @GET("purchaseDetails/getByLedgerId/{ledger_id}")
+    @GET("purchases/findByLedgerId/{ledgerId}")
     suspend fun getPurchaseMastersByLedgerId(
-        @Path("ledger_id") ledgerId: Long,
+        @Path("ledger_id") ledgerId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<PurchaseMasterResponse>>
 
@@ -2516,9 +2516,9 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<SalesReturnDetailsResponse>
 
-    @GET("sales-masters/getByLedgerId/{ledger_id}")
+    @GET("sales-masters/findByLedgerId/{ledger_id}")
     suspend fun getSalesMastersByLedgerId(
-        @Path("ledger_id") ledgerId: Long,
+        @Path("ledger_id") ledgerId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<SalesMasterResponse>>
 

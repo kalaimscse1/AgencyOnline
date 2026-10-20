@@ -140,10 +140,10 @@ class SalesReturnViewModel @Inject constructor(
                     it.group.group_name == "Customer" || it.group.group_name == "Cash"
                 })
                 
-                // Auto-select if there's only one option
-                if (filtered.size == 1) {
+                // Auto-select first available transaction or fallback
+                if (filtered.isNotEmpty()) {
                     onTransactionSelected(filtered.first())
-                } else if (filtered.isEmpty()) {
+                } else {
                     // Fallback
                     val fallbackData = loadTransactionEditorData(apiService, tenant, transactionName = "SALES RETURN", fallbackTransactionId = "35L")
                     allTransactions.find { it.transactionId == fallbackData.transactionId }?.let {
@@ -177,7 +177,7 @@ class SalesReturnViewModel @Inject constructor(
         }
     }
 
-    fun loadSalesByCustomer(ledgerId: Long) {
+    fun loadSalesByCustomer(ledgerId: String) {
         viewModelScope.launch {
             _salesMasters.value = emptyList()
             _salesDetails.value = emptyList()
@@ -188,7 +188,7 @@ class SalesReturnViewModel @Inject constructor(
                     apiService.getSalesMastersByLedgerId(ledgerId, tenant).body() ?: emptyList()
                 } catch (_: Exception) {
                     apiService.getAllSalesMasters(tenant).body()
-                        ?.filter { it.ledger.ledger_id.toLong() == ledgerId } ?: emptyList()
+                        ?.filter { it.ledger.ledger_id == ledgerId } ?: emptyList()
                 }
                 _salesMasters.value = result
             } catch (_: Exception) {
@@ -203,11 +203,29 @@ class SalesReturnViewModel @Inject constructor(
             _existingProductDetails.value = emptyList()
             try {
                 val tenant = sessionManager.getCompanyCode() ?: ""
-                val result = try {
-                    apiService.getSalesDetailsByMasterId(masterId, tenant).body() ?: emptyList()
-                } catch (_: Exception) {
-                    apiService.getAllSalesDetails(tenant).body()
-                        ?.filter { it.sales_master.sales_master_id == masterId } ?: emptyList()
+                val direct = try {
+                    val response = apiService.getSalesDetailsByMasterId(masterId, tenant)
+                    if (response.isSuccessful && !response.body().isNullOrEmpty()) {
+                        response.body()
+                    } else null
+                } catch (_: Exception) { null }
+
+                val result = if (!direct.isNullOrEmpty()) {
+                    direct
+                } else {
+                    val allDetails = try {
+                        val response = apiService.getAllSalesDetails(tenant)
+                        if (response.isSuccessful) response.body() ?: emptyList() else emptyList()
+                    } catch (_: Exception) { emptyList() }
+
+                    allDetails.filter { detail ->
+                        val sm = detail.sales_master
+                        sm != null && (
+                            sm.sales_master_id.equals(masterId, ignoreCase = true) ||
+                            sm.member_id.equals(masterId, ignoreCase = true) ||
+                            sm.member.equals(masterId, ignoreCase = true)
+                        )
+                    }
                 }
                 _salesDetails.value = result
                 if (sessionManager.getInventorySetting()?.product == true) {

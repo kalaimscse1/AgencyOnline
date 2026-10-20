@@ -208,7 +208,7 @@ private fun SalesReturnEditContent(
 
     var selectedCustomer by remember {
         mutableStateOf<TblLedgerDetails?>(
-            ledgers.find { it.ledger_id.toLong() == returnMaster.ledger.ledger_id.toLong() }
+            ledgers.find { it.ledger_id == returnMaster.ledger.ledger_id }
         )
     }
     var overDiscount by remember { mutableStateOf(TextFieldValue(returnMaster.discount.toString())) }

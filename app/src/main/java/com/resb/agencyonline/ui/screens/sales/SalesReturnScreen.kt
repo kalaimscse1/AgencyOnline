@@ -124,8 +124,14 @@ fun SalesReturnScreen(
         val newQtyMap = mutableMapOf<Long, TextFieldValue>()
         val newBoxMap = mutableMapOf<Long, TextFieldValue>()
         salesDetails.forEach { d ->
-            newQtyMap[d.sales_details_id] = TextFieldValue("0")
-            newBoxMap[d.sales_details_id] = TextFieldValue("0")
+            val formattedQty = if (d.qty > 0) {
+                if (d.qty == d.qty.toLong().toDouble()) d.qty.toLong().toString() else d.qty.toString()
+            } else "0"
+            val formattedBox = if (d.box > 0) {
+                if (d.box == d.box.toLong().toDouble()) d.box.toLong().toString() else d.box.toString()
+            } else "0"
+            newQtyMap[d.sales_details_id] = TextFieldValue(formattedQty)
+            newBoxMap[d.sales_details_id] = TextFieldValue(formattedBox)
         }
         returnQtyMap = newQtyMap
         returnBoxMap = newBoxMap
@@ -154,7 +160,7 @@ fun SalesReturnScreen(
             Toast.makeText(context, "Enter return qty or box", Toast.LENGTH_SHORT).show()
             return
         }
-        if (retQty > detail.qty) {
+        if (detail.qty > 0 && retQty > detail.qty) {
             Toast.makeText(context, "Return qty cannot exceed sold qty (${detail.qty})", Toast.LENGTH_SHORT).show()
             return
         }
@@ -358,7 +364,7 @@ fun SalesReturnScreen(
                                         selectedCustomer = ledger
                                         selectedMaster = null
                                         cartItems = emptyList()
-                                        viewModel.loadSalesByCustomer(ledger.ledger_id.toLong())
+                                        viewModel.loadSalesByCustomer(ledger.ledger_id)
                                         showCustomerDialog = false
                                         customerSearch = ""
                                     }
@@ -683,16 +689,7 @@ fun SalesReturnScreen(
                                                 returnBoxMap = returnBoxMap + (detail.sales_details_id to new)
                                             },
                                             onAdd = {
-                                                val retQtyVal = returnQtyMap[detail.sales_details_id]?.text?.toDoubleOrNull() ?: 0.0
-                                                if (isProductEnabled && detail.menu_item.show_product && retQtyVal > 0) {
-                                                    activeProductEntryId = detail.sales_details_id
-                                                    tempProductItem = detail.menu_item
-                                                    tempProductQty = retQtyVal.toInt()
-                                                    pendingDetailToAdd = detail
-                                                    showProductEntryDialog = true
-                                                } else {
-                                                    addToCart(detail)
-                                                }
+                                                addToCart(detail)
                                             },
                                             onRemove = {
                                                 cartItems = cartItems.filter { it.detail.sales_details_id != detail.sales_details_id }
@@ -776,8 +773,12 @@ fun SalesReturnScreen(
                     }
 
                     Button(
-                        onClick = { viewModel.saveSalesReturn(selectedCustomer!!, selectedMaster!!, cartItems, invoiceNo, invoiceDate, discountVal, remarks) },
-                        enabled = selectedTransactionType != null && selectedCustomer != null && cartItems.isNotEmpty() && !(saveState is SalesReturnViewModel.SaveState.Saving),
+                        onClick = {
+                            val customer = selectedCustomer ?: return@Button
+                            val master = selectedMaster ?: return@Button
+                            viewModel.saveSalesReturn(customer, master, cartItems, invoiceNo, invoiceDate, discountVal, remarks)
+                        },
+                        enabled = selectedCustomer != null && cartItems.isNotEmpty() && saveState !is SalesReturnViewModel.SaveState.Saving,
                         modifier = Modifier.fillMaxWidth().padding(12.dp).height(52.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                         shape = RoundedCornerShape(10.dp)
