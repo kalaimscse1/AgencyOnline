@@ -1312,6 +1312,7 @@ fun CreateReceiptScreen(
                             items = itemsToSave,
                             overDiscount = overallDiscVal,
                             onSuccess = {
+                                val prevTransaction = selectedTransactionType
                                 isSavingReceipt = false
                                 receiptItems.clear()
                                 selectedItem = null
@@ -1321,7 +1322,7 @@ fun CreateReceiptScreen(
                                 overallDiscount = TextFieldValue("")
                                 reservedQtys.clear()
                                 viewModel.resetTransactionSettingsAfterSave()
-                                viewModel.loadDetails()
+                                viewModel.loadDetails(prevTransaction)
                                 showConfirmDialog = false
                                 Toast.makeText(
                                     context,

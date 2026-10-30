@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
@@ -19,12 +20,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Receipt
@@ -85,43 +88,11 @@ fun DashboardScreen(
     var showLogoutConfirmation by remember { mutableStateOf(false) }
     var showExitConfirmation by remember { mutableStateOf(false) }
 
-//    val permissionLauncher = rememberLauncherForActivityResult(
-//        ActivityResultContracts.RequestMultiplePermissions()
-//    ) { permissions ->
-//        val isGranted = permissions.values.all { it }
-//        if (isGranted) {
-//            val intent = Intent(context, LocationForegroundService::class.java)
-//            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-//                context.startForegroundService(intent)
-//            } else {
-//                context.startService(intent)
-//            }
-//        }
-//    }
-
-    // Start Foreground Service if user is Staff
     LaunchedEffect(Unit) {
         val role = sessionManager.getUser()?.role
         if (role?.equals("Staff", ignoreCase = true) == true) {
             val hasFineLocation = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             val hasCoarseLocation = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            
-//            if (hasFineLocation || hasCoarseLocation) {
-//                val intent = Intent(context, LocationForegroundService::class.java)
-//                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-//                    context.startForegroundService(intent)
-//                } else {
-//                    context.startService(intent)
-//                }
-//            } else {
-//                // Request permissions if not granted
-//                permissionLauncher.launch(
-//                    arrayOf(
-//                        Manifest.permission.ACCESS_FINE_LOCATION,
-//                        Manifest.permission.ACCESS_COARSE_LOCATION
-//                    )
-//                )
-//            }
         }
     }
 
@@ -129,7 +100,6 @@ fun DashboardScreen(
     BackHandler {
         showExitConfirmation = true
     }
-
 
     if (showExitConfirmation) {
         AlertDialog(
@@ -190,7 +160,6 @@ fun DashboardScreen(
                 Button(
                     onClick = {
                         showLogoutConfirmation = false
-
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
                 ) {
@@ -208,13 +177,14 @@ fun DashboardScreen(
             containerColor = Color.White
         )
     }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(sessionManager.getUser()?.staff_name ?: "", color = SurfaceLight) },
                 navigationIcon = {
                     IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                        Icon(Icons.Default.Menu, contentDescription = "Menu", tint = SurfaceLight)
+                        Icon(Icons.Default.Menu, contentDescription = "Menu", tint = Color.White)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen),
@@ -228,20 +198,18 @@ fun DashboardScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(ghostWhite)
                     .padding(paddingValues),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     modifier = Modifier
                         .weight(1f)
-                        .background(ghostWhite)
-                        .padding(8.dp),
+                        .padding(12.dp),
                     contentPadding = PaddingValues(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8 .dp)
-
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(dashboardItems) { item ->
                         DashboardCard(item) {
@@ -276,11 +244,11 @@ fun DashboardCard(item: DashboardItem, onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(1f)
+            .aspectRatio(1.05f)
             .clickable { onClick() },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
         Column(
             modifier = Modifier
@@ -300,7 +268,7 @@ fun DashboardCard(item: DashboardItem, onClick: () -> Unit) {
                     imageVector = item.icon,
                     contentDescription = item.title,
                     tint = if (item.route == "clear_sales_receipt") ErrorRed else PrimaryGreen,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(30.dp)
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -318,10 +286,6 @@ fun DashboardCard(item: DashboardItem, onClick: () -> Unit) {
 data class DashboardItem(val title: String, val icon: ImageVector, val route: String)
 
 val dashboardItems = listOf(
-//    DashboardItem("Import Master", Icons.Default.Upload, "upload_menu"),
     DashboardItem("Sales Order", Icons.Default.Receipt, "create_receipt"),
-    DashboardItem("Payment Receipt", Icons.Default.Payments, "customer_payment"),
-//    DashboardItem("Upload Google Drive", Icons.Default.AddToDrive, "upload_drive"),
-//    DashboardItem("Open Drive", Icons.AutoMirrored.Filled.OpenInNew, "open_drive"),
-//    DashboardItem("Clear Data", Icons.Default.DeleteSweep, "clear_sales_receipt")
+    DashboardItem("Payment Receipt", Icons.Default.Payments, "customer_payment")
 )

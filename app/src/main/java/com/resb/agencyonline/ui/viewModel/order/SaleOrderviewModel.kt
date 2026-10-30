@@ -174,7 +174,7 @@ class SaleOrderViewModel @Inject constructor(
         }
     }
 
-    fun loadDetails() {
+    fun loadDetails(preferredTransaction: InvTransactionResponse? = _selectedTransaction.value) {
         viewModelScope.launch {
             _uiState.value = UiState.Loading
             try {
@@ -207,9 +207,14 @@ class SaleOrderViewModel @Inject constructor(
 
                 _uiState.value = UiState.Success(items, ledgers)
 
-                // Auto-select if there is exactly one option
-                if (filtered.size == 1) {
-                    onTransactionSelected(filtered.first())
+                // Preserve previously selected transaction or auto-select
+                val currentSelected = preferredTransaction ?: _selectedTransaction.value
+                val toSelect = filtered.find { it.transactionId == currentSelected?.transactionId }
+                    ?: currentSelected
+                    ?: if (filtered.size == 1) filtered.first() else null
+
+                if (toSelect != null) {
+                    onTransactionSelected(toSelect)
                 } else if (filtered.isEmpty()) {
                     // Fallback to default if no specific linked found
                     val fallbackData = loadTransactionEditorData(
