@@ -2,8 +2,11 @@ package com.resb.agencyonline.ui.screens.purchase
 import com.resb.agencyonline.ui.components.*
 
 import android.annotation.SuppressLint
+import android.net.Uri
 import android.util.Log
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -99,6 +102,81 @@ fun PurchaseScreen(
     var supplierSearch by remember { mutableStateOf("") }
     var itemSearch by remember { mutableStateOf("") }
     var transactionTypeSearch by remember { mutableStateOf("") }
+
+    var isScanningInvoice by remember { mutableStateOf(false) }
+
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        uri?.let { imageUri ->
+            isScanningInvoice = true
+            val stateSuccess = uiState as? PurchaseViewModel.UiState.Success
+            val availableMenu = stateSuccess?.items ?: emptyList()
+            com.resb.agencyonline.util.InvoiceOcrParser.processInvoiceImage(
+                context = context,
+                imageUri = imageUri,
+                availableMenuItems = availableMenu,
+                onSuccess = { result ->
+                    isScanningInvoice = false
+                    if (!result.invoiceNo.isNullOrBlank() && invoiceNo.isBlank()) {
+                        invoiceNo = result.invoiceNo
+                    }
+                    if (!result.invoiceDate.isNullOrBlank() && invoiceDate.isBlank()) {
+                        invoiceDate = result.invoiceDate
+                    }
+                    if (result.matches.isNotEmpty()) {
+                        val newItems = result.matches.map { match ->
+                            val menu = match.menuItem
+                            val invItem = InvItemMaster(
+                                itemId = menu.menu_item_id,
+                                itemCode = menu.menu_item_code,
+                                itemName = menu.menu_item_name,
+                                pkg = menu.unit_name,
+                                category = menu.item_cat_name,
+                                mrp = menu.mrp_rate,
+                                batchMrp = menu.mrp_rate,
+                                saleRate = menu.rate,
+                                schemeRates = emptyList(),
+                                stock = 0.0,
+                                offer = "",
+                                unitConversion = "1",
+                                stockLock = "NO",
+                                rateLock = menu.rate_lock,
+                                batch = emptyList()
+                            )
+                            val taxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
+                            val amt = match.quantity * match.rate
+                            val taxAmt = amt * taxPer / 100.0
+
+                            PurchaseCartItem(
+                                item = invItem,
+                                menuItemResponse = menu,
+                                batchNumber = "B1",
+                                batchId = "B1",
+                                expiryDate = "1990-01-01",
+                                boxQty = 0.0,
+                                unitQty = match.quantity,
+                                rate = match.rate,
+                                mrpRate = menu.mrp_rate,
+                                salesRate = menu.rate,
+                                amount = amt,
+                                discount = 0.0,
+                                taxAmount = taxAmt
+                            )
+                        }
+                        cartItems = cartItems + newItems
+                        Toast.makeText(context, "Extracted ${result.matches.size} items from invoice image!", Toast.LENGTH_LONG).show()
+                    } else {
+                        Toast.makeText(context, "Invoice scanned. No matching menu items found.", Toast.LENGTH_LONG).show()
+                    }
+                },
+                onError = { err ->
+                    isScanningInvoice = false
+                    Toast.makeText(context, "OCR Scan Error: ${err.message}", Toast.LENGTH_SHORT).show()
+                }
+            )
+        }
+    }
 
     val tableScrollState = rememberScrollState()
 
@@ -629,6 +707,16 @@ fun PurchaseScreen(
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } },
                 actions = {
+                    IconButton(
+                        onClick = { imagePickerLauncher.launch("image/*") },
+                        enabled = !isScanningInvoice
+                    ) {
+                        if (isScanningInvoice) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Default.DocumentScanner, contentDescription = "Scan Invoice Image")
+                        }
+                    }
                     IconButton(onClick = { showTransactionTypeDialog = true }) { Icon(Icons.Default.SettingsApplications, "Transaction Type") }
                     IconButton(onClick = { navController.navigate("purchase_list") }) { Icon(Icons.Default.EditNote, "Edit") }
                     IconButton(onClick = { scope.launch { drawerState.open() } }) { Icon(Icons.Default.Menu, "Menu") }
