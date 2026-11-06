@@ -42,14 +42,32 @@ object InvoiceOcrParser {
                     var extractedDate: String? = null
 
                     // Regex patterns for Invoice Number and Date
-                    val invRegex = Regex("(?i)(?:inv(?:oice no)?|bill|receipt)[\\s#:]*([A-Za-z0-9\\-/]+)")
+                    val invRegexes = listOf(
+                        Regex("(?i)(?:tax\\s+)?(?:invoice|bill|doc|voucher|receipt)\\s*(?:no|number|num|code|#)?[.:\\s#-]+([A-Za-z0-9\\-/]{1,})"),
+                        Regex("(?i)\\binv\\b\\s*(?:no|number|num|code|#)?[.:\\s#-]+([A-Za-z0-9\\-/]{1,})"),
+                        Regex("(?i)\\bno[.:\\s#]+([A-Za-z0-9\\-/]{2,})")
+                    )
                     val dateRegex = Regex("\\b(\\d{1,2}[-/.]\\d{1,2}[-/.]\\d{2,4})\\b")
+                    val excludedWords = setOf("no", "num", "number", "date", "inv", "invoice", "oice", "voice", "bill", "receipt", "tax", "total", "page", "gstin", "gst")
 
                     for (line in lines) {
                         if (extractedInvoiceNo == null) {
-                            val match = invRegex.find(line)
-                            if (match != null) {
-                                extractedInvoiceNo = match.groupValues.getOrNull(1)
+                            for (regex in invRegexes) {
+                                val match = regex.find(line)
+                                if (match != null) {
+                                    var candidate = match.groupValues.getOrNull(1)?.trim()
+                                    candidate = candidate?.replace(Regex("(?i)^(?:no|num|number|code)[.:\\s#-]*"), "")?.trim()
+                                    if (
+                                        !candidate.isNullOrBlank() &&
+                                        candidate.lowercase() !in excludedWords &&
+                                        !candidate.lowercase().startsWith("oice") &&
+                                        !candidate.lowercase().startsWith("voice") &&
+                                        candidate.length >= 1
+                                    ) {
+                                        extractedInvoiceNo = candidate
+                                        break
+                                    }
+                                }
                             }
                         }
                         if (extractedDate == null) {
