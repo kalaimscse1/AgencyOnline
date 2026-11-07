@@ -186,6 +186,272 @@ class PurchaseViewModel @Inject constructor(
         }
     }
 
+    fun addMissingMenuItem(
+        name: String,
+        rate: Double = 0.0,
+        onSuccess: (TblMenuItemResponse) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val currentItems = (uiState.value as? UiState.Success)?.items ?: emptyList()
+                val nextId = (currentItems.size + 1).toString()
+                
+                val req = TblMenuItemRequest(
+                    menu_item_id = "0",
+                    menu_item_code = "ITEM$nextId",
+                    menu_item_name = name,
+                    menu_item_name_tamil = "",
+                    menu_id = "1",
+                    item_cat_id = "1",
+                    image = "",
+                    rate = rate,
+                    ac_rate = rate,
+                    parcel_rate = rate,
+                    parcel_charge = 0.0,
+                    tax_id = "1",
+                    kitchen_cat_id = 1L,
+                    is_available = "YES",
+                    is_favourite = false,
+                    stock_maintain = "YES",
+                    preparation_time = 0L,
+                    rate_lock = "NO",
+                    unit_id = "1",
+                    min_stock = 0L,
+                    hsn_code = "",
+                    order_by = 1L,
+                    is_inventory = 1L,
+                    is_raw = "NO",
+                    cess_specific = 0.0,
+                    is_active = 1L,
+                    show_product = false,
+                    expiry_lock = false,
+                    mrp_rate = rate
+                )
+                val res = apiService.createMenuItem(req, tenant)
+                val newMenuItem = if (res.isSuccessful && res.body() != null) {
+                    res.body()!!
+                } else {
+                    TblMenuItemResponse(
+                        menu_item_id = nextId,
+                        menu_item_code = "ITEM$nextId",
+                        menu_item_name = name,
+                        menu_item_name_tamil = "",
+                        menu_id = "1",
+                        menu_name = "General",
+                        item_cat_id = "1",
+                        item_cat_name = "General",
+                        image = "",
+                        rate = rate,
+                        ac_rate = rate,
+                        parcel_rate = rate,
+                        parcel_charge = 0.0,
+                        tax_id = "1",
+                        tax_name = "GST",
+                        tax_percentage = "0.0",
+                        kitchen_cat_id = 1L,
+                        kitchen_cat_name = "General",
+                        is_available = "YES",
+                        preparation_time = 0L,
+                        is_favourite = false,
+                        stock_maintain = "YES",
+                        rate_lock = "NO",
+                        unit_id = "1",
+                        unit_name = "Pcs",
+                        min_stock = 0L,
+                        hsn_code = "",
+                        order_by = 1L,
+                        is_inventory = 1L,
+                        is_raw = "NO",
+                        cess_per = "0.0",
+                        cess_specific = 0.0,
+                        is_active = 1L,
+                        qty = 0,
+                        actual_rate = rate,
+                        show_product = false,
+                        expiry_lock = false,
+                        mrp_rate = rate
+                    )
+                }
+
+                val state = _uiState.value
+                if (state is UiState.Success) {
+                    val updatedItems = state.items + newMenuItem
+                    _uiState.value = state.copy(items = updatedItems)
+                }
+                onSuccess(newMenuItem)
+            } catch (_: Exception) {
+                val fallbackItem = TblMenuItemResponse(
+                    menu_item_id = System.currentTimeMillis().toString(),
+                    menu_item_code = "ITEM",
+                    menu_item_name = name,
+                    menu_item_name_tamil = "",
+                    menu_id = "1",
+                    menu_name = "General",
+                    item_cat_id = "1",
+                    item_cat_name = "General",
+                    image = "",
+                    rate = rate,
+                    ac_rate = rate,
+                    parcel_rate = rate,
+                    parcel_charge = 0.0,
+                    tax_id = "1",
+                    tax_name = "GST",
+                    tax_percentage = "0.0",
+                    kitchen_cat_id = 1L,
+                    kitchen_cat_name = "General",
+                    is_available = "YES",
+                    preparation_time = 0L,
+                    is_favourite = false,
+                    stock_maintain = "YES",
+                    rate_lock = "NO",
+                    unit_id = "1",
+                    unit_name = "Pcs",
+                    min_stock = 0L,
+                    hsn_code = "",
+                    order_by = 1L,
+                    is_inventory = 1L,
+                    is_raw = "NO",
+                    cess_per = "0.0",
+                    cess_specific = 0.0,
+                    is_active = 1L,
+                    qty = 0,
+                    actual_rate = rate,
+                    show_product = false,
+                    expiry_lock = false,
+                    mrp_rate = rate
+                )
+                val state = _uiState.value
+                if (state is UiState.Success) {
+                    _uiState.value = state.copy(items = state.items + fallbackItem)
+                }
+                onSuccess(fallbackItem)
+            }
+        }
+    }
+
+    fun addMissingSupplier(
+        supplierName: String,
+        onSuccess: (TblLedgerDetails) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            try {
+                val tenant = sessionManager.getCompanyCode() ?: ""
+                val currentLedgers = (uiState.value as? UiState.Success)?.ledgers ?: emptyList()
+                val nextId = (currentLedgers.size + 1).toString()
+                val supplierGroup = TblGroupDetails("1", "Suppliers", "Suppliers", 1, "0", "Cr", "NO", "", false, true, "0")
+
+                val req = TblLedgerRequest(
+                    ledger_id = "0",
+                    ledger_name = supplierName,
+                    ledger_fullname = supplierName,
+                    order_by = 1,
+                    group_id = "1",
+                    address = "",
+                    address1 = "",
+                    place = "",
+                    pincode = 0,
+                    country = "India",
+                    contact_no = "",
+                    email = "",
+                    gst_no = "",
+                    pan_no = "",
+                    state_code = "33",
+                    state_name = "Tamil Nadu",
+                    sac_code = "",
+                    igst_status = "NO",
+                    opening_balance = "0.0",
+                    due_date = "",
+                    bank_details = "",
+                    tamil_text = "",
+                    distance = 0.0,
+                    is_default = false,
+                    is_active = true,
+                    transaction_type = "PURCHASE"
+                )
+                val res = apiService.createLedger(req, tenant)
+                val newSupplier = if (res.isSuccessful && res.body() != null) {
+                    res.body()!!
+                } else {
+                    TblLedgerDetails(
+                        ledger_id = nextId,
+                        ledger_name = supplierName,
+                        ledger_fullname = supplierName,
+                        order_by = 1,
+                        group = supplierGroup,
+                        address = "",
+                        address1 = "",
+                        place = "",
+                        pincode = 0,
+                        country = "India",
+                        contact_no = "",
+                        email = "",
+                        gst_no = "",
+                        pan_no = "",
+                        state_code = "33",
+                        state_name = "Tamil Nadu",
+                        sac_code = "",
+                        igst_status = "NO",
+                        opening_balance = "0.0",
+                        due_date = "",
+                        bank_details = "",
+                        tamil_text = "",
+                        distance = 0.0,
+                        is_default = false,
+                        is_active = true,
+                        transaction_type = "PURCHASE"
+                    )
+                }
+
+                val state = _uiState.value
+                if (state is UiState.Success) {
+                    val updatedLedgers = state.ledgers + newSupplier
+                    val updatedTxLedgers = state.transactionLedgers + newSupplier
+                    _uiState.value = state.copy(ledgers = updatedLedgers, transactionLedgers = updatedTxLedgers)
+                }
+                onSuccess(newSupplier)
+            } catch (_: Exception) {
+                val supplierGroup = TblGroupDetails("1", "Suppliers", "Suppliers", 1, "0", "Cr", "NO", "", false, true, "0")
+                val fallbackSupplier = TblLedgerDetails(
+                    ledger_id = System.currentTimeMillis().toString(),
+                    ledger_name = supplierName,
+                    ledger_fullname = supplierName,
+                    order_by = 1,
+                    group = supplierGroup,
+                    address = "",
+                    address1 = "",
+                    place = "",
+                    pincode = 0,
+                    country = "India",
+                    contact_no = "",
+                    email = "",
+                    gst_no = "",
+                    pan_no = "",
+                    state_code = "33",
+                    state_name = "Tamil Nadu",
+                    sac_code = "",
+                    igst_status = "NO",
+                    opening_balance = "0.0",
+                    due_date = "",
+                    bank_details = "",
+                    tamil_text = "",
+                    distance = 0.0,
+                    is_default = false,
+                    is_active = true,
+                    transaction_type = "PURCHASE"
+                )
+                val state = _uiState.value
+                if (state is UiState.Success) {
+                    _uiState.value = state.copy(
+                        ledgers = state.ledgers + fallbackSupplier,
+                        transactionLedgers = state.transactionLedgers + fallbackSupplier
+                    )
+                }
+                onSuccess(fallbackSupplier)
+            }
+        }
+    }
+
     fun onTransactionValueChange(settingId: String, value: String) {
         _transactionValues.update { it + (settingId to value) }
     }

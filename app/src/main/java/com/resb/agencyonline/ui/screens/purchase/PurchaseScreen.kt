@@ -124,6 +124,19 @@ fun PurchaseScreen(
                     if (!result.invoiceDate.isNullOrBlank() && invoiceDate.isBlank()) {
                         invoiceDate = result.invoiceDate
                     }
+                    // Auto-select or create supplier if found in image
+                    if (!result.supplierName.isNullOrBlank() && selectedSupplier == null) {
+                        val existingSup = ledgers.find { it.ledger_name.contains(result.supplierName, ignoreCase = true) }
+                        if (existingSup != null) {
+                            selectedSupplier = existingSup
+                        } else {
+                            viewModel.addMissingSupplier(result.supplierName) { newSupplier ->
+                                selectedSupplier = newSupplier
+                            }
+                        }
+                    }
+
+                    // Process matched items
                     if (result.matches.isNotEmpty()) {
                         val newItems = result.matches.map { match ->
                             val menu = match.menuItem
@@ -165,9 +178,55 @@ fun PurchaseScreen(
                             )
                         }
                         cartItems = cartItems + newItems
-                        Toast.makeText(context, "Extracted ${result.matches.size} items from invoice image!", Toast.LENGTH_LONG).show()
+                    }
+
+                    // Process unmatched items -> auto create in DB and add to cart
+                    if (result.unmatchedItems.isNotEmpty()) {
+                        result.unmatchedItems.forEach { unmatched ->
+                            viewModel.addMissingMenuItem(unmatched.itemName, unmatched.rate) { newMenu ->
+                                val invItem = InvItemMaster(
+                                    itemId = newMenu.menu_item_id,
+                                    itemCode = newMenu.menu_item_code,
+                                    itemName = newMenu.menu_item_name,
+                                    pkg = newMenu.unit_name,
+                                    category = newMenu.item_cat_name,
+                                    mrp = newMenu.mrp_rate,
+                                    batchMrp = newMenu.mrp_rate,
+                                    saleRate = newMenu.rate,
+                                    schemeRates = emptyList(),
+                                    stock = 0.0,
+                                    offer = "",
+                                    unitConversion = "1",
+                                    stockLock = "NO",
+                                    rateLock = newMenu.rate_lock,
+                                    batch = emptyList()
+                                )
+                                val amt = unmatched.quantity * unmatched.rate
+                                val newCartItem = PurchaseCartItem(
+                                    item = invItem,
+                                    menuItemResponse = newMenu,
+                                    batchNumber = "B1",
+                                    batchId = "B1",
+                                    expiryDate = "1990-01-01",
+                                    boxQty = 0.0,
+                                    unitQty = unmatched.quantity,
+                                    rate = unmatched.rate,
+                                    mrpRate = newMenu.mrp_rate,
+                                    salesRate = newMenu.rate,
+                                    amount = amt,
+                                    discount = 0.0,
+                                    taxAmount = 0.0
+                                )
+                                cartItems = cartItems + newCartItem
+                            }
+                        }
+                    }
+
+                    val count = result.matches.size + result.unmatchedItems.size
+                    if (count > 0) {
+                        Toast.makeText(context, "Loaded $count item(s) from invoice image!", Toast.LENGTH_LONG).show()
                     } else {
-                        Toast.makeText(context, "Invoice scanned. No matching menu items found.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, "Invoice scanned. No items detected.", Toast.LENGTH_LONG).show()
                     }
                 },
                 onError = { err ->
@@ -743,7 +802,7 @@ fun PurchaseScreen(
                                     Icons.Default.Business
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedTextField(value = invoiceNo, onValueChange = { invoiceNo = it }, label = { Text("Inv No") }, modifier = Modifier.weight(1f))
+                                    OutlinedTextField(value = invoiceNo, onValueChange = { invoiceNo = it }, label = { Text("Inv No") }, modifier = Modifier.weight(0.8f))
                                     OutlinedTextField(value = invoiceDate, onValueChange = { invoiceDate = it }, label = { Text("Inv Date") }, modifier = Modifier.weight(1f), trailingIcon = { IconButton(onClick = { showInvoiceDatePicker = true }) { Icon(Icons.Default.CalendarMonth, null) } })
                                 }
 //                                OutlinedTextField(value = remarks, onValueChange = { remarks = it }, label = { Text("Remarks") }, modifier = Modifier.fillMaxWidth())
