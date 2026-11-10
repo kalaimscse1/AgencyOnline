@@ -2431,15 +2431,15 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<PurchaseMasterResponse>>
 
-    @GET("purchaseDetails/findByPurchaseMasterId/{purchaseMasterId}")
+    @GET("purchaseDetails/findByPurchaseMasterId")
     suspend fun getPurchaseDetailsByMasterId(
-        @Path("purchaseMasterId") masterId: String,
+        @Query("purchaseMasterId") masterId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<PurchaseDetailsResponse>>
 
-    @PUT("purchases/updatePurchase/{id}")
+    @PUT("purchases/updatePurchase")
     suspend fun updatePurchaseMaster(
-        @Path("id") id: String,
+        @Query("id") id: String,
         @Body request: PurchaseMasterRequest,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
@@ -2451,9 +2451,9 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
-    @GET("purchase-return-details/getByMasterId/{master_id}")
+    @GET("purchase-return-details/getByMasterId")
     suspend fun getPurchaseReturnDetailsByMasterId(
-        @Path("master_id") masterId: String,
+        @Query("master_id") masterId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<TblPurchaseReturnDetailsResponse>>
 
@@ -2478,9 +2478,9 @@ interface ApiService {
     @GET("sales-return-masters/getAll")
     suspend fun getAllSalesReturnMasters(@Header("X-Tenant-ID") tenantId: String): Response<List<SalesReturnMasterResponse>>
 
-    @GET("sales-return-details/getOrderDetailsBySalesReturnMasterId/{salesMasterId}")
+    @GET("sales-return-details/getOrderDetailsBySalesReturnMasterId")
     suspend fun getSalesReturnDetailsByMasterId(
-        @Path("salesMasterId") masterId: String,
+        @Query("salesMasterId") masterId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<SalesReturnDetailsResponse>>
 
@@ -2522,9 +2522,9 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<SalesMasterResponse>>
 
-    @GET("sales-details/getOrderDetailsBySalesMasterId/{salesMasterId}")
+    @GET("sales-details/getOrderDetailsBySalesMasterId")
     suspend fun getSalesDetailsByMasterId(
-        @Path("master_id") masterId: String,
+        @Query("salesMasterId") masterId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<SalesDetailsResponse>>
 
