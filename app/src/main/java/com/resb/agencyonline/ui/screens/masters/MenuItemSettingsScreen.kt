@@ -501,7 +501,10 @@ fun MenuItemDialog(
                     is_active = isActive,
                     show_product = showProduct,
                     expiry_lock = expiryLock,
-                    mrp_rate = mrpRate.toDoubleOrNull() ?: 0.0
+                    mrp_rate = mrpRate.toDoubleOrNull() ?: 0.0,
+                    item_specification = name,
+                    weight = 0.0,
+                    food_cost = 0.0
                 )
                 onSave(newMenuItem)
             } else {

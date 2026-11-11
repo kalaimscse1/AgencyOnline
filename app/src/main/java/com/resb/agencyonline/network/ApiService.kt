@@ -822,6 +822,39 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
+    /**
+     * Configuration Management
+     */
+    @GET("configuration/getAll")
+    suspend fun getAllConfigurations(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TblConfiguration>>
+
+    @GET("configuration/getByFormName/{formName}")
+    suspend fun getConfigurationsByFormName(
+        @Path("formName") formName: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TblConfiguration>>
+
+    @POST("configuration/createConfiguration")
+    suspend fun createConfiguration(
+        @Body configuration: TblConfiguration,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblConfiguration>
+
+    @PUT("configuration/updateConfiguration/{id}")
+    suspend fun updateConfiguration(
+        @Path("id") id: Long,
+        @Body updated: TblConfiguration,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
+    @DELETE("configuration/deleteConfigurationById/{id}")
+    suspend fun deleteConfigurationById(
+        @Path("id") id: Long,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
     @GET("settings/kitchenCategory/getKitchenCategoryByIsActive")
     suspend fun getAllKitchenCategories(
         @Header("X-Tenant-ID") tenantId: String

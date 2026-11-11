@@ -104,137 +104,149 @@ fun PurchaseScreen(
     var transactionTypeSearch by remember { mutableStateOf("") }
 
     var isScanningInvoice by remember { mutableStateOf(false) }
+    var showScanSourceDialog by remember { mutableStateOf(false) }
+    var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
 
-    val imagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        uri?.let { imageUri ->
-            isScanningInvoice = true
-            val stateSuccess = uiState as? PurchaseViewModel.UiState.Success
-            val availableMenu = stateSuccess?.items ?: emptyList()
-            com.resb.agencyonline.util.InvoiceOcrParser.processInvoiceImage(
-                context = context,
-                imageUri = imageUri,
-                availableMenuItems = availableMenu,
-                onSuccess = { result ->
-                    isScanningInvoice = false
-                    if (!result.invoiceNo.isNullOrBlank() && invoiceNo.isBlank()) {
-                        invoiceNo = result.invoiceNo
-                    }
-                    if (!result.invoiceDate.isNullOrBlank() && invoiceDate.isBlank()) {
-                        invoiceDate = result.invoiceDate
-                    }
-                    // Auto-select or create supplier if found in image
-                    if (!result.supplierName.isNullOrBlank() && selectedSupplier == null) {
-                        val existingSup = ledgers.find { it.ledger_name.contains(result.supplierName, ignoreCase = true) }
-                        if (existingSup != null) {
-                            selectedSupplier = existingSup
-                        } else {
-                            viewModel.addMissingSupplier(result.supplierName) { newSupplier ->
-                                selectedSupplier = newSupplier
-                            }
+    fun processCapturedImage(imageUri: Uri) {
+        isScanningInvoice = true
+        val stateSuccess = uiState as? PurchaseViewModel.UiState.Success
+        val availableMenu = stateSuccess?.items ?: emptyList()
+        com.resb.agencyonline.util.InvoiceOcrParser.processInvoiceImage(
+            context = context,
+            imageUri = imageUri,
+            availableMenuItems = availableMenu,
+            onSuccess = { result ->
+                isScanningInvoice = false
+                if (!result.invoiceNo.isNullOrBlank() && invoiceNo.isBlank()) {
+                    invoiceNo = result.invoiceNo
+                }
+                if (!result.invoiceDate.isNullOrBlank() && invoiceDate.isBlank()) {
+                    invoiceDate = result.invoiceDate
+                }
+                // Auto-select or create supplier if found in image
+                if (!result.supplierName.isNullOrBlank() && selectedSupplier == null) {
+                    val existingSup = ledgers.find { it.ledger_name.contains(result.supplierName, ignoreCase = true) }
+                    if (existingSup != null) {
+                        selectedSupplier = existingSup
+                    } else {
+                        viewModel.addMissingSupplier(result.supplierName) { newSupplier ->
+                            selectedSupplier = newSupplier
                         }
                     }
+                }
 
-                    // Process matched items
-                    if (result.matches.isNotEmpty()) {
-                        val newItems = result.matches.map { match ->
-                            val menu = match.menuItem
+                // Process matched items
+                if (result.matches.isNotEmpty()) {
+                    val newItems = result.matches.map { match ->
+                        val menu = match.menuItem
+                        val invItem = InvItemMaster(
+                            itemId = menu.menu_item_id,
+                            itemCode = menu.menu_item_code,
+                            itemName = menu.menu_item_name,
+                            pkg = menu.unit_name,
+                            category = menu.item_cat_name,
+                            mrp = menu.mrp_rate,
+                            batchMrp = menu.mrp_rate,
+                            saleRate = menu.rate,
+                            schemeRates = emptyList(),
+                            stock = 0.0,
+                            offer = "",
+                            unitConversion = "1",
+                            stockLock = "NO",
+                            rateLock = menu.rate_lock,
+                            batch = emptyList()
+                        )
+                        val taxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
+                        val amt = match.quantity * match.rate
+                        val taxAmt = amt * taxPer / 100.0
+
+                        PurchaseCartItem(
+                            item = invItem,
+                            menuItemResponse = menu,
+                            batchNumber = "B1",
+                            batchId = "B1",
+                            expiryDate = "1990-01-01",
+                            boxQty = 0.0,
+                            unitQty = match.quantity,
+                            rate = match.rate,
+                            mrpRate = menu.mrp_rate,
+                            salesRate = menu.rate,
+                            amount = amt,
+                            discount = 0.0,
+                            taxAmount = taxAmt
+                        )
+                    }
+                    cartItems = cartItems + newItems
+                }
+
+                // Process unmatched items -> auto create in DB and add to cart
+                if (result.unmatchedItems.isNotEmpty()) {
+                    result.unmatchedItems.forEach { unmatched ->
+                        viewModel.addMissingMenuItem(unmatched.itemName, unmatched.rate) { newMenu ->
                             val invItem = InvItemMaster(
-                                itemId = menu.menu_item_id,
-                                itemCode = menu.menu_item_code,
-                                itemName = menu.menu_item_name,
-                                pkg = menu.unit_name,
-                                category = menu.item_cat_name,
-                                mrp = menu.mrp_rate,
-                                batchMrp = menu.mrp_rate,
-                                saleRate = menu.rate,
+                                itemId = newMenu.menu_item_id,
+                                itemCode = newMenu.menu_item_code,
+                                itemName = newMenu.menu_item_name,
+                                pkg = newMenu.unit_name,
+                                category = newMenu.item_cat_name,
+                                mrp = newMenu.mrp_rate,
+                                batchMrp = newMenu.mrp_rate,
+                                saleRate = newMenu.rate,
                                 schemeRates = emptyList(),
                                 stock = 0.0,
                                 offer = "",
                                 unitConversion = "1",
                                 stockLock = "NO",
-                                rateLock = menu.rate_lock,
+                                rateLock = newMenu.rate_lock,
                                 batch = emptyList()
                             )
-                            val taxPer = menu.tax_percentage.toDoubleOrNull() ?: 0.0
-                            val amt = match.quantity * match.rate
-                            val taxAmt = amt * taxPer / 100.0
-
-                            PurchaseCartItem(
+                            val amt = unmatched.quantity * unmatched.rate
+                            val newCartItem = PurchaseCartItem(
                                 item = invItem,
-                                menuItemResponse = menu,
+                                menuItemResponse = newMenu,
                                 batchNumber = "B1",
                                 batchId = "B1",
                                 expiryDate = "1990-01-01",
                                 boxQty = 0.0,
-                                unitQty = match.quantity,
-                                rate = match.rate,
-                                mrpRate = menu.mrp_rate,
-                                salesRate = menu.rate,
+                                unitQty = unmatched.quantity,
+                                rate = unmatched.rate,
+                                mrpRate = newMenu.mrp_rate,
+                                salesRate = newMenu.rate,
                                 amount = amt,
                                 discount = 0.0,
-                                taxAmount = taxAmt
+                                taxAmount = 0.0
                             )
-                        }
-                        cartItems = cartItems + newItems
-                    }
-
-                    // Process unmatched items -> auto create in DB and add to cart
-                    if (result.unmatchedItems.isNotEmpty()) {
-                        result.unmatchedItems.forEach { unmatched ->
-                            viewModel.addMissingMenuItem(unmatched.itemName, unmatched.rate) { newMenu ->
-                                val invItem = InvItemMaster(
-                                    itemId = newMenu.menu_item_id,
-                                    itemCode = newMenu.menu_item_code,
-                                    itemName = newMenu.menu_item_name,
-                                    pkg = newMenu.unit_name,
-                                    category = newMenu.item_cat_name,
-                                    mrp = newMenu.mrp_rate,
-                                    batchMrp = newMenu.mrp_rate,
-                                    saleRate = newMenu.rate,
-                                    schemeRates = emptyList(),
-                                    stock = 0.0,
-                                    offer = "",
-                                    unitConversion = "1",
-                                    stockLock = "NO",
-                                    rateLock = newMenu.rate_lock,
-                                    batch = emptyList()
-                                )
-                                val amt = unmatched.quantity * unmatched.rate
-                                val newCartItem = PurchaseCartItem(
-                                    item = invItem,
-                                    menuItemResponse = newMenu,
-                                    batchNumber = "B1",
-                                    batchId = "B1",
-                                    expiryDate = "1990-01-01",
-                                    boxQty = 0.0,
-                                    unitQty = unmatched.quantity,
-                                    rate = unmatched.rate,
-                                    mrpRate = newMenu.mrp_rate,
-                                    salesRate = newMenu.rate,
-                                    amount = amt,
-                                    discount = 0.0,
-                                    taxAmount = 0.0
-                                )
-                                cartItems = cartItems + newCartItem
-                            }
+                            cartItems = cartItems + newCartItem
                         }
                     }
-
-                    val count = result.matches.size + result.unmatchedItems.size
-                    if (count > 0) {
-                        Toast.makeText(context, "Loaded $count item(s) from invoice image!", Toast.LENGTH_LONG).show()
-                    } else {
-                        Toast.makeText(context, "Invoice scanned. No items detected.", Toast.LENGTH_LONG).show()
-                    }
-                },
-                onError = { err ->
-                    isScanningInvoice = false
-                    Toast.makeText(context, "OCR Scan Error: ${err.message}", Toast.LENGTH_SHORT).show()
                 }
-            )
+
+                val count = result.matches.size + result.unmatchedItems.size
+                if (count > 0) {
+                    Toast.makeText(context, "Loaded $count item(s) from invoice image!", Toast.LENGTH_LONG).show()
+                } else {
+                    Toast.makeText(context, "Invoice scanned. No items detected.", Toast.LENGTH_LONG).show()
+                }
+            },
+            onError = { err ->
+                isScanningInvoice = false
+                Toast.makeText(context, "OCR Scan Error: ${err.message}", Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        if (success) {
+            tempCameraUri?.let { processCapturedImage(it) }
         }
+    }
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        uri?.let { processCapturedImage(it) }
     }
 
     val tableScrollState = rememberScrollState()
@@ -746,6 +758,50 @@ fun PurchaseScreen(
         )
     }
 
+    if (showScanSourceDialog) {
+        AlertDialog(
+            onDismissRequest = { showScanSourceDialog = false },
+            title = { Text("Scan Purchase Invoice", fontWeight = FontWeight.Bold) },
+            text = { Text("Choose how you would like to scan your purchase bill/invoice:") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showScanSourceDialog = false
+                        try {
+                            val tempFile = java.io.File.createTempFile("invoice_scan_", ".jpg", context.cacheDir)
+                            val uri = androidx.core.content.FileProvider.getUriForFile(
+                                context,
+                                "${context.packageName}.fileprovider",
+                                tempFile
+                            )
+                            tempCameraUri = uri
+                            cameraLauncher.launch(uri)
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Camera error: ${e.message}", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
+                ) {
+                    Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Take Photo")
+                }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = {
+                        showScanSourceDialog = false
+                        galleryLauncher.launch("image/*")
+                    }
+                ) {
+                    Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Pick Image")
+                }
+            }
+        )
+    }
+
     if (showInvoiceDatePicker) {
         val datePickerState = rememberDatePickerState()
         DatePickerDialog(onDismissRequest = { showInvoiceDatePicker = false }, confirmButton = {
@@ -767,7 +823,7 @@ fun PurchaseScreen(
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } },
                 actions = {
                     IconButton(
-                        onClick = { imagePickerLauncher.launch("image/*") },
+                        onClick = { showScanSourceDialog = true },
                         enabled = !isScanningInvoice
                     ) {
                         if (isScanningInvoice) {

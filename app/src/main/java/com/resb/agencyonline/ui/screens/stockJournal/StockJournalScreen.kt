@@ -175,7 +175,10 @@ fun StockJournalScreen(
             is_active = 1L,
             show_product = false,
             expiry_lock = false,
-            mrp_rate = item.mrp ?: 0.0
+            mrp_rate = item.mrp ?: 0.0,
+            item_specification = item.itemName?:"",
+            food_cost = 0.0,
+            weight = 0.0,
         )
 
         val batchNo = if (!isBatchEnabled) "" else selectedBatch?.batch_number ?: ""

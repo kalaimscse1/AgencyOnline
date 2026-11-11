@@ -226,7 +226,10 @@ class PurchaseViewModel @Inject constructor(
                     is_active = 1L,
                     show_product = false,
                     expiry_lock = false,
-                    mrp_rate = rate
+                    mrp_rate = rate,
+                    item_specification =name,
+                    weight = 0.0,
+                    food_cost = 0.0
                 )
                 val res = apiService.createMenuItem(req, tenant)
                 val newMenuItem = if (res.isSuccessful && res.body() != null) {
@@ -270,7 +273,10 @@ class PurchaseViewModel @Inject constructor(
                         actual_rate = rate,
                         show_product = false,
                         expiry_lock = false,
-                        mrp_rate = rate
+                        mrp_rate = rate,
+                        item_specification ="",
+                        food_cost = 0.0,
+                        weight = 0.0,
                     )
                 }
 
@@ -319,7 +325,10 @@ class PurchaseViewModel @Inject constructor(
                     actual_rate = rate,
                     show_product = false,
                     expiry_lock = false,
-                    mrp_rate = rate
+                    mrp_rate = rate,
+                    item_specification ="",
+                    food_cost = 0.0,
+                    weight = 0.0
                 )
                 val state = _uiState.value
                 if (state is UiState.Success) {

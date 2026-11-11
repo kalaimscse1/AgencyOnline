@@ -994,6 +994,14 @@ fun AppNavigation(
             )
         }
 
+        composable("configuration_setting") {
+            ConfigurationSettingsScreen(
+                onBackPressed = { navController.popBackStack() },
+                apiService = apiService,
+                sessionManager = sessionManager
+            )
+        }
+
         composable("customer_setting") {
             CustomerSettingsScreen(
                 onBackPressed = { navController.popBackStack() },

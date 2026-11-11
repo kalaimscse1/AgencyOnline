@@ -126,6 +126,7 @@ fun SettingsMainScreen(
                 SettingsModule.PrinterSetting,
                 SettingsModule.Print,
                 SettingsModule.FormLayout,
+                SettingsModule.Configuration,
                 SettingsModule.ResetData,
                 SettingsModule.ChangeCompany,
                 SettingsModule.ChangePassword,
@@ -149,6 +150,7 @@ fun SettingsMainScreen(
                 SettingsModule.PrinterSetting,
                 SettingsModule.Print,
                 SettingsModule.FormLayout,
+                SettingsModule.Configuration,
                 SettingsModule.ChangeCompany,
                 SettingsModule.ChangePassword,
                 SettingsModule.Support
@@ -312,6 +314,10 @@ fun SettingsModuleScreen(
             navController.navigate("form_settings")
         }
 
+        is SettingsModule.Configuration -> {
+            navController.navigate("configuration_setting")
+        }
+
         is SettingsModule.Tax -> {
             navController.navigate("tax_setting")
         }
@@ -471,6 +477,14 @@ sealed class SettingsModule(
         "Customize form column captions and alignment",
         Icons.Default.ViewColumn,
         listOf("form_name", "heading", "width", "alignment")
+    )
+
+    object Configuration : SettingsModule(
+        "configuration",
+        "Configuration Settings",
+        "Manage form configuration captions and options",
+        Icons.Default.Tune,
+        listOf("formname", "caption", "order", "ans")
     )
 
     object Staff : SettingsModule(
