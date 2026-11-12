@@ -1002,6 +1002,14 @@ fun AppNavigation(
             )
         }
 
+        composable("form_settings_manager") {
+            TblSettingsScreen(
+                onBackPressed = { navController.popBackStack() },
+                apiService = apiService,
+                sessionManager = sessionManager
+            )
+        }
+
         composable("customer_setting") {
             CustomerSettingsScreen(
                 onBackPressed = { navController.popBackStack() },

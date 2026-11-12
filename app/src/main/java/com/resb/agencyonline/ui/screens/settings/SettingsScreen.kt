@@ -127,6 +127,7 @@ fun SettingsMainScreen(
                 SettingsModule.Print,
                 SettingsModule.FormLayout,
                 SettingsModule.Configuration,
+                SettingsModule.FormSettingsManager,
                 SettingsModule.ResetData,
                 SettingsModule.ChangeCompany,
                 SettingsModule.ChangePassword,
@@ -151,6 +152,7 @@ fun SettingsMainScreen(
                 SettingsModule.Print,
                 SettingsModule.FormLayout,
                 SettingsModule.Configuration,
+                SettingsModule.FormSettingsManager,
                 SettingsModule.ChangeCompany,
                 SettingsModule.ChangePassword,
                 SettingsModule.Support
@@ -316,6 +318,10 @@ fun SettingsModuleScreen(
 
         is SettingsModule.Configuration -> {
             navController.navigate("configuration_setting")
+        }
+
+        is SettingsModule.FormSettingsManager -> {
+            navController.navigate("form_settings_manager")
         }
 
         is SettingsModule.Tax -> {
@@ -485,6 +491,14 @@ sealed class SettingsModule(
         "Manage form configuration captions and options",
         Icons.Default.Tune,
         listOf("formname", "caption", "order", "ans")
+    )
+
+    object FormSettingsManager : SettingsModule(
+        "form_settings_manager",
+        "Form Settings Data",
+        "Manage form settings fields, key-value data and forms",
+        Icons.Default.DynamicForm,
+        listOf("formname", "field", "data")
     )
 
     object Staff : SettingsModule(
