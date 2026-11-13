@@ -66,6 +66,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.resb.agencyonline.network.SessionManager
+import com.resb.agencyonline.ui.components.ResponsiveGridPresets
+import com.resb.agencyonline.ui.components.rememberResponsiveAspectRatio
+import com.resb.agencyonline.ui.components.rememberResponsiveSpacing
+import com.resb.agencyonline.ui.components.rememberResponsiveTextSize
 import com.resb.agencyonline.ui.theme.ErrorRed
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
@@ -202,14 +206,17 @@ fun DashboardScreen(
                     .padding(paddingValues),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                val responsiveColumns = ResponsiveGridPresets.DashboardColumns()
+                val responsiveSpacing = rememberResponsiveSpacing(12.dp, 16.dp, 24.dp)
+
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
+                    columns = responsiveColumns,
                     modifier = Modifier
                         .weight(1f)
-                        .padding(12.dp),
-                    contentPadding = PaddingValues(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(responsiveSpacing),
+                    contentPadding = PaddingValues(responsiveSpacing),
+                    horizontalArrangement = Arrangement.spacedBy(responsiveSpacing),
+                    verticalArrangement = Arrangement.spacedBy(responsiveSpacing)
                 ) {
                     items(dashboardItems) { item ->
                         DashboardCard(item) {
@@ -241,10 +248,17 @@ fun DashboardScreen(
 
 @Composable
 fun DashboardCard(item: DashboardItem, onClick: () -> Unit) {
+    val cardAspectRatio = rememberResponsiveAspectRatio(1.05f, 1.1f, 1.15f)
+    val iconSize = rememberResponsiveSpacing(56.dp, 64.dp, 72.dp)
+    val innerIconSize = rememberResponsiveSpacing(30.dp, 34.dp, 38.dp)
+    val cardPadding = rememberResponsiveSpacing(16.dp, 20.dp, 24.dp)
+    val textSize = rememberResponsiveTextSize(14.sp, 15.sp, 16.sp)
+    val spacing = rememberResponsiveSpacing(12.dp, 14.dp, 16.dp)
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(1.05f)
+            .aspectRatio(cardAspectRatio)
             .clickable { onClick() },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -253,13 +267,13 @@ fun DashboardCard(item: DashboardItem, onClick: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(cardPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(iconSize)
                     .clip(CircleShape)
                     .background(PrimaryGreen.copy(alpha = 0.1f)),
                 contentAlignment = Alignment.Center
@@ -268,16 +282,16 @@ fun DashboardCard(item: DashboardItem, onClick: () -> Unit) {
                     imageVector = item.icon,
                     contentDescription = item.title,
                     tint = if (item.route == "clear_sales_receipt") ErrorRed else PrimaryGreen,
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier.size(innerIconSize)
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(spacing))
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
-                fontSize = 14.sp
+                fontSize = textSize
             )
         }
     }
