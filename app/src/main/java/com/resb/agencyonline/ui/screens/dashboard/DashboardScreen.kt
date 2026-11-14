@@ -66,6 +66,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.resb.agencyonline.network.SessionManager
+import com.resb.agencyonline.ui.components.FocusOrderManager
+import com.resb.agencyonline.ui.components.FocusOrderConfig
+import com.resb.agencyonline.ui.components.FocusOrderUtils
 import com.resb.agencyonline.ui.components.ResponsiveGridPresets
 import com.resb.agencyonline.ui.components.rememberResponsiveAspectRatio
 import com.resb.agencyonline.ui.components.rememberResponsiveSpacing
@@ -196,47 +199,53 @@ fun DashboardScreen(
             )
         }
     ) { paddingValues ->
-        if (isAdmin) {
-            AdminDashboardContent(paddingValues = paddingValues)
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(ghostWhite)
-                    .padding(paddingValues),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                val responsiveColumns = ResponsiveGridPresets.DashboardColumns()
-                val responsiveSpacing = rememberResponsiveSpacing(12.dp, 16.dp, 24.dp)
-
-                LazyVerticalGrid(
-                    columns = responsiveColumns,
+        // FocusOrderManager for accessibility - handles keyboard navigation and focus trapping
+        FocusOrderManager(
+            config = FocusOrderUtils.drawerFocusOrder(),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            if (isAdmin) {
+                AdminDashboardContent(paddingValues = paddingValues)
+            } else {
+                Column(
                     modifier = Modifier
-                        .weight(1f)
-                        .padding(responsiveSpacing),
-                    contentPadding = PaddingValues(responsiveSpacing),
-                    horizontalArrangement = Arrangement.spacedBy(responsiveSpacing),
-                    verticalArrangement = Arrangement.spacedBy(responsiveSpacing)
+                        .fillMaxSize()
+                        .background(ghostWhite)
+                        .padding(paddingValues),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    items(dashboardItems) { item ->
-                        DashboardCard(item) {
-                            when (item.route) {
-                                "clear_sales_receipt" -> showClearConfirmation = true
-                                "open_drive" -> {
-                                    val intent =
-                                        context.packageManager.getLaunchIntentForPackage("com.google.android.apps.docs")
-                                    if (intent != null) {
-                                        context.startActivity(intent)
-                                    } else {
-                                        val browserIntent = Intent(
-                                            Intent.ACTION_VIEW,
-                                            "https://drive.google.com".toUri()
-                                        )
-                                        context.startActivity(browserIntent)
-                                    }
-                                }
+                    val responsiveColumns = ResponsiveGridPresets.DashboardColumns()
+                    val responsiveSpacing = rememberResponsiveSpacing(12.dp, 16.dp, 24.dp)
 
-                                else -> onNavigate(item.route)
+                    LazyVerticalGrid(
+                        columns = responsiveColumns,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(responsiveSpacing),
+                        contentPadding = PaddingValues(responsiveSpacing),
+                        horizontalArrangement = Arrangement.spacedBy(responsiveSpacing),
+                        verticalArrangement = Arrangement.spacedBy(responsiveSpacing)
+                    ) {
+                        items(dashboardItems) { item ->
+                            DashboardCard(item) {
+                                when (item.route) {
+                                    "clear_sales_receipt" -> showClearConfirmation = true
+                                    "open_drive" -> {
+                                        val intent =
+                                            context.packageManager.getLaunchIntentForPackage("com.google.android.apps.docs")
+                                        if (intent != null) {
+                                            context.startActivity(intent)
+                                        } else {
+                                            val browserIntent = Intent(
+                                                Intent.ACTION_VIEW,
+                                                "https://drive.google.com".toUri()
+                                            )
+                                            context.startActivity(browserIntent)
+                                        }
+                                    }
+
+                                    else -> onNavigate(item.route)
+                                }
                             }
                         }
                     }
