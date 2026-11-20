@@ -10,6 +10,7 @@ import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.util.getCurrentDateModern
 import com.resb.agencyonline.util.getCurrentTimeModern
 import com.resb.agencyonline.util.loadTransactionEditorData
+import com.resb.agencyonline.util.saveBillAmountForTransaction
 import com.resb.agencyonline.util.transactionDetailAmount
 import com.resb.agencyonline.util.toSafeDouble
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -1113,23 +1114,38 @@ class SaleOrderViewModel @Inject constructor(
                                     }
                                 }
                                 "billnoid", "billnoid1" -> {
+                                    val billNoIdStr = "${transaction?.transactionGroup?.voucher_id ?: ""}-${transaction?.transactionGroup?.starting_no ?: ""}-${getCurrentDateModern()}"
+                                    val totalAmt = (totalAmount + totalTaxAmount)
                                     val response = apiService.createBillNoId(
                                         TblBillnoid(
-                                            billnoid = "${transaction?.transactionGroup?.voucher_id ?: ""}-${transaction?.transactionGroup?.starting_no ?: ""}-${getCurrentDateModern()}",
+                                            billnoid = billNoIdStr,
                                             billno= salesMasterId,
                                             ledger_id = ledger.ledgerId ?: "",
                                             bill_date = getCurrentDateModern(),
                                             member = transaction?.transactionGroup?.voucher_id ?: "",
                                             member_id = salesMasterId,
                                             due_days= 0,
-                                            amount= (totalAmount + totalTaxAmount),
-                                            due_amount=(totalAmount + totalTaxAmount)
+                                            amount= totalAmt,
+                                            due_amount= totalAmt
                                         ),
                                         tenant
                                     )
                                     check(response.isSuccessful) {
                                         "Bill number details could not be saved for bill $salesMasterId"
                                     }
+
+                                    saveBillAmountForTransaction(
+                                        apiService = apiService,
+                                        tenant = tenant,
+                                        billnoid = billNoIdStr,
+                                        ledgerId = ledger.ledgerId ?: "0",
+                                        date = getCurrentDateModern(),
+                                        member = transaction?.transactionGroup?.voucher_id ?: "",
+                                        memberId = salesMasterId,
+                                        billNo = salesMasterId,
+                                        amountIn = totalAmt,
+                                        amountOut = 0.0
+                                    )
                                 }
                             }
                         }

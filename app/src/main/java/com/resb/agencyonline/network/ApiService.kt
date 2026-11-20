@@ -247,9 +247,9 @@ interface ApiService {
 
 
     // Check whether Item Category Group exists
-    @GET("menu/itemCategoryGroup/checkExistsOrNot/{item_cat_name}")
+    @GET("menu/itemCategoryGroup/checkExistsOrNot")
     suspend fun checkExistsOrNotItemCategoryGroup(
-        @Path("item_cat_name") itemCatName: String,
+        @Query("item_cat_name") itemCatName: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<ApiResponse<Boolean>>
 
@@ -976,6 +976,39 @@ interface ApiService {
     ): Response<TblBillnoid>
 
     /**
+     * TblBillAmount Management (billAmount)
+     */
+    @GET("billAmount")
+    suspend fun getAllBillAmounts(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TblBillAmount>>
+
+    @GET("billAmount/{billnoid}")
+    suspend fun getBillAmountById(
+        @Path("billnoid") billnoid: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblBillAmount>
+
+    @POST("billAmount")
+    suspend fun createBillAmount(
+        @Body billAmount: TblBillAmount,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblBillAmount>
+
+    @PUT("billAmount/{billnoid}")
+    suspend fun updateBillAmount(
+        @Path("billnoid") billnoid: String,
+        @Body billAmount: TblBillAmount,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblBillAmount>
+
+    @DELETE("billAmount/{billnoid}")
+    suspend fun deleteBillAmount(
+        @Path("billnoid") billnoid: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Void>
+
+    /**
      * Staff Management
      */
 
@@ -1106,9 +1139,9 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Unit>
 
-    @GET("customer-groups/checkExistsOrNot/{group_name}")
+    @GET("customer-groups/checkExistsOrNot")
     suspend fun checkCustomerGroupExists(
-        @Path("group_name") groupName: String,
+        @Query("group_name") groupName: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<ApiResponse<Boolean>>
 
@@ -1169,9 +1202,9 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Boolean>
 
-    @GET("master/ledger/getLedgerByName/{ledger_name}")
+    @GET("master/ledger/getLedgerByName")
     suspend fun getLedgerByName(
-        @Path("ledger_name") ledgerName: String,
+        @Query("ledger_name") ledgerName: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<TblLedgerDetails>
 
@@ -1181,9 +1214,9 @@ interface ApiService {
     ): Response<Map<String, Long>>
 
 
-    @GET("master/ledger/checkExistsOrNot/{ledger_name}")
+    @GET("master/ledger/checkExistsOrNot")
     suspend fun checkExistsOrNot(
-        @Path("ledger_name") ledgerName: String,
+        @Query("ledgerName") ledgerName: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<ApiResponse<Boolean>>
 
@@ -1233,9 +1266,9 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Map<String, Long>>
 
-    @GET("master/group/checkExistsOrNot/{group_name}")
+    @GET("master/group/checkExistsOrNot")
     suspend fun checkExistsOrNotGroup(
-        @Path("group_name") groupName: String,
+        @Query("groupName") groupName: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<ApiResponse<Boolean>>
 
@@ -1461,9 +1494,9 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<TblItemDetailsResponse>>
 
-    @GET("itemDetails/getAllItemDetailsByMemberId/{memberId}")
+    @GET("itemDetails/getAllItemDetailsByMemberId")
     suspend fun getAllItemDetailsByMemberId(
-        @Path("memberId") memberId: String,
+        @Query("memberId") memberId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<List<TblItemDetailsResponse>>
 
@@ -1758,9 +1791,9 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
-    @GET("upiType/checkExistsByUpiTypeName/{upi_type_name}")
+    @GET("upiType/checkExistsByUpiTypeName")
     suspend fun checkUpiTypeExists(
-        @Path("upi_type_name") name: String,
+        @Query("upi_type_name") name: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<ApiResponse<Boolean>>
 

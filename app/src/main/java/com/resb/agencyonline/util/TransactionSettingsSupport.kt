@@ -7,6 +7,7 @@ import com.resb.agencyonline.model.GstDetails
 import com.resb.agencyonline.model.InvTransactionDetailsRequest
 import com.resb.agencyonline.model.InvTransactionDetailsResponse
 import com.resb.agencyonline.model.InvTransactionSettingsResponse
+import com.resb.agencyonline.model.TblBillAmount
 import com.resb.agencyonline.network.ApiService
 import java.math.BigDecimal
 
@@ -276,6 +277,100 @@ suspend fun persistConfiguredTransactionDetails(
         tenant
     )
     check(gstResponse.isSuccessful) { "Unable to save GST details" }
+
+    val billnoidDetailRows = details.filter {
+        normalize(it.tableName) in setOf("billnoid", "billnoid1", "billamount")
+    }
+    billnoidDetailRows.forEach { row ->
+        val billnoidStr = row.billNo?.takeIf { it.isNotBlank() } ?: "${row.transactionId}-$memberId-$date"
+        val amtInDbl = amountIn(row).toDouble()
+        val amtOutDbl = amountOut(row).toDouble()
+
+        saveBillAmountForTransaction(
+            apiService = apiService,
+            tenant = tenant,
+            billnoid = billnoidStr,
+            ledgerId = member,
+            date = date,
+            member = member,
+            memberId = memberId,
+            billNo = billNo,
+            amountIn = amtInDbl,
+            amountOut = amtOutDbl
+        )
+    }
+}
+
+suspend fun saveBillAmountForTransaction(
+    apiService: ApiService,
+    tenant: String,
+    billnoid: String,
+    ledgerId: String,
+    date: String,
+    member: String,
+    memberId: String,
+    billNo: String,
+    amountIn: Double,
+    amountOut: Double
+) {
+    try {
+        val ledgerIdDbl = ledgerId.toDoubleOrNull() ?: 0.0
+        val billAmountObj = TblBillAmount(
+            billnoid = billnoid,
+            ledger_id = ledgerIdDbl,
+            date = date,
+            member = member,
+            member_id = memberId,
+            bill_no = billNo,
+            amount_in = amountIn,
+            amount_out = amountOut
+        )
+        val response = apiService.createBillAmount(billAmountObj, tenant)
+        if (!response.isSuccessful) {
+            apiService.updateBillAmount(billnoid, billAmountObj, tenant)
+        }
+    } catch (_: Exception) {}
+}
+
+suspend fun updateBillAmountForTransaction(
+    apiService: ApiService,
+    tenant: String,
+    billnoid: String,
+    ledgerId: String,
+    date: String,
+    member: String,
+    memberId: String,
+    billNo: String,
+    amountIn: Double,
+    amountOut: Double
+) {
+    try {
+        val ledgerIdDbl = ledgerId.toDoubleOrNull() ?: 0.0
+        val billAmountObj = TblBillAmount(
+            billnoid = billnoid,
+            ledger_id = ledgerIdDbl,
+            date = date,
+            member = member,
+            member_id = memberId,
+            bill_no = billNo,
+            amount_in = amountIn,
+            amount_out = amountOut
+        )
+        val response = apiService.updateBillAmount(billnoid, billAmountObj, tenant)
+        if (!response.isSuccessful) {
+            apiService.createBillAmount(billAmountObj, tenant)
+        }
+    } catch (_: Exception) {}
+}
+
+suspend fun deleteBillAmountForTransaction(
+    apiService: ApiService,
+    tenant: String,
+    billnoid: String
+) {
+    try {
+        apiService.deleteBillAmount(billnoid, tenant)
+    } catch (_: Exception) {}
 }
 
 fun signedTransactionSettingAmountForPurchase(
