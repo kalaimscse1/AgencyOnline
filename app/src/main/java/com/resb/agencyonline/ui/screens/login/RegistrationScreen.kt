@@ -130,6 +130,17 @@ fun RegistrationScreen(
                             enabled = !uiState.isOtpSent
                         )
 
+                        OutlinedTextField(
+                            value = uiState.contactNo,
+                            onValueChange = viewModel::updateContactNo,
+                            label = { Text("WhatsApp Number  *") },
+                            modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null) },
+                            singleLine = true,
+                            enabled = !uiState.isOtpSent
+                        )
+
                         if (uiState.emailError != null) {
                             Text(
                                 text = uiState.emailError ?: "",
@@ -158,22 +169,12 @@ fun RegistrationScreen(
                             enabled = !uiState.isOtpSent
                         )
 
-                        OutlinedTextField(
-                            value = uiState.contactNo,
-                            onValueChange = viewModel::updateContactNo,
-                            label = { Text("WhatsApp Number with Country Code *") },
-                            modifier = Modifier.fillMaxWidth(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                            leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null) },
-                            singleLine = true,
-                            enabled = !uiState.isOtpSent
-                        )
-
                         if (!uiState.isOtpSent) {
                             CountryStatePicker(
                                 selectedCountry   = uiState.country,
                                 selectedState     = uiState.state,
-                                onCountrySelected = { name -> viewModel.updateCountry(name) },
+                                onCountrySelected = { name,code -> viewModel.updateCountry(name)
+                                                       viewModel.updateContactNo("$code${uiState.contactNo}")},
                                 onStateSelected   = { name, _ -> viewModel.updateState(name) },
                                 modifier          = Modifier.fillMaxWidth()
                             )

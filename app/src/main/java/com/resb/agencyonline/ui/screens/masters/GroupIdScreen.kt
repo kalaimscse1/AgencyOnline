@@ -283,7 +283,7 @@ fun GroupFormDialog(
         title = if (group != null) "Edit Group" else "Add Group",
         onSave = {
             val updatedGroup = TblGroupRequest(
-                group_id = group?.group_id ?: "0",
+                group_id = group?.group_id ?: "",
                 group_name = groupCode,
                 group_fullname = groupCode,
                 group_order = groupOrder.toIntOrNull() ?: 0,

@@ -341,7 +341,7 @@ fun CompanySettingDialog(
         CountryStatePicker(
             selectedCountry   = country,
             selectedState     = state,
-            onCountrySelected = { name -> country = name },
+            onCountrySelected = { name,code -> country = name },
             onStateSelected   = { name, _ -> state = name },
             modifier          = Modifier.fillMaxWidth()
         )

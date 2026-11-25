@@ -434,7 +434,7 @@ fun LedgerDialog(
             CountryStatePicker(
                 selectedCountry   = country,
                 selectedState     = stateName,
-                onCountrySelected = { name -> country = name },
+                onCountrySelected = { name,code -> country = name },
                 onStateSelected   = { name, code -> stateName = name; stateCode = code },
                 modifier          = Modifier.fillMaxWidth()
             )

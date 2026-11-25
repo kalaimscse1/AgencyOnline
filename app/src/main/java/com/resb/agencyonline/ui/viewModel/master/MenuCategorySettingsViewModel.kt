@@ -58,18 +58,19 @@ class MenuCategorySettingsViewModel @Inject constructor(
         }
     }
 
-    suspend fun getNextCategoryCode(): String {
-        return categoryRepository.getNextCategoryCode()
-    }
-
     fun clearErrorMessage() {
         _errorMessage.value = null
     }
     fun addCategory(menuCategoryRequest: MenuCategoryRequest) {
         viewModelScope.launch {
             try {
+                val nextCode = categoryRepository.getNextCategoryCode()
 
-                categoryRepository.insertCategory(menuCategoryRequest)
+                val categoryToInsert = if (menuCategoryRequest.item_cat_id.isBlank()) {
+                    menuCategoryRequest.copy(item_cat_id = nextCode)
+                } else menuCategoryRequest
+
+                categoryRepository.insertCategory(categoryToInsert)
                 _errorMessage.value = "Menu Category added successfully"
                 loadCategories()
             } catch (e: Exception) {

@@ -44,7 +44,15 @@ class TaxSettingsViewModel @Inject constructor(
     fun addTax(tax: Tax) {
         viewModelScope.launch {
             try {
-                val newTax = taxRepository.createTax(tax)
+                val currentTaxes = (_uiState.value as? UiState.Success)?.taxes ?: emptyList()
+                val maxId = currentTaxes.mapNotNull { it.tax_id.toLongOrNull() }.maxOrNull() ?: 0L
+                val nextId = (maxId + 1).toString()
+
+                val taxToInsert = if (tax.tax_id.isBlank() || tax.tax_id == "0") {
+                    tax.copy(tax_id = nextId)
+                } else tax
+
+                val newTax = taxRepository.createTax(taxToInsert)
                 if (newTax != null) {
                     loadTaxes()
                 }

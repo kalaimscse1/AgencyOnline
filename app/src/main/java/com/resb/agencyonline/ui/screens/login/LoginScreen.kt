@@ -213,7 +213,7 @@ fun LoginScreen(
         ) {
             // Logo
             Image(
-                painter = painterResource(id = R.drawable.agencylogos),
+                painter = painterResource(id = R.drawable.logo_transparent_svg),
                 contentDescription = "Restaurant Logo",
                 modifier = Modifier
                     .size(200.dp)

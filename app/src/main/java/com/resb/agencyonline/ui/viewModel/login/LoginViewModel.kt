@@ -203,7 +203,7 @@ class LoginViewModel @Inject constructor(
                         val staff = authResponse.user
                         
                         // Ensure password is saved for silent login updates
-                        if (staff.password.isNullOrBlank()) {
+                        if (staff.password.isBlank()) {
                             staff.password = uiState.value.password
                         }
 
@@ -255,7 +255,7 @@ class LoginViewModel @Inject constructor(
         val companyCodeInput = sessionManager.getEmail() // Original input code
         val tenantId = sessionManager.getCompanyCode()   // Resolved master code
 
-        if (user != null && !companyCodeInput.isNullOrBlank() && !tenantId.isNullOrBlank()) {
+        if (user != null && companyCodeInput.isNotBlank() && !tenantId.isNullOrBlank()) {
             viewModelScope.launch {
                 try {
                   val res =   RetrofitClient.apiService.login(

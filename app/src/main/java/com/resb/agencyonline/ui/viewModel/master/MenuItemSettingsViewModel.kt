@@ -136,7 +136,11 @@ class MenuItemSettingsViewModel @Inject constructor(
     fun addMenuItem(menuItem: TblMenuItemRequest) {
         viewModelScope.launch {
             try {
-                menuItemRepository.insertMenuItem(menuItem)
+                val nextcode = menuItemRepository.getNextMenuItemCode()
+                val itemToInsert = menuItem.copy(
+                    menu_item_id = menuItem.menu_item_id.ifBlank { nextcode }
+                )
+                menuItemRepository.insertMenuItem(itemToInsert)
                 _errorMessage.value = "Menu item added successfully"
                 loadMenuItems()
             } catch (e: Exception) {

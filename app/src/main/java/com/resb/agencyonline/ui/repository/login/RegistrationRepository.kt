@@ -68,4 +68,22 @@ class RegistrationRepository @Inject constructor(
             ""
         }
     }
+
+    /**
+     * Checks if an email already exists in the company master table.
+     * Returns true if email exists, false if available.
+     */
+    suspend fun checkEmailExists(mailId: String): Boolean {
+        try {
+            val response = RetrofitClient.masterApiService.checkIsBlockByMailId(
+                mailId = mailId,
+                tenantId = "KTS-COMPANY_MASTER"
+            )
+            return response.success && response.data != null
+        } catch (e: Exception) {
+            // On error, assume email is available to not block registration
+            return false
+        }
+    }
+
 }

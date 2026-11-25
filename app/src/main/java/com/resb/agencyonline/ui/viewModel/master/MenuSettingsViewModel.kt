@@ -57,7 +57,12 @@ class MenuSettingsViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             try {
-                menuRepository.insertMenu(menu)
+                val nextCode = menuRepository.getNextMenuCode()
+                val menuToInsert = if (menu.menu_id.isBlank()) {
+                    menu.copy(menu_id = nextCode)
+                } else menu
+
+                menuRepository.insertMenu(menuToInsert)
                 _errorMessage.value = "Item Group added successfully"
                 loadMenus()
             } catch (e: Exception) {

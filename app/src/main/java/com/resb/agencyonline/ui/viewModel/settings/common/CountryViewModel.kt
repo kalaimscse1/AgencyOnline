@@ -2,6 +2,7 @@ package com.resb.agencyonline.ui.viewModel.settings.common
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.resb.agencyonline.model.Countries
 import com.resb.agencyonline.model.Country
 import com.resb.agencyonline.model.State
 import com.resb.agencyonline.ui.repository.settings.CountryRepository
@@ -33,6 +34,12 @@ class CountryViewModel @Inject constructor(
     private val _states = MutableStateFlow<List<State>>(emptyList())
     val states: StateFlow<List<State>> = _states.asStateFlow()
 
+    private val _countriesCode = MutableStateFlow("")
+    val countriesCode: StateFlow<String> = _countriesCode.asStateFlow()
+
+    private val _dialCodes = MutableStateFlow<List<com.resb.agencyonline.model.Dial>>(emptyList())
+    val dialCodes: StateFlow<List<com.resb.agencyonline.model.Dial>> = _dialCodes.asStateFlow()
+
     /** Call once (lazy) — safe to call multiple times; skips if already loaded. */
     fun loadCountries() {
         if (_uiState.value is UiState.Success) return
@@ -42,11 +49,43 @@ class CountryViewModel @Inject constructor(
                 val list = countryRepository.getCountries()
                 _countries.value = list
                 _uiState.value = UiState.Success(list)
+                try {
+                    val codes = countryRepository.getDialCode(Countries(country = ""))
+                    _dialCodes.value = codes
+                } catch (_: Exception) {}
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to load countries")
             }
         }
     }
+
+    suspend fun fetchDialCodeForCountry(countryName: String): String {
+        val cached = _dialCodes.value.find { it.name.equals(countryName, ignoreCase = true) }?.dial_code
+        if (!cached.isNullOrBlank()) {
+            _countriesCode.value = cached
+            return cached
+        }
+        return try {
+            val response = countryRepository.getDialCode(Countries(country = countryName))
+            val res = response.find { it.name.equals(countryName, ignoreCase = true) }
+            val code = res?.dial_code.orEmpty()
+            if (code.isNotBlank()) _countriesCode.value = code
+            code
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    fun getCountriesCode(country: String) {
+        viewModelScope.launch {
+            try {
+                val code = fetchDialCodeForCountry(country)
+                _countriesCode.value = code
+            } catch (_: Exception) {}
+        }
+    }
+
+
 
     /** Call when the user picks a country to populate the states list. */
     fun selectCountry(country: Country) {
@@ -57,4 +96,5 @@ class CountryViewModel @Inject constructor(
     fun clearStates() {
         _states.value = emptyList()
     }
+
 }

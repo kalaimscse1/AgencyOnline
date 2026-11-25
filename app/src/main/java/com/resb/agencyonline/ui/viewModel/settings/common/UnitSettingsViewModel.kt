@@ -44,7 +44,15 @@ class UnitSettingsViewModel @Inject constructor(
     fun addUnit(unit: TblUnit) {
         viewModelScope.launch {
             try {
-                val newUnit = unitRepository.createUnit(unit)
+                val currentUnits = (_uiState.value as? UiState.Success)?.units ?: emptyList()
+                val maxId = currentUnits.mapNotNull { it.unit_id.toLongOrNull() }.maxOrNull() ?: 0L
+                val nextId = (maxId + 1).toString()
+
+                val unitToInsert = if (unit.unit_id.isBlank() || unit.unit_id == "0") {
+                    unit.copy(unit_id = nextId)
+                } else unit
+
+                val newUnit = unitRepository.createUnit(unitToInsert)
                 if (newUnit != null) {
                     loadUnits()
                 }

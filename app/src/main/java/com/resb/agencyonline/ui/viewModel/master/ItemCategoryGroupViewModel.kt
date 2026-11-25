@@ -97,7 +97,8 @@ class ItemCategoryGroupViewModel @Inject constructor(
     fun addItemCategoryGroup(group: TblInvItemCategoryGroup) {
         viewModelScope.launch {
             try {
-                val response = repository.createItemCategoryGroup(group)
+                val nextCode = repository.getNextCategoryGroupCode()
+                val response = repository.createItemCategoryGroup(group.copy(item_cat_group_id = nextCode))
                 if (response.isSuccessful) {
                     _errorMessage.value = "Item Category Group added successfully"
                     loadItemCategoryGroups()
