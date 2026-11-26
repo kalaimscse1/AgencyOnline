@@ -77,7 +77,8 @@ fun RegistrationScreen(
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen),
+                windowInsets = WindowInsets(0.dp)
             )
         }
     ) { paddingValues ->
@@ -126,9 +127,23 @@ fun RegistrationScreen(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                             leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
                             singleLine = true,
-                            isError = uiState.emailError != null,
+                            isError = uiState.emailError != null || uiState.emailExistsError != null,
                             enabled = !uiState.isOtpSent
                         )
+                        if (uiState.emailError != null) {
+                            Text(
+                                text = uiState.emailError ?: "",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                        if (uiState.emailExistsError != null) {
+                            Text(
+                                text = uiState.emailExistsError ?: "",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
 
                         OutlinedTextField(
                             value = uiState.contactNo,
@@ -140,14 +155,6 @@ fun RegistrationScreen(
                             singleLine = true,
                             enabled = !uiState.isOtpSent
                         )
-
-                        if (uiState.emailError != null) {
-                            Text(
-                                text = uiState.emailError ?: "",
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
 
                         OutlinedTextField(
                             value = uiState.ownerName,

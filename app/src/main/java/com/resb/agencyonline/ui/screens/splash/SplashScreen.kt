@@ -23,9 +23,15 @@ import com.resb.agencyonline.R
 
 @Composable
 fun SplashScreen(
-    onSplashFinished: () -> Unit
+    onSplashFinished: () -> Unit,
+    isAlreadyLoggedIn: Boolean = false
 ) {
-    LaunchedEffect(true) {
+    LaunchedEffect(Unit) {
+        // When user is already logged in, wait for silentLoginUpdate to complete
+        // This ensures user role and settings are loaded before navigating to dashboard
+        if (isAlreadyLoggedIn) {
+            delay(2500) // Wait for background sync to complete (increased from 1.5s)
+        }
         onSplashFinished()
     }
 

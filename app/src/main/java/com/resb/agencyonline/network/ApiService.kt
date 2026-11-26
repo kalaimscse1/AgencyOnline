@@ -50,6 +50,26 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Unit>
 
+    /**
+     * Branch Management
+     */
+
+    @POST("branches/create")
+    suspend fun createBranch(
+        @Body branch: TblBranchRequest,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<TblBranchResponse>
+
+    @GET("branches/getBranchCode")
+    suspend fun getBranchCode(
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Map<String, String>>
+
+    @GET("branches/getByCompanyMasterCode/{companyMasterCode}")
+    suspend fun getBranches(
+        @Path("companyMasterCode") companyMasterCode: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<List<TblBranchResponse>>
 
     /**
      * Auditing Management
@@ -148,6 +168,14 @@ interface ApiService {
 
     @GET("menu/itemCategory/getMaxOrderBy")
     suspend fun getMenuCategoryOrderBy(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, Long>>
+
+    // Check whether Item Category exists (by groupId and name)
+    @GET("menu/itemCategory/checkExistsOrNot")
+    suspend fun checkExistsOrNotItemCategory(
+        @Query("item_cat_group_id") itemCatGroupId: String,
+        @Query("item_cat_name") itemCatName: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
 
     /**
      * MenuItem Management
@@ -1157,7 +1185,6 @@ interface ApiService {
 
     @GET("companyMaster/getCompanyCodeForInv")
     suspend fun getCompanyCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
-
 
     /**
      * Reset Data Management

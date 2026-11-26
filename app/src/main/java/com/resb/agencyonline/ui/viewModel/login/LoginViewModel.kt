@@ -248,7 +248,7 @@ class LoginViewModel @Inject constructor(
     }
 
     /**
-     * Silently updates the last login timestamp on app reopen if the user is already logged in.
+     * Silently updates the last login timestamp and loads settings on app reopen if the user is already logged in.
      */
     fun silentLoginUpdate() {
         val user = sessionManager.getUser()
@@ -258,7 +258,7 @@ class LoginViewModel @Inject constructor(
         if (user != null && companyCodeInput.isNotBlank() && !tenantId.isNullOrBlank()) {
             viewModelScope.launch {
                 try {
-                  val res =   RetrofitClient.apiService.login(
+                    val res = RetrofitClient.apiService.login(
                         tenantId = tenantId,
                         request = LoginRequest(
                             companyCode = companyCodeInput,
@@ -269,6 +269,20 @@ class LoginViewModel @Inject constructor(
                     )
                     if (res.success) {
                         sessionManager.saveUser(res.data?.user!!)
+
+                        // Also load general settings and inventory settings for drawer content
+                        val generalSetting = RetrofitClient.apiService.getGeneralSettings(tenantId)
+                        val general = generalSetting.body()
+                        if (general != null && general.isNotEmpty()) {
+                            sessionManager.saveGeneralSetting(general[0])
+                            if (general[0].is_inventory) {
+                                val inventorySetting = RetrofitClient.apiService.getInventorySettings(tenantId)
+                                val invSetting = inventorySetting.body()
+                                if (invSetting != null && invSetting.isNotEmpty()) {
+                                    sessionManager.saveInventorySetting(invSetting[0])
+                                }
+                            }
+                        }
                     }
                 } catch (_: Exception) {
                     // Fail silently for background updates

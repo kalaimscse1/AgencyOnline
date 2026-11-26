@@ -321,7 +321,8 @@ fun CategoryDialog(
     onDismiss: () -> Unit,
     group: List<TblInvItemCategoryGroup>,
     onConfirm: (category: MenuCategoryRequest) -> Unit,
-    order: String
+    order: String,
+    viewModel: MenuCategorySettingsViewModel = hiltViewModel()
 ) {
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -349,6 +350,11 @@ fun CategoryDialog(
     var nameError by remember { mutableStateOf<String?>(null) }
     var orderError by remember { mutableStateOf<String?>(null) }
 
+    // Check Exists States
+    var showExistsDialog by remember { mutableStateOf(false) }
+    val checkExistsResult by viewModel.checkExistsResult.collectAsStateWithLifecycle()
+    val excludeId = category?.item_cat_id ?: ""
+
     fun validate(): String? {
         if (name.isBlank()) {
             nameError = "Category Name is required"
@@ -363,6 +369,21 @@ fun CategoryDialog(
         return null
     }
 
+    // Check if category exists when name or groupId changes
+    LaunchedEffect(name, groupId) {
+        if (name.isNotBlank() && groupId.isNotBlank()) {
+            viewModel.checkItemCategoryExists(groupId, name, excludeId)
+        }
+    }
+
+    // Show dialog when check result is true
+    LaunchedEffect(checkExistsResult) {
+        if (checkExistsResult == true) {
+            showExistsDialog = true
+            viewModel.clearCheckExistsResult()
+        }
+    }
+
     LaunchedEffect(Unit) {
         focusRequesters["name"]?.requestFocus()
     }
@@ -373,7 +394,10 @@ fun CategoryDialog(
         onSave = {
             val errorField = validate()
             if (errorField == null) {
-                onConfirm(MenuCategoryRequest(item_cat_id = "", item_cat_name = name, fullname=fullname, tamil_text=tamilText, order_by = orderBy, item_cat_group_id  = groupId, is_active = isActive))
+                // Check exists before confirming
+                if (name.isNotBlank() && groupId.isNotBlank()) {
+                    viewModel.checkItemCategoryExists(groupId, name, excludeId)
+                }
             } else {
                 focusRequesters[errorField]?.requestFocus()
             }
@@ -479,5 +503,24 @@ fun CategoryDialog(
 
             Spacer(Modifier.height(12.dp))
         }
+    }
+
+    // Exists Dialog
+    if (showExistsDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showExistsDialog = false },
+            title = { Text("Duplicate Entry", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) },
+            text = { Text("Category name '$name' already exists in this group. Please choose a different name.", style = MaterialTheme.typography.bodyMedium) },
+            confirmButton = {
+                Button(
+                    onClick = { showExistsDialog = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                ) {
+                    Text("OK", color = MaterialTheme.colorScheme.onPrimary)
+                }
+            },
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+            containerColor = MaterialTheme.colorScheme.surface
+        )
     }
 }

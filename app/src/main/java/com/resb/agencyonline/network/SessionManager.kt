@@ -38,6 +38,9 @@ class SessionManager @Inject constructor(
         private const val KEY_BASE_URL = "base_url"
         private const val DEFAULT_BASE_URL = "http://72.61.172.248:5030/api/"
 
+        private const val KEY_COMPANY_MASTER_CODE = "company_master_code"
+        private const val KEY_MAIN_COMPANY_NAME = "main_company_name"
+
         private const val KEY_INVENETORY_SETTING = "inventory_setting"
 
         private const val KEY_ACCOUNT_SETTING = "account_setting"
@@ -308,6 +311,40 @@ class SessionManager @Inject constructor(
     fun getBaseUrl(): String {
         checkInitialization()
         return (memoryCache[KEY_BASE_URL] as? String) ?: DEFAULT_BASE_URL
+    }
+
+    /**
+     * Save company master code (for branch switching)
+     */
+    fun saveCompanyMasterCode(code: String) {
+        checkInitialization()
+        memoryCache[KEY_COMPANY_MASTER_CODE] = code
+        prefs.edit { putString(KEY_COMPANY_MASTER_CODE, code) }
+    }
+
+    /**
+     * Get company master code
+     */
+    fun getCompanyMasterCode(): String? {
+        checkInitialization()
+        return memoryCache[KEY_COMPANY_MASTER_CODE] as? String
+    }
+
+    /**
+     * Save main company name (for branch switching)
+     */
+    fun saveMainCompanyName(name: String) {
+        checkInitialization()
+        memoryCache[KEY_MAIN_COMPANY_NAME] = name
+        prefs.edit { putString(KEY_MAIN_COMPANY_NAME, name) }
+    }
+
+    /**
+     * Get main company name
+     */
+    fun getMainCompanyName(): String? {
+        checkInitialization()
+        return memoryCache[KEY_MAIN_COMPANY_NAME] as? String
     }
 
     /**

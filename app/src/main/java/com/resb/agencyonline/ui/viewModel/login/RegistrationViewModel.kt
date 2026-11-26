@@ -66,6 +66,26 @@ class RegistrationViewModel @Inject constructor(
 
     fun updateMailId(value: String) {
         _uiState.value = _uiState.value.copy(mailId = value)
+        // Check if email already exists when user types (with a small delay)
+        if (value.isNotBlank() && Patterns.EMAIL_ADDRESS.matcher(value).matches()) {
+            checkEmailExists(value)
+        } else {
+            _uiState.value = _uiState.value.copy(emailExistsError = null)
+        }
+    }
+
+    private fun checkEmailExists(email: String) {
+        viewModelScope.launch {
+            try {
+                val exists = registrationRepository.checkEmailExists(email)
+                _uiState.value = _uiState.value.copy(
+                    emailExistsError = if (exists) "Email already registered" else null
+                )
+            } catch (e: Exception) {
+                // On error, don't block the user - just clear any existing error
+                _uiState.value = _uiState.value.copy(emailExistsError = null)
+            }
+        }
     }
 
     fun updateCountry(value: String) {
@@ -139,7 +159,19 @@ class RegistrationViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(emailError = "Invalid Email Address")
             return
         }
-        
+
+        // Check if email already exists in company master table
+        if (_uiState.value.emailExistsError != null) {
+            _registrationResult.value = "Email already registered"
+            return
+        }
+
+        // Check if contact number already exists in company master table
+        if (_uiState.value.contactNoExistsError != null) {
+            _registrationResult.value = "Contact number already registered"
+            return
+        }
+
         if (phone.isBlank() || phone.length < 10) {
             _registrationResult.value = "Invalid Contact Number (minimum 10 digits required)"
             return
@@ -352,6 +384,8 @@ data class RegistrationUiState(
     val isLoading: Boolean = false,
     val password: String = "",
     val emailError: String? = null,
+    val emailExistsError: String? = null,
+    val contactNoExistsError: String? = null,
     val generatedEmailOtp: String = "",
     val generatedMobileOtp: String = "",
     val generatedAdminOtp: String = "",

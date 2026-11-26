@@ -89,7 +89,7 @@ fun DashboardScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    val isAdmin = remember { sessionManager.getUser()?.role?.equals("Admin", ignoreCase = true) == true }
+    val isAdmin = sessionManager.getUser()?.role?.equals("Admin", ignoreCase = true) == true
 
     var showClearConfirmation by remember { mutableStateOf(false) }
     var showLogoutConfirmation by remember { mutableStateOf(false) }

@@ -124,4 +124,14 @@ class MenuCategoryRepository @Inject constructor(
             ""
         }
     }
+
+    // Check if Item Category exists by groupId and name
+    suspend fun checkItemCategoryExists(groupId: String, name: String): Boolean {
+        return try {
+            val response = apiService.checkExistsOrNotItemCategory(groupId, name, sessionManager.getCompanyCode() ?: "")
+            response.isSuccessful && (response.body()?.data == true)
+        } catch (e: Exception) {
+            false
+        }
+    }
 }

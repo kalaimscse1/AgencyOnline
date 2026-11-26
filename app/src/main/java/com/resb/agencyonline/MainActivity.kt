@@ -3,6 +3,7 @@ package com.resb.agencyonline
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.KeyEvent
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -34,13 +35,17 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -51,9 +56,13 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import coil.compose.AsyncImage
+import com.resb.agencyonline.model.GeneralSettings
+import com.resb.agencyonline.model.InventorySettings
+import com.resb.agencyonline.model.TblBranchResponse
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.RetrofitClient
 import com.resb.agencyonline.network.SessionManager
+import retrofit2.Response
 import com.resb.agencyonline.ui.screens.accounts.DayEntryModifyScreen
 import com.resb.agencyonline.ui.screens.accounts.DayEntryScreen
 import com.resb.agencyonline.ui.screens.reports.accounts.ReportsScreen
@@ -72,11 +81,11 @@ import com.resb.agencyonline.ui.screens.settings.SettingsScreen
 import com.resb.agencyonline.ui.screens.settings.common.*
 import com.resb.agencyonline.ui.screens.settings.common.printer.*
 import com.resb.agencyonline.ui.screens.settings.inventory.*
-import com.resb.agencyonline.ui.screens.splash.SplashScreen
+import com.resb.agencyonline.ui.screens.support.SupportScreen
 import com.resb.agencyonline.ui.screens.stockJournal.StockJournalEditScreen
 import com.resb.agencyonline.ui.screens.stockJournal.StockJournalListScreen
 import com.resb.agencyonline.ui.screens.stockJournal.StockJournalScreen
-import com.resb.agencyonline.ui.screens.support.SupportScreen
+import com.resb.agencyonline.ui.screens.splash.SplashScreen
 import com.resb.agencyonline.ui.theme.AgencyOnlineTheme
 import com.resb.agencyonline.ui.theme.ErrorRed
 import com.resb.agencyonline.ui.theme.PrimaryGreen
@@ -111,99 +120,197 @@ class MainActivity : ComponentActivity() {
         return super.onKeyDown(keyCode, event)
     }
 
+    @SuppressLint("ConfigurationScreenWidthHeight")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         val sessionManager = SessionManager(this)
+
         enableEdgeToEdge()
         setContent {
             AgencyOnlineTheme {
                 val navController = rememberNavController()
-                val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-                val scope = rememberCoroutineScope()
 
-                // Dynamic login status
+                // Dynamic login status - reactive to session changes
                 var isLoggedIn by remember { mutableStateOf(sessionManager.getUserLogin()) }
 
                 // Get the current route to conditionally disable drawer gestures and show/hide bottom bar
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
 
-                var isCollapsed by remember { mutableStateOf(false) }
-                val drawerWidth by animateDpAsState(
-                    targetValue = if (isCollapsed) 80.dp else 300.dp,
-                    label = "drawer_width"
+                val drawerState = rememberDrawerState(DrawerValue.Closed)
+                val scope = rememberCoroutineScope()
+                val context = LocalContext.current
+                val configuration = LocalConfiguration.current
+                val screenWidth = configuration.screenWidthDp
+                val screenHeight = configuration.screenHeightDp
+                val isLargeScreen = screenWidth >= 600
+                val isTablet = screenWidth >= 600 && screenHeight >= 960
+                val isLandscape = screenWidth > screenHeight
+                val isCollapsed = remember { mutableStateOf(false) }
+
+                val drawerWidth = when {
+                    isTablet -> if (isCollapsed.value) 80.dp else 320.dp
+                    isLargeScreen -> if (isCollapsed.value) 72.dp else 280.dp
+                    isLandscape -> if (isCollapsed.value) 72.dp else (screenWidth * 0.6f).dp.coerceAtMost(
+                        300.dp
+                    )
+
+                    else -> if (isCollapsed.value) 72.dp else (screenWidth * 0.8f).dp.coerceAtMost(
+                        300.dp
+                    )
+                }
+                val animatedDrawerWidth by animateDpAsState(
+                    targetValue = drawerWidth,
+                    label = "drawerWidth"
                 )
 
-                // Re-check login status whenever we are on relevant screens or session changes
-                LaunchedEffect(currentRoute) {
-                    isLoggedIn = sessionManager.getUserLogin()
-                }
-
-                val logoutAction = {
-                    sessionManager.saveUserLogin(false)
-                    isLoggedIn = false
-                    navController.navigate("login") {
-                        popUpTo(0) { inclusive = true }
+                // Reactive login state - observe session changes directly
+                // This ensures isLoggedIn updates immediately after login/logout without relying on route changes
+                LaunchedEffect(Unit) {
+                    val snapshot = snapshotFlow { sessionManager.getUserLogin() }
+                    snapshot.collect { loginState ->
+                        isLoggedIn = loginState
                     }
                 }
 
                 val showBottomBar =
-                    isLoggedIn && currentRoute?.startsWith("splash") != true && currentRoute?.startsWith("login") != true && currentRoute?.startsWith("registration") != true
+                    isLoggedIn && currentRoute?.startsWith("splash") != true && currentRoute?.startsWith(
+                        "login"
+                    ) != true && currentRoute?.startsWith("registration") != true
 
-                ModalNavigationDrawer(
-                    drawerState = drawerState,
-                    gesturesEnabled = currentRoute != "settings" && currentRoute != "splash" && currentRoute != "login",
-                    drawerContent = {
-                        DrawerContent(
-                            isCollapsed = isCollapsed,
-                            drawerWidth = drawerWidth,
-                            onCollapseToggle = { isCollapsed = !isCollapsed },
-                            onDestinationClicked = { route ->
-                                scope.launch { drawerState.close() }
-                                if (navController.currentDestination?.route != route) {
-                                    if (route == "dashboard") {
-                                        navController.navigate("dashboard") {
-                                            popUpTo(navController.graph.findStartDestination().id) {
+                // Determine if drawer should be shown based on current route
+                val showDrawer = currentRoute != null && currentRoute !in listOf(
+                    "login",
+                    "splash",
+                    "registration"
+                )
+
+                val drawerContent = @Composable {
+                    DrawerContent(
+                        isCollapsed = isCollapsed.value,
+                        drawerWidth = animatedDrawerWidth,
+                        onCollapseToggle = { isCollapsed.value = !isCollapsed.value },
+                        onDestinationClicked = { route ->
+                            scope.launch { drawerState.close() }
+                            if (route == "logout") {
+                                scope.launch {
+                                    val sharedPref =
+                                        context.getSharedPreferences("user_prefs", MODE_PRIVATE)
+                                    sessionManager.saveUserLogin(false)
+                                    sharedPref.edit { clear() }
+                                    Toast.makeText(
+                                        context,
+                                        "Logged out successfully",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    navController.navigate("login") {
+                                        popUpTo(0) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
+                                }
+                            } else {
+                                navController.navigate(route) {
+                                    popUpTo(navController.graph.startDestinationId) {
+                                        inclusive = false
+                                    }
+                                    launchSingleTop = true
+                                }
+                            }
+                        },
+                        navController = navController,
+                        sessionManager = sessionManager,
+                        apiService = apiService
+                    )
+                }
+                Scaffold(
+                    bottomBar = {
+                        if (showBottomBar) {
+                            CustomBottomNavigationBar(navController, sessionManager)
+                        }
+                    }
+                ) { paddingValues ->
+                    Box(modifier = Modifier.padding(paddingValues)) {
+                        if (showDrawer) {
+                            ModalNavigationDrawer(
+                                drawerState = drawerState,
+                                drawerContent = drawerContent,
+                                gesturesEnabled = true,
+                            ) {
+                                AppNavigation(
+                                    drawerState,
+                                    navController,
+                                    sessionManager,
+                                    apiService = apiService,
+                                    onDestinationClicked = { route ->
+                                        scope.launch { drawerState.close() }
+                                        if (route == "logout") {
+                                            scope.launch {
+                                                val sharedPref =
+                                                    context.getSharedPreferences(
+                                                        "user_prefs",
+                                                        MODE_PRIVATE
+                                                    )
+                                                sessionManager.saveUserLogin(false)
+                                                sharedPref.edit { clear() }
+                                                Toast.makeText(
+                                                    context,
+                                                    "Logged out successfully",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                                navController.navigate("login") {
+                                                    popUpTo(0) { inclusive = true }
+                                                    launchSingleTop = true
+                                                }
+                                            }
+                                        } else {
+                                            navController.navigate(route) {
+                                                popUpTo(navController.graph.startDestinationId) {
+                                                    inclusive = false
+                                                }
+                                                launchSingleTop = true
+                                            }
+                                        }
+
+                                    }
+                                )
+                            }
+                        } else {
+                            AppNavigation(
+                                drawerState,
+                                navController,
+                                sessionManager,
+                                apiService,
+                                onDestinationClicked = { route ->
+                                    scope.launch { drawerState.close() }
+                                    if (route == "logout") {
+                                        scope.launch {
+                                            val sharedPref =
+                                                context.getSharedPreferences(
+                                                    "user_prefs",
+                                                    MODE_PRIVATE
+                                                )
+                                            sessionManager.saveUserLogin(false)
+                                            sharedPref.edit { clear() }
+                                            Toast.makeText(
+                                                context,
+                                                "Logged out successfully",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                            navController.navigate("login") {
+                                                popUpTo(0) { inclusive = true }
+                                                launchSingleTop = true
+                                            }
+                                        }
+                                    } else {
+                                        navController.navigate(route) {
+                                            popUpTo(navController.graph.startDestinationId) {
                                                 inclusive = false
                                             }
                                             launchSingleTop = true
                                         }
-                                    } else {
-                                        navController.navigate(route) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
                                     }
                                 }
-                            },
-                            navController = navController,
-                            scope = scope,
-                            drawerState = drawerState,
-                            isLoggedIn = isLoggedIn,
-                            sessionManager = sessionManager,
-                            onLogout = logoutAction
-                        )
-                    }
-                ) {
-                    Scaffold(
-                        bottomBar = {
-                            if (showBottomBar) {
-                                CustomBottomNavigationBar(navController)
-                            }
-                        }
-                    ) { paddingValues ->
-                        Box(modifier = Modifier.padding(paddingValues)) {
-                            AppNavigation(
-                                drawerState = drawerState,
-                                navController = navController,
-                                sessionManager = sessionManager,
-                                apiService = apiService,
-                                startDestination = "splash",
-                                onLogout = logoutAction
                             )
                         }
                     }
@@ -213,8 +320,9 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+
 @Composable
-fun CustomBottomNavigationBar(navController: NavHostController) {
+fun CustomBottomNavigationBar(navController: NavHostController, sessionManager: SessionManager) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
 
@@ -388,6 +496,7 @@ enum class ExpandedMenu {
     NONE, SETTINGS, INVENTORY, MASTER, ACCOUNTSENTRY, INVENTORY_TRANSACTION
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DrawerContent(
     isCollapsed: Boolean,
@@ -395,16 +504,60 @@ fun DrawerContent(
     onCollapseToggle: () -> Unit,
     onDestinationClicked: (String) -> Unit,
     navController: NavHostController,
-    scope: CoroutineScope,
-    drawerState: DrawerState,
     sessionManager: SessionManager,
-    isLoggedIn: Boolean,
-    onLogout: () -> Unit
+    apiService: ApiService
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     var expandedMenu by remember { mutableStateOf(ExpandedMenu.NONE) }
     val imageUrl = "${RetrofitClient.currentBaseUrl}logo/getLogo/${sessionManager.getCompanyCode()}"
+    val companyName = sessionManager.getRestaurantProfile()?.company_name ?: "AgencyOnline"
+
+    // Branch switcher state (Admin only)
+    var branches by remember { mutableStateOf<List<TblBranchResponse>>(emptyList()) }
+    var branchDropdownExpanded by remember { mutableStateOf(false) }
+    var selectedBranchCode by remember { mutableStateOf(sessionManager.getCompanyCode() ?: "") }
+    var masterCompanyCode by remember {
+        mutableStateOf(
+            sessionManager.getCompanyMasterCode() ?: ""
+        )
+    }
+    var mainCompanyName by remember {
+        mutableStateOf(
+            sessionManager.getMainCompanyName() ?: companyName
+        )
+    }
+
+    LaunchedEffect(Unit) {
+        val user = sessionManager.getUser()
+        val role = user?.role ?: ""
+        if (role.equals("Admin", ignoreCase = true) || role.equals(
+                "RESBADMIN",
+                ignoreCase = true
+            )
+        ) {
+            // Persist the original master code and company name once so branch switches don't lose them
+            if (masterCompanyCode.isEmpty()) {
+                val masterCode = sessionManager.getCompanyCode() ?: ""
+                masterCompanyCode = masterCode
+                sessionManager.saveCompanyMasterCode(masterCode)
+            }
+            if (mainCompanyName == companyName && sessionManager.getMainCompanyName() == null) {
+                mainCompanyName = sessionManager.getRestaurantProfile()?.company_name ?: companyName
+                sessionManager.saveMainCompanyName(mainCompanyName)
+            }
+
+            // Fetch branches
+            try {
+                val response = apiService.getBranches(masterCompanyCode, "KTS-COMPANY_MASTER")
+                if (response.isSuccessful) {
+                    branches = response.body() ?: emptyList()
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     val drawerItemColors = NavigationDrawerItemDefaults.colors(
         selectedContainerColor = PrimaryGreen.copy(alpha = 0.15f),
         selectedIconColor = PrimaryGreen,
@@ -422,475 +575,553 @@ fun DrawerContent(
         unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
     )
+
     ModalDrawerSheet(
         modifier = Modifier.width(drawerWidth),
         drawerContainerColor = MaterialTheme.colorScheme.surface,
         drawerTonalElevation = 4.dp
     ) {
-        if (isLoggedIn) {
-            Column(modifier = Modifier.fillMaxHeight()) {
-                Column(
+
+        Column(modifier = Modifier.fillMaxHeight()) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Surface(
                     modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    shape = MaterialTheme.shapes.medium,
+                    shadowElevation = 1.dp
                 ) {
-                    Surface(
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AsyncImage(
+                            model = imageUrl,
+                            contentDescription = "Company Logo",
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surface),
+                            contentScale = ContentScale.Crop
+                        )
+                        if (!isCollapsed) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(companyName, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "${sessionManager.getUser()?.staff_name ?: ""}-${sessionManager.getUser()?.role ?: ""}",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Branch switcher: visible only for Admin/RESBADMIN when drawer is expanded and branches loaded
+                val userRole = sessionManager.getUser()?.role ?: ""
+                val isAdmin = userRole.equals("Admin", ignoreCase = true) || userRole.equals(
+                    "RESBADMIN",
+                    ignoreCase = true
+                )
+
+                if (isAdmin && !isCollapsed && branches.isNotEmpty()) {
+                    val displayBranches = buildList {
+                        add(Pair(masterCompanyCode, mainCompanyName))
+                        branches.forEach { branch ->
+                            if (branch.branch_code != masterCompanyCode) {
+                                add(Pair(branch.branch_code, branch.company_name))
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+                    ExposedDropdownMenuBox(
+                        expanded = branchDropdownExpanded,
+                        onExpandedChange = { branchDropdownExpanded = it },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        shape = MaterialTheme.shapes.medium,
-                        shadowElevation = 1.dp
+                            .padding(horizontal = 16.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        val displayName = displayBranches
+                            .find { it.first == selectedBranchCode }?.second ?: mainCompanyName
+                        OutlinedTextField(
+                            value = displayName,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Branch") },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = branchDropdownExpanded)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                        )
+                        ExposedDropdownMenu(
+                            expanded = branchDropdownExpanded,
+                            onDismissRequest = { branchDropdownExpanded = false }
                         ) {
-                            AsyncImage(
-                                model = imageUrl,
-                                contentDescription = "Company Logo",
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surface),
-                                contentScale = ContentScale.Crop
-                            )
-                            if (!isCollapsed) {
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column {
-                                    Text(
-                                        "${sessionManager.getUser()?.staff_name ?: ""}-${sessionManager.getUser()?.role ?: ""}",
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    ModernDivider()
-                    Spacer(modifier = Modifier.height(8.dp))
-                    NavigationDrawerItem(
-                        label = { Text("Dashboard") },
-                        icon = { DrawerIcon(Icons.Default.Dashboard, null, isCollapsed) },
-                        selected = currentDestination?.route == "dashboard",
-                        onClick = { onDestinationClicked("dashboard") },
-                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                        colors = drawerItemColors
-                    )
-
-                    NavigationDrawerItem(
-                        label = { Text("Masters") },
-                        icon = { DrawerIcon(Icons.Filled.Storage, null, isCollapsed) },
-                        selected = currentDestination?.route in listOf(
-                            "ledger",
-                            "group",
-                            "menu_settings",
-                            "menu_category_settings",
-                            "item_category_group_settings",
-                            "menu_item_settings"
-                        ),
-                        onClick = {
-                            expandedMenu =
-                                if (expandedMenu == ExpandedMenu.MASTER) ExpandedMenu.NONE else ExpandedMenu.MASTER
-                        },
-                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                        colors = drawerItemColors
-                    )
-                    AnimatedVisibility(expandedMenu == ExpandedMenu.MASTER) {
-                        Column(modifier = Modifier.padding(start = if (!isCollapsed) 32.dp else 0.dp)) {
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Item") },
-                                icon = { DrawerIcon(Icons.Default.Fastfood, null, isCollapsed) },
-                                selected = currentDestination?.route == "menu_item_settings",
-                                onClick = { onDestinationClicked("menu_item_settings") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Item Category") },
-                                icon = { DrawerIcon(Icons.Default.Category, null, isCollapsed) },
-                                selected = currentDestination?.route == "menu_category_settings",
-                                onClick = { onDestinationClicked("menu_category_settings") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Item Category Group") },
-                                icon = { DrawerIcon(Icons.Default.Folder, null, isCollapsed) },
-                                selected = currentDestination?.route == "item_category_group_settings",
-                                onClick = { onDestinationClicked("item_category_group_settings") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Item Group") },
-                                icon = {
-                                    DrawerIcon(
-                                        Icons.Default.RestaurantMenu,
-                                        null,
-                                        isCollapsed
-                                    )
-                                },
-                                selected = currentDestination?.route == "menu_settings",
-                                onClick = { onDestinationClicked("menu_settings") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Group") },
-                                icon = { DrawerIcon(Icons.Default.GroupWork, null, isCollapsed) },
-                                selected = currentDestination?.route == "group",
-                                onClick = { onDestinationClicked("group") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Ledger") },
-                                icon = {
-                                    DrawerIcon(
-                                        Icons.Default.AccountBalanceWallet,
-                                        null,
-                                        isCollapsed
-                                    )
-                                },
-                                selected = currentDestination?.route == "ledger",
-                                onClick = { onDestinationClicked("ledger") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    NavigationDrawerItem(
-                        label = { Text("Inventory Settings") },
-                        icon = { DrawerIcon(Icons.Filled.Inventory, null, isCollapsed) },
-                        selected = currentDestination?.route in listOf(
-                            "scheme",
-                            "scheme_details",
-                            "inventory_setting",
-                            "vehicle_setting",
-                            "vehicle_group_setting",
-                            "godown_setting",
-                            "inv_transaction",
-                            "inv_transaction_setting",
-                            "debtor_setting",
-                            "inv_area_group",
-                            "inv_area"
-                        ),
-                        onClick = {
-                            expandedMenu =
-                                if (expandedMenu == ExpandedMenu.INVENTORY) ExpandedMenu.NONE else ExpandedMenu.INVENTORY
-                        },
-                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                        colors = drawerItemColors
-                    )
-                    AnimatedVisibility(expandedMenu == ExpandedMenu.INVENTORY) {
-                        Column(modifier = Modifier.padding(start = if (!isCollapsed) 32.dp else 0.dp)) {
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Inventory Setting") },
-                                icon = { DrawerIcon(Icons.Default.Settings, null, isCollapsed) },
-                                selected = currentDestination?.route == "inventory_setting",
-                                onClick = { onDestinationClicked("inventory_setting") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Vehicles") },
-                                icon = { DrawerIcon(Icons.Default.DirectionsCar, null, isCollapsed) },
-                                selected = currentDestination?.route == "vehicle_setting",
-                                onClick = { onDestinationClicked("vehicle_setting") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Vehicle Groups") },
-                                icon = { DrawerIcon(Icons.Default.Commute, null, isCollapsed) },
-                                selected = currentDestination?.route == "vehicle_group_setting",
-                                onClick = { onDestinationClicked("vehicle_group_setting") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Godown Setting") },
-                                icon = { DrawerIcon(Icons.Default.Store, null, isCollapsed) },
-                                selected = currentDestination?.route == "godown_setting",
-                                onClick = { onDestinationClicked("godown_setting") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Transactions") },
-                                icon = { DrawerIcon(Icons.Default.SwapHoriz, null, isCollapsed) },
-                                selected = currentDestination?.route == "inv_transaction",
-                                onClick = { onDestinationClicked("inv_transaction") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Transaction Settings") },
-                                icon = { DrawerIcon(Icons.Default.Tune, null, isCollapsed) },
-                                selected = currentDestination?.route == "inv_transaction_setting",
-                                onClick = { onDestinationClicked("inv_transaction_setting") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-                            if(sessionManager.getInventorySetting()?.scheme==true){
-                                NavigationDrawerItem(
-                                    label = { if (!isCollapsed) Text("Scheme") },
-                                    icon = { DrawerIcon(Icons.Default.LocalOffer, null, isCollapsed) },
-                                    selected = currentDestination?.route == "scheme",
-                                    onClick = { onDestinationClicked("scheme") },
-                                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                    colors = subMenuColors
-                                )
-                                NavigationDrawerItem(
-                                    label = { if (!isCollapsed) Text("Scheme Details") },
-                                    icon = { DrawerIcon(Icons.AutoMirrored.Filled.List, null, isCollapsed) },
-                                    selected = currentDestination?.route == "scheme_details",
-                                    onClick = { onDestinationClicked("scheme_details") },
-                                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                    colors = subMenuColors
-                                )
-                                NavigationDrawerItem(
-                                    label = { if (!isCollapsed) Text("Debtor Settings") },
-                                    icon = { DrawerIcon(Icons.Default.Person, null, isCollapsed) },
-                                    selected = currentDestination?.route == "debtor_setting",
-                                    onClick = { onDestinationClicked("debtor_setting") },
-                                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                    colors = subMenuColors
-                                )
-                                NavigationDrawerItem(
-                                    label = { if (!isCollapsed) Text("Area Group") },
-                                    icon = { DrawerIcon(Icons.Default.Layers, null, isCollapsed) },
-                                    selected = currentDestination?.route == "inv_area_group",
-                                    onClick = { onDestinationClicked("inv_area_group") },
-                                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                    colors = subMenuColors
-                                )
-                                NavigationDrawerItem(
-                                    label = { if (!isCollapsed) Text("Area") },
-                                    icon = { DrawerIcon(Icons.Default.Place, null, isCollapsed) },
-                                    selected = currentDestination?.route == "inv_area",
-                                    onClick = { onDestinationClicked("inv_area") },
-                                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                    colors = subMenuColors
+                            displayBranches.forEach { (code, name) ->
+                                DropdownMenuItem(
+                                    text = { Text(name) },
+                                    onClick = {
+                                        branchDropdownExpanded = false
+                                        if (code != selectedBranchCode) {
+                                            selectedBranchCode = code
+                                            sessionManager.saveCompanyCode(code)
+                                            // Navigate to lko to refresh data for new branch
+                                            onDestinationClicked("dashboard")
+                                        }
+                                    },
+                                    leadingIcon = if (code == selectedBranchCode) {
+                                        {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = PrimaryGreen
+                                            )
+                                        }
+                                    } else null
                                 )
                             }
-
                         }
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    if(sessionManager.getGeneralSetting()?.is_accounts ==true){
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
+
+                ModernDivider()
+                Spacer(modifier = Modifier.height(8.dp))
+
+                NavigationDrawerItem(
+                    label = { if (!isCollapsed) Text("Dashboard") },
+                    icon = { DrawerIcon(Icons.Default.Dashboard, null, isCollapsed) },
+                    selected = currentDestination?.route == "dashboard",
+                    onClick = { onDestinationClicked("dashboard") },
+                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                    colors = drawerItemColors
+                )
+
+                // Masters section
+                NavigationDrawerItem(
+                    label = { if (!isCollapsed) Text("Masters") },
+                    icon = { DrawerIcon(Icons.Filled.Storage, null, isCollapsed) },
+                    selected = currentDestination?.route in listOf(
+                        "ledger",
+                        "group",
+                        "menu_settings",
+                        "menu_category_settings",
+                        "item_category_group_settings",
+                        "menu_item_settings"
+                    ),
+                    onClick = {
+                        expandedMenu =
+                            if (expandedMenu == ExpandedMenu.MASTER) ExpandedMenu.NONE else ExpandedMenu.MASTER
+                    },
+                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                    colors = drawerItemColors
+                )
+                AnimatedVisibility(expandedMenu == ExpandedMenu.MASTER) {
+                    Column(modifier = Modifier.padding(start = if (!isCollapsed) 32.dp else 0.dp)) {
                         NavigationDrawerItem(
-                            label = { if (!isCollapsed) Text("Accounts Entry") },
+                            label = { if (!isCollapsed) Text("Item") },
+                            icon = { DrawerIcon(Icons.Default.Factory, null, isCollapsed) },
+                            selected = currentDestination?.route == "menu_item_settings",
+                            onClick = { onDestinationClicked("menu_item_settings") },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                            colors = subMenuColors
+                        )
+                        NavigationDrawerItem(
+                            label = { if (!isCollapsed) Text("Item Category") },
+                            icon = { DrawerIcon(Icons.Default.Category, null, isCollapsed) },
+                            selected = currentDestination?.route == "menu_category_settings",
+                            onClick = { onDestinationClicked("menu_category_settings") },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                            colors = subMenuColors
+                        )
+                        NavigationDrawerItem(
+                            label = { if (!isCollapsed) Text("Item Category Group") },
+                            icon = { DrawerIcon(Icons.Default.Folder, null, isCollapsed) },
+                            selected = currentDestination?.route == "item_category_group_settings",
+                            onClick = { onDestinationClicked("item_category_group_settings") },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                            colors = subMenuColors
+                        )
+                        NavigationDrawerItem(
+                            label = { if (!isCollapsed) Text("Item Group") },
                             icon = {
                                 DrawerIcon(
-                                    Icons.Default.AccountBox,
+                                    Icons.Default.GridView,
                                     null,
                                     isCollapsed
                                 )
                             },
-                            selected = currentDestination?.route == "day_entry",
-                            onClick = {
-                                expandedMenu =
-                                    if (expandedMenu == ExpandedMenu.ACCOUNTSENTRY) ExpandedMenu.NONE else ExpandedMenu.ACCOUNTSENTRY
-                            },
+                            selected = currentDestination?.route == "menu_settings",
+                            onClick = { onDestinationClicked("menu_settings") },
                             modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                            colors = drawerItemColors
+                            colors = subMenuColors
                         )
-                        AnimatedVisibility(expandedMenu == ExpandedMenu.ACCOUNTSENTRY) {
-                            Column(modifier = Modifier.padding(start = if (!isCollapsed) 32.dp else 0.dp)) {
-                                NavigationDrawerItem(
-                                    label = { if (!isCollapsed) Text("Day Entry") },
-                                    icon = {
-                                        DrawerIcon(
-                                            Icons.Default.AccountCircle,
-                                            null,
-                                            isCollapsed
-                                        )
-                                    },
-                                    selected = currentDestination?.route == "day_entry",
-                                    onClick = { onDestinationClicked("day_entry") },
-                                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                    colors = subMenuColors
+                        NavigationDrawerItem(
+                            label = { if (!isCollapsed) Text("Group") },
+                            icon = { DrawerIcon(Icons.Default.GroupWork, null, isCollapsed) },
+                            selected = currentDestination?.route == "group",
+                            onClick = { onDestinationClicked("group") },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                            colors = subMenuColors
+                        )
+                        NavigationDrawerItem(
+                            label = { if (!isCollapsed) Text("Ledger") },
+                            icon = {
+                                DrawerIcon(
+                                    Icons.Default.AccountBalanceWallet,
+                                    null,
+                                    isCollapsed
                                 )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(6.dp))
+                            },
+                            selected = currentDestination?.route == "ledger",
+                            onClick = { onDestinationClicked("ledger") },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                            colors = subMenuColors
+                        )
                     }
+                }
 
-
-                    NavigationDrawerItem(
-                        label = { Text("Inventory Transaction") },
-                        icon = { DrawerIcon(Icons.Filled.SwapHorizontalCircle, null, isCollapsed) },
-                        selected = currentDestination?.route in listOf("purchase", "purchase_list", "purchase_return", "purchase_return_list", "create_receipt", "sales_list", "sales_return", "sales_return_list", "physical_stock", "stock_journal"),
-                        onClick = {
-                            expandedMenu =
-                                if (expandedMenu == ExpandedMenu.INVENTORY_TRANSACTION) ExpandedMenu.NONE else ExpandedMenu.INVENTORY_TRANSACTION
-                        },
-                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                        colors = drawerItemColors
-                    )
-                    AnimatedVisibility(expandedMenu == ExpandedMenu.INVENTORY_TRANSACTION) {
-                        Column(modifier = Modifier.padding(start = if (!isCollapsed) 32.dp else 0.dp)) {
+                // Inventory Settings section
+                NavigationDrawerItem(
+                    label = { if (!isCollapsed) Text("Inventory Settings") },
+                    icon = { DrawerIcon(Icons.Filled.Inventory, null, isCollapsed) },
+                    selected = currentDestination?.route in listOf(
+                        "scheme",
+                        "scheme_details",
+                        "inventory_setting",
+                        "vehicle_setting",
+                        "vehicle_group_setting",
+                        "godown_setting",
+                        "inv_transaction",
+                        "inv_transaction_setting",
+                        "debtor_setting",
+                        "inv_area_group",
+                        "inv_area"
+                    ),
+                    onClick = {
+                        expandedMenu =
+                            if (expandedMenu == ExpandedMenu.INVENTORY) ExpandedMenu.NONE else ExpandedMenu.INVENTORY
+                    },
+                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                    colors = drawerItemColors
+                )
+                AnimatedVisibility(expandedMenu == ExpandedMenu.INVENTORY) {
+                    Column(modifier = Modifier.padding(start = if (!isCollapsed) 32.dp else 0.dp)) {
+                        NavigationDrawerItem(
+                            label = { if (!isCollapsed) Text("Inventory Setting") },
+                            icon = { DrawerIcon(Icons.Default.ManageAccounts, null, isCollapsed) },
+                            selected = currentDestination?.route == "inventory_setting",
+                            onClick = { onDestinationClicked("inventory_setting") },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                            colors = subMenuColors
+                        )
+                        NavigationDrawerItem(
+                            label = { if (!isCollapsed) Text("Vehicles") },
+                            icon = { DrawerIcon(Icons.Default.DirectionsCar, null, isCollapsed) },
+                            selected = currentDestination?.route == "vehicle_setting",
+                            onClick = { onDestinationClicked("vehicle_setting") },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                            colors = subMenuColors
+                        )
+                        NavigationDrawerItem(
+                            label = { if (!isCollapsed) Text("Vehicle Groups") },
+                            icon = { DrawerIcon(Icons.Default.DirectionsBus, null, isCollapsed) },
+                            selected = currentDestination?.route == "vehicle_group_setting",
+                            onClick = { onDestinationClicked("vehicle_group_setting") },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                            colors = subMenuColors
+                        )
+                        NavigationDrawerItem(
+                            label = { if (!isCollapsed) Text("Godown Setting") },
+                            icon = { DrawerIcon(Icons.Default.Store, null, isCollapsed) },
+                            selected = currentDestination?.route == "godown_setting",
+                            onClick = { onDestinationClicked("godown_setting") },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                            colors = subMenuColors
+                        )
+                        NavigationDrawerItem(
+                            label = { if (!isCollapsed) Text("Transactions") },
+                            icon = { DrawerIcon(Icons.Default.SwapHoriz, null, isCollapsed) },
+                            selected = currentDestination?.route == "inv_transaction",
+                            onClick = { onDestinationClicked("inv_transaction") },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                            colors = subMenuColors
+                        )
+                        NavigationDrawerItem(
+                            label = { if (!isCollapsed) Text("Transaction Settings") },
+                            icon = { DrawerIcon(Icons.Default.Tune, null, isCollapsed) },
+                            selected = currentDestination?.route == "inv_transaction_setting",
+                            onClick = { onDestinationClicked("inv_transaction_setting") },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                            colors = subMenuColors
+                        )
+                        // Conditional items based on inventory settings
+                        val inventorySetting = sessionManager.getInventorySetting()
+                        if (inventorySetting?.scheme == true) {
                             NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Purchase Entry") },
-                                icon = { DrawerIcon(Icons.Default.ShoppingCart, null, isCollapsed) },
-                                selected = currentDestination?.route == "purchase",
-                                onClick = { onDestinationClicked("purchase") },
+                                label = { if (!isCollapsed) Text("Scheme") },
+                                icon = { DrawerIcon(Icons.Default.LocalOffer, null, isCollapsed) },
+                                selected = currentDestination?.route == "scheme",
+                                onClick = { onDestinationClicked("scheme") },
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                                 colors = subMenuColors
                             )
-//                            NavigationDrawerItem(
-//                                label = { if (!isCollapsed) Text("Edit Purchase") },
-//                                icon = { DrawerIcon(Icons.Default.EditNote, null, isCollapsed) },
-//                                selected = currentDestination?.route == "purchase_list",
-//                                onClick = { onDestinationClicked("purchase_list") },
-//                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-//                                colors = subMenuColors
-//                            )
                             NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Purchase Return") },
-                                icon = { DrawerIcon(Icons.AutoMirrored.Filled.AssignmentReturn, null, isCollapsed) },
-                                selected = currentDestination?.route == "purchase_return",
-                                onClick = { onDestinationClicked("purchase_return") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-//                            NavigationDrawerItem(
-//                                label = { if (!isCollapsed) Text("Edit Pur. Return") },
-//                                icon = { DrawerIcon(Icons.Default.EditNote, null, isCollapsed) },
-//                                selected = currentDestination?.route == "purchase_return_list",
-//                                onClick = { onDestinationClicked("purchase_return_list") },
-//                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-//                                colors = subMenuColors
-//                            )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Sales Entry") },
-                                icon = { DrawerIcon(Icons.Default.PointOfSale, null, isCollapsed) },
-                                selected = currentDestination?.route == "create_receipt",
-                                onClick = { onDestinationClicked("create_receipt") },
-                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                                colors = subMenuColors
-                            )
-//                            NavigationDrawerItem(
-//                                label = { if (!isCollapsed) Text("Edit Sales") },
-//                                icon = { DrawerIcon(Icons.Default.EditNote, null, isCollapsed) },
-//                                selected = currentDestination?.route == "sales_list",
-//                                onClick = { onDestinationClicked("sales_list") },
-//                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-//                                colors = subMenuColors
-//                            )
-                            NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Sales Return") },
-                                icon = { DrawerIcon(Icons.AutoMirrored.Filled.Undo, null, isCollapsed) },
-                                selected = currentDestination?.route == "sales_return",
-                                onClick = { onDestinationClicked("sales_return") },
+                                label = { if (!isCollapsed) Text("Scheme Details") },
+                                icon = {
+                                    DrawerIcon(
+                                        Icons.Default.ListAlt,
+                                        null,
+                                        isCollapsed
+                                    )
+                                },
+                                selected = currentDestination?.route == "scheme_details",
+                                onClick = { onDestinationClicked("scheme_details") },
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                                 colors = subMenuColors
                             )
                             NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Physical Stock") },
-                                icon = { DrawerIcon(Icons.Default.Inventory, null, isCollapsed) },
-                                selected = currentDestination?.route == "physical_stock",
-                                onClick = { onDestinationClicked("physical_stock") },
+                                label = { if (!isCollapsed) Text("Debtor Settings") },
+                                icon = { DrawerIcon(Icons.Default.AccountBalance, null, isCollapsed) },
+                                selected = currentDestination?.route == "debtor_setting",
+                                onClick = { onDestinationClicked("debtor_setting") },
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                                 colors = subMenuColors
                             )
                             NavigationDrawerItem(
-                                label = { if (!isCollapsed) Text("Stock Journal") },
-                                icon = { DrawerIcon(Icons.Default.SwapVert, null, isCollapsed) },
-                                selected = currentDestination?.route == "stock_journal",
-                                onClick = { onDestinationClicked("stock_journal") },
+                                label = { if (!isCollapsed) Text("Area Group") },
+                                icon = { DrawerIcon(Icons.Default.Layers, null, isCollapsed) },
+                                selected = currentDestination?.route == "inv_area_group",
+                                onClick = { onDestinationClicked("inv_area_group") },
                                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                                 colors = subMenuColors
                             )
-//                            NavigationDrawerItem(
-//                                label = { if (!isCollapsed) Text("Edit Sales Ret.") },
-//                                icon = { DrawerIcon(Icons.Default.EditNote, null, isCollapsed) },
-//                                selected = currentDestination?.route == "sales_return_list",
-//                                onClick = { onDestinationClicked("sales_return_list") },
-//                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-//                                colors = subMenuColors
-//                            )
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Area") },
+                                icon = { DrawerIcon(Icons.Default.Place, null, isCollapsed) },
+                                selected = currentDestination?.route == "inv_area",
+                                onClick = { onDestinationClicked("inv_area") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
                         }
                     }
+                }
 
-                    Spacer(modifier = Modifier.height(8.dp))
-
+                // Accounts Entry section (conditional)
+                val generalSetting = sessionManager.getGeneralSetting()
+                if (generalSetting?.is_accounts == true) {
                     NavigationDrawerItem(
-                        label = { Text("Support") },
-                        icon = { DrawerIcon(Icons.AutoMirrored.Filled.Help, null, isCollapsed) },
-                        selected = currentDestination?.route == "support",
-                        onClick = { onDestinationClicked("support") },
-                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                        colors = drawerItemColors
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    NavigationDrawerItem(
-                        label = { Text("Reports") },
-                        icon = { DrawerIcon(Icons.Default.Assessment, null, isCollapsed) },
-                        selected = currentDestination?.route == "reports",
-                        onClick = { onDestinationClicked("reports") },
-                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                        colors = drawerItemColors
-                    )
-
-                    NavigationDrawerItem(
-                        label = { if (!isCollapsed) Text("Collapse Drawer") },
+                        label = { if (!isCollapsed) Text("Accounts Entry") },
                         icon = {
                             DrawerIcon(
-                                if (isCollapsed) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                "Toggle Collapse",
+                                Icons.Default.AccountBox,
+                                null,
                                 isCollapsed
                             )
                         },
-                        selected = false,
-                        onClick = onCollapseToggle,
+                        selected = currentDestination?.route == "day_entry",
+                        onClick = {
+                            expandedMenu =
+                                if (expandedMenu == ExpandedMenu.ACCOUNTSENTRY) ExpandedMenu.NONE else ExpandedMenu.ACCOUNTSENTRY
+                        },
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                         colors = drawerItemColors
                     )
-                    Spacer(modifier = Modifier.weight(1f))
-                    NavigationDrawerItem(
-                        label = { Text("Logout", color = ErrorRed) },
-                        icon = { DrawerIcon(Icons.AutoMirrored.Filled.Logout, null, isCollapsed) },
-                        selected = false,
-                        onClick = onLogout,
-                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
+                    AnimatedVisibility(expandedMenu == ExpandedMenu.ACCOUNTSENTRY) {
+                        Column(modifier = Modifier.padding(start = if (!isCollapsed) 32.dp else 0.dp)) {
+                            NavigationDrawerItem(
+                                label = { if (!isCollapsed) Text("Day Entry") },
+                                icon = {
+                                    DrawerIcon(
+                                        Icons.Default.EventNote,
+                                        null,
+                                        isCollapsed
+                                    )
+                                },
+                                selected = currentDestination?.route == "day_entry",
+                                onClick = { onDestinationClicked("day_entry") },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                colors = subMenuColors
+                            )
+                        }
+                    }
                 }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    ModernDivider(modifier = Modifier.padding(bottom = 12.dp))
-                    Text(
-                        text = "Powered by AllBillGo",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = "Miraking Software Technologies",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = "© 2026 All Rights Reserved",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                        fontSize = 10.sp
-                    )
+                // Inventory Transaction section
+                NavigationDrawerItem(
+                    label = { if (!isCollapsed) Text("Inventory Transaction") },
+                    icon = { DrawerIcon(Icons.Filled.SwapHorizontalCircle, null, isCollapsed) },
+                    selected = currentDestination?.route in listOf(
+                        "purchase",
+                        "purchase_list",
+                        "purchase_return",
+                        "purchase_return_list",
+                        "create_receipt",
+                        "sales_list",
+                        "sales_return",
+                        "sales_return_list",
+                        "physical_stock",
+                        "stock_journal"
+                    ),
+                    onClick = {
+                        expandedMenu =
+                            if (expandedMenu == ExpandedMenu.INVENTORY_TRANSACTION) ExpandedMenu.NONE else ExpandedMenu.INVENTORY_TRANSACTION
+                    },
+                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                    colors = drawerItemColors
+                )
+                AnimatedVisibility(expandedMenu == ExpandedMenu.INVENTORY_TRANSACTION) {
+                    Column(modifier = Modifier.padding(start = if (!isCollapsed) 32.dp else 0.dp)) {
+                        NavigationDrawerItem(
+                            label = { if (!isCollapsed) Text("Purchase Entry") },
+                            icon = { DrawerIcon(Icons.Default.ShoppingCart, null, isCollapsed) },
+                            selected = currentDestination?.route == "purchase",
+                            onClick = { onDestinationClicked("purchase") },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                            colors = subMenuColors
+                        )
+                        NavigationDrawerItem(
+                            label = { if (!isCollapsed) Text("Purchase Return") },
+                            icon = {
+                                DrawerIcon(
+                                    Icons.AutoMirrored.Filled.AssignmentReturn,
+                                    null,
+                                    isCollapsed
+                                )
+                            },
+                            selected = currentDestination?.route == "purchase_return",
+                            onClick = { onDestinationClicked("purchase_return") },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                            colors = subMenuColors
+                        )
+                        NavigationDrawerItem(
+                            label = { if (!isCollapsed) Text("Sales Entry") },
+                            icon = { DrawerIcon(Icons.Default.PointOfSale, null, isCollapsed) },
+                            selected = currentDestination?.route == "create_receipt",
+                            onClick = { onDestinationClicked("create_receipt") },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                            colors = subMenuColors
+                        )
+                        NavigationDrawerItem(
+                            label = { if (!isCollapsed) Text("Sales Return") },
+                            icon = {
+                                DrawerIcon(
+                                    Icons.Default.Restore,
+                                    null,
+                                    isCollapsed
+                                )
+                            },
+                            selected = currentDestination?.route == "sales_return",
+                            onClick = { onDestinationClicked("sales_return") },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                            colors = subMenuColors
+                        )
+                        NavigationDrawerItem(
+                            label = { if (!isCollapsed) Text("Physical Stock") },
+                            icon = { DrawerIcon(Icons.Default.FactCheck, null, isCollapsed) },
+                            selected = currentDestination?.route == "physical_stock",
+                            onClick = { onDestinationClicked("physical_stock") },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                            colors = subMenuColors
+                        )
+                        NavigationDrawerItem(
+                            label = { if (!isCollapsed) Text("Stock Journal") },
+                            icon = { DrawerIcon(Icons.Default.SyncAlt, null, isCollapsed) },
+                            selected = currentDestination?.route == "stock_journal",
+                            onClick = { onDestinationClicked("stock_journal") },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                            colors = subMenuColors
+                        )
+                    }
                 }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                NavigationDrawerItem(
+                    label = { if (!isCollapsed) Text("Reports") },
+                    icon = { DrawerIcon(Icons.Default.Assessment, null, isCollapsed) },
+                    selected = currentDestination?.route == "reports",
+                    onClick = { onDestinationClicked("reports") },
+                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                    colors = drawerItemColors
+                )
+
+                NavigationDrawerItem(
+                    label = { if (!isCollapsed) Text("Support") },
+                    icon = { DrawerIcon(Icons.AutoMirrored.Filled.Help, null, isCollapsed) },
+                    selected = currentDestination?.route == "support",
+                    onClick = { onDestinationClicked("support") },
+                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                    colors = drawerItemColors
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                NavigationDrawerItem(
+                    label = { if (!isCollapsed) Text("Collapse Drawer") },
+                    icon = {
+                        DrawerIcon(
+                            if (isCollapsed) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            "Toggle Collapse",
+                            isCollapsed
+                        )
+                    },
+                    selected = false,
+                    onClick = onCollapseToggle,
+                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                    colors = drawerItemColors
+                )
+                Spacer(modifier = Modifier.weight(1f))
+            }
+
+            ModernDivider()
+
+            // Logout button at bottom
+            NavigationDrawerItem(
+                label = { if (!isCollapsed) Text("Logout", color = ErrorRed) },
+                icon = { DrawerIcon(Icons.AutoMirrored.Filled.Logout, null, isCollapsed) },
+                selected = false,
+                onClick = { onDestinationClicked("logout") },
+                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+            )
+
+            // Copyright section at the bottom
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                ModernDivider(modifier = Modifier.padding(bottom = 12.dp))
+                Text(
+                    text = "Powered by AllBillGo",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = "Miraking Software Technologies",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = "© 2026 All Rights Reserved",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    fontSize = 10.sp
+                )
             }
         }
+
     }
 }
 
@@ -907,6 +1138,12 @@ fun ModernDivider(
     )
 }
 
+// Branch response model for branch switcher
+data class BranchResponse(
+    val branch_code: String,
+    val company_name: String
+)
+
 @SuppressLint("MissingPermission")
 @Composable
 fun AppNavigation(
@@ -915,7 +1152,7 @@ fun AppNavigation(
     sessionManager: SessionManager,
     apiService: ApiService,
     startDestination: String = "splash",
-    onLogout: () -> Unit
+    onDestinationClicked: (String) -> Unit
 ) {
     val loginViewModel: LoginViewModel = hiltViewModel()
 
@@ -932,7 +1169,17 @@ fun AppNavigation(
         composable("splash") {
             SplashScreen(
                 onSplashFinished = {
-                    val nextRoute = if (sessionManager.getUserLogin()) "dashboard" else "login"
+                    // Role-based routing after splash
+                    val nextRoute = if (sessionManager.getUserLogin()) {
+                        val role = sessionManager.getUser()?.role ?: ""
+                        when (role) {
+                            "Admin", "RESBADMIN" -> "dashboard"
+                            "Staff" -> "dashboard" // Staff also goes to dashboard
+                            else -> "dashboard"
+                        }
+                    } else {
+                        "login"
+                    }
                     navController.navigate(nextRoute) {
                         popUpTo("splash") { inclusive = true }
                     }
@@ -942,8 +1189,16 @@ fun AppNavigation(
         composable("login") {
             LoginScreen(
                 onLoginSuccess = {
-                    navController.navigate("dashboard") {
+                    // Role-based navigation after successful login
+                    val role = sessionManager.getUser()?.role ?: ""
+                    val nextRoute = when (role) {
+                        "Admin", "RESBADMIN" -> "dashboard"
+                        "Staff" -> "dashboard"
+                        else -> "dashboard"
+                    }
+                    navController.navigate(nextRoute) {
                         popUpTo("login") { inclusive = true }
+                        popUpTo("splash") { inclusive = true }
                     }
                 },
                 onRegisterClick = {
@@ -970,12 +1225,16 @@ fun AppNavigation(
             ProfileScreen(
                 sessionManager = sessionManager,
                 apiService = apiService,
-                onLogout = onLogout
+                onLogout = {
+                    onDestinationClicked("logout")
+                }
             )
         }
         composable("reports") {
-            ReportsScreen(drawerState = drawerState,
-                sessionManager = sessionManager)
+            ReportsScreen(
+                drawerState = drawerState,
+                sessionManager = sessionManager
+            )
         }
         composable("settings") {
             SettingsScreen(
@@ -1331,7 +1590,7 @@ fun AppNavigation(
                 onBack = { navController.popBackStack() }
             )
         }
-        composable("support"){
+        composable("support") {
             SupportScreen(
                 drawerState = drawerState,
                 onBackPressed = { navController.popBackStack() },
@@ -1347,9 +1606,9 @@ fun AppNavigation(
         composable("purchase_list") {
             PurchaseListScreen(
                 drawerState = drawerState,
-                onEditClick = { id -> 
+                onEditClick = { id ->
                     val encodedId = URLEncoder.encode(id, StandardCharsets.UTF_8.toString())
-                    navController.navigate("purchase_edit/$encodedId") 
+                    navController.navigate("purchase_edit/$encodedId")
                 },
                 onBack = { navController.popBackStack() }
             )
@@ -1365,9 +1624,9 @@ fun AppNavigation(
         composable("purchase_return_list") {
             PurchaseReturnListScreen(
                 drawerState = drawerState,
-                onEditClick = { id -> 
+                onEditClick = { id ->
                     val encodedId = URLEncoder.encode(id, StandardCharsets.UTF_8.toString())
-                    navController.navigate("purchase_return_edit/$encodedId") 
+                    navController.navigate("purchase_return_edit/$encodedId")
                 },
                 onBack = { navController.popBackStack() }
             )
@@ -1376,7 +1635,10 @@ fun AppNavigation(
             route = "purchase_edit/{purchaseMasterId}",
             arguments = listOf(navArgument("purchaseMasterId") { type = NavType.StringType })
         ) { backStackEntry ->
-            val purchaseMasterId = URLDecoder.decode(backStackEntry.arguments?.getString("purchaseMasterId") ?: "", StandardCharsets.UTF_8.toString())
+            val purchaseMasterId = URLDecoder.decode(
+                backStackEntry.arguments?.getString("purchaseMasterId") ?: "",
+                StandardCharsets.UTF_8.toString()
+            )
             PurchaseEditScreen(
                 purchaseMasterId = purchaseMasterId,
                 drawerState = drawerState,
@@ -1387,7 +1649,10 @@ fun AppNavigation(
             route = "purchase_return_edit/{returnMasterId}",
             arguments = listOf(navArgument("returnMasterId") { type = NavType.StringType })
         ) { backStackEntry ->
-            val returnMasterId = URLDecoder.decode(backStackEntry.arguments?.getString("returnMasterId") ?: "", StandardCharsets.UTF_8.toString())
+            val returnMasterId = URLDecoder.decode(
+                backStackEntry.arguments?.getString("returnMasterId") ?: "",
+                StandardCharsets.UTF_8.toString()
+            )
             PurchaseReturnEditScreen(
                 returnMasterId = returnMasterId,
                 drawerState = drawerState,
@@ -1397,9 +1662,9 @@ fun AppNavigation(
         composable("sales_list") {
             SalesListScreen(
                 drawerState = drawerState,
-                onEditClick = { id -> 
+                onEditClick = { id ->
                     val encodedId = URLEncoder.encode(id, StandardCharsets.UTF_8.toString())
-                    navController.navigate("sales_edit/$encodedId") 
+                    navController.navigate("sales_edit/$encodedId")
                 },
                 onBack = { navController.popBackStack() }
             )
@@ -1414,9 +1679,9 @@ fun AppNavigation(
         composable("sales_return_list") {
             SalesReturnListScreen(
                 drawerState = drawerState,
-                onEditClick = { id -> 
+                onEditClick = { id ->
                     val encodedId = URLEncoder.encode(id, StandardCharsets.UTF_8.toString())
-                    navController.navigate("sales_return_edit/$encodedId") 
+                    navController.navigate("sales_return_edit/$encodedId")
                 },
                 onBack = { navController.popBackStack() }
             )
@@ -1425,7 +1690,10 @@ fun AppNavigation(
             route = "sales_edit/{salesMasterId}",
             arguments = listOf(navArgument("salesMasterId") { type = NavType.StringType })
         ) { backStackEntry ->
-            val salesMasterId = URLDecoder.decode(backStackEntry.arguments?.getString("salesMasterId") ?: "", StandardCharsets.UTF_8.toString())
+            val salesMasterId = URLDecoder.decode(
+                backStackEntry.arguments?.getString("salesMasterId") ?: "",
+                StandardCharsets.UTF_8.toString()
+            )
             SalesEditScreen(
                 salesMasterId = salesMasterId,
                 drawerState = drawerState,
@@ -1436,7 +1704,10 @@ fun AppNavigation(
             route = "sales_return_edit/{returnMasterId}",
             arguments = listOf(navArgument("returnMasterId") { type = NavType.StringType })
         ) { backStackEntry ->
-            val returnMasterId = URLDecoder.decode(backStackEntry.arguments?.getString("returnMasterId") ?: "", StandardCharsets.UTF_8.toString())
+            val returnMasterId = URLDecoder.decode(
+                backStackEntry.arguments?.getString("returnMasterId") ?: "",
+                StandardCharsets.UTF_8.toString()
+            )
             SalesReturnEditScreen(
                 returnMasterId = returnMasterId,
                 drawerState = drawerState,
@@ -1472,15 +1743,18 @@ fun AppNavigation(
                 onBack = { navController.popBackStack() }
             )
         }
-        
-        composable("printPreview/{templateId}", arguments = listOf(navArgument("templateId") { type = NavType.LongType })){ backStackEntry ->
+
+        composable(
+            "printPreview/{templateId}",
+            arguments = listOf(navArgument("templateId") { type = NavType.LongType })
+        ) { backStackEntry ->
             val templateId = backStackEntry.arguments?.getLong("templateId") ?: 0L
             PrintPreviewScreen(
                 templateId = templateId,
                 onBack = { navController.popBackStack() }
             )
         }
-        
+
         composable(
             route = "printPrintPreview/{templateId}/{layoutName}",
             arguments = listOf(
