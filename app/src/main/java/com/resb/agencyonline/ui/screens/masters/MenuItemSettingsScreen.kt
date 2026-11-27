@@ -1,7 +1,13 @@
 package com.resb.agencyonline.ui.screens.masters
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.net.Uri
+import android.webkit.MimeTypeMap
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -16,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +39,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,7 +63,12 @@ import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.master.MenuItemSettingsViewModel
 import com.resb.agencyonline.util.*
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import kotlin.math.roundToInt
 
 @SuppressLint("CoroutineCreationDuringComposition")
@@ -89,6 +104,22 @@ fun MenuItemSettingsScreen(
 
     var success by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+
+    // Import Excel state
+    var showImportDialog by remember { mutableStateOf(false) }
+    var importFileUri by remember { mutableStateOf<Uri?>(null) }
+    var importFileName by remember { mutableStateOf("") }
+    var importProgress by remember { mutableStateOf(false) }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = OpenDocument()
+    ) { uri: Uri? ->
+        uri?.let { selectedUri ->
+            importFileUri = selectedUri
+            importFileName = selectedUri.lastPathSegment ?: "selected_file"
+            showImportDialog = true
+        }
+    }
 
     val focusRequester = remember { FocusRequester() }
 
@@ -137,11 +168,17 @@ fun MenuItemSettingsScreen(
                     IconButton(onClick = { showAddDialog = true }) {
                         Icon(Icons.Default.Add, contentDescription = "Add", tint = SurfaceLight)
                     }
-//                    IconButton(onClick = {
-//                        ReportExport.importMenuItems(context)
-//                    }) {
-//                        Icon(Icons.Default.FileUpload, contentDescription = "Import", tint = SurfaceLight)
-//                    }
+                    IconButton(onClick = {
+                        importLauncher.launch(arrayOf(
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", // .xlsx
+                            "application/vnd.ms-excel", // .xls
+                            "application/vnd.ms-excel.sheet.macroEnabled.12", // .xlsm
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.template", // .xltx
+                            "application/vnd.ms-excel.template.macroEnabled.12" // .xltm
+                        ))
+                    }) {
+                        Icon(Icons.Default.FileUpload, contentDescription = "Import", tint = SurfaceLight)
+                    }
                     IconButton(onClick = {
                         if (searchMode) {
                             searchMode = false
@@ -358,6 +395,29 @@ fun MenuItemSettingsScreen(
                     viewModel.loadMenuItems()
                     viewModel.clearErrorMessage()
                 }
+            )
+        }
+
+        // Import Excel Dialog
+        if (showImportDialog) {
+            ImportExcelDialog(
+                fileName = importFileName,
+                onDismiss = {
+                    showImportDialog = false
+                    importFileUri = null
+                    importFileName = ""
+                    importProgress = false
+                },
+                onImport = {
+                    val uri = importFileUri
+                    if (uri != null) {
+                        importProgress = true
+                        importExcelFile(uri, context, viewModel, scope) {
+                            importProgress = false
+                        }
+                    }
+                },
+                isLoading = importProgress
             )
         }
     }
@@ -744,6 +804,76 @@ fun MenuItemDialog(
                     onResult = { barcode = it },
                     onClose = { showScanner = false }
                 )
+            }
+        }
+    }
+}
+
+@Composable
+fun ImportExcelDialog(
+    fileName: String,
+    onDismiss: () -> Unit,
+    onImport: () -> Unit,
+    isLoading: Boolean
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Import Menu Items") },
+        text = {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("File: $fileName")
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    "This will import menu items from the selected Excel file. Please ensure the file has the correct format.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (isLoading) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+            }
+        },
+        confirmButton = {
+            if (!isLoading) {
+                TextButton(onClick = onImport) {
+                    Text("Import", color = PrimaryGreen)
+                }
+            }
+        },
+        dismissButton = {
+            if (!isLoading) {
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel")
+                }
+            }
+        }
+    )
+}
+
+fun importExcelFile(
+    uri: Uri,
+    context: Context,
+    viewModel: MenuItemSettingsViewModel,
+    scope: CoroutineScope,
+    onComplete: () -> Unit = {}
+) {
+    val contentResolver = context.contentResolver
+    val mimeType = contentResolver.getType(uri) ?: "application/octet-stream"
+    val inputStream = contentResolver.openInputStream(uri) ?: return
+
+    val requestBody = inputStream.readBytes().toRequestBody(mimeType.toMediaTypeOrNull())
+    val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType) ?: "xlsx"
+    val filePart = MultipartBody.Part.createFormData("file", "menu_items.$extension", requestBody)
+
+    scope.launch(Dispatchers.IO) {
+        try {
+            viewModel.importMenuItems(filePart)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        } finally {
+            withContext(Dispatchers.Main) {
+                onComplete()
             }
         }
     }

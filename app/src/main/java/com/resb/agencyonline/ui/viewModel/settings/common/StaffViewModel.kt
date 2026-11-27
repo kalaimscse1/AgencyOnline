@@ -2,6 +2,7 @@ package com.resb.agencyonline.ui.viewModel.settings.common
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.resb.agencyonline.model.ApiResponse
 import com.resb.agencyonline.model.Role
 import com.resb.agencyonline.model.TblCounter
 import com.resb.agencyonline.model.TblStaff
@@ -90,9 +91,17 @@ class StaffViewModel @Inject constructor(
     fun addStaff(staff: TblStaffRequest) {
         viewModelScope.launch {
             try {
-                staffRepository.insertStaff(staff)
-                loadStaff()
-                _uiState.value = _uiState.value.copy(successMessage = "Staff added successfully")
+                // Check if staff already exists
+                val checkResponse: ApiResponse<Boolean> = staffRepository.checkStaffExists(staff.staff_name)
+                if (checkResponse.success && checkResponse.data == true) {
+                    // Does not exist, proceed with insert
+                    staffRepository.insertStaff(staff)
+                    loadStaff()
+                    _uiState.value = _uiState.value.copy(successMessage = "Staff added successfully")
+                } else {
+                    // Already exists
+                    _uiState.value = _uiState.value.copy(errorMessage = checkResponse.message ?: "Staff already exists")
+                }
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(errorMessage = e.message)
             }
@@ -102,9 +111,17 @@ class StaffViewModel @Inject constructor(
     fun updateStaff(staff: TblStaffRequest) {
         viewModelScope.launch {
             try {
-                staffRepository.updateStaff(staff)
-                loadStaff()
-                _uiState.value = _uiState.value.copy(successMessage = "Staff updated successfully")
+                // Check if staff already exists (excluding current)
+                val checkResponse: ApiResponse<Boolean> = staffRepository.checkStaffExists(staff.staff_name)
+                if (checkResponse.success && checkResponse.data == true) {
+                    // Does not exist, proceed with update
+                    staffRepository.updateStaff(staff)
+                    loadStaff()
+                    _uiState.value = _uiState.value.copy(successMessage = "Staff updated successfully")
+                } else {
+                    // Already exists
+                    _uiState.value = _uiState.value.copy(errorMessage = checkResponse.message ?: "Staff already exists")
+                }
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(errorMessage = e.message)
             }

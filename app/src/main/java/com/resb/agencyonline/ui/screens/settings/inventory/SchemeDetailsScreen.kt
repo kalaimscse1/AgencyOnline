@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -19,29 +20,36 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.resb.agencyonline.model.*
-import com.resb.agencyonline.network.ApiService
-import com.resb.agencyonline.network.SessionManager
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.resb.agencyonline.model.MenuItem
+import com.resb.agencyonline.model.Scheme
+import com.resb.agencyonline.model.SchemeDetailsRequest
+import com.resb.agencyonline.model.SchemeDetailsResponse
+import com.resb.agencyonline.model.TblMenuItemResponse
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
+import com.resb.agencyonline.ui.viewModel.master.SchemeDetailsViewModel
+import com.resb.agencyonline.util.SuccessDialogWithButton
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SchemeDetailsScreen(
     onBack: () -> Unit,
-    apiService: ApiService,
-    sessionManager: SessionManager,
-    drawerState: DrawerState
+    drawerState: DrawerState,
+    viewModel: SchemeDetailsViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var details by remember { mutableStateOf<List<SchemeDetailsResponse>>(emptyList()) }
-    var schemes by remember { mutableStateOf<List<Scheme>>(emptyList()) }
-    var menuItems by remember { mutableStateOf<List<TblMenuItemResponse>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(false) }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
+    val successMessage by viewModel.successMessage.collectAsStateWithLifecycle()
+
     var showAddDialog by remember { mutableStateOf(false) }
     var editingDetail by remember { mutableStateOf<SchemeDetailsResponse?>(null) }
+    var showErrorDialog by remember { mutableStateOf(false) }
+    var showSuccessDialog by remember { mutableStateOf(false) }
 
     // Form states
     var selectedScheme by remember { mutableStateOf<Scheme?>(null) }
@@ -54,24 +62,32 @@ fun SchemeDetailsScreen(
     var costPercent by remember { mutableStateOf("") }
     var mrpPercent by remember { mutableStateOf("") }
 
-    val tenantId = sessionManager.getCompanyCode() ?: ""
+    LaunchedEffect(Unit) {
+        viewModel.loadSchemes()
+        viewModel.loadMenuItems()
+    }
 
-    val fetchData = suspend {
-        isLoading = true
-        try {
-            details = apiService.getAllSchemeDetails(tenantId)
-            schemes = apiService.getAllSchemes(tenantId).body() ?: emptyList()
-            menuItems = apiService.getAllMenuItems(tenantId).body() ?: emptyList()
-        } catch (e: Exception) {
-            Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
-        } finally {
-            isLoading = false
+    // Observe error message
+    LaunchedEffect(errorMessage) {
+        if (errorMessage != null) {
+            showErrorDialog = true
         }
     }
 
-    LaunchedEffect(Unit) {
-        fetchData()
+    // Observe success message
+    LaunchedEffect(successMessage) {
+        if (successMessage != null) {
+            showSuccessDialog = true
+        }
     }
+
+    // Get schemes and menu items from viewModel
+    val schemes by viewModel.schemes.collectAsStateWithLifecycle()
+    val menuItems by viewModel.menuItems.collectAsStateWithLifecycle()
+
+    // We need a schemeId to load details. Use the first scheme if available.
+    // The screen should have a way to select which scheme's details to show.
+    // For now, we'll add a scheme selector in the UI.
 
     Scaffold(
         topBar = {
@@ -114,55 +130,100 @@ fun SchemeDetailsScreen(
         }
     ) { padding ->
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
-            if (isLoading) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = PrimaryGreen)
-            } else {
-                LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                    items(details) { detail ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            Column {
+                // Scheme Selector
+                if (schemes.isNotEmpty()) {
+                    var selectedSchemeId by remember { mutableStateOf(schemes.first().scheme_id) }
+                    var schemeExpanded by remember { mutableStateOf(false) }
+                    ExposedDropdownMenuBox(
+                        expanded = schemeExpanded,
+                        onExpandedChange = { schemeExpanded = it }
+                    ) {
+                        OutlinedTextField(
+                            value = schemes.find { it.scheme_id == selectedSchemeId }?.scheme_name ?: "Select Scheme",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Select Scheme") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = schemeExpanded) },
+                            modifier = Modifier.fillMaxWidth().padding(16.dp)
+                        )
+                        ExposedDropdownMenu(
+                            expanded = schemeExpanded,
+                            onDismissRequest = { schemeExpanded = false }
                         ) {
-                            Row(
-                                modifier = Modifier.padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    val schemeName = schemes.find { it.scheme_id == detail.scheme?.scheme_id }?.scheme_name ?: "Unknown Scheme"
-                                    Text("Scheme: $schemeName", fontWeight = FontWeight.Bold)
-                                    Text("Item: ${detail.item?.menu_item_name ?: "Unknown Item"}", style = MaterialTheme.typography.bodyMedium)
-                                    Text("Rate: ${detail.itemRate} | Box Rate: ${detail.boxRate}", style = MaterialTheme.typography.bodySmall)
-                                    Text("Disc: ${detail.discount} | Free Qty: ${detail.freeQty}", style = MaterialTheme.typography.bodySmall)
-                                }
-                                IconButton(onClick = {
-                                    editingDetail = detail
-                                    selectedScheme = schemes.find { it.scheme_id == detail.scheme?.scheme_id }
-                                    selectedItem = menuItems.find { it.menu_item_id == detail.item?.menu_item_id }
-                                    boxRate = detail.boxRate.toString()
-                                    itemRate = detail.itemRate.toString()
-                                    discount = detail.discount.toString()
-                                    freeQty = detail.freeQty.toString()
-                                    selectedFreeItem = menuItems.find { it.menu_item_id == detail.freeId }
-                                    costPercent = detail.costPercent.toString()
-                                    mrpPercent = detail.mrpPercent.toString()
-                                    showAddDialog = true
-                                }) {
-                                    Icon(Icons.Default.Edit, contentDescription = "Edit", tint = Color.Gray)
-                                }
-                                IconButton(onClick = {
-                                    scope.launch {
-                                        try {
-                                            apiService.deleteSchemeDetails(detail.id, tenantId)
-                                            fetchData()
-                                            Toast.makeText(context, "Deleted", Toast.LENGTH_SHORT).show()
-                                        } catch (e: Exception) {
-                                            Toast.makeText(context, "Delete failed", Toast.LENGTH_SHORT).show()
+                            schemes.forEach { scheme ->
+                                DropdownMenuItem(
+                                    text = { Text(scheme.scheme_name) },
+                                    onClick = {
+                                        selectedSchemeId = scheme.scheme_id
+                                        schemeExpanded = false
+                                        // Load details for selected scheme
+                                        scope.launch { viewModel.loadSchemeDetails(scheme.scheme_id) }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Content
+                when (val state = uiState) {
+                    is SchemeDetailsViewModel.UiState.Loading -> {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = PrimaryGreen)
+                        }
+                    }
+                    is SchemeDetailsViewModel.UiState.Success -> {
+                        LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                            items(state.schemeDetails) { detail ->
+                                Card(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            val schemeName = schemes.find { it.scheme_id == detail.scheme?.scheme_id }?.scheme_name ?: "Unknown Scheme"
+                                            Text("Scheme: $schemeName", fontWeight = FontWeight.Bold)
+                                            Text("Item: ${detail.item?.menu_item_name ?: "Unknown Item"}", style = MaterialTheme.typography.bodyMedium)
+                                            Text("Rate: ${detail.itemRate} | Box Rate: ${detail.boxRate}", style = MaterialTheme.typography.bodySmall)
+                                            Text("Disc: ${detail.discount} | Free Qty: ${detail.freeQty}", style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        IconButton(onClick = {
+                                            editingDetail = detail
+                                            selectedScheme = schemes.find { it.scheme_id == detail.scheme?.scheme_id }
+                                            selectedItem = menuItems.find { it.menu_item_id == detail.item?.menu_item_id }
+                                            boxRate = detail.boxRate.toString()
+                                            itemRate = detail.itemRate.toString()
+                                            discount = detail.discount.toString()
+                                            freeQty = detail.freeQty.toString()
+                                            selectedFreeItem = menuItems.find { it.menu_item_id == detail.freeId }
+                                            costPercent = detail.costPercent.toString()
+                                            mrpPercent = detail.mrpPercent.toString()
+                                            showAddDialog = true
+                                        }) {
+                                            Icon(Icons.Default.Edit, contentDescription = "Edit", tint = Color.Gray)
+                                        }
+                                        IconButton(onClick = {
+                                            scope.launch {
+                                                viewModel.deleteSchemeDetails(detail.id)
+                                            }
+                                        }) {
+                                            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.Red)
                                         }
                                     }
-                                }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.Red)
                                 }
                             }
+                        }
+                    }
+                    is SchemeDetailsViewModel.UiState.Error -> {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(text = state.message)
                         }
                     }
                 }
@@ -172,7 +233,19 @@ fun SchemeDetailsScreen(
 
     if (showAddDialog) {
         AlertDialog(
-            onDismissRequest = { showAddDialog = false },
+            onDismissRequest = {
+                showAddDialog = false
+                editingDetail = null
+                selectedScheme = null
+                selectedItem = null
+                boxRate = ""
+                itemRate = ""
+                discount = ""
+                freeQty = ""
+                selectedFreeItem = null
+                costPercent = ""
+                mrpPercent = ""
+            },
             title = { Text(if (editingDetail == null) "Add Scheme Detail" else "Edit Scheme Detail") },
             text = {
                 LazyColumn(modifier = Modifier.fillMaxWidth()) {
@@ -205,9 +278,9 @@ fun SchemeDetailsScreen(
                                 }
                             }
                         }
-                        
-                        Spacer(modifier = Modifier.height(8.dp))
-                        
+
+                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(8.dp))
+
                         var itemExpanded by remember { mutableStateOf(false) }
                         ExposedDropdownMenuBox(
                             expanded = itemExpanded,
@@ -241,7 +314,7 @@ fun SchemeDetailsScreen(
                         OutlinedTextField(value = itemRate, onValueChange = { itemRate = it }, label = { Text("Item Rate") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = discount, onValueChange = { discount = it }, label = { Text("Discount") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = freeQty, onValueChange = { freeQty = it }, label = { Text("Free Qty") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                        
+
                         var freeItemExpanded by remember { mutableStateOf(false) }
                         ExposedDropdownMenuBox(
                             expanded = freeItemExpanded,
@@ -279,32 +352,35 @@ fun SchemeDetailsScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        scope.launch {
-                            val request = SchemeDetailsRequest(
-                                id = editingDetail?.id,
-                                schemeId = selectedScheme?.scheme_id ?: "",
-                                itemId = selectedItem?.menu_item_id ?: "",
-                                boxRate = boxRate.toDoubleOrNull() ?: 0.0,
-                                itemRate = itemRate.toDoubleOrNull() ?: 0.0,
-                                discount = discount.toDoubleOrNull() ?: 0.0,
-                                freeQty = freeQty.toDoubleOrNull() ?: 0.0,
-                                freeId = selectedFreeItem?.menu_item_id ?: "",
-                                costPercent = costPercent.toDoubleOrNull() ?: 0.0,
-                                mrpPercent = mrpPercent.toDoubleOrNull() ?: 0.0,
-                                isActive = true
-                            )
-                            try {
-                                if (editingDetail == null) {
-                                    apiService.addSchemeDetails(request, tenantId)
-                                } else {
-                                    apiService.updateSchemeDetails(request.id!!, request, tenantId)
-                                }
-                                fetchData()
-                                showAddDialog = false
-                            } catch (e: Exception) {
-                                Toast.makeText(context, "Save failed", Toast.LENGTH_SHORT).show()
-                            }
+                        val request = SchemeDetailsRequest(
+                            id = editingDetail?.id,
+                            schemeId = selectedScheme?.scheme_id ?: "",
+                            itemId = selectedItem?.menu_item_id ?: "",
+                            boxRate = boxRate.toDoubleOrNull() ?: 0.0,
+                            itemRate = itemRate.toDoubleOrNull() ?: 0.0,
+                            discount = discount.toDoubleOrNull() ?: 0.0,
+                            freeQty = freeQty.toDoubleOrNull() ?: 0.0,
+                            freeId = selectedFreeItem?.menu_item_id ?: "",
+                            costPercent = costPercent.toDoubleOrNull() ?: 0.0,
+                            mrpPercent = mrpPercent.toDoubleOrNull() ?: 0.0,
+                            isActive = true
+                        )
+                        if (editingDetail == null) {
+                            scope.launch { viewModel.addSchemeDetails(request) }
+                        } else {
+                            scope.launch { viewModel.updateSchemeDetails(request) }
                         }
+                        showAddDialog = false
+                        editingDetail = null
+                        selectedScheme = null
+                        selectedItem = null
+                        boxRate = ""
+                        itemRate = ""
+                        discount = ""
+                        freeQty = ""
+                        selectedFreeItem = null
+                        costPercent = ""
+                        mrpPercent = ""
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
                 ) {
@@ -312,9 +388,47 @@ fun SchemeDetailsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) {
+                TextButton(onClick = {
+                    showAddDialog = false
+                    editingDetail = null
+                    selectedScheme = null
+                    selectedItem = null
+                    boxRate = ""
+                    itemRate = ""
+                    discount = ""
+                    freeQty = ""
+                    selectedFreeItem = null
+                    costPercent = ""
+                    mrpPercent = ""
+                }) {
                     Text("Cancel")
                 }
+            }
+        )
+    }
+
+    // Error dialog
+    if (showErrorDialog) {
+        SuccessDialogWithButton(
+            paddingValues = PaddingValues(16.dp),
+            title = "Error",
+            description = errorMessage ?: "An error occurred",
+            onClick = {
+                showErrorDialog = false
+                viewModel.clearMessages()
+            }
+        )
+    }
+
+    // Success dialog
+    if (showSuccessDialog) {
+        SuccessDialogWithButton(
+            paddingValues = PaddingValues(16.dp),
+            title = "Success",
+            description = successMessage ?: "Operation completed successfully",
+            onClick = {
+                showSuccessDialog = false
+                viewModel.clearMessages()
             }
         )
     }

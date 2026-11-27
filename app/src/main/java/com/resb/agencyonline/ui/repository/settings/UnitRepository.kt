@@ -1,6 +1,7 @@
 package com.resb.agencyonline.ui.repository.settings
 
 
+import com.resb.agencyonline.model.ApiResponse
 import com.resb.agencyonline.model.TblUnit
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
@@ -61,6 +62,14 @@ class UnitRepository @Inject constructor(
             } else ""
         } catch (e: Exception) {
             ""
+        }
+    }
+
+    suspend fun checkUnitExists(unitName: String): ApiResponse<Boolean> {
+        return try {
+            apiService.checkUnitExists(unitName, sessionManager.getCompanyCode() ?: "").body()!!
+        } catch (e: Exception) {
+            ApiResponse(false, e.message.toString(), false)
         }
     }
 }

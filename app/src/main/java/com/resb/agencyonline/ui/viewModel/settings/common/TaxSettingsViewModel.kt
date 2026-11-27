@@ -2,6 +2,7 @@ package com.resb.agencyonline.ui.viewModel.settings.common
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.resb.agencyonline.model.ApiResponse
 import com.resb.agencyonline.model.Tax
 import com.resb.agencyonline.ui.repository.settings.TaxRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -18,6 +19,12 @@ class TaxSettingsViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
+
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _successMessage = MutableStateFlow<String?>(null)
+    val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
 
     sealed class UiState {
         object Loading : UiState()
@@ -44,20 +51,29 @@ class TaxSettingsViewModel @Inject constructor(
     fun addTax(tax: Tax) {
         viewModelScope.launch {
             try {
-                val currentTaxes = (_uiState.value as? UiState.Success)?.taxes ?: emptyList()
-                val maxId = currentTaxes.mapNotNull { it.tax_id.toLongOrNull() }.maxOrNull() ?: 0L
-                val nextId = (maxId + 1).toString()
+                // Check if tax already exists
+                val checkResponse: ApiResponse<Boolean> = taxRepository.checkTaxExists(tax.tax_name)
+                if (checkResponse.success && checkResponse.data == true) {
+                    // Does not exist, proceed with insert
+                    val currentTaxes = (_uiState.value as? UiState.Success)?.taxes ?: emptyList()
+                    val maxId = currentTaxes.mapNotNull { it.tax_id.toLongOrNull() }.maxOrNull() ?: 0L
+                    val nextId = (maxId + 1).toString()
 
-                val taxToInsert = if (tax.tax_id.isBlank() || tax.tax_id == "0") {
-                    tax.copy(tax_id = nextId)
-                } else tax
+                    val taxToInsert = if (tax.tax_id.isBlank() || tax.tax_id == "0") {
+                        tax.copy(tax_id = nextId)
+                    } else tax
 
-                val newTax = taxRepository.createTax(taxToInsert)
-                if (newTax != null) {
-                    loadTaxes()
+                    val newTax = taxRepository.createTax(taxToInsert)
+                    if (newTax != null) {
+                        _successMessage.value = "Tax added successfully"
+                        loadTaxes()
+                    }
+                } else {
+                    // Already exists
+                    _errorMessage.value = checkResponse.message ?: "Tax already exists"
                 }
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to add tax")
+                _errorMessage.value = e.message ?: "Failed to add tax"
             }
         }
     }
@@ -65,12 +81,21 @@ class TaxSettingsViewModel @Inject constructor(
     fun updateTax(tax: Tax) {
         viewModelScope.launch {
             try {
-                val updatedTax = taxRepository.updateTax(tax)
-                if (updatedTax != null) {
-                    loadTaxes()
+                // Check if tax already exists (excluding current)
+                val checkResponse: ApiResponse<Boolean> = taxRepository.checkTaxExists(tax.tax_name)
+                if (checkResponse.success && checkResponse.data == true) {
+                    // Does not exist, proceed with update
+                    val updatedTax = taxRepository.updateTax(tax)
+                    if (updatedTax != null) {
+                        _successMessage.value = "Tax updated successfully"
+                        loadTaxes()
+                    }
+                } else {
+                    // Already exists
+                    _errorMessage.value = checkResponse.message ?: "Tax already exists"
                 }
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to update tax")
+                _errorMessage.value = e.message ?: "Failed to update tax"
             }
         }
     }
@@ -80,11 +105,17 @@ class TaxSettingsViewModel @Inject constructor(
             try {
                 val success = taxRepository.deleteTax(id)
                 if (success) {
+                    _successMessage.value = "Tax deleted successfully"
                     loadTaxes()
                 }
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to delete tax")
+                _errorMessage.value = e.message ?: "Failed to delete tax"
             }
         }
+    }
+
+    fun clearMessages() {
+        _errorMessage.value = null
+        _successMessage.value = null
     }
 }

@@ -1,6 +1,7 @@
 package com.resb.agencyonline.ui.repository.settings
 
 
+import com.resb.agencyonline.model.ApiResponse
 import com.resb.agencyonline.model.TblVoucherType
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
@@ -61,6 +62,14 @@ class VoucherTypeRepository @Inject constructor(
             } else ""
         } catch (e: Exception) {
             ""
+        }
+    }
+
+    suspend fun checkVoucherTypeExists(voucherTypeName: String): ApiResponse<Boolean> {
+        return try {
+            apiService.checkVoucherTypeExists(voucherTypeName, sessionManager.getCompanyCode() ?: "").body()!!
+        } catch (e: Exception) {
+            ApiResponse(false, e.message.toString(), false)
         }
     }
 }

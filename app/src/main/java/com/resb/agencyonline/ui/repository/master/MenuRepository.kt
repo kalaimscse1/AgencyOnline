@@ -1,5 +1,6 @@
 package com.resb.agencyonline.ui.repository.master
 
+import com.resb.agencyonline.model.ApiResponse
 import com.resb.agencyonline.model.Menu
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
@@ -64,6 +65,14 @@ class MenuRepository @Inject constructor(
             } else ""
         } catch (e: Exception) {
             ""
+        }
+    }
+
+    suspend fun checkMenuExists(menuName: String): ApiResponse<Boolean> {
+        return try {
+            apiService.checkMenuExists(menuName, sessionManager.getCompanyCode() ?: "").body()!!
+        } catch (e: Exception) {
+            ApiResponse(false, e.message.toString(), false)
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.resb.agencyonline.ui.repository.settings
 
 
+import com.resb.agencyonline.model.ApiResponse
 import com.resb.agencyonline.model.Role
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
@@ -61,6 +62,14 @@ class RoleRepository @Inject constructor(
             } else ""
         } catch (e: Exception) {
             ""
+        }
+    }
+
+    suspend fun checkRoleExists(role: String): ApiResponse<Boolean> {
+        return try {
+            apiService.checkRoleExists(role, sessionManager.getCompanyCode() ?: "").body()!!
+        } catch (e: Exception) {
+            ApiResponse(false, e.message.toString(), false)
         }
     }
 }

@@ -2,6 +2,7 @@ package com.resb.agencyonline.ui.viewModel.master
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.resb.agencyonline.model.ApiResponse
 import com.resb.agencyonline.model.Menu
 import com.resb.agencyonline.ui.repository.master.MenuRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,6 +25,9 @@ class MenuSettingsViewModel @Inject constructor(
 
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _successMessage = MutableStateFlow<String?>(null)
+    val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
 
     private val _menus = MutableStateFlow<List<Menu>>(emptyList())
     val menus: StateFlow<List<Menu>> = _menus.asStateFlow()
@@ -50,6 +54,7 @@ class MenuSettingsViewModel @Inject constructor(
 
     fun clearErrorMessage() {
         _errorMessage.value = null
+        _successMessage.value = null
     }
 
     fun addMenu(
@@ -57,14 +62,22 @@ class MenuSettingsViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             try {
-                val nextCode = menuRepository.getNextMenuCode()
-                val menuToInsert = if (menu.menu_id.isBlank()) {
-                    menu.copy(menu_id = nextCode)
-                } else menu
+                // Check if menu already exists
+                val checkResponse: ApiResponse<Boolean> = menuRepository.checkMenuExists(menu.menu_name)
+                if (checkResponse.success && checkResponse.data == true) {
+                    // Does not exist, proceed with insert
+                    val nextCode = menuRepository.getNextMenuCode()
+                    val menuToInsert = if (menu.menu_id.isBlank()) {
+                        menu.copy(menu_id = nextCode)
+                    } else menu
 
-                menuRepository.insertMenu(menuToInsert)
-                _errorMessage.value = "Item Group added successfully"
-                loadMenus()
+                    menuRepository.insertMenu(menuToInsert)
+                    _successMessage.value = "Item Group added successfully"
+                    loadMenus()
+                } else {
+                    // Already exists
+                    _errorMessage.value = checkResponse.message ?: "Item Group already exists"
+                }
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to add Item Group")
             }
@@ -76,9 +89,17 @@ class MenuSettingsViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             try {
-                menuRepository.updateMenu(menu)
-                _errorMessage.value = "Item Group updated successfully"
-                loadMenus()
+                // Check if menu already exists (excluding current)
+                val checkResponse: ApiResponse<Boolean> = menuRepository.checkMenuExists(menu.menu_name)
+                if (checkResponse.success && checkResponse.data == true) {
+                    // Does not exist, proceed with update
+                    menuRepository.updateMenu(menu)
+                    _successMessage.value = "Item Group updated successfully"
+                    loadMenus()
+                } else {
+                    // Already exists
+                    _errorMessage.value = checkResponse.message ?: "Item Group already exists"
+                }
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to update Item Group")
             }
@@ -93,7 +114,7 @@ class MenuSettingsViewModel @Inject constructor(
                 when(response.code()){
                     in 200..299 ->{
                         loadMenus()
-                        _errorMessage.value = "Item Group deleted successfully"
+                        _successMessage.value = "Item Group deleted successfully"
                     }
                     400 -> {
                         _errorMessage.value = response.errorBody()?.string()

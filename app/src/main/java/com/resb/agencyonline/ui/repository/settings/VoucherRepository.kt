@@ -1,6 +1,7 @@
 package com.resb.agencyonline.ui.repository.settings
 
 
+import com.resb.agencyonline.model.ApiResponse
 import com.resb.agencyonline.model.TblVoucherRequest
 import com.resb.agencyonline.model.TblVoucherResponse
 import com.resb.agencyonline.model.TblVoucherType
@@ -79,6 +80,22 @@ class VoucherRepository @Inject constructor(
             } else ""
         } catch (e: Exception) {
             ""
+        }
+    }
+
+    suspend fun checkVoucherExists(voucherName: String, counterId: String, voucherType: String): ApiResponse<Boolean> {
+        return try {
+            apiService.checkVoucherExists(voucherName, counterId, voucherType, sessionManager.getCompanyCode() ?: "").body()!!
+        } catch (e: Exception) {
+            ApiResponse(false, e.message.toString(), false)
+        }
+    }
+
+    suspend fun checkVoucherTypeExists(voucherTypeName: String): ApiResponse<Boolean> {
+        return try {
+            apiService.checkVoucherTypeExists(voucherTypeName, sessionManager.getCompanyCode() ?: "").body()!!
+        } catch (e: Exception) {
+            ApiResponse(false, e.message.toString(), false)
         }
     }
 }

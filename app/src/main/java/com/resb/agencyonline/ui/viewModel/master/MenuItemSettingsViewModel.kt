@@ -3,6 +3,7 @@ package com.resb.agencyonline.ui.viewModel.master
 import android.annotation.SuppressLint
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.resb.agencyonline.model.ApiResponse
 import com.resb.agencyonline.model.KitchenCategory
 import com.resb.agencyonline.model.Menu
 import com.resb.agencyonline.model.MenuCategoryResponse
@@ -22,6 +23,7 @@ import javax.inject.Inject
 import com.resb.agencyonline.model.TblMenuItemResponse
 import com.resb.agencyonline.ui.screens.masters.MenuItemSettingsUiState
 import com.resb.agencyonline.util.CurrencySettings
+import okhttp3.MultipartBody
 
 @HiltViewModel
 class MenuItemSettingsViewModel @Inject constructor(
@@ -56,6 +58,9 @@ class MenuItemSettingsViewModel @Inject constructor(
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
+    private val _successMessage = MutableStateFlow<String?>(null)
+    val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
+
     // ✅ Separate state for all items and filtered items
     private val _menuItems = MutableStateFlow<List<TblMenuItemResponse>>(emptyList())
     val menuItems: StateFlow<List<TblMenuItemResponse>> = _menuItems.asStateFlow()
@@ -75,6 +80,7 @@ class MenuItemSettingsViewModel @Inject constructor(
 
     fun clearErrorMessage() {
         _errorMessage.value = null
+        _successMessage.value = null
     }
 
     // ✅ Improved search using full list reference
@@ -136,13 +142,24 @@ class MenuItemSettingsViewModel @Inject constructor(
     fun addMenuItem(menuItem: TblMenuItemRequest) {
         viewModelScope.launch {
             try {
-                val nextcode = menuItemRepository.getNextMenuItemCode()
-                val itemToInsert = menuItem.copy(
-                    menu_item_id = menuItem.menu_item_id.ifBlank { nextcode }
+                // Check if menu item already exists in this menu
+                val checkResponse: ApiResponse<Boolean> = menuItemRepository.checkMenuItemExists(
+                    menuItem.menu_item_name,
+                    menuItem.menu_id
                 )
-                menuItemRepository.insertMenuItem(itemToInsert)
-                _errorMessage.value = "Menu item added successfully"
-                loadMenuItems()
+                if (checkResponse.success && checkResponse.data == true) {
+                    // Does not exist, proceed with insert
+                    val nextcode = menuItemRepository.getNextMenuItemCode()
+                    val itemToInsert = menuItem.copy(
+                        menu_item_id = menuItem.menu_item_id.ifBlank { nextcode }
+                    )
+                    menuItemRepository.insertMenuItem(itemToInsert)
+                    _successMessage.value = "Menu item added successfully"
+                    loadMenuItems()
+                } else {
+                    // Already exists
+                    _errorMessage.value = checkResponse.message ?: "Menu item already exists in this menu"
+                }
             } catch (e: Exception) {
                 _uiState.value =
                     MenuItemSettingsUiState.Error(e.message ?: "Failed to add menu item")
@@ -154,9 +171,20 @@ class MenuItemSettingsViewModel @Inject constructor(
     fun updateMenuItem(menuItem: TblMenuItemRequest) {
         viewModelScope.launch {
             try {
-                menuItemRepository.updateMenuItem(menuItem)
-                _errorMessage.value = "Menu item updated successfully"
-                loadMenuItems()
+                // Check if menu item already exists in this menu (excluding current)
+                val checkResponse: ApiResponse<Boolean> = menuItemRepository.checkMenuItemExists(
+                    menuItem.menu_item_name,
+                    menuItem.menu_id
+                )
+                if (checkResponse.success && checkResponse.data == true) {
+                    // Does not exist, proceed with update
+                    menuItemRepository.updateMenuItem(menuItem)
+                    _successMessage.value = "Menu item updated successfully"
+                    loadMenuItems()
+                } else {
+                    // Already exists
+                    _errorMessage.value = checkResponse.message ?: "Menu item already exists in this menu"
+                }
             } catch (e: Exception) {
                 _uiState.value =
                     MenuItemSettingsUiState.Error(e.message ?: "Failed to update menu item")
@@ -182,7 +210,7 @@ class MenuItemSettingsViewModel @Inject constructor(
                 when (response.code()) {
                     in 200..299 -> {
                         loadMenuItems()
-                        _errorMessage.value = "Menu item deleted successfully"
+                        _successMessage.value = "Menu item deleted successfully"
                     }
                     else -> {
                         _errorMessage.value = response.errorBody()?.string()
@@ -191,6 +219,19 @@ class MenuItemSettingsViewModel @Inject constructor(
             } catch (e: Exception) {
                 _uiState.value =
                     MenuItemSettingsUiState.Error(e.message ?: "Failed to delete menu item")
+            }
+        }
+    }
+
+    fun importMenuItems(file: MultipartBody.Part) {
+        viewModelScope.launch {
+            try {
+                _uiState.value = MenuItemSettingsUiState.Loading
+                val result = menuItemRepository.importMenuItems(file)
+                _successMessage.value = result
+                loadMenuItems()
+            } catch (e: Exception) {
+                _uiState.value = MenuItemSettingsUiState.Error(e.message ?: "Failed to import menu items")
             }
         }
     }

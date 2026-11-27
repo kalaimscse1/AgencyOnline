@@ -29,6 +29,12 @@ class CustomerSettingsViewModel @Inject constructor(
     private val _additionalInfos = MutableStateFlow<List<TblCustomerInfoResponse>>(emptyList())
     val additionalInfos: StateFlow<List<TblCustomerInfoResponse>> = _additionalInfos.asStateFlow()
 
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _successMessage = MutableStateFlow<String?>(null)
+    val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
+
     sealed class UiState {
         object Loading : UiState()
         data class Success(val customers: List<TblCustomer>) : UiState()
@@ -85,10 +91,19 @@ class CustomerSettingsViewModel @Inject constructor(
     fun saveCustomer(customer: TblCustomer, additionalInfos: List<TblCustomerInfoRequest>) {
         viewModelScope.launch {
             try {
+                // Check if customer already exists by contact number
+                val checkResponse = customerRepository.checkCustomerExists(customer.contact_no ?: "")
+                if (checkResponse.success && checkResponse.data == true) {
+                    // Does not exist, proceed with insert
                     customerRepository.insertCustomer(customer)
-                loadCustomers()
+                    _successMessage.value = "Customer added successfully"
+                    loadCustomers()
+                } else {
+                    // Already exists
+                    _errorMessage.value = checkResponse.message ?: "Customer already exists"
+                }
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to save customer")
+                _errorMessage.value = e.message ?: "Failed to save customer"
             }
         }
     }
@@ -96,12 +111,19 @@ class CustomerSettingsViewModel @Inject constructor(
     fun updateCustomer(customer: TblCustomer) {
         viewModelScope.launch {
             try {
-
+                // Check if customer already exists by contact number (excluding current)
+                val checkResponse = customerRepository.checkCustomerExists(customer.contact_no ?: "")
+                if (checkResponse.success && checkResponse.data == true) {
+                    // Does not exist, proceed with update
                     customerRepository.updateCustomer(customer)
-
-                loadCustomers()
+                    _successMessage.value = "Customer updated successfully"
+                    loadCustomers()
+                } else {
+                    // Already exists
+                    _errorMessage.value = checkResponse.message ?: "Customer already exists"
+                }
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to save customer")
+                _errorMessage.value = e.message ?: "Failed to save customer"
             }
         }
     }
@@ -110,10 +132,16 @@ class CustomerSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 customerRepository.deleteCustomer(id)
+                _successMessage.value = "Customer deleted successfully"
                 loadCustomers()
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to delete customer")
+                _errorMessage.value = e.message ?: "Failed to delete customer"
             }
         }
+    }
+
+    fun clearMessages() {
+        _errorMessage.value = null
+        _successMessage.value = null
     }
 }

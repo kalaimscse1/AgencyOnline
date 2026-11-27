@@ -1,6 +1,7 @@
 package com.resb.agencyonline.ui.repository.master
 
 
+import com.resb.agencyonline.model.ApiResponse
 import com.resb.agencyonline.model.Menu
 import com.resb.agencyonline.model.TblMenuItemRequest
 import com.resb.agencyonline.model.TblMenuItemResponse
@@ -8,6 +9,7 @@ import com.resb.agencyonline.model.TblItemMasterResponse
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
 import kotlinx.coroutines.flow.*
+import okhttp3.MultipartBody
 import okhttp3.ResponseBody
 import retrofit2.Response
 import javax.inject.Inject
@@ -138,6 +140,23 @@ class MenuItemRepository @Inject constructor(
             } else ""
         } catch (e: Exception) {
             ""
+        }
+    }
+
+    suspend fun checkMenuItemExists(menuItemName: String, menuId: String): ApiResponse<Boolean> {
+        return try {
+            apiService.checkMenuItemExists(menuItemName, menuId, sessionManager.getCompanyCode() ?: "").body()!!
+        } catch (e: Exception) {
+            ApiResponse(false, e.message.toString(), false)
+        }
+    }
+
+    suspend fun importMenuItems(file: MultipartBody.Part): String {
+        val response = apiService.importMenuItems(file, sessionManager.getCompanyCode() ?: "")
+        if (response.isSuccessful) {
+            return response.body() ?: "Import completed"
+        } else {
+            throw Exception("Failed to import  items: ${response.message()}")
         }
     }
 }

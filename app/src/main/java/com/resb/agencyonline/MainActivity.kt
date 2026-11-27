@@ -1494,56 +1494,42 @@ fun AppNavigation(
         composable("inv_transaction") {
             InvTransactionScreen(
                 onBack = { navController.popBackStack() },
-                apiService = apiService,
-                sessionManager = sessionManager,
                 drawerState = drawerState
             )
         }
         composable("inv_transaction_setting") {
             InvTransactionSettingsScreen(
                 onBack = { navController.popBackStack() },
-                apiService = apiService,
-                sessionManager = sessionManager,
                 drawerState = drawerState
             )
         }
         composable("scheme") {
             SchemeScreen(
                 onBack = { navController.popBackStack() },
-                apiService = apiService,
-                sessionManager = sessionManager,
                 drawerState = drawerState
             )
         }
         composable("scheme_details") {
             SchemeDetailsScreen(
                 onBack = { navController.popBackStack() },
-                apiService = apiService,
-                sessionManager = sessionManager,
                 drawerState = drawerState
             )
         }
         composable("debtor_setting") {
             DebtorScreen(
                 onBack = { navController.popBackStack() },
-                apiService = apiService,
-                sessionManager = sessionManager,
                 drawerState = drawerState
             )
         }
         composable("inv_area_group") {
             InvAreaGroupScreen(
                 onBack = { navController.popBackStack() },
-                apiService = apiService,
-                sessionManager = sessionManager,
                 drawerState = drawerState
             )
         }
         composable("inv_area") {
             InvAreaScreen(
                 onBack = { navController.popBackStack() },
-                apiService = apiService,
-                sessionManager = sessionManager,
                 drawerState = drawerState
             )
         }

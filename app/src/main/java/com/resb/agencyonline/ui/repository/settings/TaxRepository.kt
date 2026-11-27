@@ -1,5 +1,6 @@
 package com.resb.agencyonline.ui.repository.settings
 
+import com.resb.agencyonline.model.ApiResponse
 import com.resb.agencyonline.model.Tax
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
@@ -60,6 +61,14 @@ class TaxRepository @Inject constructor(
             } else ""
         } catch (e: Exception) {
             ""
+        }
+    }
+
+    suspend fun checkTaxExists(taxName: String): ApiResponse<Boolean> {
+        return try {
+            apiService.checkTaxExists(taxName, sessionManager.getCompanyCode() ?: "").body()!!
+        } catch (e: Exception) {
+            ApiResponse(false, e.message.toString(), false)
         }
     }
 }

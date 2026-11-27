@@ -2,6 +2,7 @@ package com.resb.agencyonline.ui.viewModel.settings.common
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.resb.agencyonline.model.ApiResponse
 import com.resb.agencyonline.model.TblUnit
 import com.resb.agencyonline.ui.repository.settings.UnitRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -18,6 +19,12 @@ class UnitSettingsViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
+
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _successMessage = MutableStateFlow<String?>(null)
+    val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
 
     sealed class UiState {
         object Loading : UiState()
@@ -44,20 +51,29 @@ class UnitSettingsViewModel @Inject constructor(
     fun addUnit(unit: TblUnit) {
         viewModelScope.launch {
             try {
-                val currentUnits = (_uiState.value as? UiState.Success)?.units ?: emptyList()
-                val maxId = currentUnits.mapNotNull { it.unit_id.toLongOrNull() }.maxOrNull() ?: 0L
-                val nextId = (maxId + 1).toString()
+                // Check if unit already exists
+                val checkResponse: ApiResponse<Boolean> = unitRepository.checkUnitExists(unit.unit_name)
+                if (checkResponse.success && checkResponse.data == true) {
+                    // Does not exist, proceed with insert
+                    val currentUnits = (_uiState.value as? UiState.Success)?.units ?: emptyList()
+                    val maxId = currentUnits.mapNotNull { it.unit_id.toLongOrNull() }.maxOrNull() ?: 0L
+                    val nextId = (maxId + 1).toString()
 
-                val unitToInsert = if (unit.unit_id.isBlank() || unit.unit_id == "0") {
-                    unit.copy(unit_id = nextId)
-                } else unit
+                    val unitToInsert = if (unit.unit_id.isBlank() || unit.unit_id == "0") {
+                        unit.copy(unit_id = nextId)
+                    } else unit
 
-                val newUnit = unitRepository.createUnit(unitToInsert)
-                if (newUnit != null) {
-                    loadUnits()
+                    val newUnit = unitRepository.createUnit(unitToInsert)
+                    if (newUnit != null) {
+                        _successMessage.value = "Unit added successfully"
+                        loadUnits()
+                    }
+                } else {
+                    // Already exists
+                    _errorMessage.value = checkResponse.message ?: "Unit already exists"
                 }
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to add unit")
+                _errorMessage.value = e.message ?: "Failed to add unit"
             }
         }
     }
@@ -65,12 +81,21 @@ class UnitSettingsViewModel @Inject constructor(
     fun updateUnit(unit: TblUnit) {
         viewModelScope.launch {
             try {
-                val updatedUnit = unitRepository.updateUnit(unit)
-                if (updatedUnit != null) {
-                    loadUnits()
+                // Check if unit already exists (excluding current)
+                val checkResponse: ApiResponse<Boolean> = unitRepository.checkUnitExists(unit.unit_name)
+                if (checkResponse.success && checkResponse.data == true) {
+                    // Does not exist, proceed with update
+                    val updatedUnit = unitRepository.updateUnit(unit)
+                    if (updatedUnit != null) {
+                        _successMessage.value = "Unit updated successfully"
+                        loadUnits()
+                    }
+                } else {
+                    // Already exists
+                    _errorMessage.value = checkResponse.message ?: "Unit already exists"
                 }
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to update unit")
+                _errorMessage.value = e.message ?: "Failed to update unit"
             }
         }
     }
@@ -80,11 +105,17 @@ class UnitSettingsViewModel @Inject constructor(
             try {
                 val success = unitRepository.deleteUnit(id)
                 if (success) {
+                    _successMessage.value = "Unit deleted successfully"
                     loadUnits()
                 }
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to delete unit")
+                _errorMessage.value = e.message ?: "Failed to delete unit"
             }
         }
+    }
+
+    fun clearMessages() {
+        _errorMessage.value = null
+        _successMessage.value = null
     }
 }

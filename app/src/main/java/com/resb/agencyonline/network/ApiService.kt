@@ -115,6 +115,12 @@ interface ApiService {
      * Menu Management
      */
 
+    @GET("menu/checkExistsOrNot")
+    suspend fun checkMenuExists(
+        @Query("menu_name") menuName: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
+
     @GET("menu/getMenusByIsActive")
     suspend fun getAllMenus(@Header("X-Tenant-ID") tenantId: String): Response<List<Menu>>
 
@@ -181,6 +187,13 @@ interface ApiService {
      * MenuItem Management
      */
 
+    @GET("menu/menuItem/checkExistsOrNot")
+    suspend fun checkMenuItemExists(
+        @Query("menu_item_name") menuItemName: String,
+        @Query("menuId") menuId: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
+
     @POST("menu/menuItem/addMenuItem")
     suspend fun createMenuItem(
         @Body menuItem: TblMenuItemRequest,
@@ -223,6 +236,13 @@ interface ApiService {
         @Path("menu_item_id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<TblMenuItemResponse>
+
+    @Multipart
+    @POST("menu/menuItem/import")
+    suspend fun importMenuItems(
+        @Part file: MultipartBody.Part,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<String>
 
     /**
      * ItemCategoryGroup Management
@@ -419,6 +439,12 @@ interface ApiService {
      * CounterSettings Management
      */
 
+    @GET("settings/counter/checkExistsOrNot")
+    suspend fun checkCounterExists(
+        @Query("counter_name") counterName: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
+
     @GET("settings/counter/getCounterByIsActive")
     suspend fun getCounters(@Header("X-Tenant-ID") tenantId: String): List<TblCounter>
 
@@ -451,6 +477,12 @@ interface ApiService {
      * RoleSettings Management
      */
 
+    @GET("role/checkExistsOrNot/{role}")
+    suspend fun checkRoleExists(
+        @Path("role") role: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
+
     @GET("role/getRoleByIsActive")
     suspend fun getRoles(@Header("X-Tenant-ID") tenantId: String): Response<List<Role>>
 
@@ -482,6 +514,12 @@ interface ApiService {
     /**
      * TaxSettings Management
      */
+
+    @GET("settings/tax/checkExistsOrNot")
+    suspend fun checkTaxExists(
+        @Query("tax_name") taxName: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
 
     @GET("settings/tax/getTaxByIsActive")
     suspend fun getTaxes(@Header("X-Tenant-ID") tenantId: String): List<Tax>
@@ -565,6 +603,12 @@ interface ApiService {
      * InvTransaction Management
      */
 
+    @GET("inv-transactions/checkExistsByName")
+    suspend fun checkInvTransactionExists(
+        @Query("name") name: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
+
     @GET("inv-transactions/getAll")
     suspend fun getAllInvTransactions(@Header("X-Tenant-ID") tenantId: String): List<InvTransactionResponse>
 
@@ -591,6 +635,13 @@ interface ApiService {
     /**
      * InvTransactionSettings Management
      */
+
+    @GET("inv-transaction-settings/checkExistsByName/{transactionId}")
+    suspend fun checkInvTransactionSettingExists(
+        @Path("transactionId") transactionId: String,
+        @Query("name") name: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
 
     @GET("inv-transaction-settings/getAll")
     suspend fun getAllInvTransactionSettings(@Header("X-Tenant-ID") tenantId: String): List<InvTransactionSettingsResponse>
@@ -624,6 +675,14 @@ interface ApiService {
     /**
      * VoucherSettings Management
      */
+
+    @GET("settings/voucher/checkExistsOrNot")
+    suspend fun checkVoucherExists(
+        @Query("voucher_name") voucherName: String,
+        @Query("counter_id") counterId: String,
+        @Query("voucher_type") voucherType: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
 
     @GET("settings/voucher/getVoucherByIsActive")
     suspend fun getVouchers(@Header("X-Tenant-ID") tenantId: String): List<TblVoucherResponse>
@@ -677,6 +736,12 @@ interface ApiService {
     /**
      * VoucherTypeSettings Management
      */
+
+    @GET("settings/voucher/voucherType/checkExistsOrNot/{voucher_type_name}")
+    suspend fun checkVoucherTypeExists(
+        @Path("voucher_type_name") voucherTypeName: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
 
     @GET("settings/voucher/voucherType/getVoucherTypeByIsActive")
     suspend fun getVoucherTypes(
@@ -953,6 +1018,12 @@ interface ApiService {
      * Customers Management
      */
 
+    @GET("customer/checkExistsOrNot/{contact_no}")
+    suspend fun checkCustomerExists(
+        @Path("contact_no") contactNo: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
+
     @GET("customer/getCustomerByIsActive")
     suspend fun getAllCustomers(@Header("X-Tenant-ID") tenantId: String): Response<List<TblCustomer>>
 
@@ -1040,6 +1111,12 @@ interface ApiService {
      * Staff Management
      */
 
+    @GET("auth/checkExistsOrNot")
+    suspend fun checkStaffExists(
+        @Query("staff_name") staffName: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
+
     @GET("auth/getStaffByIsActive")
     suspend fun getAllStaff(@Header("X-Tenant-ID") tenantId: String): Response<List<TblStaff>>
 
@@ -1065,6 +1142,12 @@ interface ApiService {
     /**
      * Unit Management
      */
+
+    @GET("settings/unit/checkExistsOrNot")
+    suspend fun checkUnitExists(
+        @Query("unit_name") unitName: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
 
     @GET("settings/unit/getUnitsByIsActive")
     suspend fun getAllUnits(@Header("X-Tenant-ID") tenantId: String): Response<List<TblUnit>>
@@ -1939,6 +2022,12 @@ interface ApiService {
      * Scheme Management
      */
 
+    @GET("schemes/checkExistByName")
+    suspend fun checkSchemeExists(
+        @Query("schemeName") schemeName: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
+
     @GET("schemes/getByIsActive")
     suspend fun getAllSchemes(@Header("X-Tenant-ID") tenantId: String): Response<List<Scheme>>
 
@@ -1971,6 +2060,13 @@ interface ApiService {
     /**
      * Scheme Details Management
      */
+
+    @GET("scheme-details/checkExistBySchemeIdAndItemId")
+    suspend fun checkSchemeDetailsExists(
+        @Query("schemeId") schemeId: String,
+        @Query("itemId") itemId: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
 
     @GET("scheme-details/getAll")
     suspend fun getAllSchemeDetails(@Header("X-Tenant-ID") tenantId: String): List<SchemeDetailsResponse>
@@ -2192,6 +2288,14 @@ interface ApiService {
      * Debtor Management
      */
 
+    @GET("debtor/checkDebtorExists")
+    suspend fun checkDebtorExists(
+        @Query("ledgerId") ledgerId: String,
+        @Query("areaId") areaId: String,
+        @Query("schemeId") schemeId: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
+
     @GET("debtor/getAllDebtors")
     suspend fun getAllDebtors(@Header("X-Tenant-ID") tenantId: String): List<DebtorResponse>
 
@@ -2224,6 +2328,12 @@ interface ApiService {
      * InvAreaGroup Management
      */
 
+    @GET("master/invAreaGroup/checkExistingAreaGroupName")
+    suspend fun checkInvAreaGroupExists(
+        @Query("areaGroupName") areaGroupName: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
+
     @GET("master/invAreaGroup/getAllInvAreaGroup")
     suspend fun getAllInvAreaGroup(@Header("X-Tenant-ID") tenantId: String): List<TblInvAreaGroup>
 
@@ -2255,6 +2365,13 @@ interface ApiService {
     /**
      * InvArea Management
      */
+
+    @GET("master/invArea/checkExistingAreaName")
+    suspend fun checkInvAreaExists(
+        @Query("areaName") areaName: String,
+        @Query("areaGroupId") areaGroupId: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<ApiResponse<Boolean>>
 
     @GET("master/invArea/getAllInvArea")
     suspend fun getAllInvArea(@Header("X-Tenant-ID") tenantId: String): List<TblInvAreaResponse>
@@ -2386,6 +2503,13 @@ interface ApiService {
      * Vehicle settings management
      * These endpoints map to the separately supplied /api/vehicles controller.
      */
+     @GET("vehicles/checkexists")
+     suspend fun checkVehicleExists(
+         @Query("vehicle_name") vehicleName: String,
+         @Query("vehicle_group_id") vehicleGroupId: String,
+         @Header("X-Tenant-ID") tenantId: String
+     ): Response<ApiResponse<Boolean>>
+
      @GET("vehicles/getAll")
      suspend fun getVehicleSettings(
          @Header("X-Tenant-ID") tenantId: String
@@ -2419,6 +2543,12 @@ interface ApiService {
      /**
       * Vehicle group settings management
       */
+     @GET("vehicle-groups/checkexists")
+     suspend fun checkVehicleGroupExists(
+         @Query("group_name") groupName: String,
+         @Header("X-Tenant-ID") tenantId: String
+     ): Response<ApiResponse<Boolean>>
+
      @GET("vehicle-groups/getAll")
      suspend fun getVehicleSettingGroups(
          @Header("X-Tenant-ID") tenantId: String

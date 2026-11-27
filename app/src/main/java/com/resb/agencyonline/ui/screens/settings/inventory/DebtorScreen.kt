@@ -14,31 +14,35 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.resb.agencyonline.model.*
-import com.resb.agencyonline.network.ApiService
-import com.resb.agencyonline.network.SessionManager
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.resb.agencyonline.model.DebtorResponse
+import com.resb.agencyonline.model.Scheme
+import com.resb.agencyonline.model.TblInvAreaResponse
+import com.resb.agencyonline.model.TblLedgerDetails
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
+import com.resb.agencyonline.ui.viewModel.master.DebtorViewModel
+import com.resb.agencyonline.util.SuccessDialogWithButton
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DebtorScreen(
     onBack: () -> Unit,
-    apiService: ApiService,
-    sessionManager: SessionManager,
-    drawerState: DrawerState
+    drawerState: DrawerState,
+    viewModel: DebtorViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var debtors by remember { mutableStateOf<List<DebtorResponse>>(emptyList()) }
-    var ledgers by remember { mutableStateOf<List<TblLedgerDetails>>(emptyList()) }
-    var areas by remember { mutableStateOf<List<TblInvAreaResponse>>(emptyList()) }
-    var schemes by remember { mutableStateOf<List<Scheme>>(emptyList()) }
-    
-    var isLoading by remember { mutableStateOf(false) }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
+    val successMessage by viewModel.successMessage.collectAsStateWithLifecycle()
+
     var showDialog by remember { mutableStateOf(false) }
     var editingDebtor by remember { mutableStateOf<DebtorResponse?>(null) }
+    var showErrorDialog by remember { mutableStateOf(false) }
+    var showSuccessDialog by remember { mutableStateOf(false) }
 
     // Form states
     var selectedLedgerId by remember { mutableStateOf<String?>(null) }
@@ -46,25 +50,29 @@ fun DebtorScreen(
     var selectedSchemeId by remember { mutableStateOf<String?>(null) }
     var isActive by remember { mutableStateOf(true) }
 
-    val tenantId = sessionManager.getCompanyCode() ?: ""
+    LaunchedEffect(Unit) {
+        viewModel.loadDebtors()
+        viewModel.loadMasterData()
+    }
 
-    val fetchData = suspend {
-        isLoading = true
-        try {
-            debtors = apiService.getAllDebtors(tenantId)
-            ledgers = apiService.getAllLedgers(tenantId).body() ?: emptyList()
-            areas = apiService.getAllInvArea(tenantId)
-            schemes = apiService.getAllSchemes(tenantId).body() ?: emptyList()
-        } catch (e: Exception) {
-            Toast.makeText(context, "Error fetching data: ${e.message}", Toast.LENGTH_SHORT).show()
-        } finally {
-            isLoading = false
+    // Observe error message
+    LaunchedEffect(errorMessage) {
+        if (errorMessage != null) {
+            showErrorDialog = true
         }
     }
 
-    LaunchedEffect(Unit) {
-        fetchData()
+    // Observe success message
+    LaunchedEffect(successMessage) {
+        if (successMessage != null) {
+            showSuccessDialog = true
+        }
     }
+
+    // Get master data from viewModel
+    val ledgers by viewModel.ledgers.collectAsStateWithLifecycle()
+    val areas by viewModel.areas.collectAsStateWithLifecycle()
+    val schemes by viewModel.schemes.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -97,50 +105,55 @@ fun DebtorScreen(
         }
     ) { padding ->
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
-            if (isLoading) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = PrimaryGreen)
-            } else {
-                LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                    items(debtors) { debtor ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
+            when (val state = uiState) {
+                is DebtorViewModel.UiState.Loading -> {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = PrimaryGreen)
+                }
+                is DebtorViewModel.UiState.Success -> {
+                    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                        items(state.debtors) { debtor ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(debtor.ledger.ledger_name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                                    Text("Area: ${debtor.area.area_name}", style = MaterialTheme.typography.bodyMedium)
-                                    Text("Scheme: ${debtor.scheme.scheme_name}", style = MaterialTheme.typography.bodyMedium, color = PrimaryGreen)
-                                    Text("Status: ${if (debtor.is_active) "Active" else "Inactive"}", style = MaterialTheme.typography.bodySmall)
-                                }
-                                IconButton(onClick = {
-                                    editingDebtor = debtor
-                                    selectedLedgerId = debtor.ledger.ledger_id
-                                    selectedAreaId = debtor.area.area_id
-                                    selectedSchemeId = debtor.scheme.scheme_id
-                                    isActive = debtor.is_active
-                                    showDialog = true
-                                }) {
-                                    Icon(Icons.Default.Edit, contentDescription = "Edit", tint = Color.Gray)
-                                }
-                                IconButton(onClick = {
-                                    scope.launch {
-                                        try {
-                                            apiService.deleteDebtor(debtor.debtor_id, tenantId)
-                                            fetchData()
-                                            Toast.makeText(context, "Deleted successfully", Toast.LENGTH_SHORT).show()
-                                        } catch (e: Exception) {
-                                            Toast.makeText(context, "Delete failed", Toast.LENGTH_SHORT).show()
-                                        }
+                                Row(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(debtor.ledger.ledger_name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                        Text("Area: ${debtor.area.area_name}", style = MaterialTheme.typography.bodyMedium)
+                                        Text("Scheme: ${debtor.scheme.scheme_name}", style = MaterialTheme.typography.bodyMedium, color = PrimaryGreen)
+                                        Text("Status: ${if (debtor.is_active) "Active" else "Inactive"}", style = MaterialTheme.typography.bodySmall)
                                     }
-                                }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.Red)
+                                    IconButton(onClick = {
+                                        editingDebtor = debtor
+                                        selectedLedgerId = debtor.ledger.ledger_id
+                                        selectedAreaId = debtor.area.area_id
+                                        selectedSchemeId = debtor.scheme.scheme_id
+                                        isActive = debtor.is_active
+                                        showDialog = true
+                                    }) {
+                                        Icon(Icons.Default.Edit, contentDescription = "Edit", tint = Color.Gray)
+                                    }
+                                    IconButton(onClick = {
+                                        scope.launch {
+                                            viewModel.deleteDebtor(debtor.debtor_id)
+                                        }
+                                    }) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.Red)
+                                    }
                                 }
                             }
                         }
+                    }
+                }
+                is DebtorViewModel.UiState.Error -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = state.message)
                     }
                 }
             }
@@ -149,7 +162,14 @@ fun DebtorScreen(
 
     if (showDialog) {
         AlertDialog(
-            onDismissRequest = { showDialog = false },
+            onDismissRequest = {
+                showDialog = false
+                editingDebtor = null
+                selectedLedgerId = null
+                selectedAreaId = null
+                selectedSchemeId = null
+                isActive = true
+            },
             title = { Text(if (editingDebtor == null) "Add Debtor" else "Edit Debtor") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -256,27 +276,24 @@ fun DebtorScreen(
                             Toast.makeText(context, "Please select all fields", Toast.LENGTH_SHORT).show()
                             return@Button
                         }
-                        scope.launch {
-                            val request = DebtorRequest(
-                                debtor_id = editingDebtor?.debtor_id ?: 0L,
-                                ledger_id = selectedLedgerId!!,
-                                area_id = selectedAreaId!!,
-                                scheme_id = selectedSchemeId!!,
-                                is_active = isActive
-                            )
-                            try {
-                                if (editingDebtor == null) {
-                                    apiService.createDebtor(request, tenantId)
-                                } else {
-                                    apiService.updateDebtor(editingDebtor!!.debtor_id, request, tenantId)
-                                }
-                                fetchData()
-                                showDialog = false
-                                Toast.makeText(context, "Saved successfully", Toast.LENGTH_SHORT).show()
-                            } catch (e: Exception) {
-                                Toast.makeText(context, "Save failed: ${e.message}", Toast.LENGTH_SHORT).show()
-                            }
+                        val request = com.resb.agencyonline.model.DebtorRequest(
+                            debtor_id = editingDebtor?.debtor_id ?: 0L,
+                            ledger_id = selectedLedgerId!!,
+                            area_id = selectedAreaId!!,
+                            scheme_id = selectedSchemeId!!,
+                            is_active = isActive
+                        )
+                        if (editingDebtor == null) {
+                            scope.launch { viewModel.addDebtor(request) }
+                        } else {
+                            scope.launch { viewModel.updateDebtor(request) }
                         }
+                        showDialog = false
+                        editingDebtor = null
+                        selectedLedgerId = null
+                        selectedAreaId = null
+                        selectedSchemeId = null
+                        isActive = true
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
                 ) {
@@ -284,9 +301,42 @@ fun DebtorScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDialog = false }) {
+                TextButton(onClick = {
+                    showDialog = false
+                    editingDebtor = null
+                    selectedLedgerId = null
+                    selectedAreaId = null
+                    selectedSchemeId = null
+                    isActive = true
+                }) {
                     Text("Cancel")
                 }
+            }
+        )
+    }
+
+    // Error dialog
+    if (showErrorDialog) {
+        SuccessDialogWithButton(
+            paddingValues = PaddingValues(16.dp),
+            title = "Error",
+            description = errorMessage ?: "An error occurred",
+            onClick = {
+                showErrorDialog = false
+                viewModel.clearMessages()
+            }
+        )
+    }
+
+    // Success dialog
+    if (showSuccessDialog) {
+        SuccessDialogWithButton(
+            paddingValues = PaddingValues(16.dp),
+            title = "Success",
+            description = successMessage ?: "Operation completed successfully",
+            onClick = {
+                showSuccessDialog = false
+                viewModel.clearMessages()
             }
         )
     }

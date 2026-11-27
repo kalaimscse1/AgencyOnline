@@ -2,6 +2,7 @@ package com.resb.agencyonline.ui.viewModel.settings.common
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.resb.agencyonline.model.ApiResponse
 import com.resb.agencyonline.model.TblVoucherType
 import com.resb.agencyonline.ui.repository.settings.VoucherTypeRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -18,6 +19,12 @@ class VoucherTypeSettingsViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
+
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _successMessage = MutableStateFlow<String?>(null)
+    val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
 
     sealed class UiState {
         object Loading : UiState()
@@ -45,12 +52,21 @@ class VoucherTypeSettingsViewModel @Inject constructor(
     fun addVoucherType(voucherType: TblVoucherType) {
         viewModelScope.launch {
             try {
-                val newVoucherType = voucherTypeRepository.createVoucherType(voucherType)
-                if (newVoucherType != null) {
-                    loadVoucherTypes()
+                // Check if voucher type already exists
+                val checkResponse: ApiResponse<Boolean> = voucherTypeRepository.checkVoucherTypeExists(voucherType.voucher_type_name)
+                if (checkResponse.success && checkResponse.data == true) {
+                    // Does not exist, proceed with insert
+                    val newVoucherType = voucherTypeRepository.createVoucherType(voucherType)
+                    if (newVoucherType != null) {
+                        _successMessage.value = "Voucher Type added successfully"
+                        loadVoucherTypes()
+                    }
+                } else {
+                    // Already exists
+                    _errorMessage.value = checkResponse.message ?: "Voucher Type already exists"
                 }
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to add voucher type")
+                _errorMessage.value = e.message ?: "Failed to add voucher type"
             }
         }
     }
@@ -58,12 +74,21 @@ class VoucherTypeSettingsViewModel @Inject constructor(
     fun updateVoucherType(voucherType: TblVoucherType) {
         viewModelScope.launch {
             try {
-                val updatedVoucherType = voucherTypeRepository.updateVoucherType(voucherType)
-                if (updatedVoucherType != null) {
-                    loadVoucherTypes()
+                // Check if voucher type already exists (excluding current)
+                val checkResponse: ApiResponse<Boolean> = voucherTypeRepository.checkVoucherTypeExists(voucherType.voucher_type_name)
+                if (checkResponse.success && checkResponse.data == true) {
+                    // Does not exist, proceed with update
+                    val updatedVoucherType = voucherTypeRepository.updateVoucherType(voucherType)
+                    if (updatedVoucherType != null) {
+                        _successMessage.value = "Voucher Type updated successfully"
+                        loadVoucherTypes()
+                    }
+                } else {
+                    // Already exists
+                    _errorMessage.value = checkResponse.message ?: "Voucher Type already exists"
                 }
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to update voucher type")
+                _errorMessage.value = e.message ?: "Failed to update voucher type"
             }
         }
     }
@@ -73,11 +98,17 @@ class VoucherTypeSettingsViewModel @Inject constructor(
             try {
                 val success = voucherTypeRepository.deleteVoucherType(id)
                 if (success) {
+                    _successMessage.value = "Voucher Type deleted successfully"
                     loadVoucherTypes()
                 }
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to delete voucher type")
+                _errorMessage.value = e.message ?: "Failed to delete voucher type"
             }
         }
+    }
+
+    fun clearMessages() {
+        _errorMessage.value = null
+        _successMessage.value = null
     }
 }

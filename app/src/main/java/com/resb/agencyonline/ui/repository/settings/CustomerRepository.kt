@@ -113,4 +113,12 @@ class CustomerRepository @Inject constructor(
             ""
         }
     }
+
+    suspend fun checkCustomerExists(contactNo: String): ApiResponse<Boolean> {
+        return try {
+            apiService.checkCustomerExists(contactNo, sessionManager.getCompanyCode() ?: "").body()!!
+        } catch (e: Exception) {
+            ApiResponse(false, e.message.toString(), false)
+        }
+    }
 }

@@ -18,30 +18,34 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.resb.agencyonline.model.TblInvAreaGroup
 import com.resb.agencyonline.model.TblInvAreaRequest
 import com.resb.agencyonline.model.TblInvAreaResponse
-import com.resb.agencyonline.network.ApiService
-import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
+import com.resb.agencyonline.ui.viewModel.master.InvAreaViewModel
+import com.resb.agencyonline.util.SuccessDialogWithButton
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InvAreaScreen(
     onBack: () -> Unit,
-    apiService: ApiService,
-    sessionManager: SessionManager,
-    drawerState: DrawerState
+    drawerState: DrawerState,
+    viewModel: InvAreaViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var areas by remember { mutableStateOf<List<TblInvAreaResponse>>(emptyList()) }
-    var areaGroups by remember { mutableStateOf<List<TblInvAreaGroup>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(false) }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
+    val successMessage by viewModel.successMessage.collectAsStateWithLifecycle()
+
     var showDialog by remember { mutableStateOf(false) }
     var editingArea by remember { mutableStateOf<TblInvAreaResponse?>(null) }
+    var showErrorDialog by remember { mutableStateOf(false) }
+    var showSuccessDialog by remember { mutableStateOf(false) }
 
     // Form states
     var areaId by remember { mutableStateOf("") }
@@ -52,23 +56,27 @@ fun InvAreaScreen(
     var selectedAreaGroupId by remember { mutableStateOf<String?>(null) }
     var isActive by remember { mutableStateOf(true) }
 
-    val tenantId = sessionManager.getCompanyCode() ?: ""
+    LaunchedEffect(Unit) {
+        viewModel.loadAreas()
+        viewModel.loadAreaGroups()
+    }
 
-    val fetchData = suspend {
-        isLoading = true
-        try {
-            areas = apiService.getAllInvArea(tenantId)
-            areaGroups = apiService.getAllInvAreaGroup(tenantId)
-        } catch (e: Exception) {
-            Toast.makeText(context, "Error fetching data: ${e.message}", Toast.LENGTH_SHORT).show()
-        } finally {
-            isLoading = false
+    // Observe error message
+    LaunchedEffect(errorMessage) {
+        if (errorMessage != null) {
+            showErrorDialog = true
         }
     }
 
-    LaunchedEffect(Unit) {
-        fetchData()
+    // Observe success message
+    LaunchedEffect(successMessage) {
+        if (successMessage != null) {
+            showSuccessDialog = true
+        }
     }
+
+    // Get area groups from viewModel
+    val areaGroups by viewModel.areaGroups.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -88,9 +96,8 @@ fun InvAreaScreen(
                 onClick = {
                     scope.launch {
                         try {
-                            val codeRes = apiService.getNextAreaCode(tenantId)
-                            val nextCode = if (codeRes.isSuccessful) codeRes.body()?.get("nextCode") ?: "" else ""
-                            
+                            val nextCode = viewModel.getNextAreaCode()
+
                             editingArea = null
                             areaId = nextCode
                             areaName = ""
@@ -113,52 +120,57 @@ fun InvAreaScreen(
         }
     ) { padding ->
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
-            if (isLoading) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = PrimaryGreen)
-            } else {
-                LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                    items(areas) { area ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
+            when (val state = uiState) {
+                is InvAreaViewModel.UiState.Loading -> {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = PrimaryGreen)
+                }
+                is InvAreaViewModel.UiState.Success -> {
+                    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                        items(state.areas) { area ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("${area.area_id} - ${area.area_name}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                                    Text("Group: ${area.area_group.area_group_name}", style = MaterialTheme.typography.bodySmall)
-                                    Text("Full Name: ${area.fullname}", style = MaterialTheme.typography.bodyMedium)
-                                }
-                                IconButton(onClick = {
-                                    editingArea = area
-                                    areaId = area.area_id
-                                    areaName = area.area_name
-                                    fullName = area.fullname
-                                    displayOrder = area.order_by.toString()
-                                    tamilText = area.tamil_text
-                                    selectedAreaGroupId = area.area_group.area_group_id
-                                    isActive = area.is_active
-                                    showDialog = true
-                                }) {
-                                    Icon(Icons.Default.Edit, contentDescription = "Edit", tint = Color.Gray)
-                                }
-                                IconButton(onClick = {
-                                    scope.launch {
-                                        try {
-                                            apiService.deleteInvArea(area.area_id, tenantId)
-                                            fetchData()
-                                            Toast.makeText(context, "Deleted successfully", Toast.LENGTH_SHORT).show()
-                                        } catch (e: Exception) {
-                                            Toast.makeText(context, "Delete failed", Toast.LENGTH_SHORT).show()
-                                        }
+                                Row(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("${area.area_id} - ${area.area_name}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                        Text("Group: ${area.area_group.area_group_name}", style = MaterialTheme.typography.bodySmall)
+                                        Text("Full Name: ${area.fullname}", style = MaterialTheme.typography.bodyMedium)
                                     }
-                                }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.Red)
+                                    IconButton(onClick = {
+                                        editingArea = area
+                                        areaId = area.area_id
+                                        areaName = area.area_name
+                                        fullName = area.fullname
+                                        displayOrder = area.order_by.toString()
+                                        tamilText = area.tamil_text
+                                        selectedAreaGroupId = area.area_group.area_group_id
+                                        isActive = area.is_active
+                                        showDialog = true
+                                    }) {
+                                        Icon(Icons.Default.Edit, contentDescription = "Edit", tint = Color.Gray)
+                                    }
+                                    IconButton(onClick = {
+                                        scope.launch {
+                                            viewModel.deleteArea(area.area_id)
+                                        }
+                                    }) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.Red)
+                                    }
                                 }
                             }
                         }
+                    }
+                }
+                is InvAreaViewModel.UiState.Error -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = state.message)
                     }
                 }
             }
@@ -167,7 +179,17 @@ fun InvAreaScreen(
 
     if (showDialog) {
         AlertDialog(
-            onDismissRequest = { showDialog = false },
+            onDismissRequest = {
+                showDialog = false
+                editingArea = null
+                areaId = ""
+                areaName = ""
+                fullName = ""
+                displayOrder = ""
+                tamilText = ""
+                selectedAreaGroupId = null
+                isActive = true
+            },
             title = { Text(if (editingArea == null) "Add Area" else "Edit Area") },
             text = {
                 Column(
@@ -179,7 +201,7 @@ fun InvAreaScreen(
                     OutlinedTextField(value = fullName, onValueChange = { fullName = it }, label = { Text("Full Name") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = displayOrder, onValueChange = { displayOrder = it }, label = { Text("Order By") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = tamilText, onValueChange = { tamilText = it }, label = { Text("Tamil Text") }, modifier = Modifier.fillMaxWidth())
-                    
+
                     // Area Group Dropdown
                     var groupExpanded by remember { mutableStateOf(false) }
                     ExposedDropdownMenuBox(
@@ -223,29 +245,29 @@ fun InvAreaScreen(
                             Toast.makeText(context, "Please select an area group", Toast.LENGTH_SHORT).show()
                             return@Button
                         }
-                        scope.launch {
-                            val request = TblInvAreaRequest(
-                                area_id = areaId,
-                                area_name = areaName,
-                                fullname = fullName,
-                                order_by = displayOrder.toLongOrNull() ?: 0L,
-                                tamil_text = tamilText,
-                                area_group_id = selectedAreaGroupId!!,
-                                is_active = isActive
-                            )
-                            try {
-                                if (editingArea == null) {
-                                    apiService.createInvArea(request, tenantId)
-                                } else {
-                                    apiService.updateInvArea(editingArea!!.area_id, request, tenantId)
-                                }
-                                fetchData()
-                                showDialog = false
-                                Toast.makeText(context, "Saved successfully", Toast.LENGTH_SHORT).show()
-                            } catch (e: Exception) {
-                                Toast.makeText(context, "Save failed: ${e.message}", Toast.LENGTH_SHORT).show()
-                            }
+                        val request = TblInvAreaRequest(
+                            area_id = areaId,
+                            area_name = areaName,
+                            fullname = fullName,
+                            order_by = displayOrder.toLongOrNull() ?: 0L,
+                            tamil_text = tamilText,
+                            area_group_id = selectedAreaGroupId!!,
+                            is_active = isActive
+                        )
+                        if (editingArea == null) {
+                            scope.launch { viewModel.addArea(request) }
+                        } else {
+                            scope.launch { viewModel.updateArea(request) }
                         }
+                        showDialog = false
+                        editingArea = null
+                        areaId = ""
+                        areaName = ""
+                        fullName = ""
+                        displayOrder = ""
+                        tamilText = ""
+                        selectedAreaGroupId = null
+                        isActive = true
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
                 ) {
@@ -253,9 +275,45 @@ fun InvAreaScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDialog = false }) {
+                TextButton(onClick = {
+                    showDialog = false
+                    editingArea = null
+                    areaId = ""
+                    areaName = ""
+                    fullName = ""
+                    displayOrder = ""
+                    tamilText = ""
+                    selectedAreaGroupId = null
+                    isActive = true
+                }) {
                     Text("Cancel")
                 }
+            }
+        )
+    }
+
+    // Error dialog
+    if (showErrorDialog) {
+        SuccessDialogWithButton(
+            paddingValues = PaddingValues(16.dp),
+            title = "Error",
+            description = errorMessage ?: "An error occurred",
+            onClick = {
+                showErrorDialog = false
+                viewModel.clearMessages()
+            }
+        )
+    }
+
+    // Success dialog
+    if (showSuccessDialog) {
+        SuccessDialogWithButton(
+            paddingValues = PaddingValues(16.dp),
+            title = "Success",
+            description = successMessage ?: "Operation completed successfully",
+            onClick = {
+                showSuccessDialog = false
+                viewModel.clearMessages()
             }
         )
     }

@@ -1,6 +1,7 @@
 package com.resb.agencyonline.ui.repository.settings
 
 
+import com.resb.agencyonline.model.ApiResponse
 import com.resb.agencyonline.model.ChangePasswordRequest
 import com.resb.agencyonline.model.TblStaff
 import com.resb.agencyonline.model.TblStaffRequest
@@ -72,6 +73,14 @@ class StaffRepository @Inject constructor(
             } else ""
         } catch (e: Exception) {
             ""
+        }
+    }
+
+    suspend fun checkStaffExists(staffName: String): ApiResponse<Boolean> {
+        return try {
+            apiService.checkStaffExists(staffName, sessionManager.getCompanyCode() ?: "").body()!!
+        } catch (e: Exception) {
+            ApiResponse(false, e.message.toString(), false)
         }
     }
 }
