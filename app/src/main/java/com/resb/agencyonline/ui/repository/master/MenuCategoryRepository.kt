@@ -1,6 +1,7 @@
 package com.resb.agencyonline.ui.repository.master
 
 
+import com.resb.agencyonline.model.ApiResponse
 import com.resb.agencyonline.model.KitchenCategory
 import com.resb.agencyonline.model.MenuCategoryRequest
 import com.resb.agencyonline.model.MenuCategoryResponse
@@ -126,12 +127,12 @@ class MenuCategoryRepository @Inject constructor(
     }
 
     // Check if Item Category exists by groupId and name
-    suspend fun checkItemCategoryExists(groupId: String, name: String): Boolean {
+    suspend fun checkItemCategoryExists(groupId: String, name: String): ApiResponse< Boolean >{
         return try {
             val response = apiService.checkExistsOrNotItemCategory(groupId, name, sessionManager.getCompanyCode() ?: "")
-            response.isSuccessful && (response.body()?.data == true)
+            response.body()!!
         } catch (e: Exception) {
-            false
+            ApiResponse(success = false, message = "",data = false)
         }
     }
 }

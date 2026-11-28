@@ -74,18 +74,12 @@ class VoucherTypeSettingsViewModel @Inject constructor(
     fun updateVoucherType(voucherType: TblVoucherType) {
         viewModelScope.launch {
             try {
-                // Check if voucher type already exists (excluding current)
-                val checkResponse: ApiResponse<Boolean> = voucherTypeRepository.checkVoucherTypeExists(voucherType.voucher_type_name)
-                if (checkResponse.success && checkResponse.data == true) {
-                    // Does not exist, proceed with update
-                    val updatedVoucherType = voucherTypeRepository.updateVoucherType(voucherType)
-                    if (updatedVoucherType != null) {
-                        _successMessage.value = "Voucher Type updated successfully"
-                        loadVoucherTypes()
-                    }
+                val updatedVoucherType = voucherTypeRepository.updateVoucherType(voucherType)
+                if (updatedVoucherType != null) {
+                    _successMessage.value = "Voucher Type updated successfully"
+                    loadVoucherTypes()
                 } else {
-                    // Already exists
-                    _errorMessage.value = checkResponse.message ?: "Voucher Type already exists"
+                    _errorMessage.value = "Failed to update voucher type"
                 }
             } catch (e: Exception) {
                 _errorMessage.value = e.message ?: "Failed to update voucher type"

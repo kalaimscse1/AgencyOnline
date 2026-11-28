@@ -73,18 +73,12 @@ class CounterSettingsViewModel @Inject constructor(
     fun updateCounter(counter: TblCounter) {
         viewModelScope.launch {
             try {
-                // Check if counter already exists (excluding current)
-                val checkResponse: ApiResponse<Boolean> = counterRepository.checkCounterExists(counter.counter_name)
-                if (checkResponse.success && checkResponse.data == true) {
-                    // Does not exist, proceed with update
-                    val updatedCounter = counterRepository.updateCounter(counter)
-                    if (updatedCounter != 0) {
-                        _successMessage.value = "Counter updated successfully"
-                        loadCounters()
-                    }
+                val updatedCounter = counterRepository.updateCounter(counter)
+                if (updatedCounter != 0) {
+                    _successMessage.value = "Counter updated successfully"
+                    loadCounters()
                 } else {
-                    // Already exists
-                    _errorMessage.value = checkResponse.message ?: "Counter already exists"
+                    _errorMessage.value = "Failed to update counter"
                 }
             } catch (e: Exception) {
                 _errorMessage.value = e.message ?: "Failed to update counter"

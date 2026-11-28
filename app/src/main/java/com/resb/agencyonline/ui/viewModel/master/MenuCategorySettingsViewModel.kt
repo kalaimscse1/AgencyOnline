@@ -2,6 +2,7 @@ package com.resb.agencyonline.ui.viewModel.master
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.resb.agencyonline.model.ApiResponse
 import com.resb.agencyonline.ui.repository.master.MenuCategoryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,9 +30,6 @@ class MenuCategorySettingsViewModel @Inject constructor(
 
     private val _itemCategoryGroup = MutableStateFlow<List<TblInvItemCategoryGroup>>(emptyList())
     val itemCategoryGroup: StateFlow<List<TblInvItemCategoryGroup>> = _itemCategoryGroup.asStateFlow()
-
-    private val _checkExistsResult = MutableStateFlow<Boolean?>(null)
-    val checkExistsResult: StateFlow<Boolean?> = _checkExistsResult.asStateFlow()
 
     sealed class UiState {
         object Loading : UiState()
@@ -67,15 +65,26 @@ class MenuCategorySettingsViewModel @Inject constructor(
     fun addCategory(menuCategoryRequest: MenuCategoryRequest) {
         viewModelScope.launch {
             try {
-                val nextCode = categoryRepository.getNextCategoryCode()
+                // Check if category already exists in this group
+                val checkResponse = categoryRepository.checkItemCategoryExists(
+                    menuCategoryRequest.item_cat_group_id,
+                    menuCategoryRequest.item_cat_name
+                )
+                if (checkResponse.success && checkResponse.data == true) {
+                    // Does not exist, proceed with insert
+                    val nextCode = categoryRepository.getNextCategoryCode()
 
-                val categoryToInsert = if (menuCategoryRequest.item_cat_id.isBlank()) {
-                    menuCategoryRequest.copy(item_cat_id = nextCode)
-                } else menuCategoryRequest
+                    val categoryToInsert = if (menuCategoryRequest.item_cat_id.isBlank()) {
+                        menuCategoryRequest.copy(item_cat_id = nextCode)
+                    } else menuCategoryRequest
 
-                categoryRepository.insertCategory(categoryToInsert)
-                _errorMessage.value = "Item Category added successfully"
-                loadCategories()
+                    categoryRepository.insertCategory(categoryToInsert)
+                    _errorMessage.value = "Item Category added successfully"
+                    loadCategories()
+                } else {
+                    // Already exists
+                    _errorMessage.value = checkResponse.message ?: "Category already exists in this group"
+                }
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to add Item Category")
             }
@@ -137,30 +146,5 @@ class MenuCategorySettingsViewModel @Inject constructor(
                 _uiState.value = UiState.Error(e.message ?: "Failed to getOrderBy")
             }
         }
-    }
-
-    // Check if Item Category exists by groupId and name
-    fun checkItemCategoryExists(groupId: String, name: String, excludeId: String = "") {
-        viewModelScope.launch {
-            try {
-                val exists = categoryRepository.checkItemCategoryExists(groupId, name)
-                // If we're editing, exclude the current item from the check
-                if (exists && excludeId.isNotBlank()) {
-                    // We need to check if the existing item is the same as the one being edited
-                    // This requires fetching the existing item to compare IDs
-                    val allCategories = categoryRepository.getAllCategories()
-                    val existingCategory = allCategories.find { it.item_cat_name.equals(name, ignoreCase = true) && it.item_cat_group?.item_cat_group_id == groupId }
-                    _checkExistsResult.value = existingCategory != null && existingCategory.item_cat_id != excludeId
-                } else {
-                    _checkExistsResult.value = exists
-                }
-            } catch (e: Exception) {
-                _checkExistsResult.value = false
-            }
-        }
-    }
-
-    fun clearCheckExistsResult() {
-        _checkExistsResult.value = null
     }
 }

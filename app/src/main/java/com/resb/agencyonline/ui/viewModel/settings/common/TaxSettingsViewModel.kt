@@ -81,18 +81,12 @@ class TaxSettingsViewModel @Inject constructor(
     fun updateTax(tax: Tax) {
         viewModelScope.launch {
             try {
-                // Check if tax already exists (excluding current)
-                val checkResponse: ApiResponse<Boolean> = taxRepository.checkTaxExists(tax.tax_name)
-                if (checkResponse.success && checkResponse.data == true) {
-                    // Does not exist, proceed with update
-                    val updatedTax = taxRepository.updateTax(tax)
-                    if (updatedTax != null) {
-                        _successMessage.value = "Tax updated successfully"
-                        loadTaxes()
-                    }
+                val updatedTax = taxRepository.updateTax(tax)
+                if (updatedTax != null) {
+                    _successMessage.value = "Tax updated successfully"
+                    loadTaxes()
                 } else {
-                    // Already exists
-                    _errorMessage.value = checkResponse.message ?: "Tax already exists"
+                    _errorMessage.value = "Failed to update tax"
                 }
             } catch (e: Exception) {
                 _errorMessage.value = e.message ?: "Failed to update tax"

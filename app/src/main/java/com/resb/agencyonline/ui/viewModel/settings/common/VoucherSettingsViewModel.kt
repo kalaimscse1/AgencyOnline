@@ -97,22 +97,12 @@ class VoucherSettingsViewModel @Inject constructor(
     fun updateVoucher(voucher: TblVoucherRequest) {
         viewModelScope.launch {
             try {
-                // Check if voucher already exists (excluding current)
-                val checkResponse: ApiResponse<Boolean> = voucherRepository.checkVoucherExists(
-                    voucher.voucher_name,
-                    voucher.counter_id.toString(),
-                    voucher.voucher_type
-                )
-                if (checkResponse.success && checkResponse.data == true) {
-                    // Does not exist, proceed with update
-                    val updatedVoucher = voucherRepository.updateVoucher(voucher)
-                    if (updatedVoucher != null) {
-                        _successMessage.value = "Voucher updated successfully"
-                        loadVouchers()
-                    }
+                val updatedVoucher = voucherRepository.updateVoucher(voucher)
+                if (updatedVoucher != null) {
+                    _successMessage.value = "Voucher updated successfully"
+                    loadVouchers()
                 } else {
-                    // Already exists
-                    _errorMessage.value = checkResponse.message ?: "Voucher already exists for this counter and type"
+                    _errorMessage.value = "Failed to update voucher"
                 }
             } catch (e: Exception) {
                 _errorMessage.value = e.message ?: "Failed to update voucher"

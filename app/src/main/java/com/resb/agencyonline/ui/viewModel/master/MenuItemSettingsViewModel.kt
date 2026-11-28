@@ -171,20 +171,11 @@ class MenuItemSettingsViewModel @Inject constructor(
     fun updateMenuItem(menuItem: TblMenuItemRequest) {
         viewModelScope.launch {
             try {
-                // Check if menu item already exists in this menu (excluding current)
-                val checkResponse: ApiResponse<Boolean> = menuItemRepository.checkMenuItemExists(
-                    menuItem.menu_item_name,
-                    menuItem.menu_id
-                )
-                if (checkResponse.success && checkResponse.data == true) {
+
                     // Does not exist, proceed with update
                     menuItemRepository.updateMenuItem(menuItem)
                     _successMessage.value = "Menu item updated successfully"
                     loadMenuItems()
-                } else {
-                    // Already exists
-                    _errorMessage.value = checkResponse.message ?: "Menu item already exists in this menu"
-                }
             } catch (e: Exception) {
                 _uiState.value =
                     MenuItemSettingsUiState.Error(e.message ?: "Failed to update menu item")

@@ -81,18 +81,12 @@ class UnitSettingsViewModel @Inject constructor(
     fun updateUnit(unit: TblUnit) {
         viewModelScope.launch {
             try {
-                // Check if unit already exists (excluding current)
-                val checkResponse: ApiResponse<Boolean> = unitRepository.checkUnitExists(unit.unit_name)
-                if (checkResponse.success && checkResponse.data == true) {
-                    // Does not exist, proceed with update
-                    val updatedUnit = unitRepository.updateUnit(unit)
-                    if (updatedUnit != null) {
-                        _successMessage.value = "Unit updated successfully"
-                        loadUnits()
-                    }
+                val updatedUnit = unitRepository.updateUnit(unit)
+                if (updatedUnit != null) {
+                    _successMessage.value = "Unit updated successfully"
+                    loadUnits()
                 } else {
-                    // Already exists
-                    _errorMessage.value = checkResponse.message ?: "Unit already exists"
+                    _errorMessage.value = "Failed to update unit"
                 }
             } catch (e: Exception) {
                 _errorMessage.value = e.message ?: "Failed to update unit"

@@ -79,18 +79,12 @@ class RoleSettingsViewModel @Inject constructor(
     fun updateRole(role: Role) {
         viewModelScope.launch {
             try {
-                // Check if role already exists (excluding current)
-                val checkResponse: ApiResponse<Boolean> = roleRepository.checkRoleExists(role.role)
-                if (checkResponse.success && checkResponse.data == true) {
-                    // Does not exist, proceed with update
-                    val updatedRole = roleRepository.updateRole(role)
-                    if (updatedRole != null) {
-                        _successMessage.value = "Role updated successfully"
-                        loadRoles()
-                    }
+                val updatedRole = roleRepository.updateRole(role)
+                if (updatedRole != null) {
+                    _successMessage.value = "Role updated successfully"
+                    loadRoles()
                 } else {
-                    // Already exists
-                    _errorMessage.value = checkResponse.message ?: "Role already exists"
+                    _errorMessage.value = "Failed to update role"
                 }
             } catch (e: Exception) {
                 _errorMessage.value = e.message ?: "Failed to update role"

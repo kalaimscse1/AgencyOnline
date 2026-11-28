@@ -111,19 +111,11 @@ class CustomerSettingsViewModel @Inject constructor(
     fun updateCustomer(customer: TblCustomer) {
         viewModelScope.launch {
             try {
-                // Check if customer already exists by contact number (excluding current)
-                val checkResponse = customerRepository.checkCustomerExists(customer.contact_no ?: "")
-                if (checkResponse.success && checkResponse.data == true) {
-                    // Does not exist, proceed with update
-                    customerRepository.updateCustomer(customer)
-                    _successMessage.value = "Customer updated successfully"
-                    loadCustomers()
-                } else {
-                    // Already exists
-                    _errorMessage.value = checkResponse.message ?: "Customer already exists"
-                }
+                customerRepository.updateCustomer(customer)
+                _successMessage.value = "Customer updated successfully"
+                loadCustomers()
             } catch (e: Exception) {
-                _errorMessage.value = e.message ?: "Failed to save customer"
+                _errorMessage.value = e.message ?: "Failed to update customer"
             }
         }
     }

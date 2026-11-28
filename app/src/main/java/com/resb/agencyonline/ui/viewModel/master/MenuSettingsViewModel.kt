@@ -89,17 +89,11 @@ class MenuSettingsViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             try {
-                // Check if menu already exists (excluding current)
-                val checkResponse: ApiResponse<Boolean> = menuRepository.checkMenuExists(menu.menu_name)
-                if (checkResponse.success && checkResponse.data == true) {
                     // Does not exist, proceed with update
                     menuRepository.updateMenu(menu)
                     _successMessage.value = "Item Group updated successfully"
                     loadMenus()
-                } else {
-                    // Already exists
-                    _errorMessage.value = checkResponse.message ?: "Item Group already exists"
-                }
+
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to update Item Group")
             }
