@@ -390,42 +390,20 @@ fun ItemCategoryGroupDialog(
             )
 
             var catExpanded by remember { mutableStateOf(false) }
-            ExposedDropdownMenuBox(
-                expanded = catExpanded,
-                onExpandedChange = { catExpanded = it }
-            ) {
-                OutlinedTextField(
-                    value = name.ifBlank { "Select Name from Item Category" },
-                    onValueChange = { name = it },
-                    label = { Text("Item Category Group Name *") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
-                    modifier = Modifier.menuAnchor().fillMaxWidth().focusRequester(focusRequesters["name"]!!),
-                    singleLine = true,
-                    isError = nameError != null,
-                    supportingText = { nameError?.let { Text(it) } },
-                    keyboardOptions = KeyboardOptions(
-                        imeAction = ImeAction.Next,
-                        capitalization = KeyboardCapitalization.Characters
-                    ),
-                    keyboardActions = KeyboardActions(onNext = { focusRequesters["fullname"]?.requestFocus() })
-                )
-                ExposedDropdownMenu(
-                    expanded = catExpanded,
-                    onDismissRequest = { catExpanded = false }
-                ) {
-                    itemCategories.forEach { category ->
-                        DropdownMenuItem(
-                            text = { Text(category.item_cat_name) },
-                            onClick = {
-                                name = category.item_cat_name
-                                if (fullname.isBlank()) fullname = category.fullname
-                                if (tamilText.isBlank()) tamilText = category.tamil_text
-                                catExpanded = false
-                            }
-                        )
-                    }
-                }
-            }
+
+            FormTextField(
+                value = name,
+                onValueChange = { name = it.uppercase() },
+                label = "Item Category Group",
+                focusRequester = focusRequesters["name"]!!,
+                nextFocusRequester = focusRequesters["fullname"],
+                keyboardOptions = KeyboardOptions(
+                    imeAction = ImeAction.Next,
+                    capitalization = KeyboardCapitalization.Characters
+                ),
+                scrollState = scrollState,
+                scope = scope
+            )
 
             FormTextField(
                 value = fullname,

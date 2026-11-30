@@ -131,15 +131,33 @@ class ItemCategoryGroupViewModel @Inject constructor(
     fun deleteItemCategoryGroup(id: String) {
         viewModelScope.launch {
             try {
-                val response = repository.deleteItemCategory(id)
-                if (response.isSuccessful) {
-                    _errorMessage.value = "Item Category Group deleted successfully"
-                    loadItemCategoryGroups()
-                } else {
-                    _errorMessage.value = "Failed to delete Item Category Group"
+                val response= repository.deleteItemCategory(id)
+                when(response.code()){
+                    in 200..299 ->{
+                        loadItemCategoryGroups()
+                        _errorMessage.value = "Item Category Group deleted successfully"
+                    }
+                    400 -> {
+                        _errorMessage.value = response.errorBody()?.string()
+                    }
+                    401 -> {
+                        _errorMessage.value = response.errorBody()?.string()
+                    }
+                    409 -> {
+                        _errorMessage.value = response.errorBody()?.string()
+                    }
+                    404 -> {
+                        _errorMessage.value = response.errorBody()?.string()
+                    }
+                    500 -> {
+                        _errorMessage.value = response.errorBody()?.string()
+                    }
+                    else -> {
+                        _uiState.value = UiState.Error("${response.code()} : ${response.message()}")
+                    }
                 }
             } catch (e: Exception) {
-                _errorMessage.value = e.message ?: "Failed to delete Item Category Group"
+                _uiState.value = UiState.Error(e.message ?: "Failed to delete Item Category Group")
             }
         }
     }

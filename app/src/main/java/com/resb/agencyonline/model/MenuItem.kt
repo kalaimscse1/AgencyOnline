@@ -234,8 +234,11 @@ data class TblUnit(
     var first_unit: Long =0,
     var second_unit: Long =0,
     var conversion: Long =1,
+    var tamil_text: String = unit_name,
+    var order_by: Long=0,
     var is_active: Long
 )
+
 data class KitchenCategory(
     val kitchen_cat_id: Long,
     val kitchen_cat_name: String,

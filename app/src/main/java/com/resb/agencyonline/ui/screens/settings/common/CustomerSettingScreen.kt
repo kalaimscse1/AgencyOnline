@@ -298,20 +298,6 @@ fun CustomerSettingsScreen(
                                 isActive = it
                             })
                         }
-
-                        ModernDivider(modifier = Modifier.padding(vertical = 8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Additional Information", style = MaterialTheme.typography.labelMedium, color = PrimaryGreen)
-                            IconButton(onClick = {
-                                additionalInfoList = additionalInfoList + TblCustomerInfoRequest(customer_id = customerId, address="", contact_no="")
-                            }) {
-                                Icon(Icons.Default.Add, contentDescription = "Add More Info", tint = PrimaryGreen)
-                            }
-                        }
                     }
                 },
                 confirmButton = {
