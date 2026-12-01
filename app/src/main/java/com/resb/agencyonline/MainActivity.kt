@@ -70,6 +70,8 @@ import com.resb.agencyonline.ui.screens.dashboard.DashboardScreen
 import com.resb.agencyonline.ui.screens.login.LoginScreen
 import com.resb.agencyonline.ui.screens.login.RegistrationScreen
 import com.resb.agencyonline.ui.screens.masters.*
+import com.resb.agencyonline.ui.screens.masters.ItemCategoryGroupAddEditScreen
+import com.resb.agencyonline.ui.screens.masters.LedgerAddEditScreen
 import com.resb.agencyonline.ui.screens.order.CreateReceiptScreen
 import com.resb.agencyonline.ui.screens.purchase.*
 import com.resb.agencyonline.ui.screens.sales.*
@@ -78,6 +80,13 @@ import com.resb.agencyonline.ui.screens.physicalStock.PhysicalStockEditScreen
 import com.resb.agencyonline.ui.screens.physicalStock.PhysicalStockScreen
 import com.resb.agencyonline.ui.screens.profile.ProfileScreen
 import com.resb.agencyonline.ui.screens.settings.SettingsScreen
+import com.resb.agencyonline.ui.screens.settings.common.StaffAddEditScreen
+import com.resb.agencyonline.ui.screens.settings.common.GeneralSettingsAddEditScreen
+import com.resb.agencyonline.ui.screens.settings.common.VoucherAddEditScreen
+import com.resb.agencyonline.ui.screens.settings.common.FormSettingsAddEditScreen
+import com.resb.agencyonline.ui.screens.settings.common.ConfigurationSettingsAddEditScreen
+import com.resb.agencyonline.ui.screens.settings.common.TblSettingsAddEditScreen
+import com.resb.agencyonline.ui.screens.settings.common.PrinterAddEditScreen
 import com.resb.agencyonline.ui.screens.settings.common.*
 import com.resb.agencyonline.ui.screens.settings.common.printer.*
 import com.resb.agencyonline.ui.screens.settings.inventory.*
@@ -1248,25 +1257,56 @@ fun AppNavigation(
         composable("form_settings") {
             FormSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
-                apiService = apiService,
-                sessionManager = sessionManager
+                navController = navController
             )
+        }
+        composable("form_settings_add_edit") {
+            FormSettingsAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "form_settings_add_edit/{formName}/{settingId}",
+            arguments = listOf(
+                navArgument("formName") { type = NavType.StringType; defaultValue = "" },
+                navArgument("settingId") { type = NavType.LongType; defaultValue = "0" }
+            )
+        ) { backStackEntry ->
+            val formName = backStackEntry.arguments?.getString("formName") ?: ""
+            val settingId = backStackEntry.arguments?.getLong("settingId") ?: 0L
+            FormSettingsAddEditScreen(navController = navController, formName = formName, settingId = settingId)
         }
 
         composable("configuration_setting") {
             ConfigurationSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
-                apiService = apiService,
-                sessionManager = sessionManager
+                navController = navController
             )
+        }
+        composable("configuration_add_edit") {
+            ConfigurationSettingsAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "configuration_add_edit/{configId}",
+            arguments = listOf(navArgument("configId") { type = NavType.LongType; defaultValue = "0" })
+        ) { backStackEntry ->
+            val configId = backStackEntry.arguments?.getLong("configId") ?: 0L
+            ConfigurationSettingsAddEditScreen(navController = navController, configId = configId)
         }
 
         composable("form_settings_manager") {
             TblSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
-                apiService = apiService,
-                sessionManager = sessionManager
+                navController = navController
             )
+        }
+        composable("tbl_settings_add_edit") {
+            TblSettingsAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "tbl_settings_add_edit/{settingsId}",
+            arguments = listOf(navArgument("settingsId") { type = NavType.LongType; defaultValue = "0" })
+        ) { backStackEntry ->
+            val settingsId = backStackEntry.arguments?.getLong("settingsId") ?: 0L
+            TblSettingsAddEditScreen(navController = navController, settingsId = settingsId)
         }
 
         composable("customer_setting") {
@@ -1275,18 +1315,26 @@ fun AppNavigation(
                 navController = navController
             )
         }
+        composable("customer_add_edit") {
+            CustomerAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "customer_add_edit/{customerId}",
+            arguments = listOf(navArgument("customerId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val customerId = backStackEntry.arguments?.getString("customerId") ?: ""
+            CustomerAddEditScreen(navController = navController, customerId = customerId)
+        }
         composable("customer_group_setting") {
             CustomerGroupSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
-                apiService = apiService,
-                sessionManager = sessionManager
+                navController = navController
             )
         }
         composable("emp_id_setting") {
             EmpIdSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
-                apiService = apiService,
-                sessionManager = sessionManager
+                navController = navController
             )
         }
         composable("staff_setting") {
@@ -1295,11 +1343,31 @@ fun AppNavigation(
                 navController = navController
             )
         }
+        composable("staff_add_edit") {
+            StaffAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "staff_add_edit/{staffId}",
+            arguments = listOf(navArgument("staffId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val staffId = backStackEntry.arguments?.getString("staffId") ?: ""
+            StaffAddEditScreen(navController = navController, staffId = staffId)
+        }
         composable("role_setting") {
             RoleSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController
             )
+        }
+        composable("role_add_edit") {
+            RoleAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "role_add_edit/{roleId}",
+            arguments = listOf(navArgument("roleId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val roleId = backStackEntry.arguments?.getString("roleId") ?: ""
+            RoleAddEditScreen(navController = navController, roleId = roleId)
         }
 
         composable("printer_setting") {
@@ -1308,12 +1376,32 @@ fun AppNavigation(
                 navController = navController
             )
         }
+        composable("printer_add_edit") {
+            PrinterAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "printer_add_edit/{printerId}",
+            arguments = listOf(navArgument("printerId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val printerId = backStackEntry.arguments?.getString("printerId") ?: ""
+            PrinterAddEditScreen(navController = navController, printerId = printerId)
+        }
 
         composable("tax_setting") {
             TaxSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController
             )
+        }
+        composable("tax_add_edit") {
+            TaxAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "tax_add_edit/{taxId}",
+            arguments = listOf(navArgument("taxId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val taxId = backStackEntry.arguments?.getString("taxId") ?: ""
+            TaxAddEditScreen(navController = navController, taxId = taxId)
         }
 
         composable("restaurant_profile_setting") {
@@ -1331,12 +1419,32 @@ fun AppNavigation(
                 navController = navController
             )
         }
+        composable("general_settings_add_edit") {
+            GeneralSettingsAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "general_settings_add_edit/{settingId}",
+            arguments = listOf(navArgument("settingId") { type = NavType.IntType; defaultValue = "0" })
+        ) { backStackEntry ->
+            val settingId = backStackEntry.arguments?.getInt("settingId") ?: 0
+            GeneralSettingsAddEditScreen(navController = navController, settingId = settingId)
+        }
 
         composable("voucher_setting") {
             VoucherSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController
             )
+        }
+        composable("voucher_add_edit") {
+            VoucherAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "voucher_add_edit/{voucherId}",
+            arguments = listOf(navArgument("voucherId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val voucherId = backStackEntry.arguments?.getString("voucherId") ?: ""
+            VoucherAddEditScreen(navController = navController, voucherId = voucherId)
         }
 
         composable("counter_setting") {
@@ -1345,12 +1453,37 @@ fun AppNavigation(
                 navController = navController
             )
         }
+        composable("counter_add_edit") {
+            CounterAddEditScreen(
+                navController = navController
+            )
+        }
+        composable(
+            route = "counter_add_edit/{counterId}",
+            arguments = listOf(navArgument("counterId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val counterId = backStackEntry.arguments?.getString("counterId") ?: ""
+            CounterAddEditScreen(
+                navController = navController,
+                counterId = counterId
+            )
+        }
 
         composable("unit_setting") {
             UnitSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController
             )
+        }
+        composable("unit_add_edit") {
+            UnitAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "unit_add_edit/{unitId}",
+            arguments = listOf(navArgument("unitId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val unitId = backStackEntry.arguments?.getString("unitId") ?: ""
+            UnitAddEditScreen(navController = navController, unitId = unitId)
         }
 
         composable("day_entry") {
@@ -1375,12 +1508,32 @@ fun AppNavigation(
                 navController = navController
             )
         }
+        composable("kitchen_category_add_edit") {
+            KitchenCategoryAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "kitchen_category_add_edit/{categoryId}",
+            arguments = listOf(navArgument("categoryId") { type = NavType.LongType; defaultValue = "0" })
+        ) { backStackEntry ->
+            val categoryId = backStackEntry.arguments?.getLong("categoryId") ?: 0L
+            KitchenCategoryAddEditScreen(navController = navController, categoryId = categoryId)
+        }
 
         composable("voucher_type_setting") {
             VoucherTypeSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
                 navController = navController
             )
+        }
+        composable("voucher_type_add_edit") {
+            VoucherTypeAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "voucher_type_add_edit/{voucherTypeId}",
+            arguments = listOf(navArgument("voucherTypeId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val voucherTypeId = backStackEntry.arguments?.getString("voucherTypeId") ?: ""
+            VoucherTypeAddEditScreen(navController = navController, voucherTypeId = voucherTypeId)
         }
 
         composable("change_password") {
@@ -1425,10 +1578,30 @@ fun AppNavigation(
         }
 
         composable("ledger") {
-            LedgerScreen(drawerState = drawerState)
+            LedgerScreen(drawerState = drawerState, navController = navController)
+        }
+        composable("ledger_add_edit") {
+            LedgerAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "ledger_add_edit/{ledgerId}",
+            arguments = listOf(navArgument("ledgerId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val ledgerId = backStackEntry.arguments?.getString("ledgerId") ?: ""
+            LedgerAddEditScreen(navController = navController, ledgerId = ledgerId)
         }
         composable("group") {
-            GroupScreen(drawerState = drawerState)
+            GroupScreen(drawerState = drawerState, navController = navController)
+        }
+        composable("group_add_edit") {
+            GroupAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "group_add_edit/{groupId}",
+            arguments = listOf(navArgument("groupId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val groupId = backStackEntry.arguments?.getString("groupId") ?: ""
+            GroupAddEditScreen(navController = navController, groupId = groupId)
         }
         composable("menu_settings") {
             MenuSettingsScreen(
@@ -1437,12 +1610,32 @@ fun AppNavigation(
                 navController = navController
             )
         }
+        composable("menu_add_edit") {
+            MenuAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "menu_add_edit/{menuId}",
+            arguments = listOf(navArgument("menuId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val menuId = backStackEntry.arguments?.getString("menuId") ?: ""
+            MenuAddEditScreen(navController = navController, menuId = menuId)
+        }
         composable("menu_category_settings") {
             MenuCategorySettingsScreen(
                 onBackPressed = { navController.popBackStack() },
                 drawerState = drawerState,
                 navController = navController
             )
+        }
+        composable("menu_category_add_edit") {
+            MenuCategoryAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "menu_category_add_edit/{categoryId}",
+            arguments = listOf(navArgument("categoryId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val categoryId = backStackEntry.arguments?.getString("categoryId") ?: ""
+            MenuCategoryAddEditScreen(navController = navController, categoryId = categoryId)
         }
         composable("item_category_group_settings") {
             ItemCategoryGroupScreen(
@@ -1451,13 +1644,38 @@ fun AppNavigation(
                 navController = navController
             )
         }
+        composable("item_category_group_add_edit") {
+            ItemCategoryGroupAddEditScreen(navController = navController)
+        }
+        composable("item_category_group_add_edit/") {
+            ItemCategoryGroupAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "item_category_group_add_edit/{groupId}",
+            arguments = listOf(navArgument("groupId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val groupId = backStackEntry.arguments?.getString("groupId") ?: ""
+            ItemCategoryGroupAddEditScreen(
+                navController = navController,
+                groupId = groupId
+            )
+        }
         composable("menu_item_settings") {
             MenuItemSettingsScreen(
                 onBackPressed = { navController.popBackStack() },
-                sessionManager = sessionManager,
                 drawerState = drawerState,
                 navController = navController
             )
+        }
+        composable("menu_item_add_edit") {
+            MenuItemAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "menu_item_add_edit/{menuItemId}",
+            arguments = listOf(navArgument("menuItemId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val menuItemId = backStackEntry.arguments?.getString("menuItemId") ?: ""
+            MenuItemAddEditScreen(navController = navController, menuItemId = menuItemId)
         }
         composable("inventory_setting") {
             InventorySettingScreen(
@@ -1528,6 +1746,18 @@ fun AppNavigation(
             )
         }
         composable("inv_area") {
+            InvAreaScreen(
+                onBack = { navController.popBackStack() },
+                drawerState = drawerState
+            )
+        }
+        composable("area_setting") {
+            InvAreaScreen(
+                onBack = { navController.popBackStack() },
+                drawerState = drawerState
+            )
+        }
+        composable("table_setting") {
             InvAreaScreen(
                 onBack = { navController.popBackStack() },
                 drawerState = drawerState

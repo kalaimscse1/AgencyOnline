@@ -22,6 +22,12 @@ class GeneralSettingsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _successMessage = MutableStateFlow<String?>(null)
+    val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
+
     sealed class UiState {
         object Loading : UiState()
         data class Success(val generalSettings: List<GeneralSettings>) : UiState()
@@ -47,12 +53,17 @@ class GeneralSettingsViewModel @Inject constructor(
 
                 if (updatedSettings != null) {
                     loadSettings()
-                    Log.d("GeneralSettingsViewModel", "Settings updated successfully$settings")
+                    _successMessage.value = "General Settings updated successfully"
                     sessionManager.saveGeneralSetting(settings)
                 }
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to update settings")
+                _errorMessage.value = e.message ?: "Failed to update settings"
             }
         }
+    }
+
+    fun clearMessages() {
+        _errorMessage.value = null
+        _successMessage.value = null
     }
 }

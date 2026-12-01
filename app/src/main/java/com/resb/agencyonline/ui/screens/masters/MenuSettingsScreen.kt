@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.Menu
 import com.resb.agencyonline.model.TblInvItemCategoryGroup
+import com.resb.agencyonline.ui.components.FormTextField
 import com.resb.agencyonline.ui.components.MobileOptimizedCard
 import com.resb.agencyonline.ui.theme.BluePrimary
 import com.resb.agencyonline.ui.theme.PrimaryGreen
@@ -39,7 +40,6 @@ import com.resb.agencyonline.ui.viewModel.master.MenuSettingsViewModel
 import com.resb.agencyonline.util.MenuDropdown
 import kotlinx.coroutines.launch
 import com.resb.agencyonline.util.SuccessDialogWithButton
-import com.resb.agencyonline.util.ReusableBottomSheet
 import com.resb.agencyonline.util.TblInvItemCategoryGroupDropdown
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -53,12 +53,10 @@ fun MenuSettingsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val order by viewModel.orderBy.collectAsStateWithLifecycle()
     val menus by viewModel.menus.collectAsStateWithLifecycle()
-    var showAddDialog by remember { mutableStateOf(false) }
-    var editingMenu by remember { mutableStateOf<Menu?>(null) }
-    var menuToDelete by remember { mutableStateOf<Menu?>(null) }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
+    val successMessage by viewModel.successMessage.collectAsStateWithLifecycle()
     var sucess by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
 
@@ -67,13 +65,15 @@ fun MenuSettingsScreen(
         viewModel.loadMenus()
     }
 
-    LaunchedEffect(errorMessage) {
-        if (errorMessage != null) {
-            if (errorMessage == "Item Group deleted successfully" || errorMessage == "Item Group updated successfully" || errorMessage == "Item Group added successfully") {
+    LaunchedEffect(successMessage, errorMessage) {
+        if (successMessage != null) {
+            if (successMessage == "Item Group deleted successfully" || successMessage == "Item Group updated successfully" || successMessage == "Item Group added successfully") {
                 sucess = true
             } else {
                 failed = true
             }
+        } else if (errorMessage != null) {
+            failed = true
         }
     }
 
@@ -104,7 +104,7 @@ fun MenuSettingsScreen(
                 },
                 actions = {
                     IconButton(onClick = {
-                        showAddDialog = true
+                        navController.navigate("menu_add_edit")
                     }) {
                         Icon(
                             Icons.Default.Add, contentDescription = "Add Category Group",
@@ -171,9 +171,11 @@ fun MenuSettingsScreen(
                         items(menus) { menu ->
                             MenuCard(
                                 menu = menu,
-                                onEdit = { editingMenu = it },
+                                onEdit = { navController.navigate("menu_add_edit/${menu.menu_id}") },
                                 onDelete = {
-                                    menuToDelete = it
+                                    scope.launch {
+                                        viewModel.deleteMenu(menu.menu_id)
+                                    }
                                 }
                             )
                         }
@@ -194,72 +196,10 @@ fun MenuSettingsScreen(
             }
         }
 
-        if (showAddDialog) {
-            viewModel.getOrderBy()
-            MenuDialog(
-                menu = null,
-                onDismiss = { showAddDialog = false },
-                onConfirm = { menu ->
-                    scope.launch {
-                        viewModel.addMenu(
-                            menu
-                        )
-                        showAddDialog = false
-                    }
-                },
-                order = order,
-                menus = menus
-            )
-        }
-
-        editingMenu?.let { menu ->
-            MenuDialog(
-                menu = menu,
-                onDismiss = { editingMenu = null },
-                onConfirm = { menu ->
-                    scope.launch {
-                        viewModel.updateMenu(
-                            menu
-                        )
-                        editingMenu = null
-                    }
-                },
-                order = order,
-                menus = menus
-            )
-        }
-
-        menuToDelete?.let { menu ->
-            AlertDialog(
-                onDismissRequest = { menuToDelete = null },
-                title = { Text("Confirm Delete") },
-                text = { Text("Are you sure you want to delete the menu '${menu.menu_name}'?") },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                viewModel.deleteMenu(menu.menu_id)
-                            }
-                            menuToDelete = null
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                    ) {
-                        Text("Confirm")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { menuToDelete = null }) {
-                        Text("Cancel")
-                    }
-                }
-            )
-        }
-
         if (sucess) {
             SuccessDialogWithButton(
                 title = "Success",
-                description = errorMessage.toString(),
-                paddingValues = paddingValues,
+                description = successMessage.toString(),
                 onClick = {
                     sucess = false
                     viewModel.loadMenus()
@@ -272,7 +212,6 @@ fun MenuSettingsScreen(
             SuccessDialogWithButton(
                 title = "Failure",
                 description = errorMessage.toString(),
-                paddingValues = paddingValues,
                 onClick = {
                     failed = false
                     viewModel.loadMenus()
@@ -286,8 +225,8 @@ fun MenuSettingsScreen(
 @Composable
 fun MenuCard(
     menu: Menu,
-    onEdit: (Menu) -> Unit,
-    onDelete: (Menu) -> Unit
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
 ) {
     MobileOptimizedCard(
         modifier = Modifier.fillMaxWidth()
@@ -310,192 +249,20 @@ fun MenuCard(
                 )
             }
 
-            IconButton(onClick = { onEdit(menu) }) {
+            IconButton(onClick = onEdit) {
                 Icon(
                     Icons.Default.Edit,
                     contentDescription = "Edit",
                     tint = BluePrimary
                 )
             }
-            IconButton(onClick = { onDelete(menu) }) {
+            IconButton(onClick = onDelete) {
                 Icon(
                     Icons.Default.Delete,
                     contentDescription = "Delete",
                     tint = MaterialTheme.colorScheme.error
                 )
             }
-        }
-    }
-}
-
-@SuppressLint("AutoboxingStateCreation")
-@Composable
-fun MenuDialog(
-    menu: Menu?,
-    onDismiss: () -> Unit,
-    onConfirm: (Menu) -> Unit,
-    order: String,
-    menus: List<Menu>
-) {
-    val scrollState = rememberScrollState()
-    val scope = rememberCoroutineScope()
-    val focusManager = LocalFocusManager.current
-
-    // Centralized Focus Requesters
-    val focusRequesters = remember {
-        mapOf(
-            "name" to FocusRequester(),
-            "fullname" to FocusRequester(),
-            "tamilText" to FocusRequester(),
-            "description" to FocusRequester(),
-            "startTime" to FocusRequester(),
-            "endTime" to FocusRequester()
-        )
-    }
-
-    // State
-    var name by remember { mutableStateOf(menu?.menu_name ?: "") }
-    var description by remember { mutableStateOf(menu?.order_by ?: order) }
-    var startTime by remember { mutableStateOf(menu?.start_time?.toString() ?: "") }
-    var endTime by remember { mutableStateOf(menu?.end_time?.toString() ?: "") }
-    var isActive by remember { mutableStateOf(menu?.is_active ?: true) }
-    var fullname by remember { mutableStateOf(menu?.fullname ?: "") }
-    var tamilText by remember { mutableStateOf(menu?.tamil_text ?: "") }
-    var groupBy by remember { mutableStateOf(menu?.group_by ?: "") }
-
-    // Validation States
-    var nameError by remember { mutableStateOf<String?>(null) }
-    var descriptionError by remember { mutableStateOf<String?>(null) }
-
-    fun validate(): String? {
-        if (name.isBlank()) {
-            nameError = "Name is required"
-            return "name"
-        } else nameError = null
-
-        if (description.isBlank()) {
-            descriptionError = "Order By is required"
-            return "description"
-        } else descriptionError = null
-
-        return null
-    }
-
-    LaunchedEffect(Unit) {
-        focusRequesters["name"]?.requestFocus()
-    }
-
-    ReusableBottomSheet(
-        onDismiss = onDismiss,
-        title = if (menu == null) "Add Item Group" else "Edit Item Group",
-        isSaveEnabled = name.isNotBlank() && description.isNotBlank(),
-        buttonText = if (menu == null) "Add" else "Update",
-        onSave = {
-            val errorField = validate()
-            if (errorField == null) {
-                onConfirm(
-                    Menu(
-                        menu_id = menu?.menu_id ?: "",
-                        menu_name = name,
-                        order_by = description,
-                        start_time = startTime.toFloatOrNull() ?: 0f,
-                        end_time = endTime.toFloatOrNull() ?: 0f,
-                        is_active = isActive,
-                        fullname = fullname,
-                        tamil_text = tamilText,
-                        group_by = groupBy
-                    )
-                )
-            } else {
-                focusRequesters[errorField]?.requestFocus()
-            }
-        }
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 400.dp)
-                .verticalScroll(scrollState)
-                .imePadding()
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            FormTextField(
-                value = name,
-                onValueChange = { name = it.uppercase() },
-                label = "Name *",
-                focusRequester = focusRequesters["name"]!!,
-                nextFocusRequester = focusRequesters["fullname"],
-                isError = nameError != null,
-                errorMessage = nameError,
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
-                ),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            FormTextField(
-                value = fullname,
-                onValueChange = { fullname = it.uppercase() },
-                label = "Full Name",
-                focusRequester = focusRequesters["fullname"]!!,
-                nextFocusRequester = focusRequesters["tamilText"],
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
-                ),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            FormTextField(
-                value = tamilText,
-                onValueChange = { tamilText = it },
-                label = "Tamil Text",
-                focusRequester = focusRequesters["tamilText"]!!,
-                nextFocusRequester = focusRequesters["description"],
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            FormTextField(
-                value = description,
-                onValueChange = { description = it.uppercase() },
-                label = "Order By *",
-                focusRequester = focusRequesters["description"]!!,
-                nextFocusRequester = focusRequesters["startTime"],
-                isError = descriptionError != null,
-                errorMessage = descriptionError,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            MenuDropdown(
-                menus = menus,
-                label = "Select Group",
-                selectedMenu = menus.find { it.group_by == groupBy },
-                onMenuSelected = { groupBy = it.group_by },
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Switch(
-                    checked = isActive,
-                    onCheckedChange = { isActive = it }
-                )
-                Spacer(Modifier.width(8.dp))
-                Text("Active")
-            }
-
-            Spacer(Modifier.height(12.dp))
         }
     }
 }

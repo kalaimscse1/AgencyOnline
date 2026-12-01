@@ -536,7 +536,6 @@ fun DayEntryScreen(
         SuccessDialogWithButton(
             title = "Saved",
             description = "Day entries saved successfully",
-            paddingValues = PaddingValues(0.dp),
             onClick = {
                 viewModel.clear()
                 entriesState.clear()
@@ -607,7 +606,7 @@ fun DayEntryScreen(
                     options = ledgerDetails,
                     selectedOption = ledgerDetails.firstOrNull(),
                     onOptionSelected = {
-                        navController.navigate("modify_day_entry/{$it}")
+                        navController.navigate("modify_day_entry/$it")
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )

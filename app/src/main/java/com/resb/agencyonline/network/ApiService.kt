@@ -190,7 +190,6 @@ interface ApiService {
     @GET("menu/menuItem/checkExistsOrNot")
     suspend fun checkMenuItemExists(
         @Query("menu_item_name") menuItemName: String,
-        @Query("menuId") menuId: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<ApiResponse<Boolean>>
 
@@ -291,7 +290,7 @@ interface ApiService {
     suspend fun deleteItemCategory(
         @Path("item_cat_group_id") itemCatGroupId: String,
         @Header("X-Tenant-ID") tenantId: String
-    ): Response<Any>
+    ): Response<ResponseBody>
 
 
     // Check whether Item Category Group exists

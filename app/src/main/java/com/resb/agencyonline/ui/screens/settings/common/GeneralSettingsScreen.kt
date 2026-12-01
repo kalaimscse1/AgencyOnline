@@ -2,11 +2,12 @@ package com.resb.agencyonline.ui.screens.settings.common
 
 import android.annotation.SuppressLint
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -14,45 +15,54 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.resb.agencyonline.ui.viewModel.settings.common.GeneralSettingsViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.GeneralSettings
-import com.resb.agencyonline.ui.theme.*
+import com.resb.agencyonline.ui.components.MobileOptimizedCard
+import com.resb.agencyonline.ui.theme.PrimaryGreen
+import com.resb.agencyonline.ui.theme.SurfaceLight
+import com.resb.agencyonline.ui.viewModel.settings.common.GeneralSettingsViewModel
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GeneralSettingsScreen(
-    viewModel: GeneralSettingsViewModel = hiltViewModel(),
     onBackPressed: () -> Unit,
+    viewModel: GeneralSettingsViewModel = hiltViewModel(),
     navController: NavHostController
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var showAddDialog by remember { mutableStateOf(false) }
-    var editingTable by remember { mutableStateOf<GeneralSettings?>(null) }
-    val scope = rememberCoroutineScope()
+    val successMessage by viewModel.successMessage.collectAsStateWithLifecycle()
+    val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) {
         viewModel.loadSettings()
     }
 
+    // Handle messages
+    LaunchedEffect(successMessage) {
+        successMessage?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearMessages()
+        }
+    }
+
+    LaunchedEffect(errorMessage) {
+        errorMessage?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearMessages()
+        }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Text(
-                        "General Settings",
-                        color = SurfaceLight
-                    )
-                },
+                title = { Text("General Settings", color = SurfaceLight) },
                 navigationIcon = {
                     IconButton(onClick = onBackPressed) {
                         Icon(
-                            Icons.Default.ArrowBack,
-                            contentDescription = "Back",
+                            Icons.Default.ArrowBack, contentDescription = "Back",
                             tint = SurfaceLight
                         )
                     }
@@ -60,86 +70,115 @@ fun GeneralSettingsScreen(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = PrimaryGreen
                 ),
+                actions = {
+                    IconButton(onClick = {
+                        navController.navigate("general_settings_add_edit/0")
+                    }) {
+                        Icon(Icons.Default.Add, contentDescription = "Add General Settings", tint = SurfaceLight)
+                    }
+                },
                 windowInsets = WindowInsets(0.dp)
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
-            when (val state = uiState) {
-                is GeneralSettingsViewModel.UiState.Loading -> {
+        when (val state = uiState) {
+            is GeneralSettingsViewModel.UiState.Loading -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+
+            is GeneralSettingsViewModel.UiState.Success -> {
+                if (state.generalSettings.isEmpty()) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator()
+                        Text(
+                            "No General Setting found",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
                     }
-                }
-
-                is GeneralSettingsViewModel.UiState.Success -> {
-                    if (state.generalSettings.isEmpty()) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                "No General Setting found",
-                                style = MaterialTheme.typography.bodyLarge
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(paddingValues),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(state.generalSettings) { setting ->
+                            GeneralSettingCard(
+                                setting = setting,
+                                onEdit = {
+                                    navController.navigate("general_settings_add_edit/${setting.id}")
+                                }
                             )
                         }
-                        return@Column
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(16.dp)
-                        ) {
-
-                            items(state.generalSettings) { setting ->
-
-                                GeneralSettingDialog(
-                                    setting = setting,
-                                    onDismiss = {
-                                        showAddDialog = false
-                                        editingTable = null
-                                    },
-                                    onSave = { newSetting ->
-                                        scope.launch {
-                                            viewModel.updateSettings(newSetting)
-                                            snackbarHostState.showSnackbar("General Settings updated successfully")
-                                        }
-                                        showAddDialog = false
-                                        editingTable = null
-                                    }
-                                )
-                            }
-                        }
                     }
                 }
+            }
 
-                is GeneralSettingsViewModel.UiState.Error -> {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-
+            is GeneralSettingsViewModel.UiState.Error -> {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "Error: ${state.message}",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Button(
+                        onClick = { viewModel.loadSettings() },
+                        modifier = Modifier.padding(top = 16.dp)
                     ) {
-
-                        Text(
-                            text = "Error: ${state.message}",
-                            color = MaterialTheme.colorScheme.error
-                        )
-                        Button(
-                            onClick = { viewModel.loadSettings() },
-                            modifier = Modifier.padding(top = 16.dp)
-                        ) {
-                            Text("Retry")
-                        }
+                        Text("Retry")
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun GeneralSettingCard(
+    setting: GeneralSettings,
+    onEdit: () -> Unit
+) {
+    MobileOptimizedCard(
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "General Settings (ID: ${setting.id})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = "Company Font: ${setting.company_name_font} | Address Font: ${setting.address_font}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                    text = "Tax: ${if (setting.is_tax) "Enabled" else "Disabled"} | Discount: ${if (setting.is_allowed_disc) "Allowed" else "Not Allowed"}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            IconButton(onClick = onEdit) {
+                Icon(Icons.Default.Edit,
+                    contentDescription = "Edit",
+                    tint = MaterialTheme.colorScheme.primary)
             }
         }
     }

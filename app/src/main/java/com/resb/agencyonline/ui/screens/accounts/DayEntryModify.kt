@@ -472,7 +472,6 @@ fun DayEntryModifyScreen(
         SuccessDialogWithButton(
             title = "Saved",
             description = "Ledger entries updated successfully",
-            paddingValues = PaddingValues(0.dp),
             onClick = {
                 viewModel.clear()
                 entriesState.clear()

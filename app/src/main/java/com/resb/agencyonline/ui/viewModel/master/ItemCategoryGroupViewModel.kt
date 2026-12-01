@@ -51,7 +51,7 @@ class ItemCategoryGroupViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 _uiState.value = ItemCategoryGroupUiState.Loading
-                val response = repository.getItemCategories()
+                val response = repository.getItemCategoryByIsActive()
                 if (response.isSuccessful) {
                     val groups = response.body() ?: emptyList()
                     _itemCategoryGroups.value = groups
@@ -153,16 +153,16 @@ class ItemCategoryGroupViewModel @Inject constructor(
                         _errorMessage.value = response.errorBody()?.string()
                     }
                     else -> {
-                        _uiState.value = UiState.Error("${response.code()} : ${response.message()}")
+                        _errorMessage.value = "${response.code()} : ${response.message()}"
                     }
                 }
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to delete Item Category Group")
+                _errorMessage.value = e.message ?: "Failed to delete Item Category Group"
             }
         }
     }
 
-    private fun getMaxOrderBy() {
+    fun getMaxOrderBy() {
         viewModelScope.launch {
             try {
                 val response = repository.getMaxOrderBy()

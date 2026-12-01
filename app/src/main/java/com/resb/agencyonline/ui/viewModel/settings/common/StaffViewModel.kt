@@ -24,9 +24,7 @@ import com.resb.agencyonline.ui.repository.settings.TableRepository
 
 data class StaffUiState(
     val staff: List<TblStaff> = emptyList(),
-    val isLoading: Boolean = false,
-    val errorMessage: String? = null,
-    val successMessage: String? = null
+    val isLoading: Boolean = false
 )
 
 @HiltViewModel
@@ -54,11 +52,17 @@ class StaffViewModel @Inject constructor(
     private val _role = MutableStateFlow<List<Role>>(emptyList())
     val roles: StateFlow<List<Role>> = _role
 
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _successMessage = MutableStateFlow<String?>(null)
+    val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
+
     init {
         loadStaff()
     }
 
-    private fun loadStaff() {
+    fun loadStaff() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
             try {
@@ -76,10 +80,8 @@ class StaffViewModel @Inject constructor(
                     isLoading = false
                 )
             } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    errorMessage = e.message,
-                    isLoading = false
-                )
+                _uiState.value = _uiState.value.copy(isLoading = false)
+                _errorMessage.value = e.message
             }
         }
     }
@@ -97,13 +99,13 @@ class StaffViewModel @Inject constructor(
                     // Does not exist, proceed with insert
                     staffRepository.insertStaff(staff)
                     loadStaff()
-                    _uiState.value = _uiState.value.copy(successMessage = "Staff added successfully")
+                    _successMessage.value = "Staff added successfully"
                 } else {
                     // Already exists
-                    _uiState.value = _uiState.value.copy(errorMessage = checkResponse.message ?: "Staff already exists")
+                    _errorMessage.value = checkResponse.message ?: "Staff already exists"
                 }
             } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(errorMessage = e.message)
+                _errorMessage.value = e.message
             }
         }
     }
@@ -117,13 +119,13 @@ class StaffViewModel @Inject constructor(
                     // Does not exist, proceed with update
                     staffRepository.updateStaff(staff)
                     loadStaff()
-                    _uiState.value = _uiState.value.copy(successMessage = "Staff updated successfully")
+                    _successMessage.value = "Staff updated successfully"
                 } else {
                     // Already exists
-                    _uiState.value = _uiState.value.copy(errorMessage = checkResponse.message ?: "Staff already exists")
+                    _errorMessage.value = checkResponse.message ?: "Staff already exists"
                 }
             } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(errorMessage = e.message)
+                _errorMessage.value = e.message
             }
         }
     }
@@ -133,17 +135,15 @@ class StaffViewModel @Inject constructor(
             try {
                 staffRepository.deleteStaff(staffId)
                 loadStaff()
-                _uiState.value = _uiState.value.copy(successMessage = "Staff deleted successfully")
+                _successMessage.value = "Staff deleted successfully"
             } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(errorMessage = e.message)
+                _errorMessage.value = e.message
             }
         }
     }
 
     fun clearMessages() {
-        _uiState.value = _uiState.value.copy(
-            errorMessage = null,
-            successMessage = null
-        )
+        _errorMessage.value = null
+        _successMessage.value = null
     }
 }

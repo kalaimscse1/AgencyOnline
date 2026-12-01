@@ -144,8 +144,7 @@ class MenuItemSettingsViewModel @Inject constructor(
             try {
                 // Check if menu item already exists in this menu
                 val checkResponse: ApiResponse<Boolean> = menuItemRepository.checkMenuItemExists(
-                    menuItem.menu_item_name,
-                    menuItem.menu_id
+                    menuItem.menu_item_name
                 )
                 if (checkResponse.success && checkResponse.data == true) {
                     // Does not exist, proceed with insert

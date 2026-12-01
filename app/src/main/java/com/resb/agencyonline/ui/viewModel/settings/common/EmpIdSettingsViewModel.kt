@@ -1,0 +1,113 @@
+package com.resb.agencyonline.ui.viewModel.settings.common
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.resb.agencyonline.model.EmpId
+import com.resb.agencyonline.network.ApiService
+import com.resb.agencyonline.network.SessionManager
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class EmpIdSettingsViewModel @Inject constructor(
+    private val apiService: ApiService,
+    private val sessionManager: SessionManager
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
+    val uiState: StateFlow<UiState> = _uiState.asStateFlow()
+
+    sealed class UiState {
+        object Loading : UiState()
+        data class Success(val empIds: List<EmpId>) : UiState()
+        data class Error(val message: String) : UiState()
+    }
+
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _successMessage = MutableStateFlow<String?>(null)
+    val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
+
+    fun loadEmpIds() {
+        viewModelScope.launch {
+            try {
+                _uiState.value = UiState.Loading
+                val tenantId = sessionManager.getCompanyCode().orEmpty()
+                val response = apiService.getAllEmpIds(tenantId)
+                if (!response.isSuccessful) {
+                    throw IllegalStateException("Unable to load employee IDs")
+                }
+                _uiState.value = UiState.Success(response.body().orEmpty())
+            } catch (e: Exception) {
+                _uiState.value = UiState.Error(e.message ?: "Unable to load employee IDs")
+            }
+        }
+    }
+
+    fun addEmpId(empId: EmpId) {
+        viewModelScope.launch {
+            try {
+                val tenantId = sessionManager.getCompanyCode().orEmpty()
+                val response = apiService.createEmpId(empId, tenantId)
+                if (!response.isSuccessful) {
+                    throw IllegalStateException("Unable to save employee ID")
+                }
+                _successMessage.value = "Employee ID added successfully"
+                loadEmpIds()
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Unable to save employee ID"
+            }
+        }
+    }
+
+    fun updateEmpId(empId: EmpId) {
+        viewModelScope.launch {
+            try {
+                val tenantId = sessionManager.getCompanyCode().orEmpty()
+                val response = apiService.updateEmpId(empId.emp_id, empId, tenantId)
+                if (!response.isSuccessful) {
+                    throw IllegalStateException("Unable to update employee ID")
+                }
+                _successMessage.value = "Employee ID updated successfully"
+                loadEmpIds()
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Unable to update employee ID"
+            }
+        }
+    }
+
+    fun deleteEmpId(id: String) {
+        viewModelScope.launch {
+            try {
+                val tenantId = sessionManager.getCompanyCode().orEmpty()
+                val response = apiService.deleteEmpId(id, tenantId)
+                if (!response.isSuccessful) {
+                    throw IllegalStateException("Unable to delete employee ID")
+                }
+                _successMessage.value = "Employee ID deleted successfully"
+                loadEmpIds()
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Unable to delete employee ID"
+            }
+        }
+    }
+
+    suspend fun getNextEmpCode(): String {
+        val tenantId = sessionManager.getCompanyCode().orEmpty()
+        val response = apiService.getNextEmpCode(tenantId)
+        if (response.isSuccessful) {
+            return response.body()?.get("nextCode") ?: ""
+        }
+        throw IllegalStateException("Failed to get next employee code")
+    }
+
+    fun clearMessages() {
+        _errorMessage.value = null
+        _successMessage.value = null
+    }
+}

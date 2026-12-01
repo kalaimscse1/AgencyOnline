@@ -33,8 +33,6 @@ fun VoucherTypeSettingsScreen(
     navController: NavHostController
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var showAddDialog by remember { mutableStateOf(false) }
-    var editingVoucherType by remember { mutableStateOf<TblVoucherType?>(null) }
     var voucherTypeToDelete by remember { mutableStateOf<TblVoucherType?>(null) }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -60,15 +58,7 @@ fun VoucherTypeSettingsScreen(
                 ),
                 actions = {
                     IconButton(onClick = {
-                        scope.launch {
-                            val nextCode = viewModel.getNextVoucherTypeCode()
-                            editingVoucherType = TblVoucherType(
-                                voucher_Type_id = nextCode,
-                                voucher_type_name = "",
-                                is_active = true
-                            )
-                            showAddDialog = true
-                        }
+                        navController.navigate("voucher_type_add_edit")
                     }) {
                         Icon(
                             Icons.Default.Add, contentDescription = "Add Voucher Type",
@@ -114,8 +104,7 @@ fun VoucherTypeSettingsScreen(
                             VoucherTypeCard(
                                 voucherType = voucherType,
                                 onEdit = {
-                                    editingVoucherType = voucherType
-                                    showAddDialog = true
+                                    navController.navigate("voucher_type_add_edit/${voucherType.voucher_Type_id}")
                                 },
                                 onDelete = {
                                     voucherTypeToDelete = voucherType
@@ -144,33 +133,6 @@ fun VoucherTypeSettingsScreen(
                     }
                 }
             }
-        }
-
-        if (showAddDialog && editingVoucherType != null) {
-            val isEdit = uiState.let { if (it is VoucherTypeSettingsViewModel.UiState.Success) it.voucherTypes.any { vt -> vt.voucher_Type_id == editingVoucherType?.voucher_Type_id } else false }
-            VoucherTypeDialog(
-                voucherType = editingVoucherType,
-                isEdit = isEdit,
-                onDismiss = {
-                    showAddDialog = false
-                    editingVoucherType = null
-                },
-                onSave = { voucherType ->
-                    if (!isEdit) {
-                        scope.launch {
-                            viewModel.addVoucherType(voucherType)
-                            snackbarHostState.showSnackbar("Voucher type added successfully")
-                        }
-                    } else {
-                        scope.launch {
-                            viewModel.updateVoucherType(voucherType)
-                            snackbarHostState.showSnackbar("Voucher type updated successfully")
-                        }
-                    }
-                    showAddDialog = false
-                    editingVoucherType = null
-                }
-            )
         }
 
         voucherTypeToDelete?.let { voucherType ->
@@ -247,69 +209,4 @@ fun VoucherTypeCard(
             }
         }
     }
-}
-
-@Composable
-fun VoucherTypeDialog(
-    voucherType: TblVoucherType?,
-    isEdit: Boolean,
-    onDismiss: () -> Unit,
-    onSave: (TblVoucherType) -> Unit
-) {
-    var voucherTypeName by remember { mutableStateOf(voucherType?.voucher_type_name ?: "") }
-    var isActive by remember { mutableStateOf(voucherType?.is_active ?: true) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (!isEdit) "Add Voucher Type" else "Edit Voucher Type") },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = voucherType?.voucher_Type_id ?: "",
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Voucher Type ID") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = voucherTypeName,
-                    onValueChange = { voucherTypeName = it.uppercase() },
-                    label = { Text("Voucher Type Name") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Switch(
-                        checked = isActive,
-                        onCheckedChange = { isActive = it }
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Active")
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val newVoucherType = TblVoucherType(
-                        voucher_Type_id = voucherType?.voucher_Type_id ?: "0",
-                        voucher_type_name = voucherTypeName,
-                        is_active = isActive
-                    )
-                    onSave(newVoucherType)
-                },
-                enabled = voucherTypeName.isNotBlank()
-            ) {
-                Text(if (isEdit) "Update" else "Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
 }

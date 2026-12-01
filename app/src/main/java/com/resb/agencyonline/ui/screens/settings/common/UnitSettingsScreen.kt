@@ -3,8 +3,6 @@ package com.resb.agencyonline.ui.screens.settings.common
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
@@ -14,12 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,8 +33,6 @@ fun UnitSettingsScreen(
     navController: NavHostController
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var showAddDialog by remember { mutableStateOf(false) }
-    var editingUnit by remember { mutableStateOf<TblUnit?>(null) }
     var unitToDelete by remember { mutableStateOf<TblUnit?>(null) }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -67,11 +58,7 @@ fun UnitSettingsScreen(
                 ),
                 actions = {
                     IconButton(onClick = {
-                        scope.launch {
-                            val nextCode = viewModel.getNextUnitCode()
-                            editingUnit = TblUnit(unit_id = nextCode, unit_name = "", is_active = 1L)
-                            showAddDialog = true
-                        }
+                        navController.navigate("unit_add_edit")
                     }) {
                         Icon(
                             Icons.Default.Add, contentDescription = "Add Unit",
@@ -114,8 +101,7 @@ fun UnitSettingsScreen(
                             UnitCard(
                                 unit = unit,
                                 onEdit = {
-                                    editingUnit = unit
-                                    showAddDialog = true
+                                    navController.navigate("unit_add_edit/${unit.unit_id}")
                                 },
                                 onDelete = {
                                     unitToDelete = unit
@@ -144,33 +130,6 @@ fun UnitSettingsScreen(
                     }
                 }
             }
-        }
-
-        if (showAddDialog && editingUnit != null) {
-            UnitDialog(
-                unit = editingUnit,
-                isEdit = uiState.let { if (it is UnitSettingsViewModel.UiState.Success) it.units.any { u -> u.unit_id == editingUnit?.unit_id } else false },
-                onDismiss = {
-                    showAddDialog = false
-                    editingUnit = null
-                },
-                onSave = { unit ->
-                    val isEdit = uiState.let { if (it is UnitSettingsViewModel.UiState.Success) it.units.any { u -> u.unit_id == unit.unit_id } else false }
-                    if (!isEdit) {
-                        scope.launch {
-                            viewModel.addUnit(unit)
-                            snackbarHostState.showSnackbar("Unit added successfully")
-                        }
-                    } else {
-                        scope.launch {
-                            viewModel.updateUnit(unit)
-                            snackbarHostState.showSnackbar("Unit updated successfully")
-                        }
-                    }
-                    showAddDialog = false
-                    editingUnit = null
-                }
-            )
         }
 
         unitToDelete?.let { unit ->
@@ -247,84 +206,4 @@ fun UnitCard(
             }
         }
     }
-}
-
-@Composable
-fun UnitDialog(
-    unit: TblUnit?,
-    isEdit: Boolean,
-    onDismiss: () -> Unit,
-    onSave: (TblUnit) -> Unit
-) {
-    var unitName by remember { mutableStateOf(unit?.unit_name ?: "") }
-    var isActive by remember { mutableStateOf(unit?.is_active == 1L) }
-    
-    val focusManager = LocalFocusManager.current
-    val nameFocus = remember { FocusRequester() }
-
-    LaunchedEffect(Unit) {
-        nameFocus.requestFocus()
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (isEdit) "Edit Unit" else "Add Unit") },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = unit?.unit_id ?: "",
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Unit ID") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = unitName,
-                    onValueChange = { unitName = it.uppercase() },
-                    label = { Text("Unit Name") },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(nameFocus),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        imeAction = ImeAction.Done,
-                        capitalization = KeyboardCapitalization.Characters
-                    ),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Switch(
-                        checked = isActive,
-                        onCheckedChange = { isActive = it }
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Active")
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val newUnit = TblUnit(
-                        unit_id = unit?.unit_id ?: "",
-                        unit_name = unitName,
-                        is_active = if (isActive) 1L else 0L
-                    )
-                    onSave(newUnit)
-                },
-                enabled = unitName.isNotBlank()
-            ) {
-                Text(if (isEdit) "Update" else "Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
 }

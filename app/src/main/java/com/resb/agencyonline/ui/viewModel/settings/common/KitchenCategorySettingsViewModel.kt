@@ -25,6 +25,12 @@ class KitchenCategorySettingsViewModel @Inject constructor(
         data class Error(val message: String) : UiState()
     }
 
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _successMessage = MutableStateFlow<String?>(null)
+    val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
+
     fun loadKitchenCategories() {
         viewModelScope.launch {
             try {
@@ -44,10 +50,13 @@ class KitchenCategorySettingsViewModel @Inject constructor(
                 val newKitchenCategory =
                     kitchenCategoryRepository.createKitchenCategory(kitchenCategory)
                 if (newKitchenCategory != null) {
+                    _successMessage.value = "Kitchen category added successfully"
                     loadKitchenCategories()
+                } else {
+                    _errorMessage.value = "Failed to add kitchen category"
                 }
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to add kitchen category")
+                _errorMessage.value = e.message ?: "Failed to add kitchen category"
             }
         }
     }
@@ -58,10 +67,13 @@ class KitchenCategorySettingsViewModel @Inject constructor(
                 val updatedKitchenCategory =
                     kitchenCategoryRepository.updateKitchenCategory(kitchenCategory)
                 if (updatedKitchenCategory != null) {
+                    _successMessage.value = "Kitchen category updated successfully"
                     loadKitchenCategories()
+                } else {
+                    _errorMessage.value = "Failed to update kitchen category"
                 }
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to update kitchen category")
+                _errorMessage.value = e.message ?: "Failed to update kitchen category"
             }
         }
     }
@@ -71,11 +83,17 @@ class KitchenCategorySettingsViewModel @Inject constructor(
             try {
                 val success = kitchenCategoryRepository.deleteKitchenCategory(id)
                 if (success) {
+                    _successMessage.value = "Kitchen category deleted successfully"
                     loadKitchenCategories()
                 }
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to delete kitchen category")
+                _errorMessage.value = e.message ?: "Failed to delete kitchen category"
             }
         }
+    }
+
+    fun clearMessages() {
+        _errorMessage.value = null
+        _successMessage.value = null
     }
 }

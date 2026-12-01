@@ -4,6 +4,7 @@ import com.resb.agencyonline.model.ApiResponse
 import com.resb.agencyonline.model.TblInvItemCategoryGroup
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
+import okhttp3.ResponseBody
 import retrofit2.Response
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -35,7 +36,7 @@ class ItemCategoryGroupRepository @Inject constructor(
         return apiService.updateItemCategory(id, group, getTenantId())
     }
 
-    suspend fun deleteItemCategory(id: String): Response<Any> {
+    suspend fun deleteItemCategory(id: String): Response<ResponseBody> {
         return apiService.deleteItemCategory(id, getTenantId())
     }
 

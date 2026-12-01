@@ -299,6 +299,62 @@ fun VoucherTypeDropdown(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+fun CustomerGroupDropdown(
+    customerGroups: List<CustomerGroup>,
+    selectedCustomerGroup: CustomerGroup?,
+    onCustomerGroupSelected: (CustomerGroup) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "Select Customer Group"
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = !expanded },
+        modifier = modifier
+    ) {
+        OutlinedTextField(
+            value = selectedCustomerGroup?.group_name ?: "",
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = {
+                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+            },
+            modifier = Modifier
+                .menuAnchor()
+                .fillMaxWidth()
+        )
+
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            if (customerGroups.isEmpty()) {
+                DropdownMenuItem(
+                    text = { Text("No Customer Group available") },
+                    onClick = {
+                        expanded = false
+                    },
+                    enabled = false
+                )
+            } else {
+                customerGroups.forEach { group ->
+                    DropdownMenuItem(
+                        text = { Text(group.group_name) },
+                        onClick = {
+                            onCustomerGroupSelected(group)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun CustomerDropdown(
     customers: List<TblCustomer>,
     selectedCustomer: TblCustomer?,

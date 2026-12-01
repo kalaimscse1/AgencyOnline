@@ -57,6 +57,7 @@ data class VehicleSettingsGroup(
 data class VehicleSettingsResponse(
     val vehicle_id: String,
     val vehicle_name: String = "",
+    val full_name: String = "",
     val vehicle_no: String = "",
     val vehicle_group: VehicleSettingsGroup? = null,
     val is_active: Boolean = true
@@ -65,6 +66,7 @@ data class VehicleSettingsResponse(
 data class VehicleSettingsRequest(
     val vehicle_id: String,
     val vehicle_name: String = "",
+    val full_name: String = vehicle_name,
     val vehicle_no: String = "",
     val vehicle_group_id: String ,
     val is_active: Boolean = true

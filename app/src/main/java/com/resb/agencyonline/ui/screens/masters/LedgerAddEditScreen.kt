@@ -1,0 +1,623 @@
+package com.resb.agencyonline.ui.screens.masters
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
+import androidx.navigation.NavHostController
+import com.resb.agencyonline.model.TblGroupDetails
+import com.resb.agencyonline.model.TblLedgerDetails
+import com.resb.agencyonline.model.TblLedgerRequest
+import com.resb.agencyonline.ui.components.CountryStatePicker
+import com.resb.agencyonline.ui.components.FormTextField
+import com.resb.agencyonline.ui.theme.PrimaryGreen
+import com.resb.agencyonline.ui.theme.SurfaceLight
+import com.resb.agencyonline.ui.viewModel.master.LedgerViewModel
+import com.resb.agencyonline.util.GroupDropdown
+import com.resb.agencyonline.util.StringDropdown
+import com.resb.agencyonline.util.SuccessDialogWithButton
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LedgerAddEditScreen(
+    viewModel: LedgerViewModel = hiltViewModel(),
+    navController: NavHostController,
+    ledgerId: String = ""
+) {
+    val ledgerState by viewModel.ledgerState.collectAsStateWithLifecycle()
+    val groups by viewModel.group.collectAsStateWithLifecycle()
+    val order by viewModel.orderBy.collectAsStateWithLifecycle()
+    val msg by viewModel.msg.collectAsStateWithLifecycle()
+
+    val isEdit = ledgerId.isNotBlank()
+
+    var ledger by remember { mutableStateOf<TblLedgerDetails?>(null) }
+    var success by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+
+    val focusRequesters = remember {
+        mapOf(
+            "ledgerId" to FocusRequester(),
+            "ledgerName" to FocusRequester(),
+            "ledgerFullName" to FocusRequester(),
+            "orderBy" to FocusRequester(),
+            "groupId" to FocusRequester(),
+            "address" to FocusRequester(),
+            "address1" to FocusRequester(),
+            "place" to FocusRequester(),
+            "pincode" to FocusRequester(),
+            "distance" to FocusRequester(),
+            "country" to FocusRequester(),
+            "stateName" to FocusRequester(),
+            "contactNo" to FocusRequester(),
+            "email" to FocusRequester(),
+            "gstNo" to FocusRequester(),
+            "panNo" to FocusRequester(),
+            "sacCode" to FocusRequester(),
+            "openingBalance" to FocusRequester(),
+            "dueDate" to FocusRequester(),
+            "tamilText" to FocusRequester()
+        )
+    }
+
+    // Basic fields
+    var ledgerCode by remember { mutableStateOf(ledger?.ledger_id ?: "") }
+    var ledgerName by remember { mutableStateOf(ledger?.ledger_name ?: "") }
+    var ledgerFullName by remember { mutableStateOf(ledger?.ledger_fullname ?: "") }
+    var orderBy by remember { mutableStateOf(ledger?.order_by?.toString() ?: order) }
+    var groupId by remember { mutableStateOf(ledger?.group?.group_id ?: "") }
+    var tamilText by remember { mutableStateOf(ledger?.tamil_text ?: "") }
+
+    // Address fields
+    var address by remember { mutableStateOf(ledger?.address ?: "") }
+    var address1 by remember { mutableStateOf(ledger?.address1 ?: "") }
+    var place by remember { mutableStateOf(ledger?.place ?: "") }
+    var pincode by remember { mutableStateOf(ledger?.pincode?.toString() ?: "") }
+    var distance by remember { mutableStateOf(ledger?.distance?.toString() ?: "") }
+    var country by remember { mutableStateOf(ledger?.country ?: "") }
+    var stateCode by remember { mutableStateOf(ledger?.state_code ?: "") }
+    var stateName by remember { mutableStateOf(ledger?.state_name ?: "") }
+
+    // Contact fields
+    var contactNo by remember { mutableStateOf(ledger?.contact_no ?: "") }
+    var email by remember { mutableStateOf(ledger?.email ?: "") }
+
+    // Tax fields
+    var gstNo by remember { mutableStateOf(ledger?.gst_no ?: "") }
+    var panNo by remember { mutableStateOf(ledger?.pan_no ?: "") }
+    var sacCode by remember { mutableStateOf(ledger?.sac_code ?: "") }
+
+    // Financial fields
+    var openingBalance by remember { mutableStateOf(ledger?.opening_balance ?: "") }
+    var transactionType by remember { mutableStateOf(ledger?.transaction_type ?: "0DR") }
+
+    // Dropdown fields
+    var igstStatus by remember { mutableStateOf(ledger?.igst_status ?: "YES") }
+    var bankDetails by remember { mutableStateOf(ledger?.bank_details ?: "YES") }
+
+    // Checkbox fields
+    var isDefault by remember { mutableStateOf(ledger?.is_default ?: false) }
+    var isActive by remember { mutableStateOf(ledger?.is_active ?: true) }
+
+    // Due date
+    var dueDate by remember { mutableStateOf(ledger?.due_date ?: LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))) }
+
+    var nameError by remember { mutableStateOf<String?>(null) }
+
+    fun validate(): String? {
+        if (ledgerName.isBlank()) {
+            nameError = "Ledger Name is required"
+            return "ledgerName"
+        } else nameError = null
+
+        return null
+    }
+
+    // Load ledger data if editing
+    LaunchedEffect(ledgerId, ledgerState) {
+        if (isEdit && ledgerId.isNotBlank()) {
+            val state = ledgerState
+            if (state is LedgerViewModel.LedgerUiState.Success) {
+                val foundLedger = state.ledgers.find { it.ledger_id == ledgerId }
+                if (foundLedger != null) {
+                    ledger = foundLedger
+                    ledgerCode = foundLedger.ledger_id
+                    ledgerName = foundLedger.ledger_name
+                    ledgerFullName = foundLedger.ledger_fullname
+                    orderBy = foundLedger.order_by.toString()
+                    groupId = foundLedger.group?.group_id ?: ""
+                    tamilText = foundLedger.tamil_text
+                    address = foundLedger.address
+                    address1 = foundLedger.address1
+                    place = foundLedger.place
+                    pincode = foundLedger.pincode.toString()
+                    distance = foundLedger.distance.toString()
+                    country = foundLedger.country
+                    stateCode = foundLedger.state_code
+                    stateName = foundLedger.state_name
+                    contactNo = foundLedger.contact_no
+                    email = foundLedger.email
+                    gstNo = foundLedger.gst_no
+                    panNo = foundLedger.pan_no
+                    sacCode = foundLedger.sac_code
+                    openingBalance = foundLedger.opening_balance
+                    transactionType = foundLedger.transaction_type
+                    igstStatus = foundLedger.igst_status
+                    bankDetails = foundLedger.bank_details
+                    isDefault = foundLedger.is_default
+                    isActive = foundLedger.is_active
+                    dueDate = foundLedger.due_date
+                }
+            }
+        }
+    }
+
+    // Load dropdown data when screen opens
+    LaunchedEffect(Unit) {
+        viewModel.getGroups()
+        viewModel.getOrderBy()
+        focusRequesters["ledgerName"]?.requestFocus()
+    }
+
+    BackHandler {
+        navController.popBackStack()
+    }
+
+    LaunchedEffect(msg) {
+        val m = msg
+        if (m != null) {
+            if (m.contains("successfully")) {
+                success = true
+            } else {
+                failed = true
+            }
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(if (isEdit) "Edit Ledger" else "Add Ledger", color = SurfaceLight) },
+                navigationIcon = {
+                    IconButton(onClick = { navController.popBackStack() }) {
+                        Icon(
+                            Icons.Default.ArrowBack,
+                            contentDescription = "Back",
+                            tint = SurfaceLight
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen),
+                windowInsets = WindowInsets(0.dp)
+            )
+        }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .padding(16.dp)
+                .verticalScroll(scrollState)
+                .imePadding()
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Basic Details Section
+            Text("Basic Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+            FormTextField(
+                value = if (isEdit) ledgerCode else "",
+                onValueChange = {},
+                label = "Ledger ID",
+                focusRequester = focusRequesters["ledgerId"]!!,
+                nextFocusRequester = focusRequesters["ledgerName"],
+                readOnly = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            FormTextField(
+                value = ledgerName,
+                onValueChange = { ledgerName = it.uppercase() },
+                label = "Ledger Name *",
+                focusRequester = focusRequesters["ledgerName"]!!,
+                nextFocusRequester = focusRequesters["ledgerFullName"],
+                isError = nameError != null,
+                errorMessage = nameError,
+                keyboardOptions = KeyboardOptions(
+                    imeAction = ImeAction.Next,
+                    capitalization = KeyboardCapitalization.Characters
+                ),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            FormTextField(
+                value = ledgerFullName,
+                onValueChange = { ledgerFullName = it.uppercase() },
+                label = "Ledger Full Name *",
+                focusRequester = focusRequesters["ledgerFullName"]!!,
+                nextFocusRequester = focusRequesters["orderBy"],
+                keyboardOptions = KeyboardOptions(
+                    imeAction = ImeAction.Next,
+                    capitalization = KeyboardCapitalization.Characters
+                ),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            FormTextField(
+                value = tamilText,
+                onValueChange = { tamilText = it },
+                label = "Tamil Text",
+                focusRequester = focusRequesters["tamilText"]!!,
+                nextFocusRequester = focusRequesters["orderBy"],
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            FormTextField(
+                value = orderBy,
+                onValueChange = { orderBy = it.filter { it.isDigit() } },
+                label = "Order",
+                focusRequester = focusRequesters["orderBy"]!!,
+                nextFocusRequester = focusRequesters["groupId"],
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Next
+                ),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            GroupDropdown(
+                groups = groups,
+                selectedGroup = groups.find { it.group_id == groupId },
+                onGroupSelected = { groupId = it.group_id },
+                modifier = Modifier.fillMaxWidth(),
+                label = "Select Group"
+            )
+
+            // Address & Location Section
+            Text("Address & Location", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+            FormTextField(
+                value = address,
+                onValueChange = { address = it },
+                label = "Address Line 1",
+                focusRequester = focusRequesters["address"]!!,
+                nextFocusRequester = focusRequesters["address1"],
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            FormTextField(
+                value = address1,
+                onValueChange = { address1 = it },
+                label = "Address Line 2",
+                focusRequester = focusRequesters["address1"]!!,
+                nextFocusRequester = focusRequesters["place"],
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            FormTextField(
+                value = place,
+                onValueChange = { place = it },
+                label = "Place",
+                focusRequester = focusRequesters["place"]!!,
+                nextFocusRequester = focusRequesters["pincode"],
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FormTextField(
+                    value = pincode,
+                    onValueChange = { pincode = it.filter { it.isDigit() } },
+                    label = "Pincode",
+                    focusRequester = focusRequesters["pincode"]!!,
+                    nextFocusRequester = focusRequesters["distance"],
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Next
+                    ),
+                    scrollState = scrollState,
+                    scope = scope,
+                    modifier = Modifier.weight(1f)
+                )
+                FormTextField(
+                    value = distance,
+                    onValueChange = { distance = it },
+                    label = "Distance",
+                    focusRequester = focusRequesters["distance"]!!,
+                    nextFocusRequester = focusRequesters["country"],
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal,
+                        imeAction = ImeAction.Next
+                    ),
+                    scrollState = scrollState,
+                    scope = scope,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            CountryStatePicker(
+                selectedCountry = country,
+                selectedState = stateName,
+                onCountrySelected = { name, code -> country = name },
+                onStateSelected = { name, code -> stateName = name; stateCode = code },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Contact Information Section
+            Text("Contact Information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+            FormTextField(
+                value = contactNo,
+                onValueChange = { contactNo = it },
+                label = "Contact No",
+                focusRequester = focusRequesters["contactNo"]!!,
+                nextFocusRequester = focusRequesters["email"],
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Phone,
+                    imeAction = ImeAction.Next
+                ),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            FormTextField(
+                value = email,
+                onValueChange = { email = it },
+                label = "Email",
+                focusRequester = focusRequesters["email"]!!,
+                nextFocusRequester = focusRequesters["gstNo"],
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Email,
+                    imeAction = ImeAction.Next
+                ),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            // Tax & Identification Section
+            Text("Tax & Identification", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+            FormTextField(
+                value = gstNo,
+                onValueChange = { gstNo = it.uppercase() },
+                label = "GST No",
+                focusRequester = focusRequesters["gstNo"]!!,
+                nextFocusRequester = focusRequesters["panNo"],
+                keyboardOptions = KeyboardOptions(
+                    imeAction = ImeAction.Next,
+                    capitalization = KeyboardCapitalization.Characters
+                ),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            FormTextField(
+                value = panNo,
+                onValueChange = { panNo = it.uppercase() },
+                label = "PAN No",
+                focusRequester = focusRequesters["panNo"]!!,
+                nextFocusRequester = focusRequesters["sacCode"],
+                keyboardOptions = KeyboardOptions(
+                    imeAction = ImeAction.Next,
+                    capitalization = KeyboardCapitalization.Characters
+                ),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            FormTextField(
+                value = sacCode,
+                onValueChange = { sacCode = it.uppercase() },
+                label = "SAC Code",
+                focusRequester = focusRequesters["sacCode"]!!,
+                nextFocusRequester = focusRequesters["openingBalance"],
+                keyboardOptions = KeyboardOptions(
+                    imeAction = ImeAction.Next,
+                    capitalization = KeyboardCapitalization.Characters
+                ),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            // Financials Section
+            Text("Financials", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+            FormTextField(
+                value = openingBalance,
+                onValueChange = { openingBalance = it },
+                label = "Opening Balance",
+                focusRequester = focusRequesters["openingBalance"]!!,
+                nextFocusRequester = focusRequesters["dueDate"],
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Decimal,
+                    imeAction = ImeAction.Next
+                ),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            StringDropdown(
+                options = listOf("0DR", "0CR"),
+                selectedOption = listOf("0DR", "0CR").find { it == transactionType },
+                onOptionSelected = { transactionType = it },
+                label = "Transaction Type",
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // IGST Status Radio Buttons
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("IGST Status", style = MaterialTheme.typography.labelMedium)
+                    listOf("YES", "NO").forEach { option ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = igstStatus == option,
+                                onClick = { igstStatus = option }
+                            )
+                            Text(option)
+                        }
+                    }
+                }
+            }
+
+            // Bank Details Radio Buttons (commented out in original, keeping it commented)
+            // Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            //     Column(Modifier.weight(1f)) {
+            //         Text("Bank Details", style = MaterialTheme.typography.labelMedium)
+            //         listOf("YES", "NO").forEach { option ->
+            //             Row(verticalAlignment = Alignment.CenterVertically) {
+            //                 RadioButton(
+            //                     selected = bankDetails == option,
+            //                     onClick = { bankDetails = option }
+            //                 )
+            //                 Text(option)
+            //             }
+            //         }
+            //     }
+            // }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = isDefault, onCheckedChange = { isDefault = it })
+                    Text("Is Default")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = isActive, onCheckedChange = { isActive = it })
+                    Text("Is Active")
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { navController.popBackStack() },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Cancel")
+                }
+                Button(
+                    onClick = {
+                        val errorField = validate()
+                        if (errorField == null) {
+                            val newLedger = TblLedgerRequest(
+                                ledger_id = ledgerCode,
+                                ledger_name = ledgerName,
+                                ledger_fullname = ledgerFullName,
+                                order_by = orderBy.toIntOrNull() ?: 0,
+                                group_id = groupId,
+                                address = address,
+                                address1 = address1,
+                                place = place,
+                                pincode = pincode.toIntOrNull() ?: 0,
+                                country = country,
+                                contact_no = contactNo,
+                                email = email,
+                                gst_no = gstNo,
+                                pan_no = panNo,
+                                state_code = stateCode,
+                                state_name = stateName,
+                                sac_code = sacCode,
+                                igst_status = igstStatus,
+                                opening_balance = openingBalance,
+                                due_date = dueDate,
+                                bank_details = bankDetails,
+                                tamil_text = tamilText,
+                                distance = distance.toDoubleOrNull() ?: 0.0,
+                                is_active = isActive,
+                                is_default = isDefault,
+                                transaction_type = transactionType
+                            )
+                            if (isEdit) {
+                                viewModel.updateLedger(ledgerCode, newLedger)
+                            } else {
+                                viewModel.addLedger(newLedger)
+                            }
+                        } else {
+                            focusRequesters[errorField]?.requestFocus()
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
+                    enabled = ledgerName.isNotBlank()
+                ) {
+                    Text(if (isEdit) "Update" else "Add")
+                }
+            }
+
+            if (success) {
+                SuccessDialogWithButton(
+                    title = "Success",
+                    description = msg.toString(),
+                    onClick = {
+                        success = false
+                        viewModel.loadLedgers()
+                        viewModel.clearMsg()
+                        navController.popBackStack()
+                    },
+                    onDismiss = { success = false },
+                    isError = false
+                )
+            }
+
+            if (failed) {
+                SuccessDialogWithButton(
+                    title = "Failure",
+                    description = msg.toString(),
+                    onClick = {
+                        failed = false
+                        viewModel.loadLedgers()
+                        viewModel.clearMsg()
+                    },
+                    onDismiss = { failed = false },
+                    isError = true
+                )
+            }
+        }
+    }
+}

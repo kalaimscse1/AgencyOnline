@@ -30,14 +30,29 @@ fun RoleSettingsScreen(
     navController: NavHostController
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var showAddDialog by remember { mutableStateOf(false) }
-    var editingRole by remember { mutableStateOf<Role?>(null) }
+    val successMessage by viewModel.successMessage.collectAsStateWithLifecycle()
+    val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
     var roleToDelete by remember { mutableStateOf<Role?>(null) }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) {
         viewModel.loadRoles()
+    }
+
+    // Handle messages
+    LaunchedEffect(successMessage) {
+        successMessage?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearMessages()
+        }
+    }
+
+    LaunchedEffect(errorMessage) {
+        errorMessage?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearMessages()
+        }
     }
 
     Scaffold(
@@ -58,21 +73,12 @@ fun RoleSettingsScreen(
                         )
                     }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = PrimaryGreen
+                ),
                 actions = {
                     IconButton(onClick = {
-                        scope.launch {
-                            try {
-                                val nextCode = viewModel.getNextRoleCode()
-                                editingRole = Role(
-                                    role_id = nextCode,
-                                    role = "",
-                                    is_active = true
-                                )
-                                showAddDialog = true
-                            } catch (e: Exception) {
-                                snackbarHostState.showSnackbar("Failed to get next role code")
-                            }
-                        }
+                        navController.navigate("role_add_edit")
                     }) {
                         Icon(
                             Icons.Default.Add,
@@ -81,9 +87,6 @@ fun RoleSettingsScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = PrimaryGreen
-                ),
                 windowInsets = WindowInsets(0.dp)
             )
         },
@@ -107,9 +110,8 @@ fun RoleSettingsScreen(
                 items(uiState.roles) { role ->
                     RoleCard(
                         role = role,
-                        onEdit = { 
-                            editingRole = role
-                            showAddDialog = true
+                        onEdit = {
+                            navController.navigate("role_add_edit/${role.role_id}")
                         },
                         onDelete = {
                             roleToDelete = role
@@ -118,27 +120,6 @@ fun RoleSettingsScreen(
                 }
             }
         }
-    }
-
-    if (showAddDialog && editingRole != null) {
-        val isEdit = uiState.roles.any { it.role_id == editingRole?.role_id }
-        RoleDialog(
-            role = editingRole,
-            isEdit = isEdit,
-            onDismiss = { 
-                showAddDialog = false 
-                editingRole = null
-            },
-            onSave = { role ->
-                if (!isEdit) {
-                    viewModel.addRole(role)
-                } else {
-                    viewModel.updateRole(role)
-                }
-                showAddDialog = false
-                editingRole = null
-            }
-        )
     }
 
     roleToDelete?.let { role ->
@@ -166,12 +147,6 @@ fun RoleSettingsScreen(
                 }
             }
         )
-    }
-
-    uiState.error?.let { error ->
-        LaunchedEffect(error) {
-            snackbarHostState.showSnackbar(error)
-        }
     }
 }
 
@@ -219,70 +194,4 @@ fun RoleCard(
             }
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun RoleDialog(
-    role: Role?,
-    isEdit: Boolean,
-    onDismiss: () -> Unit,
-    onSave: (Role) -> Unit
-) {
-    var name by remember { mutableStateOf(role?.role ?: "") }
-    var isActive by remember { mutableStateOf(role?.is_active ?: true) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (!isEdit) "Add Role" else "Edit Role") },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                OutlinedTextField(
-                    value = role?.role_id?.toString() ?: "",
-                    onValueChange = {},
-                    label = { Text("Role ID") },
-                    readOnly = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Role Name") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Switch(
-                        checked = isActive,
-                        onCheckedChange = { isActive = it }
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Active")
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val newRole = Role(
-                        role_id = role?.role_id?:"",
-                        role = name,
-                        is_active = isActive
-                    )
-                    onSave(newRole)
-                },
-                enabled = name.isNotBlank()
-            ) {
-                Text(if (!isEdit) "Save" else "Update")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
 }

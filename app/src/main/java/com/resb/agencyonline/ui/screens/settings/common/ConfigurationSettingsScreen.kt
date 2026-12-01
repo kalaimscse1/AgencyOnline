@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -25,72 +24,61 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.TblConfiguration
-import com.resb.agencyonline.network.ApiService
-import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
+import com.resb.agencyonline.ui.viewModel.settings.common.ConfigurationSettingsViewModel
+import com.resb.agencyonline.util.SuccessDialogWithButton
 import kotlinx.coroutines.launch
-import retrofit2.Response
-
-private fun <T> Response<T>.failureMessage(): String =
-    errorBody()?.string()?.takeIf { it.isNotBlank() } ?: message().ifBlank { "Request failed" }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ConfigurationSettingsScreen(
     onBackPressed: () -> Unit,
-    apiService: ApiService,
-    sessionManager: SessionManager
+    navController: NavHostController,
+    viewModel: ConfigurationSettingsViewModel = hiltViewModel()
 ) {
-    val tenantId = sessionManager.getCompanyCode().orEmpty()
-    val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val formNames by viewModel.formNames.collectAsStateWithLifecycle()
+    val msg by viewModel.successMessage.collectAsStateWithLifecycle()
+    val errorMsg by viewModel.errorMessage.collectAsStateWithLifecycle()
 
-    var configurations by remember { mutableStateOf<List<TblConfiguration>>(emptyList()) }
-    var formNames by remember { mutableStateOf<List<String>>(emptyList()) }
     var selectedFormName by remember { mutableStateOf<String?>(null) }
     var searchQuery by remember { mutableStateOf("") }
-
-    var isLoading by remember { mutableStateOf(true) }
-    var isBusy by remember { mutableStateOf(false) }
-    var loadError by remember { mutableStateOf<String?>(null) }
-
     var formPickerExpanded by remember { mutableStateOf(false) }
-    var showEditor by remember { mutableStateOf(false) }
-    var configToEdit by remember { mutableStateOf<TblConfiguration?>(null) }
     var configToDelete by remember { mutableStateOf<TblConfiguration?>(null) }
-
-    suspend fun fetchAllConfigurations() {
-        isLoading = true
-        loadError = null
-        try {
-            val response = apiService.getAllConfigurations(tenantId)
-            if (response.isSuccessful) {
-                val list = response.body().orEmpty().sortedWith(
-                    compareBy<TblConfiguration> { it.formname }.thenBy { it.order }
-                )
-                configurations = list
-                formNames = list.map { it.formname }.distinct().sorted()
-            } else {
-                loadError = response.failureMessage()
-            }
-        } catch (e: Exception) {
-            loadError = e.message ?: "Failed to connect to server"
-        } finally {
-            isLoading = false
-        }
-    }
+    var success by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        fetchAllConfigurations()
+        viewModel.loadConfigurations()
     }
-
     BackHandler {
         onBackPressed()
     }
 
-    val filteredConfigurations = remember(configurations, selectedFormName, searchQuery) {
+    LaunchedEffect(msg, errorMsg) {
+        val m = msg
+        val e = errorMsg
+        if (m != null) {
+            if (m.contains("successfully")) {
+                success = true
+            } else {
+                failed = true
+            }
+        } else if (e != null) {
+            failed = true
+        }
+    }
+
+    val filteredConfigurations = remember(uiState, selectedFormName, searchQuery) {
+        val configurations = when (val state = uiState) {
+            is ConfigurationSettingsViewModel.UiState.Success -> state.configurations
+            else -> emptyList<TblConfiguration>()
+        }
         configurations.filter { item ->
             val matchesForm = selectedFormName == null || item.formname.equals(selectedFormName, ignoreCase = true)
             val matchesQuery = searchQuery.isBlank() ||
@@ -100,55 +88,32 @@ fun ConfigurationSettingsScreen(
         }
     }
 
-    fun handleToggleAns(config: TblConfiguration, newAns: Boolean) {
-        scope.launch {
-            isBusy = true
-            try {
-                val updated = config.copy(ans = newAns)
-                val response = apiService.updateConfiguration(config.config_id, updated, tenantId)
-                if (response.isSuccessful) {
-                    configurations = configurations.map {
-                        if (it.config_id == config.config_id) updated else it
-                    }
-                    snackbarHostState.showSnackbar("Configuration updated")
-                } else {
-                    snackbarHostState.showSnackbar("Failed: ${response.failureMessage()}")
-                }
-            } catch (e: Exception) {
-                snackbarHostState.showSnackbar("Error: ${e.message}")
-            } finally {
-                isBusy = false
-            }
-        }
-    }
-
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(remember { SnackbarHostState() }) },
         topBar = {
             TopAppBar(
-                title = { Text("Configuration Settings", color = Color.White, fontWeight = FontWeight.Bold) },
+                title = { Text("Configuration Settings", color = SurfaceLight, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBackPressed) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = SurfaceLight)
                     }
                 },
                 actions = {
                     IconButton(
                         onClick = {
-                            scope.launch { fetchAllConfigurations() }
+                            viewModel.loadConfigurations()
                         },
-                        enabled = !isBusy
+                        enabled = true
                     ) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.White)
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = SurfaceLight)
                     }
                     IconButton(
                         onClick = {
-                            configToEdit = null
-                            showEditor = true
+                            navController.navigate("configuration_add_edit")
                         },
-                        enabled = !isBusy
+                        enabled = true
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = "Add Configuration", tint = Color.White)
+                        Icon(Icons.Default.Add, contentDescription = "Add Configuration", tint = SurfaceLight)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen),
@@ -238,94 +203,99 @@ fun ConfigurationSettingsScreen(
                 )
             }
 
-            if (isLoading) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = PrimaryGreen)
+            when (val state = uiState) {
+                is ConfigurationSettingsViewModel.UiState.Loading -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = PrimaryGreen)
+                    }
                 }
-            } else if (loadError != null) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Error: $loadError", color = MaterialTheme.colorScheme.error)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Button(onClick = { scope.launch { fetchAllConfigurations() } }) {
-                            Text("Retry")
+                is ConfigurationSettingsViewModel.UiState.Error -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("Error: ${state.message}", color = MaterialTheme.colorScheme.error)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Button(onClick = { viewModel.loadConfigurations() }) {
+                                Text("Retry")
+                            }
                         }
                     }
                 }
-            } else if (filteredConfigurations.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No configuration items found.", style = MaterialTheme.typography.bodyLarge)
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(filteredConfigurations, key = { it.config_id }) { config ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                is ConfigurationSettingsViewModel.UiState.Success -> {
+                    if (filteredConfigurations.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("No configuration items found.", style = MaterialTheme.typography.bodyLarge)
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Surface(
-                                            color = PrimaryGreen.copy(alpha = 0.1f),
-                                            shape = RoundedCornerShape(4.dp)
-                                        ) {
+                            items(filteredConfigurations, key = { it.config_id }) { config ->
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Surface(
+                                                    color = PrimaryGreen.copy(alpha = 0.1f),
+                                                    shape = RoundedCornerShape(4.dp)
+                                                ) {
+                                                    Text(
+                                                        text = config.formname,
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = PrimaryGreen,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text(
+                                                    text = "Order: ${config.order}",
+                                                    fontSize = 11.sp,
+                                                    color = Color.Gray
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.height(4.dp))
                                             Text(
-                                                text = config.formname,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = PrimaryGreen,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                text = config.caption,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold
                                             )
                                         }
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = "Order: ${config.order}",
-                                            fontSize = 11.sp,
-                                            color = Color.Gray
+
+                                        Switch(
+                                            checked = config.ans,
+                                            onCheckedChange = { newAns ->
+                                                viewModel.toggleAns(config, newAns)
+                                            },
+                                            colors = SwitchDefaults.colors(checkedThumbColor = PrimaryGreen, checkedTrackColor = PrimaryGreen.copy(0.3f))
                                         )
-                                    }
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = config.caption,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
 
-                                Switch(
-                                    checked = config.ans,
-                                    onCheckedChange = { newAns ->
-                                        handleToggleAns(config, newAns)
-                                    },
-                                    colors = SwitchDefaults.colors(checkedThumbColor = PrimaryGreen, checkedTrackColor = PrimaryGreen.copy(0.3f))
-                                )
+                                        IconButton(
+                                            onClick = {
+                                                navController.navigate("configuration_add_edit/${config.config_id}")
+                                            }
+                                        ) {
+                                            Icon(Icons.Default.Edit, contentDescription = "Edit", tint = PrimaryGreen)
+                                        }
 
-                                IconButton(
-                                    onClick = {
-                                        configToEdit = config
-                                        showEditor = true
+                                        IconButton(
+                                            onClick = {
+                                                configToDelete = config
+                                            }
+                                        ) {
+                                            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.Red)
+                                        }
                                     }
-                                ) {
-                                    Icon(Icons.Default.Edit, contentDescription = "Edit", tint = PrimaryGreen)
-                                }
-
-                                IconButton(
-                                    onClick = {
-                                        configToDelete = config
-                                    }
-                                ) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.Red)
                                 }
                             }
                         }
@@ -335,69 +305,16 @@ fun ConfigurationSettingsScreen(
         }
     }
 
-    if (showEditor) {
-        ConfigurationEditorDialog(
-            config = configToEdit,
-            existingFormNames = formNames,
-            onDismiss = { showEditor = false },
-            onSave = { updated ->
-                showEditor = false
-                scope.launch {
-                    isBusy = true
-                    try {
-                        if (updated.config_id == 0L) {
-                            val response = apiService.createConfiguration(updated, tenantId)
-                            if (response.isSuccessful) {
-                                snackbarHostState.showSnackbar("Configuration created successfully")
-                                fetchAllConfigurations()
-                            } else {
-                                snackbarHostState.showSnackbar("Creation failed: ${response.failureMessage()}")
-                            }
-                        } else {
-                            val response = apiService.updateConfiguration(updated.config_id, updated, tenantId)
-                            if (response.isSuccessful) {
-                                snackbarHostState.showSnackbar("Configuration updated successfully")
-                                fetchAllConfigurations()
-                            } else {
-                                snackbarHostState.showSnackbar("Update failed: ${response.failureMessage()}")
-                            }
-                        }
-                    } catch (e: Exception) {
-                        snackbarHostState.showSnackbar("Error: ${e.message}")
-                    } finally {
-                        isBusy = false
-                    }
-                }
-            }
-        )
-    }
-
-    if (configToDelete != null) {
-        val target = configToDelete!!
+    configToDelete?.let { config ->
         AlertDialog(
             onDismissRequest = { configToDelete = null },
             title = { Text("Delete Configuration") },
-            text = { Text("Are you sure you want to delete '${target.caption}' for form '${target.formname}'?") },
+            text = { Text("Are you sure you want to delete '${config.caption}' for form '${config.formname}'?") },
             confirmButton = {
                 Button(
                     onClick = {
+                        viewModel.deleteConfiguration(config.config_id)
                         configToDelete = null
-                        scope.launch {
-                            isBusy = true
-                            try {
-                                val response = apiService.deleteConfigurationById(target.config_id, tenantId)
-                                if (response.isSuccessful) {
-                                    snackbarHostState.showSnackbar("Configuration deleted")
-                                    fetchAllConfigurations()
-                                } else {
-                                    snackbarHostState.showSnackbar("Delete failed: ${response.failureMessage()}")
-                                }
-                            } catch (e: Exception) {
-                                snackbarHostState.showSnackbar("Error: ${e.message}")
-                            } finally {
-                                isBusy = false
-                            }
-                        }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Red)
                 ) {
@@ -411,119 +328,28 @@ fun ConfigurationSettingsScreen(
             }
         )
     }
-}
 
-@Composable
-private fun ConfigurationEditorDialog(
-    config: TblConfiguration?,
-    existingFormNames: List<String>,
-    onDismiss: () -> Unit,
-    onSave: (TblConfiguration) -> Unit
-) {
-    var formNameInput by remember { mutableStateOf(config?.formname.orEmpty()) }
-    var captionInput by remember { mutableStateOf(config?.caption.orEmpty()) }
-    var orderInput by remember { mutableStateOf(config?.order?.toString() ?: "1") }
-    var ansInput by remember { mutableStateOf(config?.ans ?: false) }
-    var formMenuExpanded by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (config == null) "New Configuration" else "Edit Configuration", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // Form Name
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        value = formNameInput,
-                        onValueChange = { formNameInput = it },
-                        label = { Text("Form Name *") },
-                        placeholder = { Text("e.g. Item Sales, Item Purchase") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        trailingIcon = {
-                            IconButton(onClick = { formMenuExpanded = true }) {
-                                Icon(Icons.Default.ExpandMore, contentDescription = null)
-                            }
-                        }
-                    )
-
-                    DropdownMenu(
-                        expanded = formMenuExpanded,
-                        onDismissRequest = { formMenuExpanded = false }
-                    ) {
-                        existingFormNames.forEach { name ->
-                            DropdownMenuItem(
-                                text = { Text(name) },
-                                onClick = {
-                                    formNameInput = name
-                                    formMenuExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-
-                // Caption
-                OutlinedTextField(
-                    value = captionInput,
-                    onValueChange = { captionInput = it },
-                    label = { Text("Caption *") },
-                    placeholder = { Text("e.g. Allow Discount, Show Tax") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-
-                // Order
-                OutlinedTextField(
-                    value = orderInput,
-                    onValueChange = { orderInput = it },
-                    label = { Text("Order *") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-
-                // Ans / Status
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Enable Option (Ans)", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                    Switch(
-                        checked = ansInput,
-                        onCheckedChange = { ansInput = it },
-                        colors = SwitchDefaults.colors(checkedThumbColor = PrimaryGreen)
-                    )
-                }
+    if (success) {
+        SuccessDialogWithButton(
+            title = "Success",
+            description = msg.toString(),
+            onClick = {
+                success = false
+                viewModel.loadConfigurations()
+                viewModel.clearMessages()
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (formNameInput.isBlank() || captionInput.isBlank()) return@Button
-                    val orderVal = orderInput.toLongOrNull() ?: 1L
-                    val result = TblConfiguration(
-                        config_id = config?.config_id ?: 0L,
-                        formname = formNameInput.trim(),
-                        caption = captionInput.trim(),
-                        order = orderVal,
-                        ans = ansInput
-                    )
-                    onSave(result)
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
-                enabled = formNameInput.isNotBlank() && captionInput.isNotBlank()
-            ) {
-                Text("Save")
+        )
+    }
+
+    if (failed) {
+        SuccessDialogWithButton(
+            title = "Failure",
+            description = errorMsg.toString(),
+            onClick = {
+                failed = false
+                viewModel.loadConfigurations()
+                viewModel.clearMessages()
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
+        )
+    }
 }

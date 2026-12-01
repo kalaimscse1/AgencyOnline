@@ -245,7 +245,6 @@ fun SchemeScreen(
     // Error dialog
     if (showErrorDialog) {
         SuccessDialogWithButton(
-            paddingValues = PaddingValues(16.dp),
             title = "Error",
             description = errorMessage ?: "An error occurred",
             onClick = {
@@ -258,7 +257,6 @@ fun SchemeScreen(
     // Success dialog
     if (showSuccessDialog) {
         SuccessDialogWithButton(
-            paddingValues = PaddingValues(16.dp),
             title = "Success",
             description = successMessage ?: "Operation completed successfully",
             onClick = {

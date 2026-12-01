@@ -28,9 +28,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.Menu
-import com.resb.agencyonline.model.MenuCategoryRequest
 import com.resb.agencyonline.model.MenuCategoryResponse
 import com.resb.agencyonline.model.TblInvItemCategoryGroup
+import com.resb.agencyonline.ui.components.FormTextField
 import com.resb.agencyonline.ui.components.MobileOptimizedCard
 import com.resb.agencyonline.ui.theme.BluePrimary
 import com.resb.agencyonline.ui.theme.PrimaryGreen
@@ -38,8 +38,6 @@ import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.master.MenuCategorySettingsViewModel
 import com.resb.agencyonline.util.SuccessDialogWithButton
 import kotlinx.coroutines.launch
-import com.resb.agencyonline.util.ReusableBottomSheet
-import com.resb.agencyonline.util.TblInvItemCategoryGroupDropdown
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,9 +50,6 @@ fun MenuCategorySettingsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val order by viewModel.orderBy.collectAsStateWithLifecycle()
     val itemCategoryGroup by viewModel.itemCategoryGroup.collectAsStateWithLifecycle()
-    var showAddDialog by remember { mutableStateOf(false) }
-    var editingCategory by remember { mutableStateOf<MenuCategoryResponse?>(null) }
-    var categoryToDelete by remember { mutableStateOf<MenuCategoryResponse?>(null) }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
@@ -105,7 +100,7 @@ fun MenuCategorySettingsScreen(
                     containerColor = PrimaryGreen
                 ),
                 actions = {
-                    IconButton(onClick = { showAddDialog = true }) {
+                    IconButton(onClick = { navController.navigate("menu_category_add_edit") }) {
                         Icon(
                             Icons.Default.Add, contentDescription = "Add ItemCategory",
                             tint = SurfaceLight
@@ -166,9 +161,11 @@ fun MenuCategorySettingsScreen(
                         items(state.categories) { category ->
                             CategoryCard(
                                 category = category,
-                                onEdit = { editingCategory = it },
+                                onEdit = { navController.navigate("menu_category_add_edit/${category.item_cat_id}") },
                                 onDelete = {
-                                    categoryToDelete = it
+                                    scope.launch {
+                                        viewModel.deleteCategory(category.item_cat_id)
+                                    }
                                 }
                             )
                         }
@@ -185,67 +182,10 @@ fun MenuCategorySettingsScreen(
         }
 
 
-        if (showAddDialog) {
-            CategoryDialog(
-                category = null,
-                onDismiss = { showAddDialog = false },
-                group = itemCategoryGroup,
-                onConfirm = { category ->
-                    scope.launch {
-                        viewModel.addCategory(category)
-                        showAddDialog = false
-                    }
-                },
-                order = order
-            )
-        }
-
-        editingCategory?.let { category ->
-            CategoryDialog(
-                category = category,
-                group = itemCategoryGroup,
-                onDismiss = { editingCategory = null },
-                onConfirm = { category ->
-                    scope.launch {
-                        viewModel.updateCategory(category)
-                        editingCategory = null
-                    }
-                },
-                order = order
-            )
-        }
-
-        categoryToDelete?.let { category ->
-            AlertDialog(
-                onDismissRequest = { categoryToDelete = null },
-                title = { Text("Confirm Delete") },
-                text = { Text("Are you sure you want to delete the category '${category.item_cat_name}'?") },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                viewModel.deleteCategory(category.item_cat_id)
-                            }
-                            categoryToDelete = null
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                    ) {
-                        Text("Confirm")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { categoryToDelete = null }) {
-                        Text("Cancel")
-                    }
-                }
-            )
-        }
-
         if (sucess) {
             SuccessDialogWithButton(
                 title = "Success",
                 description = errorMessage.toString(),
-                paddingValues = paddingValues,
                 onClick = {
                     sucess = false
                     viewModel.loadCategories()
@@ -258,7 +198,6 @@ fun MenuCategorySettingsScreen(
             SuccessDialogWithButton(
                 title = "Failure",
                 description = errorMessage.toString(),
-                paddingValues = paddingValues,
                 onClick = {
                     failed = false
                     viewModel.loadCategories()
@@ -272,8 +211,8 @@ fun MenuCategorySettingsScreen(
 @Composable
 fun CategoryCard(
     category: MenuCategoryResponse,
-    onEdit: (MenuCategoryResponse) -> Unit,
-    onDelete: (MenuCategoryResponse) -> Unit
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
 ) {
     MobileOptimizedCard(
         modifier = Modifier.fillMaxWidth()
@@ -296,204 +235,20 @@ fun CategoryCard(
                 )
             }
 
-            IconButton(onClick = { onEdit(category) }) {
+            IconButton(onClick = onEdit) {
                 Icon(
                     Icons.Default.Edit,
                     contentDescription = "Edit",
                     tint = BluePrimary
                 )
             }
-            IconButton(onClick = { onDelete(category) }) {
+            IconButton(onClick = onDelete) {
                 Icon(
                     Icons.Default.Delete,
                     contentDescription = "Delete",
                     tint = MaterialTheme.colorScheme.error
                 )
             }
-        }
-    }
-}
-
-@SuppressLint("AutoboxingStateCreation")
-@Composable
-fun CategoryDialog(
-    category: MenuCategoryResponse?,
-    onDismiss: () -> Unit,
-    group: List<TblInvItemCategoryGroup>,
-    onConfirm: (category: MenuCategoryRequest) -> Unit,
-    order: String
-) {
-    val scrollState = rememberScrollState()
-    val scope = rememberCoroutineScope()
-    val focusManager = LocalFocusManager.current
-
-    // Centralized Focus Requesters
-    val focusRequesters = remember {
-        mapOf(
-            "name" to FocusRequester(),
-            "fullname" to FocusRequester(),
-            "tamilText" to FocusRequester(),
-            "order" to FocusRequester()
-        )
-    }
-
-    // State
-    var name by remember { mutableStateOf(category?.item_cat_name ?: "") }
-    var fullname by remember { mutableStateOf(category?.fullname ?: "") }
-    var tamilText by remember { mutableStateOf(category?.tamil_text ?: "") }
-    var orderBy by remember { mutableStateOf(category?.order_by ?: order) }
-    var groupId by remember { mutableStateOf(category?.item_cat_group?.item_cat_group_id ?: "1") }
-    var isActive by remember { mutableStateOf(category?.is_active != false) }
-
-    // Validation States
-    var nameError by remember { mutableStateOf<String?>(null) }
-    var orderError by remember { mutableStateOf<String?>(null) }
-
-    fun validate(): String? {
-        if (name.isBlank()) {
-            nameError = "Category Name is required"
-            return "name"
-        } else nameError = null
-
-        if (orderBy.isBlank()) {
-            orderError = "Order is required"
-            return "order"
-        } else orderError = null
-
-        return null
-    }
-
-    LaunchedEffect(Unit) {
-        focusRequesters["name"]?.requestFocus()
-    }
-
-    ReusableBottomSheet(
-        onDismiss = onDismiss,
-        title = if (category == null) "Add Category" else "Edit Category",
-        onSave = {
-            val errorField = validate()
-            if (errorField == null) {
-                onConfirm(MenuCategoryRequest(
-                    item_cat_id = category?.item_cat_id ?: "",
-                    item_cat_name = name,
-                    fullname = fullname,
-                    tamil_text = tamilText,
-                    order_by = orderBy,
-                    item_cat_group_id = groupId,
-                    is_active = isActive
-                ))
-            } else {
-                focusRequesters[errorField]?.requestFocus()
-            }
-        },
-        isSaveEnabled = name.isNotBlank() && orderBy.isNotBlank(),
-        buttonText = if (category == null) "Add" else "Update"
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 400.dp)
-                .verticalScroll(scrollState)
-                .imePadding()
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            FormTextField(
-                value = name,
-                onValueChange = { name = it.uppercase() },
-                label = "Category Name *",
-                focusRequester = focusRequesters["name"]!!,
-                nextFocusRequester = focusRequesters["fullname"],
-                isError = nameError != null,
-                errorMessage = nameError,
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
-                ),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            FormTextField(
-                value = fullname,
-                onValueChange = { fullname = it.uppercase() },
-                label = "Full Name *",
-                focusRequester = focusRequesters["fullname"]!!,
-                nextFocusRequester = focusRequesters["tamilText"],
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
-                ),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            FormTextField(
-                value = tamilText,
-                onValueChange = { tamilText = it.uppercase() },
-                label = "Tamil Text *",
-                focusRequester = focusRequesters["tamilText"]!!,
-                nextFocusRequester = focusRequesters["order"],
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
-                ),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            FormTextField(
-                value = orderBy,
-                onValueChange = { orderBy = it.uppercase() },
-                label = "Order *",
-                focusRequester = focusRequesters["order"]!!,
-                isError = orderError != null,
-                errorMessage = orderError,
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Done,
-                    capitalization = KeyboardCapitalization.Characters
-                ),
-                onImeAction = {
-                    val errorField = validate()
-                    if (errorField == null) {
-                        onConfirm(MenuCategoryRequest(
-                            item_cat_id = category?.item_cat_id ?: "",
-                            item_cat_name = name,
-                            fullname = fullname,
-                            tamil_text = tamilText,
-                            order_by = orderBy,
-                            item_cat_group_id = groupId,
-                            is_active = isActive
-                        ))
-                    } else {
-                        focusRequesters[errorField]?.requestFocus()
-                    }
-                },
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            TblInvItemCategoryGroupDropdown(
-                menus = group,
-                selectedMenuCategory = group.find { it.item_cat_group_id == groupId } ,
-                onMenuCategorySelected = { groupId = it.item_cat_group_id },
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Switch(
-                    checked = isActive,
-                    onCheckedChange = { isActive = it }
-                )
-                Spacer(Modifier.width(8.dp))
-                Text("Active")
-            }
-
-            Spacer(Modifier.height(12.dp))
         }
     }
 }

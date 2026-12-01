@@ -1,27 +1,26 @@
 package com.resb.agencyonline.ui.screens.masters
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-//noinspection UsingMaterialAndMaterial3Libraries
 import androidx.compose.material.IconButton
-//noinspection UsingMaterialAndMaterial3Libraries
-import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.TblGroupDetails
 import com.resb.agencyonline.model.TblGroupNature
 import com.resb.agencyonline.model.TblGroupRequest
@@ -29,25 +28,25 @@ import com.resb.agencyonline.ui.theme.BluePrimary
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.master.GroupDetailsViewModel
+import com.resb.agencyonline.util.*
 import kotlinx.coroutines.launch
 import kotlin.collections.find
-import com.resb.agencyonline.util.*
+import com.resb.agencyonline.ui.components.MobileOptimizedCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GroupScreen(
     viewModel: GroupDetailsViewModel = hiltViewModel(),
     drawerState: DrawerState,
+    navController: NavHostController
 ) {
-    var showDialog by remember { mutableStateOf(false) }
-    var editingGroup by remember { mutableStateOf<TblGroupDetails?>(null) }
-    var groupToDelete by remember { mutableStateOf<TblGroupDetails?>(null) }
-    val scope = rememberCoroutineScope()
     val uiSate by viewModel.groupState.collectAsStateWithLifecycle()
     val groupNature by viewModel.groupNatures.collectAsStateWithLifecycle()
     val groups by viewModel.groups.collectAsStateWithLifecycle()
     val order by viewModel.orderBy.collectAsStateWithLifecycle()
     val msg by viewModel.msg.collectAsStateWithLifecycle()
+    var groupToDelete by remember { mutableStateOf<TblGroupDetails?>(null) }
+    val scope = rememberCoroutineScope()
     var showAlert by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -96,10 +95,7 @@ fun GroupScreen(
                     containerColor = PrimaryGreen
                 ),
                 actions = {
-                    IconButton(onClick = {
-                        editingGroup = null
-                        showDialog = true
-                    }) {
+                    IconButton(onClick = { navController.navigate("group_add_edit") }) {
                         Icon(
                             Icons.Default.Add, contentDescription = "Add Group",
                             tint = SurfaceLight
@@ -109,116 +105,90 @@ fun GroupScreen(
                 windowInsets = WindowInsets(0.dp)
             )
         },
-//        floatingActionButton = {
-//            FloatingActionButton(onClick = {
-//                editingGroup = null
-//                showDialog = true
-//            }) {
-//                Icon(Icons.Default.Add, contentDescription = "Add")
-//            }
-//        }
+        bottomBar = {
+            BottomAppBar(
+                containerColor = PrimaryGreen,
+                contentColor = SurfaceLight,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = "Total: ${groups.size}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.weight(1f))
+            }
+        }
     ) { padding ->
 
         when (val state = uiSate) {
             is GroupDetailsViewModel.GroupUiState.Loading -> {
-                Text(
-                    "Loading...", modifier = Modifier
+                Box(
+                    modifier = Modifier
                         .padding(padding)
                         .padding(16.dp)
-                )
+                        .fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
             }
 
             is GroupDetailsViewModel.GroupUiState.Error -> {
-                Text(
-                    "Error: ${state.message}",
+                Box(
                     modifier = Modifier
                         .padding(padding)
                         .padding(16.dp)
-                )
+                        .fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Error: ${state.message}",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
 
             is GroupDetailsViewModel.GroupUiState.Success -> {
-                val group = state.groups
-                LazyColumn(
-                    modifier = Modifier
-                        .padding(padding)
-                        .fillMaxSize()
-                        .padding(8.dp)
-                ) {
-
-                    items(group) { groupItem ->
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            elevation = CardDefaults.cardElevation(4.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .padding(12.dp)
-                                    .fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        "${groupItem.group_name} ",
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text("Nature: ${groupItem.group_nature}")
-                                    Text("Active: ${if (groupItem.is_active) "Yes" else "No"}")
-                                    Text("Group:${groups.find { it.group_id == groupItem.group_by }?.group_name}")
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    IconButton(onClick = {
-                                        editingGroup = groupItem
-                                        showDialog = true
-                                    }) {
-                                        Icon(
-                                            Icons.Default.Edit,
-                                            contentDescription = "Edit",
-                                            tint = BluePrimary
-                                        )
-                                    }
-                                    if (!groupItem.is_default){
-                                        IconButton(onClick = { groupToDelete = groupItem }) {
-                                            Icon(
-                                                Icons.Default.Delete,
-                                                contentDescription = "Delete",
-                                                tint = MaterialTheme.colorScheme.error
-                                            )
-                                        }
-                                    }
-
-                                }
-                            }
+                val groupList = state.groups
+                if (groupList.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .padding(padding)
+                            .padding(16.dp)
+                            .fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No groups found",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .padding(padding)
+                            .fillMaxSize()
+                            .padding(8.dp),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(groupList) { groupItem ->
+                            GroupCard(
+                                group = groupItem,
+                                onEdit = { navController.navigate("group_add_edit/${groupItem.group_id}") },
+                                onDelete = { groupToDelete = groupItem },
+                                allGroups = groups
+                            )
                         }
                     }
                 }
-
             }
         }
 
-        if (showDialog) {
-            GroupFormDialog(
-                group = editingGroup,
-                natures = groupNature,
-                onDismiss = { showDialog = false },
-                onSave = {
-                    if (editingGroup == null)
-                        viewModel.addGroup(it)
-                    else
-                        viewModel.updateGroup(it.group_id, it)
-                    showDialog = false
-                },
-                groups = groups,
-                order = order.toInt()
-            )
-        }
         if (showAlert) {
             SuccessDialogWithButton(
                 title = "Success",
-                paddingValues = padding,
                 description = msg,
                 onClick = {
                     showAlert = false
@@ -255,117 +225,48 @@ fun GroupScreen(
 }
 
 @Composable
-fun GroupFormDialog(
-    group: TblGroupDetails?,
-    natures: List<TblGroupNature>,
-    onDismiss: () -> Unit,
-    onSave: (TblGroupRequest) -> Unit,
-    groups: List<TblGroupDetails>,
-    order: Int
+fun GroupCard(
+    group: TblGroupDetails,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    allGroups: List<TblGroupDetails>
 ) {
-    val groupList = listOf("YES", "NO")
-    var groupCode by remember { mutableStateOf(group?.group_name ?: "") }
-    var groupName by remember { mutableStateOf(group?.group_fullname ?: "") }
-    var groupOrder by remember { mutableStateOf(group?.group_order?.toString() ?: "$order") }
-    var subGroup by remember { mutableStateOf(group?.sub_group ?: "") }
-    var grossProfit by remember { mutableStateOf(group?.gross_profit ?: "") }
-    var tamilText by remember { mutableStateOf(group?.tamil_text ?: "") }
-    var groupBy by remember { mutableStateOf(group?.group_by ?: "") }
-    var isDefault by remember { mutableStateOf(group?.is_default ?: false) }
-    var isActive by remember { mutableStateOf(group?.is_active ?: true) }
-
-    var expanded by remember { mutableStateOf(false) }
-    var selectedNature by remember { mutableStateOf(group?.group_nature ?: "") }
-
-
-    ReusableBottomSheet(
-        onDismiss = onDismiss,
-        title = if (group != null) "Edit Group" else "Add Group",
-        onSave = {
-            val updatedGroup = TblGroupRequest(
-                group_id = group?.group_id ?: "",
-                group_name = groupCode,
-                group_fullname = groupCode,
-                group_order = groupOrder.toIntOrNull() ?: 0,
-                sub_group = subGroup,
-                group_nature = selectedNature,
-                gross_profit = grossProfit,
-                tamil_text = tamilText,
-                is_active = isActive,
-                group_by = groupBy,
-                is_default = isDefault
-            )
-            onSave(updatedGroup)
-        },
-        isSaveEnabled = groupCode.isNotBlank(),
-        buttonText = if (group != null) "Update" else "Add"
+    MobileOptimizedCard(
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 400.dp) // limit dialog height
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            OutlinedTextField(
-                value = groupCode,
-                onValueChange = { groupCode = it },
-                label = { Text("Group Name") },
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = groupCode,
-                onValueChange = { groupName = it },
-                label = { Text("Group Description") },
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = groupOrder,
-                onValueChange = { groupOrder = it },
-                label = { Text("Order") },
-                modifier = Modifier.fillMaxWidth()
-            )
-            StringDropdown(
-                options = groupList,
-                selectedOption = groupList.find { it == subGroup },
-                onOptionSelected = { subGroup = it },
-                label = "Sub Group",
-                modifier = Modifier.fillMaxWidth()
-            )
-            GroupNatureDropdown(
-                groupNatures = natures,
-                selectedGroupNature = natures.find { it.g_nature_name == selectedNature },
-                onGroupNatureSelected = { selectedNature = it.g_nature_name },
-                label = "Group Nature",
-                modifier = Modifier.fillMaxWidth()
-            )
-            StringDropdown(
-                options = groupList,
-                selectedOption = groupList.find { it == grossProfit },
-                onOptionSelected = { grossProfit = it },
-                label = "Gross Profit Effect",
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = tamilText,
-                onValueChange = { tamilText = it },
-                label = { Text("Tamil Text") },
-                modifier = Modifier.fillMaxWidth()
-            )
-            GroupDropdown(
-                groups = groups,
-                selectedGroup = groups.find { it.group_id == groupBy },
-                onGroupSelected = { groupBy = it.group_id },
-                modifier = Modifier.fillMaxWidth(),
-                label = "Select Group"
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = isDefault, onCheckedChange = { isDefault = it })
-                Text("Is Default")
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${group.group_name} ",
+                    fontWeight = FontWeight.Bold
+                )
+                Text("Nature: ${group.group_nature}")
+                Text("Active: ${if (group.is_active) "Yes" else "No"}")
+                Text("Group:${allGroups.find { it.group_id == group.group_by }?.group_name}")
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = isActive, onCheckedChange = { isActive = it })
-                Text("Active")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IconButton(onClick = onEdit) {
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = "Edit",
+                        tint = BluePrimary
+                    )
+                }
+                if (!group.is_default) {
+                    IconButton(onClick = onDelete) {
+                        Icon(
+                            Icons.Default.Delete,
+                            contentDescription = "Delete",
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
             }
         }
     }

@@ -5,10 +5,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -19,18 +15,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
-import com.resb.agencyonline.model.MenuCategoryResponse
 import com.resb.agencyonline.model.TblInvItemCategoryGroup
 import com.resb.agencyonline.ui.components.MobileOptimizedCard
 import com.resb.agencyonline.ui.theme.BluePrimary
@@ -39,7 +28,6 @@ import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.master.ItemCategoryGroupViewModel
 import com.resb.agencyonline.ui.viewModel.master.ItemCategoryGroupUiState
 import com.resb.agencyonline.util.SuccessDialogWithButton
-import com.resb.agencyonline.util.ReusableBottomSheet
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,15 +44,11 @@ fun ItemCategoryGroupScreen(
     val itemCategories by viewModel.itemCategories.collectAsStateWithLifecycle()
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
 
-    var showAddDialog by remember { mutableStateOf(false) }
-    var editingGroup by remember { mutableStateOf<TblInvItemCategoryGroup?>(null) }
     var groupToDelete by remember { mutableStateOf<TblInvItemCategoryGroup?>(null) }
-    
+
     val scope = rememberCoroutineScope()
     var success by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    
-    var groupIdForNew by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         viewModel.loadItemCategoryGroups()
@@ -109,12 +93,8 @@ fun ItemCategoryGroupScreen(
                     containerColor = PrimaryGreen
                 ),
                 actions = {
-                    IconButton(onClick = { 
-                        scope.launch {
-                            groupIdForNew = viewModel.getNextCategoryGroupCode()
-                            editingGroup = null
-                            showAddDialog = true 
-                        }
+                    IconButton(onClick = {
+                        navController.navigate("item_category_group_add_edit")
                     }) {
                         Icon(
                             Icons.Default.Add, contentDescription = "Add Group",
@@ -170,7 +150,13 @@ fun ItemCategoryGroupScreen(
                         items(filteredGroups) { group ->
                             ItemCategoryGroupCard(
                                 group = group,
-                                onEdit = { editingGroup = it; showAddDialog = true },
+                                onEdit = {
+                                    if (it.item_cat_group_id.isNotBlank()) {
+                                        navController.navigate("item_category_group_add_edit/${it.item_cat_group_id}")
+                                    } else {
+                                        navController.navigate("item_category_group_add_edit")
+                                    }
+                                },
                                 onDelete = { groupToDelete = it }
                             )
                         }
@@ -189,26 +175,6 @@ fun ItemCategoryGroupScreen(
                     )
                 }
             }
-        }
-
-        if (showAddDialog && (editingGroup != null || !groupIdForNew.isBlank())) {
-            ItemCategoryGroupDialog(
-                group = editingGroup,
-                nextId = groupIdForNew,
-                itemCategories = itemCategories,
-                onDismiss = { showAddDialog = false; editingGroup = null; groupIdForNew = "" },
-                onConfirm = { group ->
-                    if (editingGroup == null) {
-                        viewModel.addItemCategoryGroup(group)
-                    } else {
-                        viewModel.updateItemCategoryGroup(group)
-                    }
-                    showAddDialog = false
-                    editingGroup = null
-                    groupIdForNew = ""
-                },
-                defaultOrderBy = order
-            )
         }
 
         groupToDelete?.let { group ->
@@ -239,7 +205,6 @@ fun ItemCategoryGroupScreen(
             SuccessDialogWithButton(
                 title = "Success",
                 description = errorMessage.toString(),
-                paddingValues = paddingValues,
                 onClick = {
                     success = false
                     viewModel.loadItemCategoryGroups()
@@ -252,7 +217,6 @@ fun ItemCategoryGroupScreen(
             SuccessDialogWithButton(
                 title = "Failure",
                 description = errorMessage.toString(),
-                paddingValues = paddingValues,
                 onClick = {
                     failed = false
                     viewModel.loadItemCategoryGroups()
@@ -304,161 +268,6 @@ fun ItemCategoryGroupCard(
                     tint = MaterialTheme.colorScheme.error
                 )
             }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@SuppressLint("AutoboxingStateCreation")
-@Composable
-fun ItemCategoryGroupDialog(
-    group: TblInvItemCategoryGroup?,
-    nextId: String = "",
-    itemCategories: List<MenuCategoryResponse>,
-    onDismiss: () -> Unit,
-    onConfirm: (TblInvItemCategoryGroup) -> Unit,
-    defaultOrderBy: Long
-) {
-    val scrollState = rememberScrollState()
-    val scope = rememberCoroutineScope()
-    val focusManager = LocalFocusManager.current
-
-    val focusRequesters = remember {
-        mapOf(
-            "name" to FocusRequester(),
-            "fullname" to FocusRequester(),
-            "tamilText" to FocusRequester(),
-            "order" to FocusRequester()
-        )
-    }
-
-    var name by remember { mutableStateOf(group?.item_cat_group_name ?: "") }
-    var fullname by remember { mutableStateOf(group?.fullname ?: "") }
-    var tamilText by remember { mutableStateOf(group?.tamil_text ?: "") }
-    var orderBy by remember { mutableStateOf(group?.order_by?.toString() ?: defaultOrderBy.toString()) }
-    var isActive by remember { mutableStateOf(group?.is_active ?: true) }
-
-    var nameError by remember { mutableStateOf<String?>(null) }
-
-    fun validate(): String? {
-        if (name.isBlank()) {
-            nameError = "Group Name is required"
-            return "name"
-        } else nameError = null
-        return null
-    }
-
-    ReusableBottomSheet(
-        onDismiss = onDismiss,
-        title = if (group == null) "Add Item Group" else "Edit Item Group",
-        onSave = {
-            val errorField = validate()
-            if (errorField == null) {
-                onConfirm(
-                    TblInvItemCategoryGroup(
-                        item_cat_group_id = group?.item_cat_group_id ?: nextId,
-                        item_cat_group_name = name,
-                        fullname = fullname,
-                        tamil_text = tamilText,
-                        order_by = orderBy.toLongOrNull() ?: 0L,
-                        is_active = isActive
-                    )
-                )
-            } else {
-                focusRequesters[errorField]?.requestFocus()
-            }
-        },
-        isSaveEnabled = name.isNotBlank(),
-        buttonText = if (group == null) "Add" else "Update"
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 450.dp)
-                .verticalScroll(scrollState)
-                .imePadding()
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            OutlinedTextField(
-                value = if (group != null) group.item_cat_group_id else nextId,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text("Group ID") },
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            var catExpanded by remember { mutableStateOf(false) }
-
-            FormTextField(
-                value = name,
-                onValueChange = { name = it.uppercase() },
-                label = "Item Category Group",
-                focusRequester = focusRequesters["name"]!!,
-                nextFocusRequester = focusRequesters["fullname"],
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
-                ),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            FormTextField(
-                value = fullname,
-                onValueChange = { fullname = it.uppercase() },
-                label = "Full Name",
-                focusRequester = focusRequesters["fullname"]!!,
-                nextFocusRequester = focusRequesters["tamilText"],
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
-                ),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            FormTextField(
-                value = tamilText,
-                onValueChange = { tamilText = it },
-                label = "Tamil Text",
-                focusRequester = focusRequesters["tamilText"]!!,
-                nextFocusRequester = focusRequesters["order"],
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next
-                ),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            FormTextField(
-                value = orderBy,
-                onValueChange = { orderBy = it },
-                label = "Order By",
-                focusRequester = focusRequesters["order"]!!,
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Done,
-                    keyboardType = KeyboardType.Number
-                ),
-                onImeAction = { focusManager.clearFocus() },
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Switch(
-                    checked = isActive,
-                    onCheckedChange = { isActive = it }
-                )
-                Spacer(Modifier.width(8.dp))
-                Text("Active")
-            }
-
-            Spacer(Modifier.height(12.dp))
         }
     }
 }

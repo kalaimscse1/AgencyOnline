@@ -143,9 +143,9 @@ class MenuItemRepository @Inject constructor(
         }
     }
 
-    suspend fun checkMenuItemExists(menuItemName: String, menuId: String): ApiResponse<Boolean> {
+    suspend fun checkMenuItemExists(menuItemName: String): ApiResponse<Boolean> {
         return try {
-            apiService.checkMenuItemExists(menuItemName, menuId, sessionManager.getCompanyCode() ?: "").body()!!
+            apiService.checkMenuItemExists(menuItemName,  sessionManager.getCompanyCode() ?: "").body()!!
         } catch (e: Exception) {
             ApiResponse(false, e.message.toString(), false)
         }

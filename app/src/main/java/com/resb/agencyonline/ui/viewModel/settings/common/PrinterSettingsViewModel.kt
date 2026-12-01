@@ -34,6 +34,12 @@ class PrinterSettingsViewModel @Inject constructor(
     private val _paperWidth = MutableStateFlow(sessionManager.getPaperWidth())
     val paperWidth: StateFlow<Int> = _paperWidth.asStateFlow()
 
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _successMessage = MutableStateFlow<String?>(null)
+    val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
+
     sealed class PrinterSettingsUiState {
         object Loading : PrinterSettingsUiState()
         data class Success(val printers: List<TblPrinterResponse>) : PrinterSettingsUiState()
@@ -59,10 +65,11 @@ class PrinterSettingsViewModel @Inject constructor(
             try {
                 val newPrinter = printerRepository.createPrinter(printer)
                 if (newPrinter != null) {
+                    _successMessage.value = "Printer added successfully"
                     loadPrinters()
                 }
             } catch (e: Exception) {
-                _uiState.value = PrinterSettingsUiState.Error(e.message ?: "Unknown error")
+                _errorMessage.value = e.message ?: "Failed to add printer"
             }
         }
     }
@@ -70,10 +77,11 @@ class PrinterSettingsViewModel @Inject constructor(
     fun updatePrinter(printer: Printer) {
         viewModelScope.launch {
             try {
-                 printerRepository.updatePrinter(printer)
+                printerRepository.updatePrinter(printer)
+                _successMessage.value = "Printer updated successfully"
                 loadPrinters()
             } catch (e: Exception) {
-                _uiState.value = PrinterSettingsUiState.Error(e.message ?: "Unknown error")
+                _errorMessage.value = e.message ?: "Failed to update printer"
             }
         }
     }
@@ -81,10 +89,11 @@ class PrinterSettingsViewModel @Inject constructor(
     fun deletePrinter(id: Long) {
         viewModelScope.launch {
             try {
-               printerRepository.deletePrinter(id)
+                printerRepository.deletePrinter(id)
+                _successMessage.value = "Printer deleted successfully"
                 loadPrinters()
             } catch (e: Exception) {
-                _uiState.value = PrinterSettingsUiState.Error(e.message ?: "Unknown error")
+                _errorMessage.value = e.message ?: "Failed to delete printer"
             }
         }
     }
@@ -97,5 +106,10 @@ class PrinterSettingsViewModel @Inject constructor(
     fun savePaperWidth(width: Int) {
         sessionManager.savePaperWidth(width)
         _paperWidth.value = width
+    }
+
+    fun clearMessages() {
+        _errorMessage.value = null
+        _successMessage.value = null
     }
 }

@@ -23,71 +23,61 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.TblSettings
-import com.resb.agencyonline.network.ApiService
-import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.theme.PrimaryGreen
+import com.resb.agencyonline.ui.theme.SurfaceLight
+import com.resb.agencyonline.ui.viewModel.settings.common.TblSettingsViewModel
+import com.resb.agencyonline.util.SuccessDialogWithButton
 import kotlinx.coroutines.launch
-import retrofit2.Response
-
-private fun <T> Response<T>.failureMessage(): String =
-    errorBody()?.string()?.takeIf { it.isNotBlank() } ?: message().ifBlank { "Request failed" }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TblSettingsScreen(
     onBackPressed: () -> Unit,
-    apiService: ApiService,
-    sessionManager: SessionManager
+    navController: NavHostController,
+    viewModel: TblSettingsViewModel = hiltViewModel()
 ) {
-    val tenantId = sessionManager.getCompanyCode().orEmpty()
-    val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val formNames by viewModel.formNames.collectAsStateWithLifecycle()
+    val msg by viewModel.successMessage.collectAsStateWithLifecycle()
+    val errorMsg by viewModel.errorMessage.collectAsStateWithLifecycle()
 
-    var settingsList by remember { mutableStateOf<List<TblSettings>>(emptyList()) }
-    var formNames by remember { mutableStateOf<List<String>>(emptyList()) }
     var selectedFormName by remember { mutableStateOf<String?>(null) }
     var searchQuery by remember { mutableStateOf("") }
-
-    var isLoading by remember { mutableStateOf(true) }
-    var isBusy by remember { mutableStateOf(false) }
-    var loadError by remember { mutableStateOf<String?>(null) }
-
     var formPickerExpanded by remember { mutableStateOf(false) }
-    var showEditor by remember { mutableStateOf(false) }
-    var settingToEdit by remember { mutableStateOf<TblSettings?>(null) }
     var settingToDelete by remember { mutableStateOf<TblSettings?>(null) }
-
-    suspend fun fetchAllSettings() {
-        isLoading = true
-        loadError = null
-        try {
-            val response = apiService.getAllTblSettings(tenantId)
-            if (response.isSuccessful) {
-                val list = response.body().orEmpty().sortedWith(
-                    compareBy<TblSettings> { it.formname }.thenBy { it.field }
-                )
-                settingsList = list
-                formNames = list.map { it.formname }.distinct().sorted()
-            } else {
-                loadError = response.failureMessage()
-            }
-        } catch (e: Exception) {
-            loadError = e.message ?: "Failed to connect to server"
-        } finally {
-            isLoading = false
-        }
-    }
+    var success by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        fetchAllSettings()
+        viewModel.loadSettings()
     }
-
     BackHandler {
         onBackPressed()
     }
 
-    val filteredSettings = remember(settingsList, selectedFormName, searchQuery) {
+    LaunchedEffect(msg, errorMsg) {
+        val m = msg
+        val e = errorMsg
+        if (m != null) {
+            if (m.contains("successfully")) {
+                success = true
+            } else {
+                failed = true
+            }
+        } else if (e != null) {
+            failed = true
+        }
+    }
+
+    val filteredSettings = remember(uiState, selectedFormName, searchQuery) {
+        val settingsList = when (val state = uiState) {
+            is TblSettingsViewModel.UiState.Success -> state.settings
+            else -> emptyList<TblSettings>()
+        }
         settingsList.filter { item ->
             val matchesForm = selectedFormName == null || item.formname.equals(selectedFormName, ignoreCase = true)
             val matchesQuery = searchQuery.isBlank() ||
@@ -99,32 +89,31 @@ fun TblSettingsScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(remember { SnackbarHostState() }) },
         topBar = {
             TopAppBar(
-                title = { Text("Form Settings Data", color = Color.White, fontWeight = FontWeight.Bold) },
+                title = { Text("Form Settings Data", color = SurfaceLight, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBackPressed) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = SurfaceLight)
                     }
                 },
                 actions = {
                     IconButton(
                         onClick = {
-                            scope.launch { fetchAllSettings() }
+                            viewModel.loadSettings()
                         },
-                        enabled = !isBusy
+                        enabled = true
                     ) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.White)
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = SurfaceLight)
                     }
                     IconButton(
                         onClick = {
-                            settingToEdit = null
-                            showEditor = true
+                            navController.navigate("tbl_settings_add_edit")
                         },
-                        enabled = !isBusy
+                        enabled = true
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = "Add Setting", tint = Color.White)
+                        Icon(Icons.Default.Add, contentDescription = "Add Setting", tint = SurfaceLight)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen),
@@ -214,83 +203,88 @@ fun TblSettingsScreen(
                 )
             }
 
-            if (isLoading) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = PrimaryGreen)
+            when (val state = uiState) {
+                is TblSettingsViewModel.UiState.Loading -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = PrimaryGreen)
+                    }
                 }
-            } else if (loadError != null) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Error: $loadError", color = MaterialTheme.colorScheme.error)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Button(onClick = { scope.launch { fetchAllSettings() } }) {
-                            Text("Retry")
+                is TblSettingsViewModel.UiState.Error -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("Error: ${state.message}", color = MaterialTheme.colorScheme.error)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Button(onClick = { viewModel.loadSettings() }) {
+                                Text("Retry")
+                            }
                         }
                     }
                 }
-            } else if (filteredSettings.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No settings entries found.", style = MaterialTheme.typography.bodyLarge)
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(filteredSettings, key = { it.settings_id }) { setting ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                is TblSettingsViewModel.UiState.Success -> {
+                    if (filteredSettings.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("No settings entries found.", style = MaterialTheme.typography.bodyLarge)
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Surface(
-                                        color = PrimaryGreen.copy(alpha = 0.1f),
-                                        shape = RoundedCornerShape(4.dp)
+                            items(filteredSettings, key = { it.settings_id }) { setting ->
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = setting.formname,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = PrimaryGreen,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = setting.field,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = "Data: ${setting.data}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = Color.Gray
-                                    )
-                                }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Surface(
+                                                color = PrimaryGreen.copy(alpha = 0.1f),
+                                                shape = RoundedCornerShape(4.dp)
+                                            ) {
+                                                Text(
+                                                    text = setting.formname,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = PrimaryGreen,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text(
+                                                text = setting.field,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                text = "Data: ${setting.data}",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = Color.Gray
+                                            )
+                                        }
 
-                                IconButton(
-                                    onClick = {
-                                        settingToEdit = setting
-                                        showEditor = true
-                                    }
-                                ) {
-                                    Icon(Icons.Default.Edit, contentDescription = "Edit", tint = PrimaryGreen)
-                                }
+                                        IconButton(
+                                            onClick = {
+                                                navController.navigate("tbl_settings_add_edit/${setting.settings_id}")
+                                            }
+                                        ) {
+                                            Icon(Icons.Default.Edit, contentDescription = "Edit", tint = PrimaryGreen)
+                                        }
 
-                                IconButton(
-                                    onClick = {
-                                        settingToDelete = setting
+                                        IconButton(
+                                            onClick = {
+                                                settingToDelete = setting
+                                            }
+                                        ) {
+                                            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.Red)
+                                        }
                                     }
-                                ) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.Red)
                                 }
                             }
                         }
@@ -300,69 +294,16 @@ fun TblSettingsScreen(
         }
     }
 
-    if (showEditor) {
-        TblSettingsEditorDialog(
-            setting = settingToEdit,
-            existingFormNames = formNames,
-            onDismiss = { showEditor = false },
-            onSave = { updated ->
-                showEditor = false
-                scope.launch {
-                    isBusy = true
-                    try {
-                        if (updated.settings_id == 0L) {
-                            val response = apiService.createTblSettings(updated, tenantId)
-                            if (response.isSuccessful) {
-                                snackbarHostState.showSnackbar("Setting created successfully")
-                                fetchAllSettings()
-                            } else {
-                                snackbarHostState.showSnackbar("Creation failed: ${response.failureMessage()}")
-                            }
-                        } else {
-                            val response = apiService.updateTblSettings(updated.settings_id, updated, tenantId)
-                            if (response.isSuccessful) {
-                                snackbarHostState.showSnackbar("Setting updated successfully")
-                                fetchAllSettings()
-                            } else {
-                                snackbarHostState.showSnackbar("Update failed: ${response.failureMessage()}")
-                            }
-                        }
-                    } catch (e: Exception) {
-                        snackbarHostState.showSnackbar("Error: ${e.message}")
-                    } finally {
-                        isBusy = false
-                    }
-                }
-            }
-        )
-    }
-
-    if (settingToDelete != null) {
-        val target = settingToDelete!!
+    settingToDelete?.let { setting ->
         AlertDialog(
             onDismissRequest = { settingToDelete = null },
             title = { Text("Delete Setting Entry") },
-            text = { Text("Are you sure you want to delete field '${target.field}' for form '${target.formname}'?") },
+            text = { Text("Are you sure you want to delete field '${setting.field}' for form '${setting.formname}'?") },
             confirmButton = {
                 Button(
                     onClick = {
+                        viewModel.deleteSetting(setting.settings_id)
                         settingToDelete = null
-                        scope.launch {
-                            isBusy = true
-                            try {
-                                val response = apiService.deleteTblSettingsById(target.settings_id, tenantId)
-                                if (response.isSuccessful) {
-                                    snackbarHostState.showSnackbar("Setting deleted")
-                                    fetchAllSettings()
-                                } else {
-                                    snackbarHostState.showSnackbar("Delete failed: ${response.failureMessage()}")
-                                }
-                            } catch (e: Exception) {
-                                snackbarHostState.showSnackbar("Error: ${e.message}")
-                            } finally {
-                                isBusy = false
-                            }
-                        }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Red)
                 ) {
@@ -376,102 +317,28 @@ fun TblSettingsScreen(
             }
         )
     }
-}
 
-@Composable
-private fun TblSettingsEditorDialog(
-    setting: TblSettings?,
-    existingFormNames: List<String>,
-    onDismiss: () -> Unit,
-    onSave: (TblSettings) -> Unit
-) {
-    var formNameInput by remember { mutableStateOf(setting?.formname.orEmpty()) }
-    var fieldInput by remember { mutableStateOf(setting?.field.orEmpty()) }
-    var dataInput by remember { mutableStateOf(setting?.data.orEmpty()) }
-    var formMenuExpanded by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (setting == null) "New Form Setting" else "Edit Form Setting", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // Form Name
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        value = formNameInput,
-                        onValueChange = { formNameInput = it },
-                        label = { Text("Form Name *") },
-                        placeholder = { Text("e.g. Item Sales, Item Purchase") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        trailingIcon = {
-                            IconButton(onClick = { formMenuExpanded = true }) {
-                                Icon(Icons.Default.ExpandMore, contentDescription = null)
-                            }
-                        }
-                    )
-
-                    DropdownMenu(
-                        expanded = formMenuExpanded,
-                        onDismissRequest = { formMenuExpanded = false }
-                    ) {
-                        existingFormNames.forEach { name ->
-                            DropdownMenuItem(
-                                text = { Text(name) },
-                                onClick = {
-                                    formNameInput = name
-                                    formMenuExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-
-                // Field
-                OutlinedTextField(
-                    value = fieldInput,
-                    onValueChange = { fieldInput = it },
-                    label = { Text("Field *") },
-                    placeholder = { Text("e.g. DefaultGodown, AutoBarcode") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-
-                // Data
-                OutlinedTextField(
-                    value = dataInput,
-                    onValueChange = { dataInput = it },
-                    label = { Text("Data *") },
-                    placeholder = { Text("e.g. YES, Main Godown") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
+    if (success) {
+        SuccessDialogWithButton(
+            title = "Success",
+            description = msg.toString(),
+            onClick = {
+                success = false
+                viewModel.loadSettings()
+                viewModel.clearMessages()
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (formNameInput.isBlank() || fieldInput.isBlank()) return@Button
-                    val result = TblSettings(
-                        settings_id = setting?.settings_id ?: 0L,
-                        formname = formNameInput.trim(),
-                        field = fieldInput.trim(),
-                        data = dataInput.trim()
-                    )
-                    onSave(result)
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
-                enabled = formNameInput.isNotBlank() && fieldInput.isNotBlank()
-            ) {
-                Text("Save")
+        )
+    }
+
+    if (failed) {
+        SuccessDialogWithButton(
+            title = "Failure",
+            description = errorMsg.toString(),
+            onClick = {
+                failed = false
+                viewModel.loadSettings()
+                viewModel.clearMessages()
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
+        )
+    }
 }
