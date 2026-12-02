@@ -31,7 +31,10 @@ import com.resb.agencyonline.ui.viewModel.settings.common.VoucherSettingsViewMod
 import com.resb.agencyonline.util.CounterDropdown
 import com.resb.agencyonline.util.SuccessDialogWithButton
 import com.resb.agencyonline.util.VoucherTypeDropdown
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,7 +68,9 @@ fun VoucherAddEditScreen(
             "startingNo" to FocusRequester(),
             "barcodePrefix" to FocusRequester(),
             "barcodeStartingNo" to FocusRequester(),
-            "barcodeSize" to FocusRequester()
+            "barcodeSize" to FocusRequester(),
+            "counter" to FocusRequester(),
+            "voucherType" to FocusRequester()
         )
     }
 
@@ -87,6 +92,29 @@ fun VoucherAddEditScreen(
     var nameError by remember { mutableStateOf<String?>(null) }
     var counterError by remember { mutableStateOf<String?>(null) }
     var typeError by remember { mutableStateOf<String?>(null) }
+    var nameExistsError by remember { mutableStateOf<String?>(null) }
+
+    // Track if user has made any changes
+    val initialName by remember { mutableStateOf(voucherData?.voucher_name ?: "") }
+    val initialCounterId by remember { mutableStateOf(voucherData?.counter?.counter_id ?: "0") }
+    val initialVoucherTypeId by remember { mutableStateOf(voucherData?.voucher_type ?: "") }
+    var hasChanges by remember { mutableStateOf(false) }
+    var showBackConfirmation by remember { mutableStateOf(false) }
+
+    fun checkNameExists(inputName: String, counter: String, vType: String) {
+        if (inputName.isNotBlank() && (inputName != initialName || counter != initialCounterId || vType != initialVoucherTypeId)) {
+            scope.launch {
+                val result = viewModel.checkVoucherNameExists(inputName, counter, vType)
+                nameExistsError = if (!result) {
+                    "Voucher name already exists for this counter and type"
+                } else {
+                    null
+                }
+            }
+        } else {
+            nameExistsError = null
+        }
+    }
 
     fun validate(): String? {
         if (voucherName.isBlank()) {
@@ -103,6 +131,11 @@ fun VoucherAddEditScreen(
             typeError = "Voucher Type is required"
             return "voucherType"
         } else typeError = null
+
+        // Check if name already exists
+        if (nameExistsError != null) {
+            return "voucherName"
+        }
 
         return null
     }
@@ -137,7 +170,11 @@ fun VoucherAddEditScreen(
     }
 
     BackHandler {
-        navController.popBackStack()
+        if (hasChanges) {
+            showBackConfirmation = true
+        } else {
+            navController.popBackStack()
+        }
     }
 
     LaunchedEffect(msg, errorMsg) {
@@ -159,7 +196,7 @@ fun VoucherAddEditScreen(
             TopAppBar(
                 title = { Text(if (isEdit) "Edit Voucher" else "Add Voucher", color = SurfaceLight) },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
+                    IconButton(onClick = { showBackConfirmation = true }) {
                         Icon(
                             Icons.Default.ArrowBack,
                             contentDescription = "Back",
@@ -196,12 +233,16 @@ fun VoucherAddEditScreen(
 
             FormTextField(
                 value = voucherName,
-                onValueChange = { voucherName = it },
+                onValueChange = { newName ->
+                    voucherName = newName
+                    checkNameExists(newName, counterId, voucherTypeId)
+                    hasChanges = true
+                },
                 label = "Voucher Name *",
                 focusRequester = focusRequesters["voucherName"]!!,
                 nextFocusRequester = focusRequesters["voucherPrefix"],
-                isError = nameError != null,
-                errorMessage = nameError,
+                isError = nameError != null || nameExistsError != null,
+                errorMessage = nameError ?: nameExistsError,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 scrollState = scrollState,
                 scope = scope
@@ -209,7 +250,7 @@ fun VoucherAddEditScreen(
 
             FormTextField(
                 value = voucherPrefix,
-                onValueChange = { voucherPrefix = it },
+                onValueChange = { voucherPrefix = it; hasChanges = true },
                 label = "Prefix",
                 focusRequester = focusRequesters["voucherPrefix"]!!,
                 nextFocusRequester = focusRequesters["voucherSuffix"],
@@ -220,7 +261,7 @@ fun VoucherAddEditScreen(
 
             FormTextField(
                 value = voucherSuffix,
-                onValueChange = { voucherSuffix = it },
+                onValueChange = { voucherSuffix = it; hasChanges = true },
                 label = "Suffix",
                 focusRequester = focusRequesters["voucherSuffix"]!!,
                 nextFocusRequester = focusRequesters["startingNo"],
@@ -231,7 +272,7 @@ fun VoucherAddEditScreen(
 
             FormTextField(
                 value = startingNo,
-                onValueChange = { startingNo = it },
+                onValueChange = { startingNo = it; hasChanges = true },
                 label = "Starting No",
                 focusRequester = focusRequesters["startingNo"]!!,
                 nextFocusRequester = focusRequesters["barcodePrefix"],
@@ -245,7 +286,7 @@ fun VoucherAddEditScreen(
 
             FormTextField(
                 value = barcodePrefix,
-                onValueChange = { barcodePrefix = it },
+                onValueChange = { barcodePrefix = it; hasChanges = true },
                 label = "Barcode Prefix",
                 focusRequester = focusRequesters["barcodePrefix"]!!,
                 nextFocusRequester = focusRequesters["barcodeStartingNo"],
@@ -256,7 +297,7 @@ fun VoucherAddEditScreen(
 
             FormTextField(
                 value = barcodeStartingNo,
-                onValueChange = { barcodeStartingNo = it },
+                onValueChange = { barcodeStartingNo = it; hasChanges = true },
                 label = "Barcode Starting No",
                 focusRequester = focusRequesters["barcodeStartingNo"]!!,
                 nextFocusRequester = focusRequesters["barcodeSize"],
@@ -267,7 +308,7 @@ fun VoucherAddEditScreen(
 
             FormTextField(
                 value = barcodeSize,
-                onValueChange = { barcodeSize = it.filter { it.isDigit() } },
+                onValueChange = { barcodeSize = it.filter { it.isDigit() }; hasChanges = true },
                 label = "Barcode Size",
                 focusRequester = focusRequesters["barcodeSize"]!!,
                 keyboardOptions = KeyboardOptions(
@@ -283,7 +324,11 @@ fun VoucherAddEditScreen(
                 label = "Select Counter *",
                 counters = counters,
                 selectedCounter = counters.find { it.counter_id == counterId },
-                onCounterSelected = { counterId = it.counter_id },
+                onCounterSelected = {
+                    counterId = it.counter_id
+                    checkNameExists(voucherName, counterId, voucherTypeId)
+                    hasChanges = true
+                },
             )
 
             VoucherTypeDropdown(
@@ -291,7 +336,11 @@ fun VoucherAddEditScreen(
                 label = "Select Voucher Type *",
                 voucherTypes = voucherTypes,
                 selectedVoucherType = voucherTypes.find { it.voucher_type_name == voucherTypeId },
-                onVoucherTypeSelected = { voucherTypeId = it.voucher_type_name },
+                onVoucherTypeSelected = {
+                    voucherTypeId = it.voucher_type_name
+                    checkNameExists(voucherName, counterId, voucherTypeId)
+                    hasChanges = true
+                },
             )
 
             Row(
@@ -302,7 +351,7 @@ fun VoucherAddEditScreen(
                 Spacer(Modifier.width(16.dp))
                 Switch(
                     checked = isActive,
-                    onCheckedChange = { isActive = it }
+                    onCheckedChange = { isActive = it; hasChanges = true }
                 )
             }
 
@@ -313,7 +362,7 @@ fun VoucherAddEditScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
-                    onClick = { navController.popBackStack() },
+                    onClick = { showBackConfirmation = true },
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("Cancel")
@@ -346,7 +395,7 @@ fun VoucherAddEditScreen(
                     },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
-                    enabled = voucherName.isNotBlank() && counterId != "0" && voucherTypeId.isNotBlank()
+                    enabled = voucherName.isNotBlank() && counterId != "0" && voucherTypeId.isNotBlank() && nameExistsError == null
                 ) {
                     Text(if (isEdit) "Update" else "Add")
                 }
@@ -378,6 +427,29 @@ fun VoucherAddEditScreen(
                     },
                     onDismiss = { failed = false },
                     isError = true
+                )
+            }
+
+            // Back confirmation dialog
+            if (showBackConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showBackConfirmation = false },
+                    title = { Text("Confirm Go Back") },
+                    text = { Text("Are you sure you want to go back? Any unsaved changes will be lost.") },
+                    confirmButton = {
+                        Button(onClick = {
+                            showBackConfirmation = false
+                            hasChanges = false
+                            navController.popBackStack()
+                        }) {
+                            Text("Yes, Go Back")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showBackConfirmation = false }) {
+                            Text("Cancel")
+                        }
+                    }
                 )
             }
         }

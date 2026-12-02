@@ -5,18 +5,25 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,11 +48,16 @@ fun LedgerScreen(
 ) {
     val ledgerState by viewModel.ledgerState.collectAsStateWithLifecycle()
     val groups by viewModel.group.collectAsStateWithLifecycle()
+    val filteredLedgers by viewModel.filteredLedgers.collectAsStateWithLifecycle()
     val order by viewModel.orderBy.collectAsStateWithLifecycle()
     val msg by viewModel.msg.collectAsStateWithLifecycle()
     var ledgerToDelete by remember { mutableStateOf<TblLedgerDetails?>(null) }
     val scope = rememberCoroutineScope()
     var showAlert by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var searchMode by remember { mutableStateOf(false) }
+    val searchFocusRequester = remember { FocusRequester() }
+    val focusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
         viewModel.loadLedgers()
@@ -99,6 +111,21 @@ fun LedgerScreen(
                             tint = SurfaceLight
                         )
                     }
+                    IconButton(onClick = {
+                        if (searchMode) {
+                            searchMode = false
+                            searchQuery = ""
+                            viewModel.searchLedgers("")
+                        } else {
+                            searchMode = true
+                        }
+                    }) {
+                        Icon(
+                            imageVector = if (searchMode) Icons.Default.Close else Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = SurfaceLight
+                        )
+                    }
                 },
                 windowInsets = WindowInsets(0.dp)
             )
@@ -110,7 +137,7 @@ fun LedgerScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Text(
-                    text = "Total: ${groups.size}",
+                    text = "Total: ${filteredLedgers.size}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -119,37 +146,20 @@ fun LedgerScreen(
         }
     ) { paddingValues ->
 
-        when (val state = ledgerState) {
-            is LedgerViewModel.LedgerUiState.Loading -> {
-                Box(
-                    modifier = Modifier
-                        .padding(paddingValues)
-                        .padding(16.dp)
-                        .fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
+            when (val state = ledgerState) {
+                is LedgerViewModel.LedgerUiState.Loading -> {
+                    Box(
+                        modifier = Modifier
+                            .padding(paddingValues)
+                            .padding(16.dp)
+                            .fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
                 }
-            }
 
-            is LedgerViewModel.LedgerUiState.Error -> {
-                Box(
-                    modifier = Modifier
-                        .padding(paddingValues)
-                        .padding(16.dp)
-                        .fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Error: ${state.message}",
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-
-            is LedgerViewModel.LedgerUiState.Success -> {
-                val ledgers = state.ledgers
-                if (ledgers.isEmpty()) {
+                is LedgerViewModel.LedgerUiState.Error -> {
                     Box(
                         modifier = Modifier
                             .padding(paddingValues)
@@ -158,70 +168,109 @@ fun LedgerScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No ledgers found",
-                            style = MaterialTheme.typography.bodyLarge
+                            text = "Error: ${state.message}",
+                            color = MaterialTheme.colorScheme.error
                         )
                     }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .padding(paddingValues)
-                            .fillMaxSize()
-                            .padding(8.dp),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(ledgers) { ledgerItem ->
-                            LedgerCard(
-                                ledger = ledgerItem,
-                                onEdit = { navController.navigate("ledger_add_edit/${ledgerItem.ledger_id}") },
-                                onDelete = { ledgerToDelete = ledgerItem },
-                                allGroups = groups
+                }
+
+                is LedgerViewModel.LedgerUiState.Success -> {
+                    if (filteredLedgers.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .padding(paddingValues)
+                                .padding(16.dp)
+                                .fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (searchQuery.isNotBlank()) "No matching ledgers found" else "No ledgers found",
+                                style = MaterialTheme.typography.bodyLarge
                             )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .padding(paddingValues)
+                                .fillMaxSize()
+                                .padding(8.dp),
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (searchMode) {
+                                item {
+                                    OutlinedTextField(
+                                        value = searchQuery,
+                                        onValueChange = {
+                                            searchQuery = it
+                                            viewModel.searchLedgers(it)
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .focusRequester(focusRequester),
+                                        placeholder = { Text("Search Ledgers") },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.Search,
+                                                contentDescription = "Search Icon"
+                                            )
+                                        },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search)
+                                    )
+                                }
+                            }
+
+                            items(filteredLedgers) { ledgerItem ->
+                                LedgerCard(
+                                    ledger = ledgerItem,
+                                    onEdit = { navController.navigate("ledger_add_edit/${ledgerItem.ledger_id}") },
+                                    onDelete = { ledgerToDelete = ledgerItem },
+                                    allGroups = groups
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
 
-        if (showAlert) {
-            SuccessDialogWithButton(
-                title = "Success",
-                description = msg,
-                onClick = {
-                    showAlert = false
-                    viewModel.loadLedgers()
-                    viewModel.clearMsg()
-                },
-            )
-        }
+            if (showAlert) {
+                SuccessDialogWithButton(
+                    title = "Success",
+                    description = msg,
+                    onClick = {
+                        showAlert = false
+                        viewModel.loadLedgers()
+                        viewModel.clearMsg()
+                    },
+                )
+            }
 
-        ledgerToDelete?.let { ledger ->
-            AlertDialog(
-                onDismissRequest = { ledgerToDelete = null },
-                title = { androidx.compose.material3.Text("Confirm Delete") },
-                text = { androidx.compose.material3.Text("Are you sure you want to delete the ledger '${ledger.ledger_name}'?") },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            viewModel.deleteLedger(ledger.ledger_id.toIntOrNull() ?: 0)
-                            ledgerToDelete = null
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                    ) {
-                        androidx.compose.material3.Text("Confirm")
+            ledgerToDelete?.let { ledger ->
+                AlertDialog(
+                    onDismissRequest = { ledgerToDelete = null },
+                    title = { androidx.compose.material3.Text("Confirm Delete") },
+                    text = { androidx.compose.material3.Text("Are you sure you want to delete the ledger '${ledger.ledger_name}'?") },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                viewModel.deleteLedger(ledger.ledger_id.toIntOrNull() ?: 0)
+                                ledgerToDelete = null
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                        ) {
+                            androidx.compose.material3.Text("Confirm")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { ledgerToDelete = null }) {
+                            androidx.compose.material3.Text("Cancel")
+                        }
                     }
-                },
-                dismissButton = {
-                    TextButton(onClick = { ledgerToDelete = null }) {
-                        androidx.compose.material3.Text("Cancel")
-                    }
-                }
-            )
+                )
+            }
         }
     }
-}
-
 @Composable
 fun LedgerCard(
     ledger: TblLedgerDetails,

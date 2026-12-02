@@ -22,10 +22,7 @@ import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.repository.settings.TableRepository
 
-data class StaffUiState(
-    val staff: List<TblStaff> = emptyList(),
-    val isLoading: Boolean = false
-)
+
 
 @HiltViewModel
 class StaffViewModel @Inject constructor(
@@ -37,8 +34,20 @@ class StaffViewModel @Inject constructor(
     private val sessionManager: SessionManager
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(StaffUiState())
+    sealed class StaffUiState {
+        object Loading : StaffUiState()
+        data class Success(val staff: List<TblStaff>) : StaffUiState()
+        data class Error(val message: String) : StaffUiState()
+    }
+    private val _uiState = MutableStateFlow<StaffUiState>(StaffUiState.Loading)
     val uiState: StateFlow<StaffUiState> = _uiState.asStateFlow()
+
+    // Separate state for all items and filtered items
+    private val _staff = MutableStateFlow<List<TblStaff>>(emptyList())
+    val staff: StateFlow<List<TblStaff>> = _staff.asStateFlow()
+
+    private val _filteredStaff = MutableStateFlow<List<TblStaff>>(emptyList())
+    val filteredStaff: StateFlow<List<TblStaff>> = _filteredStaff.asStateFlow()
 
     private val _area = MutableStateFlow<List<Area>>(emptyList())
     val areas: StateFlow<List<Area>> = _area
@@ -64,7 +73,7 @@ class StaffViewModel @Inject constructor(
 
     fun loadStaff() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
+            _uiState.value = StaffUiState.Loading
             try {
                 val staff = staffRepository.getAllStaff()
                 val areas = areaRepository.getAllAreas()
@@ -75,15 +84,28 @@ class StaffViewModel @Inject constructor(
                 _role.value = roles
                 _counter.value = counters
                 _godown.value = godowns
-                _uiState.value = _uiState.value.copy(
-                    staff = staff,
-                    isLoading = false
-                )
+                _staff.value = staff
+                _filteredStaff.value = staff
+                _uiState.value = StaffUiState.Success(staff)
             } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(isLoading = false)
-                _errorMessage.value = e.message
+                _uiState.value = StaffUiState.Error(e.message ?: "Unknown error")
             }
         }
+    }
+
+    // Search functionality
+    fun searchStaff(query: String) {
+        val allItems = _staff.value
+        val filtered = if (query.isBlank()) {
+            allItems
+        } else {
+            allItems.filter {
+                it.staff_name.contains(query, ignoreCase = true)
+                        || it.staff_id.contains(query, ignoreCase = true)
+                        || it.contact_no.contains(query, ignoreCase = true)
+            }
+        }
+        _filteredStaff.value = filtered
     }
 
     suspend fun getNextStaffCode(): String {
@@ -139,6 +161,17 @@ class StaffViewModel @Inject constructor(
             } catch (e: Exception) {
                 _errorMessage.value = e.message
             }
+        }
+    }
+
+    // Real-time check if staff name exists
+    suspend fun checkStaffNameExists(name: String): Boolean {
+        try {
+            val checkResponse: com.resb.agencyonline.model.ApiResponse<Boolean> = staffRepository.checkStaffExists(name)
+            // Returns true if exists, false if not exists
+            return checkResponse.success && checkResponse.data == true
+        } catch (e: Exception) {
+            return false
         }
     }
 

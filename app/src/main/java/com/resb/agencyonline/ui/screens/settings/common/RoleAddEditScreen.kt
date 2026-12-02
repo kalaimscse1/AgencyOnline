@@ -27,7 +27,10 @@ import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.settings.common.RoleSettingsViewModel
 import com.resb.agencyonline.util.SuccessDialogWithButton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,12 +65,38 @@ fun RoleAddEditScreen(
     var isActive by remember { mutableStateOf(role?.is_active ?: true) }
 
     var nameError by remember { mutableStateOf<String?>(null) }
+    var nameExistsError by remember { mutableStateOf<String?>(null) }
+
+    // Track if user has made any changes
+    val initialName by remember { mutableStateOf(role?.role ?: "") }
+    var hasChanges by remember { mutableStateOf(false) }
+    var showBackConfirmation by remember { mutableStateOf(false) }
+
+    fun checkNameExists(inputName: String) {
+        if (inputName.isNotBlank() && inputName != initialName) {
+            scope.launch {
+                val result = viewModel.checkRoleNameExists(inputName)
+                nameExistsError = if (!result) {
+                    "Role name already exists"
+                } else {
+                    null
+                }
+            }
+        } else {
+            nameExistsError = null
+        }
+    }
 
     fun validate(): String? {
         if (roleName.isBlank()) {
             nameError = "Role Name is required"
             return "roleName"
         } else nameError = null
+
+        // Check if name already exists
+        if (nameExistsError != null) {
+            return "roleName"
+        }
 
         return null
     }
@@ -76,7 +105,7 @@ fun RoleAddEditScreen(
     LaunchedEffect(roleId, uiState) {
         if (isEdit && roleId.isNotBlank()) {
             val state = uiState
-            if (!state.isLoading && !state.roles.isEmpty()) {
+            if (state is RoleSettingsViewModel.RoleSettingsUiState.Success) {
                 val foundRole = state.roles.find { it.role_id == roleId }
                 if (foundRole != null) {
                     role = foundRole
@@ -94,7 +123,11 @@ fun RoleAddEditScreen(
     }
 
     BackHandler {
-        navController.popBackStack()
+        if (hasChanges) {
+            showBackConfirmation = true
+        } else {
+            navController.popBackStack()
+        }
     }
 
     LaunchedEffect(msg, errorMsg) {
@@ -116,7 +149,7 @@ fun RoleAddEditScreen(
             TopAppBar(
                 title = { Text(if (isEdit) "Edit Role" else "Add Role", color = SurfaceLight) },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
+                    IconButton(onClick = { showBackConfirmation = true }) {
                         Icon(
                             Icons.Default.ArrowBack,
                             contentDescription = "Back",
@@ -153,11 +186,15 @@ fun RoleAddEditScreen(
 
             FormTextField(
                 value = roleName,
-                onValueChange = { roleName = it },
+                onValueChange = { newName ->
+                    roleName = newName
+                    checkNameExists(newName)
+                    hasChanges = true
+                },
                 label = "Role Name *",
                 focusRequester = focusRequesters["roleName"]!!,
-                isError = nameError != null,
-                errorMessage = nameError,
+                isError = nameError != null || nameExistsError != null,
+                errorMessage = nameError ?: nameExistsError,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 scrollState = scrollState,
                 scope = scope
@@ -171,7 +208,7 @@ fun RoleAddEditScreen(
                 Spacer(Modifier.width(16.dp))
                 Switch(
                     checked = isActive,
-                    onCheckedChange = { isActive = it }
+                    onCheckedChange = { isActive = it; hasChanges = true }
                 )
             }
 
@@ -182,7 +219,7 @@ fun RoleAddEditScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
-                    onClick = { navController.popBackStack() },
+                    onClick = { showBackConfirmation = true },
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("Cancel")
@@ -207,7 +244,7 @@ fun RoleAddEditScreen(
                     },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
-                    enabled = roleName.isNotBlank()
+                    enabled = roleName.isNotBlank() && nameExistsError == null
                 ) {
                     Text(if (isEdit) "Update" else "Add")
                 }
@@ -239,6 +276,29 @@ fun RoleAddEditScreen(
                     },
                     onDismiss = { failed = false },
                     isError = true
+                )
+            }
+
+            // Back confirmation dialog
+            if (showBackConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showBackConfirmation = false },
+                    title = { Text("Confirm Go Back") },
+                    text = { Text("Are you sure you want to go back? Any unsaved changes will be lost.") },
+                    confirmButton = {
+                        Button(onClick = {
+                            showBackConfirmation = false
+                            hasChanges = false
+                            navController.popBackStack()
+                        }) {
+                            Text("Yes, Go Back")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showBackConfirmation = false }) {
+                            Text("Cancel")
+                        }
+                    }
                 )
             }
         }

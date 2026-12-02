@@ -70,7 +70,7 @@ fun VehicleSettingsScreen(
         editingVehicle = vehicle
         vehicleId = if (vehicle == null) nextId else vehicle.vehicle_id
         vehicleName = vehicle?.vehicle_name.orEmpty()
-        vehicleNo = vehicle?.vehicle_no.orEmpty()
+        vehicleNo = vehicle?.display_order.toString()
         selectedGroupId = vehicle?.vehicle_group?.vehicle_group_id
         isActive = vehicle?.is_active ?: true
         showDialog = true
@@ -127,9 +127,9 @@ fun VehicleSettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("${vehicle.vehicle_id} - ${vehicle.vehicle_name}", fontWeight = FontWeight.Bold)
-                                    if (vehicle.vehicle_no.isNotBlank()) {
-                                        Text(vehicle.vehicle_no, style = MaterialTheme.typography.bodyMedium)
+                                    Text("${vehicle.vehicle_id} ", fontWeight = FontWeight.Bold)
+                                    if (vehicle.vehicle_name.isNotBlank()) {
+                                        Text(vehicle.vehicle_name, style = MaterialTheme.typography.bodyMedium)
                                     }
                                     Text(
                                         "${vehicle.vehicle_group?.group_name ?: "No group"} · ${if (vehicle.is_active) "Active" else "Inactive"}",
@@ -159,7 +159,7 @@ fun VehicleSettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(vehicleId, {}, label = { Text("Vehicle ID") }, readOnly = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(vehicleName, { vehicleName = it }, label = { Text("Vehicle Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(vehicleNo, { vehicleNo = it }, label = { Text("Vehicle Number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(vehicleNo, { vehicleNo = it }, label = { Text("Display Order") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     ExposedDropdownMenuBox(
                         expanded = groupMenuExpanded,
                         onExpandedChange = { groupMenuExpanded = it }
@@ -202,7 +202,7 @@ fun VehicleSettingsScreen(
                             val request = VehicleSettingsRequest(
                                 vehicle_id = vehicleId,
                                 vehicle_name = vehicleName.trim(),
-                                vehicle_no = vehicleNo.trim(),
+                                display_order = vehicleNo.toIntOrNull() ?: 0,
                                 vehicle_group_id = selectedGroupId ?: "",
                                 is_active = isActive
                             )

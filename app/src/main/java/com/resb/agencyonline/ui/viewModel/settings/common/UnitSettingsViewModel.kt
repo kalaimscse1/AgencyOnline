@@ -20,6 +20,13 @@ class UnitSettingsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
+    // Separate state for all items and filtered items
+    private val _units = MutableStateFlow<List<TblUnit>>(emptyList())
+    val units: StateFlow<List<TblUnit>> = _units.asStateFlow()
+
+    private val _filteredUnits = MutableStateFlow<List<TblUnit>>(emptyList())
+    val filteredUnits: StateFlow<List<TblUnit>> = _filteredUnits.asStateFlow()
+
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
@@ -37,11 +44,28 @@ class UnitSettingsViewModel @Inject constructor(
             try {
                 _uiState.value = UiState.Loading
                 val units = unitRepository.getAllUnits()
-                _uiState.value = UiState.Success(units.filter { it.unit_name != "--" })
+                val filtered = units.filter { it.unit_name != "--" }
+                _units.value = filtered
+                _filteredUnits.value = filtered
+                _uiState.value = UiState.Success(filtered)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Unknown error")
             }
         }
+    }
+
+    // Search functionality
+    fun searchUnits(query: String) {
+        val allItems = _units.value
+        val filtered = if (query.isBlank()) {
+            allItems
+        } else {
+            allItems.filter {
+                it.unit_name.contains(query, ignoreCase = true)
+                        || it.unit_id.contains(query, ignoreCase = true)
+            }
+        }
+        _filteredUnits.value = filtered
     }
 
     suspend fun getNextUnitCode(): String {
@@ -105,6 +129,17 @@ class UnitSettingsViewModel @Inject constructor(
             } catch (e: Exception) {
                 _errorMessage.value = e.message ?: "Failed to delete unit"
             }
+        }
+    }
+
+    // Real-time check if unit name exists
+    suspend fun checkUnitNameExists(name: String): Boolean {
+        try {
+            val checkResponse: com.resb.agencyonline.model.ApiResponse<Boolean> = unitRepository.checkUnitExists(name)
+            // Returns true if exists, false if not exists
+            return checkResponse.success && checkResponse.data == true
+        } catch (e: Exception) {
+            return false
         }
     }
 

@@ -6,19 +6,23 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -49,12 +53,17 @@ fun MenuCategorySettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val order by viewModel.orderBy.collectAsStateWithLifecycle()
+    val filteredCategories by viewModel.filteredCategories.collectAsStateWithLifecycle()
     val itemCategoryGroup by viewModel.itemCategoryGroup.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
     var sucess by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var searchMode by remember { mutableStateOf(false) }
+    val searchFocusRequester = remember { FocusRequester() }
+    val focusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
         viewModel.getOrderBy()
@@ -106,6 +115,21 @@ fun MenuCategorySettingsScreen(
                             tint = SurfaceLight
                         )
                     }
+                    IconButton(onClick = {
+                        if (searchMode) {
+                            searchMode = false
+                            searchQuery = ""
+                            viewModel.searchCategories("")
+                        } else {
+                            searchMode = true
+                        }
+                    }) {
+                        Icon(
+                            imageVector = if (searchMode) Icons.Default.Close else Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = SurfaceLight
+                        )
+                    }
                 },
                 windowInsets = WindowInsets(0.dp)
             )
@@ -117,12 +141,8 @@ fun MenuCategorySettingsScreen(
                 contentColor = SurfaceLight,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                val menuItems = when (val state = uiState) {
-                    is MenuCategorySettingsViewModel.UiState.Success -> state.categories
-                    else -> emptyList()
-                }
                 Text(
-                    text = "Total: ${menuItems.size}",
+                    text = "Total: ${filteredCategories.size}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -130,83 +150,115 @@ fun MenuCategorySettingsScreen(
             }
         }
     ) { paddingValues ->
-
-        when (val state = uiState) {
-            is MenuCategorySettingsViewModel.UiState.Loading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
-            }
-
-            is MenuCategorySettingsViewModel.UiState.Success -> {
-                if (state.categories.isEmpty()) {
+            when (val state = uiState) {
+                is MenuCategorySettingsViewModel.UiState.Loading -> {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("No categories found", style = MaterialTheme.typography.bodyLarge)
+                        CircularProgressIndicator()
                     }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(paddingValues),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                }
 
-                        items(state.categories) { category ->
-                            CategoryCard(
-                                category = category,
-                                onEdit = { navController.navigate("menu_category_add_edit/${category.item_cat_id}") },
-                                onDelete = {
-                                    scope.launch {
-                                        viewModel.deleteCategory(category.item_cat_id)
-                                    }
-                                }
+                is MenuCategorySettingsViewModel.UiState.Success -> {
+                    if (filteredCategories.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(paddingValues),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (searchQuery.isNotBlank()) "No matching categories found" else "No categories found",
+                                style = MaterialTheme.typography.bodyLarge
                             )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(paddingValues),
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (searchMode) {
+                                item {
+                                    OutlinedTextField(
+                                        value = searchQuery,
+                                        onValueChange = {
+                                            searchQuery = it
+                                            viewModel.searchCategories(it)
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .focusRequester(focusRequester),
+                                        placeholder = { Text("Search Item Categories") },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.Search,
+                                                contentDescription = "Search Icon"
+                                            )
+                                        },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search)
+                                    )
+                                }
+                            }
+
+                            items(filteredCategories) { category ->
+                                CategoryCard(
+                                    category = category,
+                                    onEdit = { navController.navigate("menu_category_add_edit/${category.item_cat_id}") },
+                                    onDelete = {
+                                        scope.launch {
+                                            viewModel.deleteCategory(category.item_cat_id)
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
                 }
+
+                is MenuCategorySettingsViewModel.UiState.Error -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = state.message,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
             }
 
-            is MenuCategorySettingsViewModel.UiState.Error -> {
-                Text(
-                    text = state.message,
-                    color = MaterialTheme.colorScheme.error
+
+            if (sucess) {
+                SuccessDialogWithButton(
+                    title = "Success",
+                    description = errorMessage.toString(),
+                    onClick = {
+                        sucess = false
+                        viewModel.loadCategories()
+                        viewModel.clearErrorMessage()
+                    }
+                )
+            }
+
+            if (failed) {
+                SuccessDialogWithButton(
+                    title = "Failure",
+                    description = errorMessage.toString(),
+                    onClick = {
+                        failed = false
+                        viewModel.loadCategories()
+                        viewModel.clearErrorMessage()
+                    }
                 )
             }
         }
-
-
-        if (sucess) {
-            SuccessDialogWithButton(
-                title = "Success",
-                description = errorMessage.toString(),
-                onClick = {
-                    sucess = false
-                    viewModel.loadCategories()
-                    viewModel.clearErrorMessage()
-                }
-            )
-        }
-
-        if (failed) {
-            SuccessDialogWithButton(
-                title = "Failure",
-                description = errorMessage.toString(),
-                onClick = {
-                    failed = false
-                    viewModel.loadCategories()
-                    viewModel.clearErrorMessage()
-                }
-            )
-        }
     }
-}
 
 @Composable
 fun CategoryCard(

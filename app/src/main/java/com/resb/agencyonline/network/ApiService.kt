@@ -3130,4 +3130,7 @@ interface ApiService {
     @GET("settings/voucher/voucherType/getNextVoucherTypeCode")
     suspend fun getNextVoucherTypeCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
 
+    @GET("master/group/getNextGroupCode")
+    suspend fun getNextGroupCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+
 }

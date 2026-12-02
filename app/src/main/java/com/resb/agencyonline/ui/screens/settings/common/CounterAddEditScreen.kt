@@ -30,7 +30,10 @@ import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.settings.common.CounterSettingsViewModel
 import com.resb.agencyonline.util.SuccessDialogWithButton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,7 +71,28 @@ fun CounterAddEditScreen(
 
     var nameError by remember { mutableStateOf<String?>(null) }
     var ipError by remember { mutableStateOf<String?>(null) }
+    var nameExistsError by remember { mutableStateOf<String?>(null) }
     val ipRegex = "^((25[0-5]|(2[0-4]|1\\d|[1-9]|)\\d)\\.?\\b){4}$".toRegex()
+
+    // Track if user has made any changes
+    val initialName by remember { mutableStateOf(counter?.counter_name ?: "") }
+    var hasChanges by remember { mutableStateOf(false) }
+    var showBackConfirmation by remember { mutableStateOf(false) }
+
+    fun checkNameExists(inputName: String) {
+        if (inputName.isNotBlank() && inputName != initialName) {
+            scope.launch {
+                val result = viewModel.checkCounterNameExists(inputName)
+                nameExistsError = if (!result) {
+                    "Counter name already exists"
+                } else {
+                    null
+                }
+            }
+        } else {
+            nameExistsError = null
+        }
+    }
 
     fun validate(): String? {
         if (counterName.isBlank()) {
@@ -83,6 +107,11 @@ fun CounterAddEditScreen(
             ipError = "Invalid IP Address"
             return "ipAddress"
         } else ipError = null
+
+        // Check if name already exists
+        if (nameExistsError != null) {
+            return "name"
+        }
 
         return null
     }
@@ -110,7 +139,11 @@ fun CounterAddEditScreen(
     }
 
     BackHandler {
-        navController.popBackStack()
+        if (hasChanges) {
+            showBackConfirmation = true
+        } else {
+            navController.popBackStack()
+        }
     }
 
     LaunchedEffect(successMessage, errorMessage) {
@@ -132,7 +165,7 @@ fun CounterAddEditScreen(
             TopAppBar(
                 title = { Text(if (isEdit) "Edit Counter" else "Add Counter", color = SurfaceLight) },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
+                    IconButton(onClick = { showBackConfirmation = true }) {
                         Icon(
                             Icons.Default.ArrowBack,
                             contentDescription = "Back",
@@ -169,12 +202,16 @@ fun CounterAddEditScreen(
 
             FormTextField(
                 value = counterName,
-                onValueChange = { counterName = it.uppercase() },
+                onValueChange = { newName ->
+                    counterName = newName.uppercase()
+                    checkNameExists(newName.uppercase())
+                    hasChanges = true
+                },
                 label = "Counter Name *",
                 focusRequester = focusRequesters["name"]!!,
                 nextFocusRequester = focusRequesters["ipAddress"],
-                isError = nameError != null,
-                errorMessage = nameError,
+                isError = nameError != null || nameExistsError != null,
+                errorMessage = nameError ?: nameExistsError,
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Next,
                     capitalization = KeyboardCapitalization.Characters
@@ -188,6 +225,7 @@ fun CounterAddEditScreen(
                 onValueChange = {
                     ipAddress = it
                     ipError = if (!ipRegex.matches(it) && it.isNotBlank()) "Invalid IP Address" else null
+                    hasChanges = true
                 },
                 label = "IP Address *",
                 focusRequester = focusRequesters["ipAddress"]!!,
@@ -204,7 +242,7 @@ fun CounterAddEditScreen(
             ) {
                 Switch(
                     checked = isActive,
-                    onCheckedChange = { isActive = it }
+                    onCheckedChange = { isActive = it; hasChanges = true }
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Active")
@@ -217,7 +255,7 @@ fun CounterAddEditScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
-                    onClick = { navController.popBackStack() },
+                    onClick = { showBackConfirmation = true },
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("Cancel")
@@ -243,7 +281,7 @@ fun CounterAddEditScreen(
                     },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
-                    enabled = counterName.isNotBlank() && ipAddress.isNotBlank() && ipError == null
+                    enabled = counterName.isNotBlank() && ipAddress.isNotBlank() && ipError == null && nameExistsError == null
                 ) {
                     Text(if (isEdit) "Update" else "Add")
                 }
@@ -275,6 +313,29 @@ fun CounterAddEditScreen(
                     },
                     onDismiss = { failed = false },
                     isError = true
+                )
+            }
+
+            // Back confirmation dialog
+            if (showBackConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showBackConfirmation = false },
+                    title = { Text("Confirm Go Back") },
+                    text = { Text("Are you sure you want to go back? Any unsaved changes will be lost.") },
+                    confirmButton = {
+                        Button(onClick = {
+                            showBackConfirmation = false
+                            hasChanges = false
+                            navController.popBackStack()
+                        }) {
+                            Text("Yes, Go Back")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showBackConfirmation = false }) {
+                            Text("Cancel")
+                        }
+                    }
                 )
             }
         }

@@ -28,7 +28,10 @@ import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.settings.common.EmpIdSettingsViewModel
 import com.resb.agencyonline.util.SuccessDialogWithButton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,6 +72,27 @@ fun EmpIdAddEditScreen(
 
     var nameError by remember { mutableStateOf<String?>(null) }
     var orderError by remember { mutableStateOf<String?>(null) }
+    var nameExistsError by remember { mutableStateOf<String?>(null) }
+
+    // Track if user has made any changes
+    val initialName by remember { mutableStateOf(empIdData?.emp_name ?: "") }
+    var hasChanges by remember { mutableStateOf(false) }
+    var showBackConfirmation by remember { mutableStateOf(false) }
+
+    fun checkNameExists(inputName: String) {
+        if (inputName.isNotBlank() && inputName != initialName) {
+            scope.launch {
+                val result = viewModel.checkEmpIdNameExists(inputName)
+                nameExistsError = if (!result) {
+                    "Employee name already exists"
+                } else {
+                    null
+                }
+            }
+        } else {
+            nameExistsError = null
+        }
+    }
 
     fun validate(): String? {
         if (empName.isBlank()) {
@@ -80,6 +104,11 @@ fun EmpIdAddEditScreen(
             orderError = "Order must be a valid number"
             return "order"
         } else orderError = null
+
+        // Check if name already exists
+        if (nameExistsError != null) {
+            return "empName"
+        }
 
         return null
     }
@@ -108,7 +137,11 @@ fun EmpIdAddEditScreen(
     }
 
     BackHandler {
-        navController.popBackStack()
+        if (hasChanges) {
+            showBackConfirmation = true
+        } else {
+            navController.popBackStack()
+        }
     }
 
     LaunchedEffect(msg, errorMsg) {
@@ -130,7 +163,7 @@ fun EmpIdAddEditScreen(
             TopAppBar(
                 title = { Text(if (isEdit) "Edit Employee ID" else "Add Employee ID", color = SurfaceLight) },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
+                    IconButton(onClick = { showBackConfirmation = true }) {
                         Icon(
                             Icons.Default.ArrowBack,
                             contentDescription = "Back",
@@ -167,12 +200,16 @@ fun EmpIdAddEditScreen(
 
             FormTextField(
                 value = empName,
-                onValueChange = { empName = it.uppercase() },
+                onValueChange = { newName ->
+                    empName = newName.uppercase()
+                    checkNameExists(newName.uppercase())
+                    hasChanges = true
+                },
                 label = "Employee Name *",
                 focusRequester = focusRequesters["empName"]!!,
                 nextFocusRequester = focusRequesters["fullName"],
-                isError = nameError != null,
-                errorMessage = nameError,
+                isError = nameError != null || nameExistsError != null,
+                errorMessage = nameError ?: nameExistsError,
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Next,
                     capitalization = KeyboardCapitalization.Characters
@@ -183,7 +220,7 @@ fun EmpIdAddEditScreen(
 
             FormTextField(
                 value = fullName,
-                onValueChange = { fullName = it.uppercase() },
+                onValueChange = { fullName = it.uppercase(); hasChanges = true },
                 label = "Full Name",
                 focusRequester = focusRequesters["fullName"]!!,
                 nextFocusRequester = focusRequesters["order"],
@@ -197,7 +234,7 @@ fun EmpIdAddEditScreen(
 
             FormTextField(
                 value = order,
-                onValueChange = { order = it.filter { it.isDigit() } },
+                onValueChange = { order = it.filter { it.isDigit() }; hasChanges = true },
                 label = "Order *",
                 focusRequester = focusRequesters["order"]!!,
                 nextFocusRequester = focusRequesters["posting"],
@@ -213,7 +250,7 @@ fun EmpIdAddEditScreen(
 
             FormTextField(
                 value = posting,
-                onValueChange = { posting = it.uppercase() },
+                onValueChange = { posting = it.uppercase(); hasChanges = true },
                 label = "Posting",
                 focusRequester = focusRequesters["posting"]!!,
                 keyboardOptions = KeyboardOptions(
@@ -231,7 +268,7 @@ fun EmpIdAddEditScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
-                    onClick = { navController.popBackStack() },
+                    onClick = { showBackConfirmation = true },
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("Cancel")
@@ -258,7 +295,7 @@ fun EmpIdAddEditScreen(
                     },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
-                    enabled = empName.isNotBlank() && order.toIntOrNull() != null
+                    enabled = empName.isNotBlank() && order.toIntOrNull() != null && nameExistsError == null
                 ) {
                     Text(if (isEdit) "Update" else "Add")
                 }
@@ -273,7 +310,9 @@ fun EmpIdAddEditScreen(
                         viewModel.loadEmpIds()
                         viewModel.clearMessages()
                         navController.popBackStack()
-                    }
+                    },
+                    onDismiss = { success = false },
+                    isError = false
                 )
             }
 
@@ -285,6 +324,31 @@ fun EmpIdAddEditScreen(
                         failed = false
                         viewModel.loadEmpIds()
                         viewModel.clearMessages()
+                    },
+                    onDismiss = { failed = false },
+                    isError = true
+                )
+            }
+
+            // Back confirmation dialog
+            if (showBackConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showBackConfirmation = false },
+                    title = { Text("Confirm Go Back") },
+                    text = { Text("Are you sure you want to go back? Any unsaved changes will be lost.") },
+                    confirmButton = {
+                        Button(onClick = {
+                            showBackConfirmation = false
+                            hasChanges = false
+                            navController.popBackStack()
+                        }) {
+                            Text("Yes, Go Back")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showBackConfirmation = false }) {
+                            Text("Cancel")
+                        }
                     }
                 )
             }

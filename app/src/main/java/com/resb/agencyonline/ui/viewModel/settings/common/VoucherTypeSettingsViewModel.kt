@@ -20,6 +20,13 @@ class VoucherTypeSettingsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
+    // Separate state for all items and filtered items
+    private val _voucherTypes = MutableStateFlow<List<TblVoucherType>>(emptyList())
+    val voucherTypes: StateFlow<List<TblVoucherType>> = _voucherTypes.asStateFlow()
+
+    private val _filteredVoucherTypes = MutableStateFlow<List<TblVoucherType>>(emptyList())
+    val filteredVoucherTypes: StateFlow<List<TblVoucherType>> = _filteredVoucherTypes.asStateFlow()
+
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
@@ -37,12 +44,28 @@ class VoucherTypeSettingsViewModel @Inject constructor(
             try {
                 _uiState.value = UiState.Loading
                 val voucherTypes = voucherTypeRepository.getAllVoucherTypes()
-                _uiState.value =
-                    UiState.Success(voucherTypes.filter { it.voucher_type_name != "--" })
+                val filtered = voucherTypes.filter { it.voucher_type_name != "--" }
+                _voucherTypes.value = filtered
+                _filteredVoucherTypes.value = filtered
+                _uiState.value = UiState.Success(filtered)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Unknown error")
             }
         }
+    }
+
+    // Search functionality
+    fun searchVoucherTypes(query: String) {
+        val allItems = _voucherTypes.value
+        val filtered = if (query.isBlank()) {
+            allItems
+        } else {
+            allItems.filter {
+                it.voucher_type_name.contains(query, ignoreCase = true)
+                        || it.voucher_Type_id.contains(query, ignoreCase = true)
+            }
+        }
+        _filteredVoucherTypes.value = filtered
     }
 
     suspend fun getNextVoucherTypeCode(): String {
@@ -98,6 +121,17 @@ class VoucherTypeSettingsViewModel @Inject constructor(
             } catch (e: Exception) {
                 _errorMessage.value = e.message ?: "Failed to delete voucher type"
             }
+        }
+    }
+
+    // Real-time check if voucher type name exists
+    suspend fun checkVoucherTypeNameExists(name: String): Boolean {
+        try {
+            val checkResponse: com.resb.agencyonline.model.ApiResponse<Boolean> = voucherTypeRepository.checkVoucherTypeExists(name)
+            // Returns true if exists, false if not exists
+            return checkResponse.success && checkResponse.data == true
+        } catch (e: Exception) {
+            return false
         }
     }
 

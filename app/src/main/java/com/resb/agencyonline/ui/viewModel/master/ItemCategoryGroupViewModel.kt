@@ -174,6 +174,17 @@ class ItemCategoryGroupViewModel @Inject constructor(
             }
         }
     }
+
+    // Real-time check if item category group name exists
+    suspend fun checkItemCategoryGroupExists(name: String): Boolean {
+        try {
+            val checkResponse = repository.checkExists(name)
+            // Returns true if exists, false if not exists
+            return checkResponse.success && checkResponse.data == true
+        } catch (e: Exception) {
+            return false
+        }
+    }
 }
 
 sealed class ItemCategoryGroupUiState {

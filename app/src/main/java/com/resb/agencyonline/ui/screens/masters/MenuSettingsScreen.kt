@@ -6,20 +6,24 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 //noinspection UsingMaterialAndMaterial3Libraries
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -52,13 +56,17 @@ fun MenuSettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val order by viewModel.orderBy.collectAsStateWithLifecycle()
-    val menus by viewModel.menus.collectAsStateWithLifecycle()
+    val filteredMenus by viewModel.filteredMenus.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
     val successMessage by viewModel.successMessage.collectAsStateWithLifecycle()
     var sucess by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var searchMode by remember { mutableStateOf(false) }
+    val searchFocusRequester = remember { FocusRequester() }
+    val focusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
         viewModel.getOrderBy()
@@ -111,6 +119,21 @@ fun MenuSettingsScreen(
                             tint = SurfaceLight
                         )
                     }
+                    IconButton(onClick = {
+                        if (searchMode) {
+                            searchMode = false
+                            searchQuery = ""
+                            viewModel.searchMenus("")
+                        } else {
+                            searchMode = true
+                        }
+                    }) {
+                        Icon(
+                            imageVector = if (searchMode) Icons.Default.Close else Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = SurfaceLight
+                        )
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = PrimaryGreen
@@ -126,12 +149,8 @@ fun MenuSettingsScreen(
                 contentColor = SurfaceLight,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                val menuItems = when (val state = uiState) {
-                    is MenuSettingsViewModel.UiState.Success -> state.menus
-                    else -> emptyList()
-                }
                 Text(
-                    text = "Total: ${menuItems.size}",
+                    text = "Total: ${filteredMenus.size}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -140,87 +159,117 @@ fun MenuSettingsScreen(
         },
 
         ) { paddingValues ->
-        when (val state = uiState) {
-            is MenuSettingsViewModel.UiState.Loading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
-            }
 
-            is MenuSettingsViewModel.UiState.Success -> {
-                if (state.menus.isEmpty()) {
+            when (val state = uiState) {
+                is MenuSettingsViewModel.UiState.Loading -> {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("No category group available. Please add a category group.")
+                        CircularProgressIndicator()
                     }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(paddingValues),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val menus = state.menus.filter { it.menu_name != "--" }
+                }
 
-                        items(menus) { menu ->
-                            MenuCard(
-                                menu = menu,
-                                onEdit = { navController.navigate("menu_add_edit/${menu.menu_id}") },
-                                onDelete = {
-                                    scope.launch {
-                                        viewModel.deleteMenu(menu.menu_id)
-                                    }
-                                }
+                is MenuSettingsViewModel.UiState.Success -> {
+                    val menusToShow = filteredMenus.filter { it.menu_name != "--" }
+
+                    if (menusToShow.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(paddingValues),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (searchQuery.isNotBlank()) "No matching item groups found" else "No category group available. Please add a category group.",
+                                style = MaterialTheme.typography.bodyLarge
                             )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(paddingValues),
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (searchMode) {
+                                item {
+                                    OutlinedTextField(
+                                        value = searchQuery,
+                                        onValueChange = {
+                                            searchQuery = it
+                                            viewModel.searchMenus(it)
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .focusRequester(focusRequester),
+                                        placeholder = { Text("Search Item Groups") },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.Search,
+                                                contentDescription = "Search Icon"
+                                            )
+                                        },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search)
+                                    )
+                                }
+                            }
+
+                            items(menusToShow) { menu ->
+                                MenuCard(
+                                    menu = menu,
+                                    onEdit = { navController.navigate("menu_add_edit/${menu.menu_id}") },
+                                    onDelete = {
+                                        scope.launch {
+                                            viewModel.deleteMenu(menu.menu_id)
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            is MenuSettingsViewModel.UiState.Error -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = state.message,
-                        color = MaterialTheme.colorScheme.error
-                    )
+                is MenuSettingsViewModel.UiState.Error -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = state.message,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
             }
-        }
 
-        if (sucess) {
-            SuccessDialogWithButton(
-                title = "Success",
-                description = successMessage.toString(),
-                onClick = {
-                    sucess = false
-                    viewModel.loadMenus()
-                    viewModel.clearErrorMessage()
-                }
-            )
-        }
+            if (sucess) {
+                SuccessDialogWithButton(
+                    title = "Success",
+                    description = successMessage.toString(),
+                    onClick = {
+                        sucess = false
+                        viewModel.loadMenus()
+                        viewModel.clearErrorMessage()
+                    }
+                )
+            }
 
-        if (failed) {
-            SuccessDialogWithButton(
-                title = "Failure",
-                description = errorMessage.toString(),
-                onClick = {
-                    failed = false
-                    viewModel.loadMenus()
-                    viewModel.clearErrorMessage()
-                }
-            )
+            if (failed) {
+                SuccessDialogWithButton(
+                    title = "Failure",
+                    description = errorMessage.toString(),
+                    onClick = {
+                        failed = false
+                        viewModel.loadMenus()
+                        viewModel.clearErrorMessage()
+                    }
+                )
+            }
         }
     }
-}
 
 @Composable
 fun MenuCard(
@@ -249,20 +298,23 @@ fun MenuCard(
                 )
             }
 
-            IconButton(onClick = onEdit) {
-                Icon(
-                    Icons.Default.Edit,
-                    contentDescription = "Edit",
-                    tint = BluePrimary
-                )
+            if (menu.menu_name != "Primary"){
+                IconButton(onClick = onEdit) {
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = "Edit",
+                        tint = BluePrimary
+                    )
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = "Delete",
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
             }
-            IconButton(onClick = onDelete) {
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = "Delete",
-                    tint = MaterialTheme.colorScheme.error
-                )
-            }
+
         }
     }
 }

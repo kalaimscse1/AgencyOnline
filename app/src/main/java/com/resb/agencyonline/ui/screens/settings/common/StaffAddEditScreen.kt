@@ -36,7 +36,10 @@ import com.resb.agencyonline.util.CounterDropdown
 import com.resb.agencyonline.util.GodownDropdown
 import com.resb.agencyonline.util.RoleDropdown
 import com.resb.agencyonline.util.SuccessDialogWithButton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,6 +104,27 @@ fun StaffAddEditScreen(
     var counterError by remember { mutableStateOf<String?>(null) }
     var godownError by remember { mutableStateOf<String?>(null) }
     var commissionError by remember { mutableStateOf<String?>(null) }
+    var nameExistsError by remember { mutableStateOf<String?>(null) }
+
+    // Track if user has made any changes
+    val initialName by remember { mutableStateOf(staff?.staff_name ?: "") }
+    var hasChanges by remember { mutableStateOf(false) }
+    var showBackConfirmation by remember { mutableStateOf(false) }
+
+    fun checkNameExists(inputName: String) {
+        if (inputName.isNotBlank() && inputName != initialName) {
+            scope.launch {
+                val result = viewModel.checkStaffNameExists(inputName)
+                nameExistsError = if (!result) {
+                    "Staff name already exists"
+                } else {
+                    null
+                }
+            }
+        } else {
+            nameExistsError = null
+        }
+    }
 
     fun validate(): String? {
         if (staffName.isBlank()) {
@@ -143,6 +167,11 @@ fun StaffAddEditScreen(
             return "commission"
         } else commissionError = null
 
+        // Check if name already exists
+        if (nameExistsError != null) {
+            return "staffName"
+        }
+
         return null
     }
 
@@ -150,7 +179,7 @@ fun StaffAddEditScreen(
     LaunchedEffect(staffId, uiState) {
         if (isEdit && staffId.isNotBlank()) {
             val state = uiState
-            if (!state.isLoading && !state.staff.isEmpty()) {
+            if (state is StaffViewModel.StaffUiState.Success) {
                 val foundStaff = state.staff.find { it.staff_id == staffId }
                 if (foundStaff != null) {
                     staff = foundStaff
@@ -166,7 +195,7 @@ fun StaffAddEditScreen(
                     counterId = foundStaff.counter_id
                     isActive = foundStaff.is_active == 1L
                     isBlock = foundStaff.is_block
-                    godownId = foundStaff.godown?.godown_id ?: ""
+                    godownId = foundStaff.godown.godown_id
                 }
             }
         }
@@ -178,7 +207,11 @@ fun StaffAddEditScreen(
     }
 
     BackHandler {
-        navController.popBackStack()
+        if (hasChanges) {
+            showBackConfirmation = true
+        } else {
+            navController.popBackStack()
+        }
     }
 
     LaunchedEffect(msg, errorMsg) {
@@ -200,7 +233,7 @@ fun StaffAddEditScreen(
             TopAppBar(
                 title = { Text(if (isEdit) "Edit Staff" else "Add Staff", color = SurfaceLight) },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
+                    IconButton(onClick = { showBackConfirmation = true }) {
                         Icon(
                             Icons.Default.ArrowBack,
                             contentDescription = "Back",
@@ -237,12 +270,16 @@ fun StaffAddEditScreen(
 
             FormTextField(
                 value = staffName,
-                onValueChange = { staffName = it },
+                onValueChange = { newName ->
+                    staffName = newName
+                    checkNameExists(newName)
+                    hasChanges = true
+                },
                 label = "Name *",
                 focusRequester = focusRequesters["staffName"]!!,
                 nextFocusRequester = focusRequesters["roleId"],
-                isError = nameError != null,
-                errorMessage = nameError,
+                isError = nameError != null || nameExistsError != null,
+                errorMessage = nameError ?: nameExistsError,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 scrollState = scrollState,
                 scope = scope
@@ -253,12 +290,12 @@ fun StaffAddEditScreen(
                 label = "Select Role *",
                 roles = roles,
                 selectedRole = roles.find { it.role_id == roleId },
-                onRoleSelected = { roleId = it.role_id }
+                onRoleSelected = { roleId = it.role_id; hasChanges = true }
             )
 
             FormTextField(
                 value = address,
-                onValueChange = { address = it },
+                onValueChange = { address = it; hasChanges = true },
                 label = "Address",
                 focusRequester = focusRequesters["address"]!!,
                 nextFocusRequester = focusRequesters["contactNo"],
@@ -272,6 +309,7 @@ fun StaffAddEditScreen(
                 onValueChange = {
                     contactNo = it
                     phoneError = if (it.length < 10 && it.isNotBlank()) "Invalid phone number" else null
+                    hasChanges = true
                 },
                 label = "Phone *",
                 focusRequester = focusRequesters["contactNo"]!!,
@@ -288,7 +326,7 @@ fun StaffAddEditScreen(
 
             FormTextField(
                 value = userName,
-                onValueChange = { userName = it },
+                onValueChange = { userName = it; hasChanges = true },
                 label = "UserName *",
                 focusRequester = focusRequesters["userName"]!!,
                 nextFocusRequester = focusRequesters["password"],
@@ -301,7 +339,7 @@ fun StaffAddEditScreen(
 
             FormTextField(
                 value = password,
-                onValueChange = { password = it },
+                onValueChange = { password = it; hasChanges = true },
                 label = "Password *",
                 focusRequester = focusRequesters["password"]!!,
                 nextFocusRequester = focusRequesters["commission"],
@@ -320,6 +358,7 @@ fun StaffAddEditScreen(
                 onValueChange = {
                     commission = it
                     commissionError = if (it.toDoubleOrNull() == null && it.isNotBlank()) "Invalid number" else null
+                    hasChanges = true
                 },
                 label = "Commission",
                 focusRequester = focusRequesters["commission"]!!,
@@ -339,7 +378,7 @@ fun StaffAddEditScreen(
                 label = "Select Counter *",
                 counters = counters,
                 selectedCounter = counters.find { it.counter_id == counterId },
-                onCounterSelected = { counterId = it.counter_id }
+                onCounterSelected = { counterId = it.counter_id; hasChanges = true }
             )
 
             AreaDropdown(
@@ -347,7 +386,7 @@ fun StaffAddEditScreen(
                 label = "Select Area",
                 areas = areas,
                 selectedArea = areas.find { it.area_id == areaId },
-                onAreaSelected = { areaId = it.area_id }
+                onAreaSelected = { areaId = it.area_id; hasChanges = true }
             )
 
             GodownDropdown(
@@ -355,13 +394,13 @@ fun StaffAddEditScreen(
                 label = "Select Godown *",
                 counters = godowns,
                 selectedCounter = godowns.find { it.godown_id == godownId },
-                onCounterSelected = { godownId = it.godown_id }
+                onCounterSelected = { godownId = it.godown_id; hasChanges = true }
             )
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(
                     checked = isBlock,
-                    onCheckedChange = { isBlock = it }
+                    onCheckedChange = { isBlock = it; hasChanges = true }
                 )
                 Spacer(Modifier.width(8.dp))
                 Text("IsBlock")
@@ -369,7 +408,7 @@ fun StaffAddEditScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(
                     checked = isActive,
-                    onCheckedChange = { isActive = it }
+                    onCheckedChange = { isActive = it; hasChanges = true }
                 )
                 Spacer(Modifier.width(8.dp))
                 Text("Active")
@@ -382,7 +421,7 @@ fun StaffAddEditScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
-                    onClick = { navController.popBackStack() },
+                    onClick = { showBackConfirmation = true },
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("Cancel")
@@ -424,7 +463,8 @@ fun StaffAddEditScreen(
                             password.isNotBlank() &&
                             roleId.isNotBlank() &&
                             counterId.isNotBlank() &&
-                            godownId.isNotBlank()
+                            godownId.isNotBlank() &&
+                            nameExistsError == null
                 ) {
                     Text(if (isEdit) "Update" else "Add")
                 }
@@ -436,6 +476,7 @@ fun StaffAddEditScreen(
                     description = msg.toString(),
                     onClick = {
                         success = false
+                        viewModel.loadStaff()
                         viewModel.clearMessages()
                         navController.popBackStack()
                     },
@@ -450,10 +491,34 @@ fun StaffAddEditScreen(
                     description = errorMsg.toString(),
                     onClick = {
                         failed = false
+                        viewModel.loadStaff()
                         viewModel.clearMessages()
                     },
                     onDismiss = { failed = false },
                     isError = true
+                )
+            }
+
+            // Back confirmation dialog
+            if (showBackConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showBackConfirmation = false },
+                    title = { Text("Confirm Go Back") },
+                    text = { Text("Are you sure you want to go back? Any unsaved changes will be lost.") },
+                    confirmButton = {
+                        Button(onClick = {
+                            showBackConfirmation = false
+                            hasChanges = false
+                            navController.popBackStack()
+                        }) {
+                            Text("Yes, Go Back")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showBackConfirmation = false }) {
+                            Text("Cancel")
+                        }
+                    }
                 )
             }
         }

@@ -38,13 +38,36 @@ class LedgerViewModel @Inject constructor(
     private val _groups = MutableStateFlow< List<TblGroupDetails>>(emptyList())
     val group : StateFlow<List<TblGroupDetails>> = _groups.asStateFlow()
 
+    private val _ledgers = MutableStateFlow<List<TblLedgerDetails>>(emptyList())
+    val ledgers: StateFlow<List<TblLedgerDetails>> = _ledgers.asStateFlow()
+
+    // ✅ Separate state for all items and filtered items
+    private val _filteredLedgers = MutableStateFlow<List<TblLedgerDetails>>(emptyList())
+    val filteredLedgers: StateFlow<List<TblLedgerDetails>> = _filteredLedgers.asStateFlow()
+
     private val _orderBy = MutableStateFlow<String>("")
     val orderBy: StateFlow<String> = _orderBy.asStateFlow()
     fun loadLedgers() {
         viewModelScope.launch {
-            val ledgers = ledgerRepository.getLedgers()
-            _legerState.value = LedgerUiState.Success(ledgers ?: emptyList())
+            val ledgers = ledgerRepository.getLedgers() ?: emptyList()
+            _ledgers.value = ledgers
+            _filteredLedgers.value = ledgers // Default view = all items
+            _legerState.value = LedgerUiState.Success(ledgers)
         }
+    }
+
+    // ✅ Improved search using full list reference
+    fun searchLedgers(query: String) {
+        val allItems = _ledgers.value
+        val filtered = if (query.isBlank()) {
+            allItems
+        } else {
+            allItems.filter {
+                it.ledger_name.contains(query, ignoreCase = true) ||
+                it.ledger_fullname.contains(query, ignoreCase = true)
+            }
+        }
+        _filteredLedgers.value = filtered
     }
 
     suspend fun getNextLedgerCode(): String {
@@ -55,7 +78,8 @@ class LedgerViewModel @Inject constructor(
         viewModelScope.launch {
             val res = ledgerRepository.checkexists(ledger.ledger_name)
             if (res.data==true){
-                val newLedger = ledgerRepository.createLedger(ledger)
+                val nextcode = getNextLedgerCode()
+                val newLedger = ledgerRepository.createLedger(ledger.copy(ledger_id = nextcode))
                 if (newLedger != null) {
                     val ledgerBalance = ledgerRepository.createLedgerBalance(
                         com.resb.agencyonline.model.TblInvLedgerBalance(
@@ -143,6 +167,17 @@ class LedgerViewModel @Inject constructor(
             }catch (e: Exception){
 
             }
+        }
+    }
+
+    // Real-time check if ledger name exists (synchronous for real-time validation)
+    suspend fun checkLedgerExists(name: String): Boolean {
+        try {
+            val checkResponse = ledgerRepository.checkexists(name)
+            // Returns true if exists, false if not exists
+            return checkResponse.success && checkResponse.data == true
+        } catch (e: Exception) {
+            return false
         }
     }
 }

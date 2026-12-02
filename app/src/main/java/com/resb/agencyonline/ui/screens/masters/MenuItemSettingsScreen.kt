@@ -1,7 +1,12 @@
 package com.resb.agencyonline.ui.screens.masters
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.net.Uri
+import android.webkit.MimeTypeMap
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -12,8 +17,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -21,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +54,13 @@ import com.resb.agencyonline.util.MenuCategoryDropdown
 import com.resb.agencyonline.util.SuccessDialogWithButton
 import kotlinx.coroutines.launch
 import com.resb.agencyonline.util.StringDropdown
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import androidx.compose.ui.platform.LocalContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,6 +70,7 @@ fun MenuItemSettingsScreen(
     drawerState: DrawerState,
     navController: NavHostController
 ) {
+    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val filteredMenuItems by viewModel.filteredMenuItems.collectAsStateWithLifecycle()
     var searchQuery by remember { mutableStateOf("") }
@@ -66,6 +82,22 @@ fun MenuItemSettingsScreen(
     var sucess by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val searchFocusRequester = remember { FocusRequester() }
+    var searchMode by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    // Import Excel state
+    var showImportDialog by remember { mutableStateOf(false) }
+    var importFileUri by remember { mutableStateOf<Uri?>(null) }
+    var importFileName by remember { mutableStateOf("") }
+    var importProgress by remember { mutableStateOf(false) }
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        uri?.let { selectedUri ->
+            importFileUri = selectedUri
+            importFileName = selectedUri.lastPathSegment ?: "selected_file"
+            showImportDialog = true
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.getOrderBy()
@@ -120,6 +152,32 @@ fun MenuItemSettingsScreen(
                             tint = SurfaceLight
                         )
                     }
+                    IconButton(onClick = {
+                        importLauncher.launch(arrayOf(
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", // .xlsx
+                            "application/vnd.ms-excel", // .xls
+                            "application/vnd.ms-excel.sheet.macroEnabled.12", // .xlsm
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.template", // .xltx
+                            "application/vnd.ms-excel.template.macroEnabled.12" // .xltm
+                        ))
+                    }) {
+                        Icon(Icons.Default.FileUpload, contentDescription = "Import", tint = SurfaceLight)
+                    }
+                    IconButton(onClick = {
+                        if (searchMode) {
+                            searchMode = false
+                            searchQuery = ""
+                            viewModel.searchMenuItems("")
+                        } else {
+                            searchMode = true
+                        }
+                    }) {
+                        Icon(
+                            imageVector = if (searchMode) Icons.Default.Close else Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = SurfaceLight
+                        )
+                    }
                 },
                 windowInsets = WindowInsets(0.dp)
             )
@@ -140,34 +198,6 @@ fun MenuItemSettingsScreen(
             }
         }
     ) { paddingValues ->
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
-            // Search Bar
-            TextField(
-                value = searchQuery,
-                onValueChange = {
-                    searchQuery = it
-                    viewModel.searchMenuItems(it)
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                label = { Text("Search Menu Items") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(
-                    onSearch = { searchFocusRequester.requestFocus() }
-                ),
-                colors = TextFieldDefaults.colors(
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                )
-            )
 
             when (val state = uiState) {
                 is MenuItemSettingsUiState.Loading -> {
@@ -200,6 +230,29 @@ fun MenuItemSettingsScreen(
                             contentPadding = PaddingValues(16.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            if (searchMode) {
+                                item {
+                                    OutlinedTextField(
+                                        value = searchQuery,
+                                        onValueChange = {
+                                            searchQuery = it
+                                            viewModel.searchMenuItems(it)
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .focusRequester(focusRequester),
+                                        placeholder = { Text("Search Menu Items") },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.Search,
+                                                contentDescription = "Search Icon"
+                                            )
+                                        },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search)
+                                    )
+                                }
+                            }
 
                             items(filteredMenuItems) { menuItem ->
                                 MenuItemCard(
@@ -278,9 +331,30 @@ fun MenuItemSettingsScreen(
                     }
                 )
             }
+            // Import Excel Dialog
+            if (showImportDialog) {
+                ImportExcelDialog(
+                    fileName = importFileName,
+                    onDismiss = {
+                        showImportDialog = false
+                        importFileUri = null
+                        importFileName = ""
+                        importProgress = false
+                    },
+                    onImport = {
+                        val uri = importFileUri
+                        if (uri != null) {
+                            importProgress = true
+                            importExcelFile(uri, context, viewModel, scope) {
+                                importProgress = false
+                            }
+                        }
+                    },
+                    isLoading = importProgress
+                )
+            }
         }
     }
-}
 
 @Composable
 fun MenuItemCard(
@@ -338,6 +412,75 @@ fun MenuItemCard(
     }
 }
 
+@Composable
+fun ImportExcelDialog(
+    fileName: String,
+    onDismiss: () -> Unit,
+    onImport: () -> Unit,
+    isLoading: Boolean
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Import Menu Items") },
+        text = {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("File: $fileName")
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    "This will import menu items from the selected Excel file. Please ensure the file has the correct format.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (isLoading) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+            }
+        },
+        confirmButton = {
+            if (!isLoading) {
+                TextButton(onClick = onImport) {
+                    Text("Import", color = PrimaryGreen)
+                }
+            }
+        },
+        dismissButton = {
+            if (!isLoading) {
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel")
+                }
+            }
+        }
+    )
+}
+
+fun importExcelFile(
+    uri: Uri,
+    context: Context,
+    viewModel: MenuItemSettingsViewModel,
+    scope: CoroutineScope,
+    onComplete: () -> Unit = {}
+) {
+    val contentResolver = context.contentResolver
+    val mimeType = contentResolver.getType(uri) ?: "application/octet-stream"
+    val inputStream = contentResolver.openInputStream(uri) ?: return
+
+    val requestBody = inputStream.readBytes().toRequestBody(mimeType.toMediaTypeOrNull())
+    val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType) ?: "xlsx"
+    val filePart = MultipartBody.Part.createFormData("file", "menu_items.$extension", requestBody)
+
+    scope.launch(Dispatchers.IO) {
+        try {
+            viewModel.importMenuItems(filePart)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        } finally {
+            withContext(Dispatchers.Main) {
+                onComplete()
+            }
+        }
+    }
+}
 sealed class MenuItemSettingsUiState {
     object Loading : MenuItemSettingsUiState()
     data class Success(val menuItems: List<TblMenuItemResponse>) : MenuItemSettingsUiState()

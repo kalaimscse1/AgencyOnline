@@ -8,46 +8,65 @@ import com.resb.agencyonline.ui.repository.settings.RoleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-data class RoleSettingsUiState(
-    val roles: List<Role> = emptyList(),
-    val isLoading: Boolean = false,
-    val error: String? = null
-)
+
 
 @HiltViewModel
 class RoleSettingsViewModel @Inject constructor(
     private val roleRepository: RoleRepository
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(RoleSettingsUiState())
-    val uiState: StateFlow<RoleSettingsUiState> = _uiState
+    sealed class RoleSettingsUiState {
+        object Loading : RoleSettingsUiState()
+        data class Success(val roles: List<Role>) : RoleSettingsUiState()
+        data class Error(val message: String) : RoleSettingsUiState()
+    }
+    private val _uiState = MutableStateFlow<RoleSettingsUiState>(RoleSettingsUiState.Loading)
+    val uiState: StateFlow<RoleSettingsUiState> = _uiState.asStateFlow()
+
+    // Separate state for all items and filtered items
+    private val _roles = MutableStateFlow<List<Role>>(emptyList())
+    val roles: StateFlow<List<Role>> = _roles.asStateFlow()
+
+    private val _filteredRoles = MutableStateFlow<List<Role>>(emptyList())
+    val filteredRoles: StateFlow<List<Role>> = _filteredRoles.asStateFlow()
 
     private val _errorMessage = MutableStateFlow<String?>(null)
-    val errorMessage: StateFlow<String?> = _errorMessage
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
     private val _successMessage = MutableStateFlow<String?>(null)
-    val successMessage: StateFlow<String?> = _successMessage
+    val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
 
     fun loadRoles() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
+            _uiState.value = RoleSettingsUiState.Loading
             try {
                 val roles = roleRepository.getAllRoles()
-                _uiState.value = _uiState.value.copy(
-                    roles = roles.filter { it.role != "--" },
-                    isLoading = false,
-                    error = null
-                )
+                val filtered = roles.filter { it.role != "--" }
+                _roles.value = filtered
+                _filteredRoles.value = filtered
+                _uiState.value = RoleSettingsUiState.Success(filtered)
             } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    error = e.message
-                )
+                _uiState.value = RoleSettingsUiState.Error(e.message ?: "Unknown error")
             }
         }
+    }
+
+    // Search functionality
+    fun searchRoles(query: String) {
+        val allItems = _roles.value
+        val filtered = if (query.isBlank()) {
+            allItems
+        } else {
+            allItems.filter {
+                it.role.contains(query, ignoreCase = true)
+                        || it.role_id.toString().contains(query, ignoreCase = true)
+            }
+        }
+        _filteredRoles.value = filtered
     }
 
     suspend fun getNextRoleCode(): String {
@@ -103,6 +122,17 @@ class RoleSettingsViewModel @Inject constructor(
             } catch (e: Exception) {
                 _errorMessage.value = e.message ?: "Failed to delete role"
             }
+        }
+    }
+
+    // Real-time check if role name exists
+    suspend fun checkRoleNameExists(name: String): Boolean {
+        try {
+            val checkResponse: com.resb.agencyonline.model.ApiResponse<Boolean> = roleRepository.checkRoleExists(name)
+            // Returns true if exists, false if not exists
+            return checkResponse.success && checkResponse.data == true
+        } catch (e: Exception) {
+            return false
         }
     }
 

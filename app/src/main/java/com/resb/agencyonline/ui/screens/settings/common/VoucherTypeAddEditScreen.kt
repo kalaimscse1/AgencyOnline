@@ -28,7 +28,10 @@ import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.settings.common.VoucherTypeSettingsViewModel
 import com.resb.agencyonline.util.SuccessDialogWithButton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,12 +66,38 @@ fun VoucherTypeAddEditScreen(
     var isActive by remember { mutableStateOf(voucherType?.is_active ?: true) }
 
     var nameError by remember { mutableStateOf<String?>(null) }
+    var nameExistsError by remember { mutableStateOf<String?>(null) }
+
+    // Track if user has made any changes
+    val initialName by remember { mutableStateOf(voucherType?.voucher_type_name ?: "") }
+    var hasChanges by remember { mutableStateOf(false) }
+    var showBackConfirmation by remember { mutableStateOf(false) }
+
+    fun checkNameExists(inputName: String) {
+        if (inputName.isNotBlank() && inputName != initialName) {
+            scope.launch {
+                val result = viewModel.checkVoucherTypeNameExists(inputName)
+                nameExistsError = if (!result) {
+                    "Voucher type name already exists"
+                } else {
+                    null
+                }
+            }
+        } else {
+            nameExistsError = null
+        }
+    }
 
     fun validate(): String? {
         if (voucherTypeName.isBlank()) {
             nameError = "Voucher Type Name is required"
             return "voucherTypeName"
         } else nameError = null
+
+        // Check if name already exists
+        if (nameExistsError != null) {
+            return "voucherTypeName"
+        }
 
         return null
     }
@@ -95,7 +124,11 @@ fun VoucherTypeAddEditScreen(
     }
 
     BackHandler {
-        navController.popBackStack()
+        if (hasChanges) {
+            showBackConfirmation = true
+        } else {
+            navController.popBackStack()
+        }
     }
 
     LaunchedEffect(msg, errorMsg) {
@@ -117,7 +150,7 @@ fun VoucherTypeAddEditScreen(
             TopAppBar(
                 title = { Text(if (isEdit) "Edit Voucher Type" else "Add Voucher Type", color = SurfaceLight) },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
+                    IconButton(onClick = { showBackConfirmation = true }) {
                         Icon(
                             Icons.Default.ArrowBack,
                             contentDescription = "Back",
@@ -154,11 +187,15 @@ fun VoucherTypeAddEditScreen(
 
             FormTextField(
                 value = voucherTypeName,
-                onValueChange = { voucherTypeName = it.uppercase() },
+                onValueChange = { newName ->
+                    voucherTypeName = newName.uppercase()
+                    checkNameExists(newName.uppercase())
+                    hasChanges = true
+                },
                 label = "Voucher Type Name *",
                 focusRequester = focusRequesters["voucherTypeName"]!!,
-                isError = nameError != null,
-                errorMessage = nameError,
+                isError = nameError != null || nameExistsError != null,
+                errorMessage = nameError ?: nameExistsError,
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Done,
                     capitalization = KeyboardCapitalization.Characters
@@ -175,7 +212,7 @@ fun VoucherTypeAddEditScreen(
                 Spacer(Modifier.width(16.dp))
                 Switch(
                     checked = isActive,
-                    onCheckedChange = { isActive = it }
+                    onCheckedChange = { isActive = it; hasChanges = true }
                 )
             }
 
@@ -186,7 +223,7 @@ fun VoucherTypeAddEditScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
-                    onClick = { navController.popBackStack() },
+                    onClick = { showBackConfirmation = true },
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("Cancel")
@@ -211,7 +248,7 @@ fun VoucherTypeAddEditScreen(
                     },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
-                    enabled = voucherTypeName.isNotBlank()
+                    enabled = voucherTypeName.isNotBlank() && nameExistsError == null
                 ) {
                     Text(if (isEdit) "Update" else "Add")
                 }
@@ -243,6 +280,29 @@ fun VoucherTypeAddEditScreen(
                     },
                     onDismiss = { failed = false },
                     isError = true
+                )
+            }
+
+            // Back confirmation dialog
+            if (showBackConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showBackConfirmation = false },
+                    title = { Text("Confirm Go Back") },
+                    text = { Text("Are you sure you want to go back? Any unsaved changes will be lost.") },
+                    confirmButton = {
+                        Button(onClick = {
+                            showBackConfirmation = false
+                            hasChanges = false
+                            navController.popBackStack()
+                        }) {
+                            Text("Yes, Go Back")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showBackConfirmation = false }) {
+                            Text("Cancel")
+                        }
+                    }
                 )
             }
         }

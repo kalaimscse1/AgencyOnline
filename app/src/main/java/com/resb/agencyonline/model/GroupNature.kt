@@ -1,7 +1,7 @@
 package com.resb.agencyonline.model
 
 data class TblGroupNature(
-    val g_nature_id: Int,
+    val g_nature_id: String,
     val g_nature_name: String,
     val is_active: Boolean
 )

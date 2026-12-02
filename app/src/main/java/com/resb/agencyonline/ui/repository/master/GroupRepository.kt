@@ -83,4 +83,15 @@ class GroupRepository @Inject constructor(
             )
         }
     }
+
+    suspend fun getNextGroupCode(): String {
+        return try {
+            val response = apiService.getNextGroupCode(sessionManager.getCompanyCode()?:"")
+            if (response.isSuccessful) {
+                response.body()?.get("nextCode") ?: ""
+            } else ""
+        } catch (e: Exception) {
+            ""
+        }
+    }
 }

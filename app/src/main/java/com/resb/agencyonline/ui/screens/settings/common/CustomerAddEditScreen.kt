@@ -33,7 +33,10 @@ import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.settings.common.CustomerSettingsViewModel
 import com.resb.agencyonline.util.CustomerGroupDropdown
 import com.resb.agencyonline.util.SuccessDialogWithButton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,6 +90,27 @@ fun CustomerAddEditScreen(
 
     var nameError by remember { mutableStateOf<String?>(null) }
     var contactError by remember { mutableStateOf<String?>(null) }
+    var contactExistsError by remember { mutableStateOf<String?>(null) }
+
+    // Track if user has made any changes
+    val initialContact by remember { mutableStateOf(customer?.contact_no ?: "") }
+    var hasChanges by remember { mutableStateOf(false) }
+    var showBackConfirmation by remember { mutableStateOf(false) }
+
+    fun checkContactExists(inputContact: String) {
+        if (inputContact.isNotBlank() && inputContact != initialContact) {
+            scope.launch {
+                val result = viewModel.checkCustomerExists(inputContact)
+                contactExistsError = if (!result) {
+                    "Contact number already exists"
+                } else {
+                    null
+                }
+            }
+        } else {
+            contactExistsError = null
+        }
+    }
 
     fun validate(): String? {
         if (name.isBlank()) {
@@ -98,6 +122,11 @@ fun CustomerAddEditScreen(
             contactError = "Contact is required"
             return "contact"
         } else contactError = null
+
+        // Check if contact already exists
+        if (contactExistsError != null) {
+            return "contact"
+        }
 
         return null
     }
@@ -133,7 +162,11 @@ fun CustomerAddEditScreen(
     }
 
     BackHandler {
-        navController.popBackStack()
+        if (hasChanges) {
+            showBackConfirmation = true
+        } else {
+            navController.popBackStack()
+        }
     }
 
     LaunchedEffect(successMessage, errorMessage) {
@@ -155,7 +188,7 @@ fun CustomerAddEditScreen(
             TopAppBar(
                 title = { Text(if (isEdit) "Edit Customer" else "Add Customer", color = SurfaceLight) },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
+                    IconButton(onClick = { showBackConfirmation = true }) {
                         Icon(
                             Icons.Default.ArrowBack,
                             contentDescription = "Back",
@@ -192,7 +225,10 @@ fun CustomerAddEditScreen(
 
             FormTextField(
                 value = name,
-                onValueChange = { name = it.uppercase() },
+                onValueChange = { newName ->
+                    name = newName.uppercase()
+                    hasChanges = true
+                },
                 label = "Name *",
                 focusRequester = focusRequesters["name"]!!,
                 nextFocusRequester = focusRequesters["contact"],
@@ -208,12 +244,16 @@ fun CustomerAddEditScreen(
 
             FormTextField(
                 value = contact,
-                onValueChange = { contact = it },
+                onValueChange = { newContact ->
+                    contact = newContact
+                    checkContactExists(newContact)
+                    hasChanges = true
+                },
                 label = "Contact No *",
                 focusRequester = focusRequesters["contact"]!!,
                 nextFocusRequester = focusRequesters["email"],
-                isError = contactError != null,
-                errorMessage = contactError,
+                isError = contactError != null || contactExistsError != null,
+                errorMessage = contactError ?: contactExistsError,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Phone,
                     imeAction = ImeAction.Next
@@ -224,7 +264,7 @@ fun CustomerAddEditScreen(
 
             FormTextField(
                 value = email,
-                onValueChange = { email = it },
+                onValueChange = { email = it; hasChanges = true },
                 label = "Email",
                 focusRequester = focusRequesters["email"]!!,
                 nextFocusRequester = focusRequesters["address"],
@@ -238,7 +278,7 @@ fun CustomerAddEditScreen(
 
             FormTextField(
                 value = address,
-                onValueChange = { address = it },
+                onValueChange = { address = it; hasChanges = true },
                 label = "Address",
                 focusRequester = focusRequesters["address"]!!,
                 nextFocusRequester = focusRequesters["gstNo"],
@@ -249,7 +289,7 @@ fun CustomerAddEditScreen(
 
             FormTextField(
                 value = gstNo,
-                onValueChange = { gstNo = it.uppercase() },
+                onValueChange = { gstNo = it.uppercase(); hasChanges = true },
                 label = "GST No",
                 focusRequester = focusRequesters["gstNo"]!!,
                 nextFocusRequester = focusRequesters["place"],
@@ -264,14 +304,14 @@ fun CustomerAddEditScreen(
             CustomerGroupDropdown(
                 customerGroups = customerGroups,
                 selectedCustomerGroup = customerGroups.find { it.customer_group_id == customerGroupId },
-                onCustomerGroupSelected = { customerGroupId = it.customer_group_id },
+                onCustomerGroupSelected = { customerGroupId = it.customer_group_id; hasChanges = true },
                 modifier = Modifier.fillMaxWidth(),
                 label = "Customer Group"
             )
 
             FormTextField(
                 value = place,
-                onValueChange = { place = it },
+                onValueChange = { place = it; hasChanges = true },
                 label = "Place",
                 focusRequester = focusRequesters["place"]!!,
                 nextFocusRequester = focusRequesters["order"],
@@ -282,7 +322,7 @@ fun CustomerAddEditScreen(
 
             FormTextField(
                 value = order,
-                onValueChange = { order = it.filter(Char::isDigit) },
+                onValueChange = { order = it.filter(Char::isDigit); hasChanges = true },
                 label = "Order",
                 focusRequester = focusRequesters["order"]!!,
                 nextFocusRequester = focusRequesters["tamiltext"],
@@ -296,7 +336,7 @@ fun CustomerAddEditScreen(
 
             FormTextField(
                 value = tamiltext,
-                onValueChange = { tamiltext = it },
+                onValueChange = { tamiltext = it; hasChanges = true },
                 label = "Tamil Text",
                 focusRequester = focusRequesters["tamiltext"]!!,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -313,7 +353,7 @@ fun CustomerAddEditScreen(
                 Spacer(Modifier.width(16.dp))
                 Switch(
                     checked = isIgst,
-                    onCheckedChange = { isIgst = it }
+                    onCheckedChange = { isIgst = it; hasChanges = true }
                 )
             }
 
@@ -325,7 +365,7 @@ fun CustomerAddEditScreen(
                 Spacer(Modifier.width(16.dp))
                 Switch(
                     checked = isActive,
-                    onCheckedChange = { isActive = it }
+                    onCheckedChange = { isActive = it; hasChanges = true }
                 )
             }
 
@@ -336,7 +376,7 @@ fun CustomerAddEditScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
-                    onClick = { navController.popBackStack() },
+                    onClick = { showBackConfirmation = true },
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("Cancel")
@@ -370,7 +410,7 @@ fun CustomerAddEditScreen(
                     },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
-                    enabled = name.isNotBlank() && contact.isNotBlank()
+                    enabled = name.isNotBlank() && contact.isNotBlank() && contactExistsError == null
                 ) {
                     Text(if (isEdit) "Update" else "Add")
                 }
@@ -385,7 +425,9 @@ fun CustomerAddEditScreen(
                         viewModel.loadCustomers()
                         viewModel.clearMessages()
                         navController.popBackStack()
-                    }
+                    },
+                    onDismiss = { success = false },
+                    isError = false
                 )
             }
 
@@ -397,6 +439,31 @@ fun CustomerAddEditScreen(
                         failed = false
                         viewModel.loadCustomers()
                         viewModel.clearMessages()
+                    },
+                    onDismiss = { failed = false },
+                    isError = true
+                )
+            }
+
+            // Back confirmation dialog
+            if (showBackConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showBackConfirmation = false },
+                    title = { Text("Confirm Go Back") },
+                    text = { Text("Are you sure you want to go back? Any unsaved changes will be lost.") },
+                    confirmButton = {
+                        Button(onClick = {
+                            showBackConfirmation = false
+                            hasChanges = false
+                            navController.popBackStack()
+                        }) {
+                            Text("Yes, Go Back")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showBackConfirmation = false }) {
+                            Text("Cancel")
+                        }
                     }
                 )
             }

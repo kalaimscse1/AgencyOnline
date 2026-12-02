@@ -21,6 +21,13 @@ class EmpIdSettingsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
+    // Separate state for all items and filtered items
+    private val _empIds = MutableStateFlow<List<EmpId>>(emptyList())
+    val empIds: StateFlow<List<EmpId>> = _empIds.asStateFlow()
+
+    private val _filteredEmpIds = MutableStateFlow<List<EmpId>>(emptyList())
+    val filteredEmpIds: StateFlow<List<EmpId>> = _filteredEmpIds.asStateFlow()
+
     sealed class UiState {
         object Loading : UiState()
         data class Success(val empIds: List<EmpId>) : UiState()
@@ -42,11 +49,28 @@ class EmpIdSettingsViewModel @Inject constructor(
                 if (!response.isSuccessful) {
                     throw IllegalStateException("Unable to load employee IDs")
                 }
-                _uiState.value = UiState.Success(response.body().orEmpty())
+                val empIds = response.body().orEmpty()
+                _empIds.value = empIds
+                _filteredEmpIds.value = empIds
+                _uiState.value = UiState.Success(empIds)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Unable to load employee IDs")
             }
         }
+    }
+
+    // Search functionality
+    fun searchEmpIds(query: String) {
+        val allItems = _empIds.value
+        val filtered = if (query.isBlank()) {
+            allItems
+        } else {
+            allItems.filter {
+                it.emp_name.contains(query, ignoreCase = true)
+                        || it.emp_id.contains(query, ignoreCase = true)
+            }
+        }
+        _filteredEmpIds.value = filtered
     }
 
     fun addEmpId(empId: EmpId) {
@@ -104,6 +128,13 @@ class EmpIdSettingsViewModel @Inject constructor(
             return response.body()?.get("nextCode") ?: ""
         }
         throw IllegalStateException("Failed to get next employee code")
+    }
+
+    // Note: EmpId doesn't have a checkExists API in the repository, so this is a placeholder
+    // The API would need to be added to ApiService and the backend
+    suspend fun checkEmpIdNameExists(name: String): Boolean {
+        // For now, return false (doesn't exist) - backend API would need to be implemented
+        return false
     }
 
     fun clearMessages() {

@@ -27,7 +27,10 @@ import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.settings.common.TaxSettingsViewModel
 import com.resb.agencyonline.util.SuccessDialogWithButton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,12 +77,38 @@ fun TaxAddEditScreen(
     var cgstPercentageError by remember { mutableStateOf<String?>(null) }
     var sgstPercentageError by remember { mutableStateOf<String?>(null) }
     var igstPercentageError by remember { mutableStateOf<String?>(null) }
+    var nameExistsError by remember { mutableStateOf<String?>(null) }
+
+    // Track if user has made any changes
+    val initialName by remember { mutableStateOf(tax?.tax_name ?: "") }
+    var hasChanges by remember { mutableStateOf(false) }
+    var showBackConfirmation by remember { mutableStateOf(false) }
+
+    fun checkNameExists(inputName: String) {
+        if (inputName.isNotBlank() && inputName != initialName) {
+            scope.launch {
+                val result = viewModel.checkTaxNameExists(inputName)
+                nameExistsError = if (!result) {
+                    "Tax name already exists"
+                } else {
+                    null
+                }
+            }
+        } else {
+            nameExistsError = null
+        }
+    }
 
     fun validate(): String? {
         if (taxName.isBlank()) {
             taxNameError = "Tax Name is required"
             return "taxName"
         } else taxNameError = null
+
+        // Check if name already exists
+        if (nameExistsError != null) {
+            return "taxName"
+        }
 
         if (taxPercentage.isBlank()) {
             taxPercentageError = "Tax Percentage is required"
@@ -142,7 +171,11 @@ fun TaxAddEditScreen(
     }
 
     BackHandler {
-        navController.popBackStack()
+        if (hasChanges) {
+            showBackConfirmation = true
+        } else {
+            navController.popBackStack()
+        }
     }
 
     LaunchedEffect(msg, errorMsg) {
@@ -164,7 +197,7 @@ fun TaxAddEditScreen(
             TopAppBar(
                 title = { Text(if (isEdit) "Edit Tax" else "Add Tax", color = SurfaceLight) },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
+                    IconButton(onClick = { showBackConfirmation = true }) {
                         Icon(
                             Icons.Default.ArrowBack,
                             contentDescription = "Back",
@@ -201,12 +234,16 @@ fun TaxAddEditScreen(
 
             FormTextField(
                 value = taxName,
-                onValueChange = { taxName = it },
+                onValueChange = { newName ->
+                    taxName = newName
+                    checkNameExists(newName)
+                    hasChanges = true
+                },
                 label = "Tax Name *",
                 focusRequester = focusRequesters["taxName"]!!,
                 nextFocusRequester = focusRequesters["taxPercentage"],
-                isError = taxNameError != null,
-                errorMessage = taxNameError,
+                isError = taxNameError != null || nameExistsError != null,
+                errorMessage = taxNameError ?: nameExistsError,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 scrollState = scrollState,
                 scope = scope
@@ -217,6 +254,7 @@ fun TaxAddEditScreen(
                 onValueChange = {
                     taxPercentage = it
                     taxPercentageError = if (it.toDoubleOrNull() == null && it.isNotBlank()) "Invalid number" else null
+                    hasChanges = true
                 },
                 label = "Tax Percentage *",
                 focusRequester = focusRequesters["taxPercentage"]!!,
@@ -236,6 +274,7 @@ fun TaxAddEditScreen(
                 onValueChange = {
                     cgstPercentage = it
                     cgstPercentageError = if (it.toDoubleOrNull() == null && it.isNotBlank()) "Invalid number" else null
+                    hasChanges = true
                 },
                 label = "CGST Percentage *",
                 focusRequester = focusRequesters["cgstPercentage"]!!,
@@ -255,6 +294,7 @@ fun TaxAddEditScreen(
                 onValueChange = {
                     sgstPercentage = it
                     sgstPercentageError = if (it.toDoubleOrNull() == null && it.isNotBlank()) "Invalid number" else null
+                    hasChanges = true
                 },
                 label = "SGST Percentage *",
                 focusRequester = focusRequesters["sgstPercentage"]!!,
@@ -274,6 +314,7 @@ fun TaxAddEditScreen(
                 onValueChange = {
                     igstPercentage = it
                     igstPercentageError = if (it.toDoubleOrNull() == null && it.isNotBlank()) "Invalid number" else null
+                    hasChanges = true
                 },
                 label = "IGST Percentage *",
                 focusRequester = focusRequesters["igstPercentage"]!!,
@@ -306,7 +347,7 @@ fun TaxAddEditScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
-                    onClick = { navController.popBackStack() },
+                    onClick = { showBackConfirmation = true },
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("Cancel")
@@ -339,7 +380,7 @@ fun TaxAddEditScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                     enabled = taxName.isNotBlank() && taxPercentage.isNotBlank() &&
                             taxPercentage.toDoubleOrNull() != null && cgstPercentage.toDoubleOrNull() != null &&
-                            sgstPercentage.toDoubleOrNull() != null && igstPercentage.toDoubleOrNull() != null
+                            sgstPercentage.toDoubleOrNull() != null && igstPercentage.toDoubleOrNull() != null && nameExistsError == null
                 ) {
                     Text(if (isEdit) "Update" else "Add")
                 }
@@ -371,6 +412,29 @@ fun TaxAddEditScreen(
                     },
                     onDismiss = { failed = false },
                     isError = true
+                )
+            }
+
+            // Back confirmation dialog
+            if (showBackConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showBackConfirmation = false },
+                    title = { Text("Confirm Go Back") },
+                    text = { Text("Are you sure you want to go back? Any unsaved changes will be lost.") },
+                    confirmButton = {
+                        Button(onClick = {
+                            showBackConfirmation = false
+                            hasChanges = false
+                            navController.popBackStack()
+                        }) {
+                            Text("Yes, Go Back")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showBackConfirmation = false }) {
+                            Text("Cancel")
+                        }
+                    }
                 )
             }
         }

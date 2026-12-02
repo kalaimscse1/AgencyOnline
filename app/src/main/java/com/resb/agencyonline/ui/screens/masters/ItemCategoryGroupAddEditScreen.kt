@@ -70,13 +70,45 @@ fun ItemCategoryGroupAddEditScreen(
     var isActive by remember { mutableStateOf(group?.is_active ?: true) }
     var nextCode by remember { mutableStateOf("") }
     var nameError by remember { mutableStateOf<String?>(null) }
+    var nameExistsError by remember { mutableStateOf<String?>(null) }
+
+    // Track if user has made any changes
+    val initialName by remember { mutableStateOf(group?.item_cat_group_name ?: "") }
+    val initialFullname by remember { mutableStateOf(group?.fullname ?: "") }
+    val initialTamilText by remember { mutableStateOf(group?.tamil_text ?: "") }
+    val initialOrderByValue by remember { mutableStateOf(group?.order_by?.toString() ?: orderBy.toString()) }
+    val initialIsActive by remember { mutableStateOf(group?.is_active ?: true) }
+
+    var hasChanges by remember { mutableStateOf(false) }
+    var showBackConfirmation by remember { mutableStateOf(false) }
 
     fun validate(): String? {
         if (name.isBlank()) {
             nameError = "Group Name is required"
             return "name"
         } else nameError = null
+
+        // Check if name already exists
+        if (nameExistsError != null) {
+            return "name"
+        }
+
         return null
+    }
+
+    fun checkNameExists(inputName: String) {
+        if (inputName.isNotBlank() && inputName != initialName) {
+            scope.launch {
+                val result = viewModel.checkItemCategoryGroupExists(inputName)
+                nameExistsError = if (!result) {
+                    "Item Category Group name already exists"
+                } else {
+                    null
+                }
+            }
+        } else {
+            nameExistsError = null
+        }
     }
 
     // Load group data if editing
@@ -107,7 +139,11 @@ fun ItemCategoryGroupAddEditScreen(
     }
 
     BackHandler {
-        navController.popBackStack()
+        if (hasChanges) {
+            showBackConfirmation = true
+        } else {
+            navController.popBackStack()
+        }
     }
 
     LaunchedEffect(errorMessage) {
@@ -125,7 +161,7 @@ fun ItemCategoryGroupAddEditScreen(
             TopAppBar(
                 title = { Text(if (isEdit) "Edit Item Category Group" else "Add Item Category Group", color = SurfaceLight) },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
+                    IconButton(onClick = { showBackConfirmation = true }) {
                         Icon(
                             Icons.Default.ArrowBack,
                             contentDescription = "Back",
@@ -148,39 +184,41 @@ fun ItemCategoryGroupAddEditScreen(
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            OutlinedTextField(
-                value = group?.item_cat_group_id ?: nextCode,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text("Group ID") },
-                modifier = Modifier.fillMaxWidth()
-            )
+//            OutlinedTextField(
+//                value = group?.item_cat_group_id ?: nextCode,
+//                onValueChange = {},
+//                readOnly = true,
+//                label = { Text("Group ID") },
+//                modifier = Modifier.fillMaxWidth()
+//            )
 
             FormTextField(
                 value = name,
-                onValueChange = { name = it.uppercase() },
-                label = "Item Category Group *",
+                onValueChange = { newName ->
+                    name = newName
+                    checkNameExists(newName)
+                    hasChanges = true
+                },
+                label = "Item Category Group Name *",
                 focusRequester = focusRequesters["name"]!!,
                 nextFocusRequester = focusRequesters["fullname"],
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
                 ),
                 scrollState = scrollState,
                 scope = scope,
-                isError = nameError != null,
-                errorMessage = nameError
+                isError = nameError != null || nameExistsError != null,
+                errorMessage = nameError ?: nameExistsError
             )
 
             FormTextField(
                 value = fullname,
-                onValueChange = { fullname = it.uppercase() },
+                onValueChange = { fullname = it; hasChanges = true },
                 label = "Full Name",
                 focusRequester = focusRequesters["fullname"]!!,
                 nextFocusRequester = focusRequesters["tamilText"],
                 keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
+                    imeAction = ImeAction.Next
                 ),
                 scrollState = scrollState,
                 scope = scope
@@ -188,7 +226,7 @@ fun ItemCategoryGroupAddEditScreen(
 
             FormTextField(
                 value = tamilText,
-                onValueChange = { tamilText = it },
+                onValueChange = { tamilText = it; hasChanges = true },
                 label = "Tamil Text",
                 focusRequester = focusRequesters["tamilText"]!!,
                 nextFocusRequester = focusRequesters["order"],
@@ -201,7 +239,7 @@ fun ItemCategoryGroupAddEditScreen(
 
             FormTextField(
                 value = orderByValue,
-                onValueChange = { orderByValue = it },
+                onValueChange = { orderByValue = it; hasChanges = true },
                 label = "Order By",
                 focusRequester = focusRequesters["order"]!!,
                 keyboardOptions = KeyboardOptions(
@@ -219,7 +257,7 @@ fun ItemCategoryGroupAddEditScreen(
             ) {
                 Switch(
                     checked = isActive,
-                    onCheckedChange = { isActive = it }
+                    onCheckedChange = { isActive = it; hasChanges = true }
                 )
                 Spacer(Modifier.width(8.dp))
                 Text("Active")
@@ -260,7 +298,7 @@ fun ItemCategoryGroupAddEditScreen(
                     },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
-                    enabled = name.isNotBlank()
+                    enabled = name.isNotBlank() && nameExistsError == null
                 ) {
                     Text(if (isEdit) "Update" else "Add")
                 }
@@ -292,6 +330,29 @@ fun ItemCategoryGroupAddEditScreen(
                     },
                     onDismiss = { failed = false },
                     isError = true
+                )
+            }
+
+            // Back confirmation dialog
+            if (showBackConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showBackConfirmation = false },
+                    title = { Text("Confirm Go Back") },
+                    text = { Text("Are you sure you want to go back? Any unsaved changes will be lost.") },
+                    confirmButton = {
+                        Button(onClick = {
+                            showBackConfirmation = false
+                            hasChanges = false
+                            navController.popBackStack()
+                        }) {
+                            Text("Yes, Go Back")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showBackConfirmation = false }) {
+                            Text("Cancel")
+                        }
+                    }
                 )
             }
         }

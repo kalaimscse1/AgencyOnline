@@ -5,17 +5,24 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,6 +56,10 @@ fun ItemCategoryGroupScreen(
     val scope = rememberCoroutineScope()
     var success by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var searchMode by remember { mutableStateOf(false) }
+    val searchFocusRequester = remember { FocusRequester() }
+    val focusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
         viewModel.loadItemCategoryGroups()
@@ -101,6 +112,21 @@ fun ItemCategoryGroupScreen(
                             tint = SurfaceLight
                         )
                     }
+                    IconButton(onClick = {
+                        if (searchMode) {
+                            searchMode = false
+                            searchQuery = ""
+                            viewModel.searchGroups("")
+                        } else {
+                            searchMode = true
+                        }
+                    }) {
+                        Icon(
+                            imageVector = if (searchMode) Icons.Default.Close else Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = SurfaceLight
+                        )
+                    }
                 },
                 windowInsets = WindowInsets(0.dp)
             )
@@ -121,111 +147,140 @@ fun ItemCategoryGroupScreen(
         }
     ) { paddingValues ->
 
-        when (val state = uiState) {
-            is ItemCategoryGroupUiState.Loading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
-            }
-
-            is ItemCategoryGroupUiState.Success -> {
-                if (filteredGroups.isEmpty()) {
+            when (val state = uiState) {
+                is ItemCategoryGroupUiState.Loading -> {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("No groups found", style = MaterialTheme.typography.bodyLarge)
+                        CircularProgressIndicator()
                     }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(paddingValues),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(filteredGroups) { group ->
-                            ItemCategoryGroupCard(
-                                group = group,
-                                onEdit = {
-                                    if (it.item_cat_group_id.isNotBlank()) {
-                                        navController.navigate("item_category_group_add_edit/${it.item_cat_group_id}")
-                                    } else {
-                                        navController.navigate("item_category_group_add_edit")
-                                    }
-                                },
-                                onDelete = { groupToDelete = it }
+                }
+
+                is ItemCategoryGroupUiState.Success -> {
+                    if (filteredGroups.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(paddingValues),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (searchQuery.isNotBlank()) "No matching groups found" else "No groups found",
+                                style = MaterialTheme.typography.bodyLarge
                             )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(paddingValues),
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (searchMode) {
+                                item {
+                                    OutlinedTextField(
+                                        value = searchQuery,
+                                        onValueChange = {
+                                            searchQuery = it
+                                            viewModel.searchGroups(it)
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .focusRequester(focusRequester),
+                                        placeholder = { Text("Search Groups") },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.Search,
+                                                contentDescription = "Search Icon"
+                                            )
+                                        },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search)
+                                    )
+                                }
+                            }
+
+                            items(filteredGroups) { group ->
+                                ItemCategoryGroupCard(
+                                    group = group,
+                                    onEdit = {
+                                        if (it.item_cat_group_id.isNotBlank()) {
+                                            navController.navigate("item_category_group_add_edit/${it.item_cat_group_id}")
+                                        } else {
+                                            navController.navigate("item_category_group_add_edit")
+                                        }
+                                    },
+                                    onDelete = { groupToDelete = it }
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            is ItemCategoryGroupUiState.Error -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = state.message,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-        }
-
-        groupToDelete?.let { group ->
-            AlertDialog(
-                onDismissRequest = { groupToDelete = null },
-                title = { Text("Confirm Delete") },
-                text = { Text("Are you sure you want to delete group '${group.item_cat_group_name}'?") },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            viewModel.deleteItemCategoryGroup(group.item_cat_group_id)
-                            groupToDelete = null
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                is ItemCategoryGroupUiState.Error -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text("Confirm")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { groupToDelete = null }) {
-                        Text("Cancel")
+                        Text(
+                            text = state.message,
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
-            )
-        }
+            }
 
-        if (success) {
-            SuccessDialogWithButton(
-                title = "Success",
-                description = errorMessage.toString(),
-                onClick = {
-                    success = false
-                    viewModel.loadItemCategoryGroups()
-                    viewModel.clearErrorMessage()
-                }
-            )
-        }
+            groupToDelete?.let { group ->
+                AlertDialog(
+                    onDismissRequest = { groupToDelete = null },
+                    title = { Text("Confirm Delete") },
+                    text = { Text("Are you sure you want to delete group '${group.item_cat_group_name}'?") },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                viewModel.deleteItemCategoryGroup(group.item_cat_group_id)
+                                groupToDelete = null
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                        ) {
+                            Text("Confirm")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { groupToDelete = null }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
+            }
 
-        if (failed) {
-            SuccessDialogWithButton(
-                title = "Failure",
-                description = errorMessage.toString(),
-                onClick = {
-                    failed = false
-                    viewModel.loadItemCategoryGroups()
-                    viewModel.clearErrorMessage()
-                }
-            )
+            if (success) {
+                SuccessDialogWithButton(
+                    title = "Success",
+                    description = errorMessage.toString(),
+                    onClick = {
+                        success = false
+                        viewModel.loadItemCategoryGroups()
+                        viewModel.clearErrorMessage()
+                    }
+                )
+            }
+
+            if (failed) {
+                SuccessDialogWithButton(
+                    title = "Failure",
+                    description = errorMessage.toString(),
+                    onClick = {
+                        failed = false
+                        viewModel.loadItemCategoryGroups()
+                        viewModel.clearErrorMessage()
+                    }
+                )
+            }
         }
     }
-}
 
 @Composable
 fun ItemCategoryGroupCard(
@@ -254,19 +309,21 @@ fun ItemCategoryGroupCard(
                 )
             }
 
-            IconButton(onClick = { onEdit(group) }) {
-                Icon(
-                    Icons.Default.Edit,
-                    contentDescription = "Edit",
-                    tint = BluePrimary
-                )
-            }
-            IconButton(onClick = { onDelete(group) }) {
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = "Delete",
-                    tint = MaterialTheme.colorScheme.error
-                )
+            if (group.item_cat_group_name != "Primary"){
+                IconButton(onClick = { onEdit(group) }) {
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = "Edit",
+                        tint = BluePrimary
+                    )
+                }
+                IconButton(onClick = { onDelete(group) }) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = "Delete",
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         }
     }

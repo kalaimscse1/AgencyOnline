@@ -31,6 +31,13 @@ class MenuCategorySettingsViewModel @Inject constructor(
     private val _itemCategoryGroup = MutableStateFlow<List<TblInvItemCategoryGroup>>(emptyList())
     val itemCategoryGroup: StateFlow<List<TblInvItemCategoryGroup>> = _itemCategoryGroup.asStateFlow()
 
+    private val _categories = MutableStateFlow<List<MenuCategoryResponse>>(emptyList())
+    val categories: StateFlow<List<MenuCategoryResponse>> = _categories.asStateFlow()
+
+    // ✅ Separate state for all items and filtered items
+    private val _filteredCategories = MutableStateFlow<List<MenuCategoryResponse>>(emptyList())
+    val filteredCategories: StateFlow<List<MenuCategoryResponse>> = _filteredCategories.asStateFlow()
+
     sealed class UiState {
         object Loading : UiState()
         data class Success(val categories: List<MenuCategoryResponse>) : UiState()
@@ -42,11 +49,27 @@ class MenuCategorySettingsViewModel @Inject constructor(
             try {
                 _uiState.value = UiState.Loading
                 val categories = categoryRepository.getAllCategories()
-                _uiState.value = UiState.Success(categories.filter { it.item_cat_name != "--" })
+                val filteredCategories = categories.filter { it.item_cat_name != "--" }
+                _categories.value = filteredCategories
+                _filteredCategories.value = filteredCategories // Default view = all items
+                _uiState.value = UiState.Success(filteredCategories)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Unknown error")
             }
         }
+    }
+
+    // ✅ Improved search using full list reference
+    fun searchCategories(query: String) {
+        val allItems = _categories.value
+        val filtered = if (query.isBlank()) {
+            allItems
+        } else {
+            allItems.filter {
+                it.item_cat_name.contains(query, ignoreCase = true)
+            }
+        }
+        _filteredCategories.value = filtered
     }
 
     fun loadItemCategoryGroup() {
@@ -145,6 +168,24 @@ class MenuCategorySettingsViewModel @Inject constructor(
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to getOrderBy")
             }
+        }
+    }
+
+    // Real-time check if category name exists
+    suspend fun checkCategoryExists(name: String): Boolean {
+        try {
+            // We need to check against all groups, so we'll check each one
+            // For real-time check, we check if it exists in any group
+            val groups = _itemCategoryGroup.value
+            for (group in groups) {
+                val checkResponse = categoryRepository.checkItemCategoryExists(group.item_cat_group_id, name)
+                if (checkResponse.success && checkResponse.data == true) {
+                    return true
+                }
+            }
+            return false
+        } catch (e: Exception) {
+            return false
         }
     }
 }

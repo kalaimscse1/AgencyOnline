@@ -9,6 +9,9 @@ import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -129,6 +132,37 @@ fun LedgerAddEditScreen(
     var dueDate by remember { mutableStateOf(ledger?.due_date ?: LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))) }
 
     var nameError by remember { mutableStateOf<String?>(null) }
+    var nameExistsError by remember { mutableStateOf<String?>(null) }
+
+    // Track if user has made any changes
+    val initialLedgerName by remember { mutableStateOf(ledger?.ledger_name ?: "") }
+    val initialLedgerFullName by remember { mutableStateOf(ledger?.ledger_fullname ?: "") }
+    val initialOrderBy by remember { mutableStateOf(ledger?.order_by?.toString() ?: order) }
+    val initialGroupId by remember { mutableStateOf(ledger?.group?.group_id ?: "") }
+    val initialTamilText by remember { mutableStateOf(ledger?.tamil_text ?: "") }
+    val initialAddress by remember { mutableStateOf(ledger?.address ?: "") }
+    val initialAddress1 by remember { mutableStateOf(ledger?.address1 ?: "") }
+    val initialPlace by remember { mutableStateOf(ledger?.place ?: "") }
+    val initialPincode by remember { mutableStateOf(ledger?.pincode?.toString() ?: "") }
+    val initialDistance by remember { mutableStateOf(ledger?.distance?.toString() ?: "") }
+    val initialCountry by remember { mutableStateOf(ledger?.country ?: "") }
+    val initialStateCode by remember { mutableStateOf(ledger?.state_code ?: "") }
+    val initialStateName by remember { mutableStateOf(ledger?.state_name ?: "") }
+    val initialContactNo by remember { mutableStateOf(ledger?.contact_no ?: "") }
+    val initialEmail by remember { mutableStateOf(ledger?.email ?: "") }
+    val initialGstNo by remember { mutableStateOf(ledger?.gst_no ?: "") }
+    val initialPanNo by remember { mutableStateOf(ledger?.pan_no ?: "") }
+    val initialSacCode by remember { mutableStateOf(ledger?.sac_code ?: "") }
+    val initialOpeningBalance by remember { mutableStateOf(ledger?.opening_balance ?: "") }
+    val initialTransactionType by remember { mutableStateOf(ledger?.transaction_type ?: "0DR") }
+    val initialIgstStatus by remember { mutableStateOf(ledger?.igst_status ?: "YES") }
+    val initialBankDetails by remember { mutableStateOf(ledger?.bank_details ?: "YES") }
+    val initialIsDefault by remember { mutableStateOf(ledger?.is_default ?: false) }
+    val initialIsActive by remember { mutableStateOf(ledger?.is_active ?: true) }
+    val initialDueDate by remember { mutableStateOf(ledger?.due_date ?: LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))) }
+
+    var hasChanges by remember { mutableStateOf(false) }
+    var showBackConfirmation by remember { mutableStateOf(false) }
 
     fun validate(): String? {
         if (ledgerName.isBlank()) {
@@ -136,7 +170,27 @@ fun LedgerAddEditScreen(
             return "ledgerName"
         } else nameError = null
 
+        // Check if name already exists
+        if (nameExistsError != null) {
+            return "ledgerName"
+        }
+
         return null
+    }
+
+    fun checkNameExists(inputName: String) {
+        if (inputName.isNotBlank() && inputName != initialLedgerName) {
+            scope.launch {
+                val result = viewModel.checkLedgerExists(inputName)
+                nameExistsError = if (!result) {
+                    "Ledger name already exists"
+                } else {
+                    null
+                }
+            }
+        } else {
+            nameExistsError = null
+        }
     }
 
     // Load ledger data if editing
@@ -186,12 +240,16 @@ fun LedgerAddEditScreen(
     }
 
     BackHandler {
-        navController.popBackStack()
+        if (hasChanges) {
+            showBackConfirmation = true
+        } else {
+            navController.popBackStack()
+        }
     }
 
     LaunchedEffect(msg) {
         val m = msg
-        if (m != null) {
+        if (m.isNotEmpty()) {
             if (m.contains("successfully")) {
                 success = true
             } else {
@@ -205,7 +263,7 @@ fun LedgerAddEditScreen(
             TopAppBar(
                 title = { Text(if (isEdit) "Edit Ledger" else "Add Ledger", color = SurfaceLight) },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
+                    IconButton(onClick = { showBackConfirmation = true }) {
                         Icon(
                             Icons.Default.ArrowBack,
                             contentDescription = "Back",
@@ -231,29 +289,33 @@ fun LedgerAddEditScreen(
             // Basic Details Section
             Text("Basic Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
-            FormTextField(
-                value = if (isEdit) ledgerCode else "",
-                onValueChange = {},
-                label = "Ledger ID",
-                focusRequester = focusRequesters["ledgerId"]!!,
-                nextFocusRequester = focusRequesters["ledgerName"],
-                readOnly = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                scrollState = scrollState,
-                scope = scope
-            )
+//            FormTextField(
+//                value = if (isEdit) ledgerCode else "",
+//                onValueChange = {},
+//                label = "Ledger ID",
+//                focusRequester = focusRequesters["ledgerId"]!!,
+//                nextFocusRequester = focusRequesters["ledgerName"],
+//                readOnly = true,
+//                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+//                scrollState = scrollState,
+//                scope = scope
+//            )
 
             FormTextField(
                 value = ledgerName,
-                onValueChange = { ledgerName = it.uppercase() },
+                onValueChange = { newName ->
+                    ledgerName = newName
+                    ledgerFullName = newName
+                    checkNameExists(newName)
+                    hasChanges = true
+                },
                 label = "Ledger Name *",
                 focusRequester = focusRequesters["ledgerName"]!!,
                 nextFocusRequester = focusRequesters["ledgerFullName"],
-                isError = nameError != null,
-                errorMessage = nameError,
+                isError = nameError != null || nameExistsError != null,
+                errorMessage = nameError ?: nameExistsError,
                 keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
+                    imeAction = ImeAction.Next
                 ),
                 scrollState = scrollState,
                 scope = scope
@@ -261,13 +323,12 @@ fun LedgerAddEditScreen(
 
             FormTextField(
                 value = ledgerFullName,
-                onValueChange = { ledgerFullName = it.uppercase() },
-                label = "Ledger Full Name *",
+                onValueChange = { ledgerFullName = it; hasChanges = true },
+                label = "Ledger Full Name ",
                 focusRequester = focusRequesters["ledgerFullName"]!!,
                 nextFocusRequester = focusRequesters["orderBy"],
                 keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
+                    imeAction = ImeAction.Next
                 ),
                 scrollState = scrollState,
                 scope = scope
@@ -275,7 +336,7 @@ fun LedgerAddEditScreen(
 
             FormTextField(
                 value = tamilText,
-                onValueChange = { tamilText = it },
+                onValueChange = { tamilText = it; hasChanges = true },
                 label = "Tamil Text",
                 focusRequester = focusRequesters["tamilText"]!!,
                 nextFocusRequester = focusRequesters["orderBy"],
@@ -286,10 +347,10 @@ fun LedgerAddEditScreen(
 
             FormTextField(
                 value = orderBy,
-                onValueChange = { orderBy = it.filter { it.isDigit() } },
+                onValueChange = { orderBy = it.filter { it.isDigit() }; hasChanges = true },
                 label = "Order",
                 focusRequester = focusRequesters["orderBy"]!!,
-                nextFocusRequester = focusRequesters["groupId"],
+                nextFocusRequester = focusRequesters["address"],
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Number,
                     imeAction = ImeAction.Next
@@ -301,9 +362,9 @@ fun LedgerAddEditScreen(
             GroupDropdown(
                 groups = groups,
                 selectedGroup = groups.find { it.group_id == groupId },
-                onGroupSelected = { groupId = it.group_id },
+                onGroupSelected = { groupId = it.group_id; hasChanges = true },
                 modifier = Modifier.fillMaxWidth(),
-                label = "Select Group"
+                label = "Select Group *"
             )
 
             // Address & Location Section
@@ -311,7 +372,7 @@ fun LedgerAddEditScreen(
 
             FormTextField(
                 value = address,
-                onValueChange = { address = it },
+                onValueChange = { address = it; hasChanges = true },
                 label = "Address Line 1",
                 focusRequester = focusRequesters["address"]!!,
                 nextFocusRequester = focusRequesters["address1"],
@@ -322,7 +383,7 @@ fun LedgerAddEditScreen(
 
             FormTextField(
                 value = address1,
-                onValueChange = { address1 = it },
+                onValueChange = { address1 = it; hasChanges = true },
                 label = "Address Line 2",
                 focusRequester = focusRequesters["address1"]!!,
                 nextFocusRequester = focusRequesters["place"],
@@ -333,7 +394,7 @@ fun LedgerAddEditScreen(
 
             FormTextField(
                 value = place,
-                onValueChange = { place = it },
+                onValueChange = { place = it; hasChanges = true },
                 label = "Place",
                 focusRequester = focusRequesters["place"]!!,
                 nextFocusRequester = focusRequesters["pincode"],
@@ -345,7 +406,7 @@ fun LedgerAddEditScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FormTextField(
                     value = pincode,
-                    onValueChange = { pincode = it.filter { it.isDigit() } },
+                    onValueChange = { pincode = it.filter { it.isDigit() }; hasChanges = true },
                     label = "Pincode",
                     focusRequester = focusRequesters["pincode"]!!,
                     nextFocusRequester = focusRequesters["distance"],
@@ -359,7 +420,7 @@ fun LedgerAddEditScreen(
                 )
                 FormTextField(
                     value = distance,
-                    onValueChange = { distance = it },
+                    onValueChange = { distance = it; hasChanges = true },
                     label = "Distance",
                     focusRequester = focusRequesters["distance"]!!,
                     nextFocusRequester = focusRequesters["country"],
@@ -376,8 +437,8 @@ fun LedgerAddEditScreen(
             CountryStatePicker(
                 selectedCountry = country,
                 selectedState = stateName,
-                onCountrySelected = { name, code -> country = name },
-                onStateSelected = { name, code -> stateName = name; stateCode = code },
+                onCountrySelected = { name, code -> country = name; hasChanges = true },
+                onStateSelected = { name, code -> stateName = name; stateCode = code; hasChanges = true },
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -386,7 +447,7 @@ fun LedgerAddEditScreen(
 
             FormTextField(
                 value = contactNo,
-                onValueChange = { contactNo = it },
+                onValueChange = { contactNo = it; hasChanges = true },
                 label = "Contact No",
                 focusRequester = focusRequesters["contactNo"]!!,
                 nextFocusRequester = focusRequesters["email"],
@@ -400,7 +461,7 @@ fun LedgerAddEditScreen(
 
             FormTextField(
                 value = email,
-                onValueChange = { email = it },
+                onValueChange = { email = it; hasChanges = true },
                 label = "Email",
                 focusRequester = focusRequesters["email"]!!,
                 nextFocusRequester = focusRequesters["gstNo"],
@@ -417,13 +478,12 @@ fun LedgerAddEditScreen(
 
             FormTextField(
                 value = gstNo,
-                onValueChange = { gstNo = it.uppercase() },
+                onValueChange = { gstNo = it.uppercase(); hasChanges = true },
                 label = "GST No",
                 focusRequester = focusRequesters["gstNo"]!!,
                 nextFocusRequester = focusRequesters["panNo"],
                 keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
+                    imeAction = ImeAction.Next
                 ),
                 scrollState = scrollState,
                 scope = scope
@@ -431,13 +491,12 @@ fun LedgerAddEditScreen(
 
             FormTextField(
                 value = panNo,
-                onValueChange = { panNo = it.uppercase() },
+                onValueChange = { panNo = it.uppercase(); hasChanges = true },
                 label = "PAN No",
                 focusRequester = focusRequesters["panNo"]!!,
                 nextFocusRequester = focusRequesters["sacCode"],
                 keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
+                    imeAction = ImeAction.Next
                 ),
                 scrollState = scrollState,
                 scope = scope
@@ -445,13 +504,12 @@ fun LedgerAddEditScreen(
 
             FormTextField(
                 value = sacCode,
-                onValueChange = { sacCode = it.uppercase() },
+                onValueChange = { sacCode = it.uppercase(); hasChanges = true },
                 label = "SAC Code",
                 focusRequester = focusRequesters["sacCode"]!!,
                 nextFocusRequester = focusRequesters["openingBalance"],
                 keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
+                    imeAction = ImeAction.Next
                 ),
                 scrollState = scrollState,
                 scope = scope
@@ -462,7 +520,7 @@ fun LedgerAddEditScreen(
 
             FormTextField(
                 value = openingBalance,
-                onValueChange = { openingBalance = it },
+                onValueChange = { openingBalance = it; hasChanges = true },
                 label = "Opening Balance",
                 focusRequester = focusRequesters["openingBalance"]!!,
                 nextFocusRequester = focusRequesters["dueDate"],
@@ -477,7 +535,7 @@ fun LedgerAddEditScreen(
             StringDropdown(
                 options = listOf("0DR", "0CR"),
                 selectedOption = listOf("0DR", "0CR").find { it == transactionType },
-                onOptionSelected = { transactionType = it },
+                onOptionSelected = { transactionType = it; hasChanges = true },
                 label = "Transaction Type",
                 modifier = Modifier.fillMaxWidth()
             )
@@ -490,7 +548,7 @@ fun LedgerAddEditScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(
                                 selected = igstStatus == option,
-                                onClick = { igstStatus = option }
+                                onClick = { igstStatus = option; hasChanges = true }
                             )
                             Text(option)
                         }
@@ -520,11 +578,11 @@ fun LedgerAddEditScreen(
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = isDefault, onCheckedChange = { isDefault = it })
+                    Checkbox(checked = isDefault, onCheckedChange = { isDefault = it; hasChanges = true })
                     Text("Is Default")
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = isActive, onCheckedChange = { isActive = it })
+                    Checkbox(checked = isActive, onCheckedChange = { isActive = it; hasChanges = true })
                     Text("Is Active")
                 }
             }
@@ -584,7 +642,7 @@ fun LedgerAddEditScreen(
                     },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
-                    enabled = ledgerName.isNotBlank()
+                    enabled = ledgerName.isNotBlank() && nameExistsError == null
                 ) {
                     Text(if (isEdit) "Update" else "Add")
                 }
@@ -593,7 +651,7 @@ fun LedgerAddEditScreen(
             if (success) {
                 SuccessDialogWithButton(
                     title = "Success",
-                    description = msg.toString(),
+                    description = msg,
                     onClick = {
                         success = false
                         viewModel.loadLedgers()
@@ -616,6 +674,29 @@ fun LedgerAddEditScreen(
                     },
                     onDismiss = { failed = false },
                     isError = true
+                )
+            }
+
+            // Back confirmation dialog
+            if (showBackConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showBackConfirmation = false },
+                    title = { Text("Confirm Go Back") },
+                    text = { Text("Are you sure you want to go back? Any unsaved changes will be lost.") },
+                    confirmButton = {
+                        Button(onClick = {
+                            showBackConfirmation = false
+                            hasChanges = false
+                            navController.popBackStack()
+                        }) {
+                            Text("Yes, Go Back")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showBackConfirmation = false }) {
+                            Text("Cancel")
+                        }
+                    }
                 )
             }
         }

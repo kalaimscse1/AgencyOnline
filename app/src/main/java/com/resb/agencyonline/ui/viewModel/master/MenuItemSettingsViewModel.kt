@@ -242,5 +242,15 @@ class MenuItemSettingsViewModel @Inject constructor(
 //                    MenuItemSettingsUiState.Error(e.message ?: "Failed to print menu items")
 //            }
 //        }
-//    }
+//    // Real-time check if menu item name exists
+    suspend fun
+        checkMenuItemExists(name: String): Boolean {
+        try {
+            val checkResponse: com.resb.agencyonline.model.ApiResponse<Boolean> = menuItemRepository.checkMenuItemExists(name)
+            // Returns true if exists, false if not exists
+            return checkResponse.success && checkResponse.data == true
+        } catch (e: Exception) {
+            return false
+        }
+    }
 }

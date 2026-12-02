@@ -32,6 +32,10 @@ class MenuSettingsViewModel @Inject constructor(
     private val _menus = MutableStateFlow<List<Menu>>(emptyList())
     val menus: StateFlow<List<Menu>> = _menus.asStateFlow()
 
+    // ✅ Separate state for all items and filtered items
+    private val _filteredMenus = MutableStateFlow<List<Menu>>(emptyList())
+    val filteredMenus: StateFlow<List<Menu>> = _filteredMenus.asStateFlow()
+
     sealed class UiState {
         object Loading : UiState()
         data class Success(val menus: List<Menu>) : UiState()
@@ -43,12 +47,26 @@ class MenuSettingsViewModel @Inject constructor(
             try {
                 _uiState.value = UiState.Loading
                 val menus = menuRepository.getAllMenus()
-                _uiState.value = UiState.Success(menus)
                 _menus.value = menus
+                _filteredMenus.value = menus // Default view = all items
+                _uiState.value = UiState.Success(menus)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Unknown error")
             }
         }
+    }
+
+    // ✅ Improved search using full list reference
+    fun searchMenus(query: String) {
+        val allItems = _menus.value
+        val filtered = if (query.isBlank()) {
+            allItems
+        } else {
+            allItems.filter {
+                it.menu_name.contains(query, ignoreCase = true)
+            }
+        }
+        _filteredMenus.value = filtered
     }
 
 
@@ -143,6 +161,17 @@ class MenuSettingsViewModel @Inject constructor(
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Failed to getOrderBy")
             }
+        }
+    }
+
+    // Real-time check if menu name exists
+    suspend fun checkMenuExists(name: String): Boolean {
+        try {
+            val checkResponse: com.resb.agencyonline.model.ApiResponse<Boolean> = menuRepository.checkMenuExists(name)
+            // Returns true if exists, false if not exists
+            return checkResponse.success && checkResponse.data == true
+        } catch (e: Exception) {
+            return false
         }
     }
 }

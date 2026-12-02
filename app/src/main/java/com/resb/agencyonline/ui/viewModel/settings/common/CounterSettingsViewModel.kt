@@ -20,6 +20,13 @@ class CounterSettingsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
+    // Separate state for all items and filtered items
+    private val _counters = MutableStateFlow<List<TblCounter>>(emptyList())
+    val counters: StateFlow<List<TblCounter>> = _counters.asStateFlow()
+
+    private val _filteredCounters = MutableStateFlow<List<TblCounter>>(emptyList())
+    val filteredCounters: StateFlow<List<TblCounter>> = _filteredCounters.asStateFlow()
+
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
@@ -37,11 +44,28 @@ class CounterSettingsViewModel @Inject constructor(
             try {
                 _uiState.value = UiState.Loading
                 val counters = counterRepository.getAllCounters()
-                _uiState.value = UiState.Success(counters.filter { it.counter_name != "--" })
+                val filtered = counters.filter { it.counter_name != "--" }
+                _counters.value = filtered
+                _filteredCounters.value = filtered
+                _uiState.value = UiState.Success(filtered)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Unknown error")
             }
         }
+    }
+
+    // Search functionality
+    fun searchCounters(query: String) {
+        val allItems = _counters.value
+        val filtered = if (query.isBlank()) {
+            allItems
+        } else {
+            allItems.filter {
+                it.counter_name.contains(query, ignoreCase = true)
+                        || it.counter_id.toString().contains(query, ignoreCase = true)
+            }
+        }
+        _filteredCounters.value = filtered
     }
 
     suspend fun getNextCounterCode(): String {
@@ -91,6 +115,17 @@ class CounterSettingsViewModel @Inject constructor(
         loadCounters()
         return if (res.isSuccessful) {"Counter deleted successfully" } else {
            res.message()
+        }
+    }
+
+    // Real-time check if counter name exists
+    suspend fun checkCounterNameExists(name: String): Boolean {
+        try {
+            val checkResponse: com.resb.agencyonline.model.ApiResponse<Boolean> = counterRepository.checkCounterExists(name)
+            // Returns true if exists, false if not exists
+            return checkResponse.success && checkResponse.data == true
+        } catch (e: Exception) {
+            return false
         }
     }
 

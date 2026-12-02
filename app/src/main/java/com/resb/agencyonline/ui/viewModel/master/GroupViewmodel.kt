@@ -33,6 +33,10 @@ class GroupDetailsViewModel @Inject constructor(
     private val _groups = MutableStateFlow<List<TblGroupDetails>>(emptyList())
     val groups = _groups.asStateFlow()
 
+    // ✅ Separate state for all items and filtered items
+    private val _filteredGroups = MutableStateFlow<List<TblGroupDetails>>(emptyList())
+    val filteredGroups: StateFlow<List<TblGroupDetails>> = _filteredGroups.asStateFlow()
+
     private val _groupNatures = MutableStateFlow<List<TblGroupNature>>(emptyList())
     val groupNatures = _groupNatures.asStateFlow()
 
@@ -41,10 +45,25 @@ class GroupDetailsViewModel @Inject constructor(
     fun loadGroups() {
         viewModelScope.launch {
             groupRepository.getGroups().let {
-                _groups.value = it ?: emptyList()
-                _groupState.value = GroupUiState.Success(it ?: emptyList())
+                val groupsList = it ?: emptyList()
+                _groups.value = groupsList
+                _filteredGroups.value = groupsList // Default view = all items
+                _groupState.value = GroupUiState.Success(groupsList)
             }
         }
+    }
+
+    // ✅ Improved search using full list reference
+    fun searchGroups(query: String) {
+        val allItems = _groups.value
+        val filtered = if (query.isBlank()) {
+            allItems
+        } else {
+            allItems.filter {
+                it.group_name.contains(query, ignoreCase = true)
+            }
+        }
+        _filteredGroups.value = filtered
     }
 
     fun getOrderBy() {
@@ -70,7 +89,8 @@ class GroupDetailsViewModel @Inject constructor(
         viewModelScope.launch {
             val res = groupRepository.checkExists(group.group_name)
             if (res.data==true){
-                val res = groupRepository.createGroup(group)
+                val nextCode = groupRepository.getNextGroupCode()
+                val res = groupRepository.createGroup(group.copy(group_id = nextCode))
                 if (res != null)
                     _msg.value = "Group added successfully"
             }
@@ -110,6 +130,17 @@ class GroupDetailsViewModel @Inject constructor(
             } catch (e: Exception) {
 
             }
+        }
+    }
+
+    // Real-time check if group name exists (synchronous for real-time validation)
+    suspend fun checkGroupExists(name: String): Boolean {
+        try {
+            val checkResponse = groupRepository.checkExists(name)
+            // Returns true if exists, false if not exists
+            return checkResponse.success && checkResponse.data == true
+        } catch (e: Exception) {
+            return false
         }
     }
 

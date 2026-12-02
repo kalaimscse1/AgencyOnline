@@ -1,5 +1,6 @@
 package com.resb.agencyonline.ui.screens.settings.common
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,8 +11,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,7 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -30,12 +37,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.TblCustomer
 import com.resb.agencyonline.model.TblCustomerInfoRequest
+import com.resb.agencyonline.ui.components.FormTextField
 import com.resb.agencyonline.ui.components.ModernDivider
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.settings.common.CustomerSettingsViewModel
 import com.resb.agencyonline.util.SuccessDialogWithButton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,14 +55,19 @@ fun CustomerSettingsScreen(
     onBackPressed: () -> Unit,
     navController: NavHostController
 ) {
+    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val customers by viewModel.customers.collectAsState()
+    val filteredCustomers by viewModel.filteredCustomers.collectAsStateWithLifecycle()
+    var searchQuery by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
     val successMessage by viewModel.successMessage.collectAsStateWithLifecycle()
     var sucess by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    val searchFocusRequester = remember { FocusRequester() }
+    var searchMode by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
         viewModel.loadCustomers()
@@ -83,21 +99,45 @@ fun CustomerSettingsScreen(
             TopAppBar(
                 title = { Text("Customer Settings", color = SurfaceLight) },
                 navigationIcon = {
-                    IconButton(onClick = onBackPressed) {
+                    IconButton(
+                        onClick = {
+                            scope.launch {
+                                navController.navigate("dashboard") {
+                                    popUpTo("dashboard") { inclusive = true }
+                                }
+                            }
+                        }
+                    ) {
                         Icon(
-                            Icons.Default.ArrowBack, contentDescription = "Back",
+                            Icons.Default.Menu,
+                            contentDescription = "Menu",
                             tint = SurfaceLight
                         )
                     }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = PrimaryGreen
+                ),
                 actions = {
-                    IconButton(onClick = {
-                        navController.navigate("customer_add_edit")
-                    }) {
+                    IconButton(onClick = { navController.navigate("customer_add_edit") }) {
                         Icon(Icons.Default.Add, contentDescription = "Add Customer", tint = SurfaceLight)
                     }
+                    IconButton(onClick = {
+                        if (searchMode) {
+                            searchMode = false
+                            searchQuery = ""
+                            viewModel.searchCustomers("")
+                        } else {
+                            searchMode = true
+                        }
+                    }) {
+                        Icon(
+                            imageVector = if (searchMode) Icons.Default.Close else Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = SurfaceLight
+                        )
+                    }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen),
                 windowInsets = WindowInsets(0.dp)
             )
         },
@@ -108,12 +148,8 @@ fun CustomerSettingsScreen(
                 contentColor = SurfaceLight,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                val customerItems = when (val state = uiState) {
-                    is CustomerSettingsViewModel.UiState.Success -> state.customers
-                    else -> emptyList()
-                }
                 Text(
-                    text = "Total: ${customerItems.size}",
+                    text = "Total: ${filteredCustomers.size}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -131,12 +167,16 @@ fun CustomerSettingsScreen(
                 }
             }
             is CustomerSettingsViewModel.UiState.Success -> {
-                if (state.customers.isEmpty()) {
+                if (state.customers.isEmpty() || filteredCustomers.isEmpty()) {
                     Box(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize()
+                            .padding(paddingValues),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("No Customers available", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            text = if (searchQuery.isNotBlank()) "No matching items found" else "No customers available",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
                     }
                 } else {
                     LazyColumn(
@@ -145,7 +185,31 @@ fun CustomerSettingsScreen(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(customers) { customer ->
+                        if (searchMode) {
+                            item {
+                                OutlinedTextField(
+                                    value = searchQuery,
+                                    onValueChange = {
+                                        searchQuery = it
+                                        viewModel.searchCustomers(it)
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .focusRequester(focusRequester),
+                                    placeholder = { Text("Search Customers") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Search,
+                                            contentDescription = "Search Icon"
+                                        )
+                                    },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search)
+                                )
+                            }
+                        }
+
+                        items(filteredCustomers) { customer ->
                             CustomerItem(
                                 customer = customer,
                                 onEdit = { navController.navigate("customer_add_edit/${customer.customer_id}") },

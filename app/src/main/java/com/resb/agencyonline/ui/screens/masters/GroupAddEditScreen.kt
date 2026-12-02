@@ -10,6 +10,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -87,6 +91,22 @@ fun GroupAddEditScreen(
     var isActive by remember { mutableStateOf(group?.is_active ?: true) }
 
     var nameError by remember { mutableStateOf<String?>(null) }
+    var nameExistsError by remember { mutableStateOf<String?>(null) }
+
+    // Track if user has made any changes
+    val initialGroupName by remember { mutableStateOf(group?.group_name ?: "") }
+    val initialGroupFullName by remember { mutableStateOf(group?.group_fullname ?: "") }
+    val initialGroupOrder by remember { mutableStateOf(group?.group_order?.toString() ?: order) }
+    val initialSubGroup by remember { mutableStateOf(group?.sub_group ?: "") }
+    val initialGroupNature by remember { mutableStateOf(group?.group_nature ?: "") }
+    val initialGrossProfit by remember { mutableStateOf(group?.gross_profit ?: "") }
+    val initialTamilText by remember { mutableStateOf(group?.tamil_text ?: "") }
+    val initialGroupBy by remember { mutableStateOf(group?.group_by ?: "") }
+    val initialIsDefault by remember { mutableStateOf(group?.is_default ?: false) }
+    val initialIsActive by remember { mutableStateOf(group?.is_active ?: true) }
+
+    var hasChanges by remember { mutableStateOf(false) }
+    var showBackConfirmation by remember { mutableStateOf(false) }
 
     fun validate(): String? {
         if (groupName.isBlank()) {
@@ -94,7 +114,27 @@ fun GroupAddEditScreen(
             return "groupName"
         } else nameError = null
 
+        // Check if name already exists
+        if (nameExistsError != null) {
+            return "groupName"
+        }
+
         return null
+    }
+
+    fun checkNameExists(inputName: String) {
+        if (inputName.isNotBlank() && inputName != initialGroupName) {
+            scope.launch {
+                val result = viewModel.checkGroupExists(inputName)
+                nameExistsError = if (!result) {
+                    "Group name already exists"
+                } else {
+                    null
+                }
+            }
+        } else {
+            nameExistsError = null
+        }
     }
 
     // Load group data if editing
@@ -130,7 +170,11 @@ fun GroupAddEditScreen(
     }
 
     BackHandler {
-        navController.popBackStack()
+        if (hasChanges) {
+            showBackConfirmation = true
+        } else {
+            navController.popBackStack()
+        }
     }
 
     LaunchedEffect(successMessage, errorMessage) {
@@ -152,7 +196,7 @@ fun GroupAddEditScreen(
             TopAppBar(
                 title = { Text(if (isEdit) "Edit Group" else "Add Group", color = SurfaceLight) },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
+                    IconButton(onClick = { showBackConfirmation = true }) {
                         Icon(
                             Icons.Default.ArrowBack,
                             contentDescription = "Back",
@@ -176,28 +220,20 @@ fun GroupAddEditScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             FormTextField(
-                value = if (isEdit) groupCode else "",
-                onValueChange = {},
-                label = "Group ID",
-                focusRequester = focusRequesters["groupId"]!!,
-                nextFocusRequester = focusRequesters["groupName"],
-                readOnly = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            FormTextField(
                 value = groupName,
-                onValueChange = { groupName = it.uppercase() },
+                onValueChange = { newName ->
+                    groupName = newName
+                    groupFullName=newName
+                    checkNameExists(newName.uppercase())
+                    hasChanges = true
+                },
                 label = "Group Name *",
                 focusRequester = focusRequesters["groupName"]!!,
                 nextFocusRequester = focusRequesters["groupFullName"],
-                isError = nameError != null,
-                errorMessage = nameError,
+                isError = nameError != null || nameExistsError != null,
+                errorMessage = nameError ?: nameExistsError,
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
                 ),
                 scrollState = scrollState,
                 scope = scope
@@ -205,13 +241,12 @@ fun GroupAddEditScreen(
 
             FormTextField(
                 value = groupFullName,
-                onValueChange = { groupFullName = it.uppercase() },
-                label = "Group Description *",
+                onValueChange = { groupFullName = it.uppercase(); hasChanges = true },
+                label = "Group Description ",
                 focusRequester = focusRequesters["groupFullName"]!!,
                 nextFocusRequester = focusRequesters["groupOrder"],
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
                 ),
                 scrollState = scrollState,
                 scope = scope
@@ -219,7 +254,7 @@ fun GroupAddEditScreen(
 
             FormTextField(
                 value = groupOrder,
-                onValueChange = { groupOrder = it.filter { it.isDigit() } },
+                onValueChange = { groupOrder = it.filter { it.isDigit() }; hasChanges = true },
                 label = "Order",
                 focusRequester = focusRequesters["groupOrder"]!!,
                 nextFocusRequester = focusRequesters["subGroup"],
@@ -234,7 +269,7 @@ fun GroupAddEditScreen(
             StringDropdown(
                 options = listOf("YES", "NO"),
                 selectedOption = listOf("YES", "NO").find { it == subGroup },
-                onOptionSelected = { subGroup = it },
+                onOptionSelected = { subGroup = it; hasChanges = true },
                 label = "Sub Group",
                 modifier = Modifier.fillMaxWidth()
             )
@@ -242,22 +277,22 @@ fun GroupAddEditScreen(
             GroupNatureDropdown(
                 groupNatures = groupNatures,
                 selectedGroupNature = groupNatures.find { it.g_nature_name == groupNature },
-                onGroupNatureSelected = { groupNature = it.g_nature_name },
+                onGroupNatureSelected = { groupNature = it.g_nature_name; hasChanges = true },
                 modifier = Modifier.fillMaxWidth(),
-                label = "Group Nature"
+                label = "Group Nature *"
             )
 
             StringDropdown(
                 options = listOf("YES", "NO"),
                 selectedOption = listOf("YES", "NO").find { it == grossProfit },
-                onOptionSelected = { grossProfit = it },
+                onOptionSelected = { grossProfit = it; hasChanges = true },
                 label = "Gross Profit Effect",
                 modifier = Modifier.fillMaxWidth()
             )
 
             FormTextField(
                 value = tamilText,
-                onValueChange = { tamilText = it },
+                onValueChange = { tamilText = it; hasChanges = true },
                 label = "Tamil Text",
                 focusRequester = focusRequesters["tamilText"]!!,
                 nextFocusRequester = focusRequesters["groupBy"],
@@ -269,9 +304,9 @@ fun GroupAddEditScreen(
             GroupDropdown(
                 groups = groups,
                 selectedGroup = groups.find { it.group_id == groupBy },
-                onGroupSelected = { groupBy = it.group_id },
+                onGroupSelected = { groupBy = it.group_id; hasChanges = true },
                 modifier = Modifier.fillMaxWidth(),
-                label = "Select Group"
+                label = "Select Group *"
             )
 
             Row(
@@ -282,7 +317,7 @@ fun GroupAddEditScreen(
                 Spacer(Modifier.width(16.dp))
                 Switch(
                     checked = isDefault,
-                    onCheckedChange = { isDefault = it }
+                    onCheckedChange = { isDefault = it; hasChanges = true }
                 )
             }
 
@@ -294,7 +329,7 @@ fun GroupAddEditScreen(
                 Spacer(Modifier.width(16.dp))
                 Switch(
                     checked = isActive,
-                    onCheckedChange = { isActive = it }
+                    onCheckedChange = { isActive = it; hasChanges = true }
                 )
             }
 
@@ -338,7 +373,7 @@ fun GroupAddEditScreen(
                     },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
-                    enabled = groupName.isNotBlank()
+                    enabled = groupName.isNotBlank() && groupNature.isNotBlank() && groupBy.isNotBlank() && nameExistsError == null
                 ) {
                     Text(if (isEdit) "Update" else "Add")
                 }
@@ -370,6 +405,29 @@ fun GroupAddEditScreen(
                     },
                     onDismiss = { failed = false },
                     isError = true
+                )
+            }
+
+            // Back confirmation dialog
+            if (showBackConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showBackConfirmation = false },
+                    title = { Text("Confirm Go Back") },
+                    text = { Text("Are you sure you want to go back? Any unsaved changes will be lost.") },
+                    confirmButton = {
+                        Button(onClick = {
+                            showBackConfirmation = false
+                            hasChanges = false
+                            navController.popBackStack()
+                        }) {
+                            Text("Yes, Go Back")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showBackConfirmation = false }) {
+                            Text("Cancel")
+                        }
+                    }
                 )
             }
         }

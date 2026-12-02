@@ -20,6 +20,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
@@ -54,7 +55,7 @@ fun FormTextField(
     OutlinedTextField(
         value = value,
         onValueChange = if (readOnly) { _ -> } else onValueChange,
-        label = { Text(label) },
+        label = { Text(label, color = Color.LightGray) },
         modifier = modifier
             .fillMaxWidth()
             .focusRequester(focusRequester)

@@ -128,7 +128,8 @@ fun MenuItemAddEditScreen(
             "orderBy" to FocusRequester(),
             "hsnCode" to FocusRequester(),
             "barcode" to FocusRequester(),
-            "weight" to FocusRequester()
+            "weight" to FocusRequester(),
+            "itemSpecification" to FocusRequester()
         )
     }
 
@@ -162,11 +163,33 @@ fun MenuItemAddEditScreen(
     var mrpRate by remember { mutableStateOf(menuItem?.mrp_rate?.toString() ?: "") }
     var expiryLock by remember { mutableStateOf(menuItem?.expiry_lock == true) }
     var weight by remember { mutableStateOf(menuItem?.weight?.toString() ?:"") }
+    var itemSpecification by remember { mutableStateOf(menuItem?.item_specification ?:"") }
 
     // Validation States
     var nameError by remember { mutableStateOf<String?>(null) }
     var rateError by remember { mutableStateOf<String?>(null) }
     var parcelRateError by remember { mutableStateOf<String?>(null) }
+    var nameExistsError by remember { mutableStateOf<String?>(null) }
+
+    // Track if user has made any changes
+    val initialName by remember { mutableStateOf(menuItem?.menu_item_name ?: "") }
+    var hasChanges by remember { mutableStateOf(false) }
+    var showBackConfirmation by remember { mutableStateOf(false) }
+
+    fun checkNameExists(inputName: String) {
+        if (inputName.isNotBlank() && inputName != initialName) {
+            scope.launch {
+                val result = viewModel.checkMenuItemExists(inputName)
+                nameExistsError = if (!result) {
+                    "Menu item name already exists"
+                } else {
+                    null
+                }
+            }
+        } else {
+            nameExistsError = null
+        }
+    }
 
     fun validate(): String? {
         // Top to bottom validation logic
@@ -175,10 +198,10 @@ fun MenuItemAddEditScreen(
             return "name"
         } else nameError = null
 
-        if (rate.isBlank() || rate.toDoubleOrNull() == null) {
-            rateError = "Valid Rate is required"
-            return "rate"
-        } else rateError = null
+        // Check if name already exists
+        if (nameExistsError != null) {
+            return "name"
+        }
 
         return null
     }
@@ -217,6 +240,7 @@ fun MenuItemAddEditScreen(
                     mrpRate = foundMenuItem.mrp_rate?.toString() ?: ""
                     expiryLock = foundMenuItem.expiry_lock == true
                     weight = foundMenuItem.weight.toString() ?: ""
+                    itemSpecification = foundMenuItem.item_specification
                 }
             }
         }
@@ -229,7 +253,11 @@ fun MenuItemAddEditScreen(
     }
 
     BackHandler {
-        navController.popBackStack()
+        if (hasChanges) {
+            showBackConfirmation = true
+        } else {
+            navController.popBackStack()
+        }
     }
 
     LaunchedEffect(successMessage, errorMessage) {
@@ -251,7 +279,7 @@ fun MenuItemAddEditScreen(
             TopAppBar(
                 title = { Text(if (isEdit) "Edit Menu Item" else "Add Menu Item", color = SurfaceLight) },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
+                    IconButton(onClick = { showBackConfirmation = true }) {
                         Icon(
                             Icons.Default.ArrowBack,
                             contentDescription = "Back",
@@ -283,16 +311,31 @@ fun MenuItemAddEditScreen(
 
             FormTextField(
                 value = name,
-                onValueChange = { name = it.uppercase() },
+                onValueChange = { newName ->
+                    name = newName
+                    itemSpecification = newName
+                    checkNameExists(newName)
+                    hasChanges = true
+                },
                 label = "Name *",
                 focusRequester = focusRequesters["name"]!!,
-                nextFocusRequester = focusRequesters["nameTamil"],
-                isError = nameError != null,
-                errorMessage = nameError,
+                nextFocusRequester = focusRequesters["itemSpecification"],
+                isError = nameError != null || nameExistsError != null,
+                errorMessage = nameError ?: nameExistsError,
                 keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Characters,
                     imeAction = ImeAction.Next
                 ),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            FormTextField(
+                value = itemSpecification,
+                onValueChange = { itemSpecification = it },
+                label = "Item Specification",
+                focusRequester = focusRequesters["itemSpecification"]!!,
+                nextFocusRequester = focusRequesters["nameTamil"],
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 scrollState = scrollState,
                 scope = scope
             )
@@ -325,11 +368,9 @@ fun MenuItemAddEditScreen(
             FormTextField(
                 value = rate,
                 onValueChange = { rate = it },
-                label = "Rate *",
+                label = "Rate",
                 focusRequester = focusRequesters["rate"]!!,
                 nextFocusRequester = focusRequesters["hsnCode"],
-                isError = rateError != null,
-                errorMessage = rateError,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Decimal,
                     imeAction = ImeAction.Next
@@ -449,23 +490,6 @@ fun MenuItemAddEditScreen(
                 label = "Is Raw",
                 modifier = Modifier.fillMaxWidth()
             )
-
-//            KitchenGroupDropdown(
-//                menus = kitchenCategories,
-//                selectedKitchenCategory = kitchenCategories.find { it.kitchen_cat_id == kitchenCatId },
-//                onKitchenCategorySelected = { kitchenCatId = it.kitchen_cat_id },
-//                modifier = Modifier.fillMaxWidth(),
-//                label = "Select Kitchen Category"
-//            )
-//
-//            StringDropdown(
-//                options = listOf("YES", "NO"),
-//                selectedOption = isFavourite.toString(),
-//                onOptionSelected = { isFavourite = it == "YES" },
-//                label = "Is Favourite",
-//                modifier = Modifier.fillMaxWidth()
-//            )
-
             StringDropdown(
                 options = listOf("1", "0"),
                 selectedOption = isActive.toString(),
@@ -474,50 +498,6 @@ fun MenuItemAddEditScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-//            FormTextField(
-//                value = acRate,
-//                onValueChange = { acRate = it },
-//                label = "AC Rate",
-//                focusRequester = focusRequesters["acRate"]!!,
-//                nextFocusRequester = focusRequesters["parcelRate"],
-//                keyboardOptions = KeyboardOptions(
-//                    keyboardType = KeyboardType.Decimal,
-//                    imeAction = ImeAction.Next
-//                ),
-//                scrollState = scrollState,
-//                scope = scope
-//            )
-//
-//            FormTextField(
-//                value = parcelRate,
-//                onValueChange = { parcelRate = it },
-//                label = "Parcel Rate",
-//                focusRequester = focusRequesters["parcelRate"]!!,
-//                nextFocusRequester = focusRequesters["parcelCharge"],
-//                isError = parcelRateError != null,
-//                errorMessage = parcelRateError,
-//                keyboardOptions = KeyboardOptions(
-//                    keyboardType = KeyboardType.Decimal,
-//                    imeAction = ImeAction.Next
-//                ),
-//                scrollState = scrollState,
-//                scope = scope
-//            )
-//
-//            FormTextField(
-//                value = parcelCharge.toString(),
-//                onValueChange = { parcelCharge = it.toDoubleOrNull() ?: 0.0 },
-//                label = "Parcel Charge",
-//                focusRequester = focusRequesters["parcelCharge"]!!,
-//                nextFocusRequester = focusRequesters["preparationTime"],
-//                keyboardOptions = KeyboardOptions(
-//                    keyboardType = KeyboardType.Decimal,
-//                    imeAction = ImeAction.Next
-//                ),
-//                scrollState = scrollState,
-//                scope = scope
-//            )
-//
             FormTextField(
                 value = weight,
                 onValueChange = { weight = it },
@@ -586,7 +566,7 @@ fun MenuItemAddEditScreen(
                                 show_product = showProduct,
                                 mrp_rate = mrpRate.toDoubleOrNull() ?: 0.0,
                                 expiry_lock = expiryLock,
-                                item_specification = menuItem?.menu_item_id ?: "",
+                                item_specification = itemSpecification,
                                 weight = weight.toDoubleOrNull() ?:0.0,
                                 food_cost = 0.0
                             )
@@ -601,21 +581,10 @@ fun MenuItemAddEditScreen(
                     },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
-                    enabled = name.isNotBlank() && rate.isNotBlank() && menuItemCatId.isNotEmpty() && menuId.isNotEmpty() && taxId.isNotEmpty()
+                    enabled = name.isNotBlank() && menuItemCatId.isNotEmpty() && menuId.isNotEmpty() && taxId.isNotEmpty() && nameExistsError == null
                 ) {
                     Text(if (isEdit) "Update" else "Add")
                 }
-            }
-
-            // Import Excel Button
-            OutlinedButton(
-                onClick = { showImportDialog = true },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                )
-            ) {
-                Text("Import from Excel")
             }
 
             if (success) {
@@ -646,6 +615,29 @@ fun MenuItemAddEditScreen(
                     isError = true
                 )
             }
+
+            // Back confirmation dialog
+            if (showBackConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showBackConfirmation = false },
+                    title = { Text("Confirm Go Back") },
+                    text = { Text("Are you sure you want to go back? Any unsaved changes will be lost.") },
+                    confirmButton = {
+                        Button(onClick = {
+                            showBackConfirmation = false
+                            hasChanges = false
+                            navController.popBackStack()
+                        }) {
+                            Text("Yes, Go Back")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showBackConfirmation = false }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
+            }
         }
     }
 
@@ -667,82 +659,5 @@ fun MenuItemAddEditScreen(
         }
     }
 
-    // Import Excel Dialog
-    if (showImportDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                showImportDialog = false
-                importFileUri = null
-                importFileName = ""
-                importProgress = false
-            },
-            title = { Text("Import Menu Items") },
-            text = {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("File: $importFileName")
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        "This will import menu items from the selected Excel file. Please ensure the file has the correct format.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (importProgress) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
-                }
-            },
-            confirmButton = {
-                if (!importProgress) {
-                    TextButton(onClick = {
-                        val uri = importFileUri
-                        if (uri != null) {
-                            importProgress = true
-                            importExcelFile(uri, context, viewModel, scope) {
-                                importProgress = false
-                            }
-                        }
-                    }) {
-                        Text("Import", color = PrimaryGreen)
-                    }
-                }
-            },
-            dismissButton = {
-                if (!importProgress) {
-                    TextButton(onClick = { showImportDialog = false }) {
-                        Text("Cancel")
-                    }
-                }
-            }
-        )
-    }
 }
 
-// Helper function to import Excel file
-fun importExcelFile(
-    uri: Uri,
-    context: Context,
-    viewModel: MenuItemSettingsViewModel,
-    scope: CoroutineScope,
-    onComplete: () -> Unit = {}
-) {
-    val contentResolver = context.contentResolver
-    val mimeType = contentResolver.getType(uri) ?: "application/octet-stream"
-    val inputStream = contentResolver.openInputStream(uri) ?: return
-
-    val requestBody = inputStream.readBytes().toRequestBody(mimeType.toMediaTypeOrNull())
-    val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType) ?: "xlsx"
-    val filePart = MultipartBody.Part.createFormData("file", "menu_items.$extension", requestBody)
-
-    scope.launch(Dispatchers.IO) {
-        try {
-            viewModel.importMenuItems(filePart)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        } finally {
-            withContext(Dispatchers.Main) {
-                onComplete()
-            }
-        }
-    }
-}

@@ -40,8 +40,8 @@ class ItemCategoryGroupRepository @Inject constructor(
         return apiService.deleteItemCategory(id, getTenantId())
     }
 
-    suspend fun checkExists(name: String): Response<ApiResponse<Boolean>> {
-        return apiService.checkExistsOrNotItemCategoryGroup(name, getTenantId())
+    suspend fun checkExists(name: String): ApiResponse<Boolean> {
+        return apiService.checkExistsOrNotItemCategoryGroup(name, getTenantId()).body()!!
     }
 
     suspend fun getMaxOrderBy(): Response<Map<String, Long>> {

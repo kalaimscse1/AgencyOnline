@@ -78,6 +78,18 @@ fun MenuAddEditScreen(
 
     var nameError by remember { mutableStateOf<String?>(null) }
     var descriptionError by remember { mutableStateOf<String?>(null) }
+    var nameExistsError by remember { mutableStateOf<String?>(null) }
+
+    // Track if user has made any changes
+    val initialName by remember { mutableStateOf(menu?.menu_name ?: "") }
+    val initialFullname by remember { mutableStateOf(menu?.fullname ?: "") }
+    val initialTamilText by remember { mutableStateOf(menu?.tamil_text ?: "") }
+    val initialDescription by remember { mutableStateOf(menu?.order_by ?: orderBy) }
+    val initialGroupBy by remember { mutableStateOf(menu?.group_by ?: "") }
+    val initialIsActive by remember { mutableStateOf(menu?.is_active ?: true) }
+
+    var hasChanges by remember { mutableStateOf(false) }
+    var showBackConfirmation by remember { mutableStateOf(false) }
 
     fun validate(): String? {
         if (name.isBlank()) {
@@ -90,7 +102,27 @@ fun MenuAddEditScreen(
             return "description"
         } else descriptionError = null
 
+        // Check if name already exists
+        if (nameExistsError != null) {
+            return "name"
+        }
+
         return null
+    }
+
+    fun checkNameExists(inputName: String) {
+        if (inputName.isNotBlank() && inputName != initialName) {
+            scope.launch {
+                val result = viewModel.checkMenuExists(inputName)
+                nameExistsError = if (!result) {
+                    "Group name already exists"
+                } else {
+                    null
+                }
+            }
+        } else {
+            nameExistsError = null
+        }
     }
 
     // Load menu data if editing
@@ -122,7 +154,11 @@ fun MenuAddEditScreen(
     }
 
     BackHandler {
-        navController.popBackStack()
+        if (hasChanges) {
+            showBackConfirmation = true
+        } else {
+            navController.popBackStack()
+        }
     }
 
     LaunchedEffect(successMessage, errorMessage) {
@@ -142,7 +178,7 @@ fun MenuAddEditScreen(
             TopAppBar(
                 title = { Text(if (isEdit) "Edit Item Group" else "Add Item Group", color = SurfaceLight) },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
+                    IconButton(onClick = { showBackConfirmation = true }) {
                         Icon(
                             Icons.Default.ArrowBack,
                             contentDescription = "Back",
@@ -167,15 +203,19 @@ fun MenuAddEditScreen(
         ) {
             FormTextField(
                 value = name,
-                onValueChange = { name = it.uppercase() },
+                onValueChange = { newName ->
+                    name = newName
+                    fullname = newName
+                    checkNameExists(newName)
+                    hasChanges = true
+                },
                 label = "Name *",
                 focusRequester = focusRequesters["name"]!!,
                 nextFocusRequester = focusRequesters["fullname"],
-                isError = nameError != null,
-                errorMessage = nameError,
+                isError = nameError != null || nameExistsError != null,
+                errorMessage = nameError ?: nameExistsError,
                 keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
+                    imeAction = ImeAction.Next
                 ),
                 scrollState = scrollState,
                 scope = scope
@@ -183,13 +223,12 @@ fun MenuAddEditScreen(
 
             FormTextField(
                 value = fullname,
-                onValueChange = { fullname = it.uppercase() },
+                onValueChange = { fullname = it; hasChanges = true },
                 label = "Full Name",
                 focusRequester = focusRequesters["fullname"]!!,
                 nextFocusRequester = focusRequesters["tamilText"],
                 keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
+                    imeAction = ImeAction.Next
                 ),
                 scrollState = scrollState,
                 scope = scope
@@ -197,7 +236,7 @@ fun MenuAddEditScreen(
 
             FormTextField(
                 value = tamilText,
-                onValueChange = { tamilText = it },
+                onValueChange = { tamilText = it; hasChanges = true },
                 label = "Tamil Text",
                 focusRequester = focusRequesters["tamilText"]!!,
                 nextFocusRequester = focusRequesters["description"],
@@ -208,13 +247,12 @@ fun MenuAddEditScreen(
 
             FormTextField(
                 value = description,
-                onValueChange = { description = it.uppercase() },
-                label = "Order By *",
+                onValueChange = { description = it.uppercase(); hasChanges = true },
+                label = "Order By ",
                 focusRequester = focusRequesters["description"]!!,
-                nextFocusRequester = focusRequesters["startTime"],
                 isError = descriptionError != null,
                 errorMessage = descriptionError,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 scrollState = scrollState,
                 scope = scope
             )
@@ -223,39 +261,10 @@ fun MenuAddEditScreen(
                 menus = menusList.filter { it.menu_name != "--" },
                 label = "Select Group",
                 selectedMenu = menusList.find { it.group_by == groupBy },
-                onMenuSelected = { groupBy = it.group_by },
+                onMenuSelected = { groupBy = it.group_by; hasChanges = true },
                 modifier = Modifier.fillMaxWidth()
             )
 
-            FormTextField(
-                value = startTime,
-                onValueChange = { startTime = it },
-                label = "Start Time",
-                focusRequester = focusRequesters["startTime"]!!,
-                nextFocusRequester = focusRequesters["endTime"],
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal,
-                    imeAction = ImeAction.Next
-                ),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            FormTextField(
-                value = endTime,
-                onValueChange = { endTime = it },
-                label = "End Time",
-                focusRequester = focusRequesters["endTime"]!!,
-                isError = false,
-                errorMessage = null,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal,
-                    imeAction = ImeAction.Done
-                ),
-                onImeAction = { focusManager.clearFocus() },
-                scrollState = scrollState,
-                scope = scope
-            )
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -263,7 +272,7 @@ fun MenuAddEditScreen(
             ) {
                 Switch(
                     checked = isActive,
-                    onCheckedChange = { isActive = it }
+                    onCheckedChange = { isActive = it; hasChanges = true }
                 )
                 Spacer(Modifier.width(8.dp))
                 Text("Active")
@@ -307,7 +316,7 @@ fun MenuAddEditScreen(
                     },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
-                    enabled = name.isNotBlank() && description.isNotBlank()
+                    enabled = name.isNotBlank() && groupBy.isNotBlank() && nameExistsError == null
                 ) {
                     Text(if (isEdit) "Update" else "Add")
                 }
@@ -339,6 +348,29 @@ fun MenuAddEditScreen(
                     },
                     onDismiss = { failed = false },
                     isError = true
+                )
+            }
+
+            // Back confirmation dialog
+            if (showBackConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showBackConfirmation = false },
+                    title = { Text("Confirm Go Back") },
+                    text = { Text("Are you sure you want to go back? Any unsaved changes will be lost.") },
+                    confirmButton = {
+                        Button(onClick = {
+                            showBackConfirmation = false
+                            hasChanges = false
+                            navController.popBackStack()
+                        }) {
+                            Text("Yes, Go Back")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showBackConfirmation = false }) {
+                            Text("Cancel")
+                        }
+                    }
                 )
             }
         }

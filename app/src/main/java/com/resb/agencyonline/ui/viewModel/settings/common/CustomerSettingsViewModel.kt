@@ -20,8 +20,12 @@ class CustomerSettingsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
+    // Separate state for all items and filtered items
     private val _customers = MutableStateFlow<List<TblCustomer>>(emptyList())
     val customers: StateFlow<List<TblCustomer>> = _customers.asStateFlow()
+
+    private val _filteredCustomers = MutableStateFlow<List<TblCustomer>>(emptyList())
+    val filteredCustomers: StateFlow<List<TblCustomer>> = _filteredCustomers.asStateFlow()
 
     private val _customerGroups = MutableStateFlow<List<CustomerGroup>>(emptyList())
     val customerGroups: StateFlow<List<CustomerGroup>> = _customerGroups.asStateFlow()
@@ -52,11 +56,27 @@ class CustomerSettingsViewModel @Inject constructor(
                 _uiState.value = UiState.Loading
                 val customers = customerRepository.getAllCustomers()
                 _customers.value = customers
+                _filteredCustomers.value = customers
                 _uiState.value = UiState.Success(customers)
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Unknown error")
             }
         }
+    }
+
+    // Search functionality
+    fun searchCustomers(query: String) {
+        val allItems = _customers.value
+        val filtered = if (query.isBlank()) {
+            allItems
+        } else {
+            allItems.filter {
+                it.customer_name.contains(query, ignoreCase = true)
+                        || it.customer_id.contains(query, ignoreCase = true)
+                        || it.contact_no.contains(query, ignoreCase = true)
+            }
+        }
+        _filteredCustomers.value = filtered
     }
 
     fun loadCustomerGroups() {
@@ -129,6 +149,17 @@ class CustomerSettingsViewModel @Inject constructor(
             } catch (e: Exception) {
                 _errorMessage.value = e.message ?: "Failed to delete customer"
             }
+        }
+    }
+
+    // Real-time check if customer exists by contact number
+    suspend fun checkCustomerExists(contactNo: String): Boolean {
+        try {
+            val checkResponse = customerRepository.checkCustomerExists(contactNo)
+            // Returns true if exists, false if not exists
+            return checkResponse.success && checkResponse.data == true
+        } catch (e: Exception) {
+            return false
         }
     }
 

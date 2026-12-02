@@ -75,6 +75,18 @@ fun MenuCategoryAddEditScreen(
 
     var nameError by remember { mutableStateOf<String?>(null) }
     var orderError by remember { mutableStateOf<String?>(null) }
+    var nameExistsError by remember { mutableStateOf<String?>(null) }
+
+    // Track if user has made any changes
+    val initialName by remember { mutableStateOf(category?.item_cat_name ?: "") }
+    val initialFullname by remember { mutableStateOf(category?.fullname ?: "") }
+    val initialTamilText by remember { mutableStateOf(category?.tamil_text ?: "") }
+    val initialOrderByValue by remember { mutableStateOf(category?.order_by ?: orderBy) }
+    val initialGroupId by remember { mutableStateOf(category?.item_cat_group?.item_cat_group_id ?: "1") }
+    val initialIsActive by remember { mutableStateOf(category?.is_active != false) }
+
+    var hasChanges by remember { mutableStateOf(false) }
+    var showBackConfirmation by remember { mutableStateOf(false) }
 
     fun validate(): String? {
         if (name.isBlank()) {
@@ -87,7 +99,27 @@ fun MenuCategoryAddEditScreen(
             return "order"
         } else orderError = null
 
+        // Check if name already exists
+        if (nameExistsError != null) {
+            return "name"
+        }
+
         return null
+    }
+
+    fun checkNameExists(inputName: String) {
+        if (inputName.isNotBlank() && inputName != initialName) {
+            scope.launch {
+                val result = viewModel.checkCategoryExists(inputName)
+                nameExistsError = if (!result) {
+                    "Category name already exists"
+                } else {
+                    null
+                }
+            }
+        } else {
+            nameExistsError = null
+        }
     }
 
     // Load category data, groups, and order by on start
@@ -129,7 +161,11 @@ fun MenuCategoryAddEditScreen(
     }
 
     BackHandler {
-        navController.popBackStack()
+        if (hasChanges) {
+            showBackConfirmation = true
+        } else {
+            navController.popBackStack()
+        }
     }
 
     LaunchedEffect(errorMessage) {
@@ -147,7 +183,7 @@ fun MenuCategoryAddEditScreen(
             TopAppBar(
                 title = { Text(if (isEdit) "Edit Item Category" else "Add Item Category", color = SurfaceLight) },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
+                    IconButton(onClick = { showBackConfirmation = true }) {
                         Icon(
                             Icons.Default.ArrowBack,
                             contentDescription = "Back",
@@ -172,29 +208,32 @@ fun MenuCategoryAddEditScreen(
         ) {
             FormTextField(
                 value = name,
-                onValueChange = { name = it.uppercase() },
+                onValueChange = { newName ->
+                    name = newName
+                    fullname = newName
+                    checkNameExists(newName)
+                    hasChanges = true
+                },
                 label = "Category Name *",
                 focusRequester = focusRequesters["name"]!!,
                 nextFocusRequester = focusRequesters["fullname"],
                 keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
+                    imeAction = ImeAction.Next
                 ),
                 scrollState = scrollState,
                 scope = scope,
-                isError = nameError != null,
-                errorMessage = nameError
+                isError = nameError != null || nameExistsError != null,
+                errorMessage = nameError ?: nameExistsError
             )
 
             FormTextField(
                 value = fullname,
-                onValueChange = { fullname = it.uppercase() },
+                onValueChange = { fullname = it; hasChanges = true },
                 label = "Full Name *",
                 focusRequester = focusRequesters["fullname"]!!,
                 nextFocusRequester = focusRequesters["tamilText"],
                 keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
+                    imeAction = ImeAction.Next
                 ),
                 scrollState = scrollState,
                 scope = scope
@@ -202,13 +241,12 @@ fun MenuCategoryAddEditScreen(
 
             FormTextField(
                 value = tamilText,
-                onValueChange = { tamilText = it.uppercase() },
-                label = "Tamil Text *",
+                onValueChange = { tamilText = it; hasChanges = true },
+                label = "Tamil Text ",
                 focusRequester = focusRequesters["tamilText"]!!,
                 nextFocusRequester = focusRequesters["order"],
                 keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next,
-                    capitalization = KeyboardCapitalization.Characters
+                    imeAction = ImeAction.Next
                 ),
                 scrollState = scrollState,
                 scope = scope
@@ -216,14 +254,13 @@ fun MenuCategoryAddEditScreen(
 
             FormTextField(
                 value = orderByValue,
-                onValueChange = { orderByValue = it.uppercase() },
-                label = "Order *",
+                onValueChange = { orderByValue = it; hasChanges = true },
+                label = "Order ",
                 focusRequester = focusRequesters["order"]!!,
                 isError = orderError != null,
                 errorMessage = orderError,
                 keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Done,
-                    capitalization = KeyboardCapitalization.Characters
+                    imeAction = ImeAction.Done
                 ),
                 onImeAction = { focusManager.clearFocus() },
                 scrollState = scrollState,
@@ -233,7 +270,7 @@ fun MenuCategoryAddEditScreen(
             TblInvItemCategoryGroupDropdown(
                 menus = itemCategoryGroups,
                 selectedMenuCategory = itemCategoryGroups.find { it.item_cat_group_id == groupId },
-                onMenuCategorySelected = { groupId = it.item_cat_group_id },
+                onMenuCategorySelected = { groupId = it.item_cat_group_id; hasChanges = true },
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -243,7 +280,7 @@ fun MenuCategoryAddEditScreen(
             ) {
                 Switch(
                     checked = isActive,
-                    onCheckedChange = { isActive = it }
+                    onCheckedChange = { isActive = it; hasChanges = true }
                 )
                 Spacer(Modifier.width(8.dp))
                 Text("Active")
@@ -285,7 +322,7 @@ fun MenuCategoryAddEditScreen(
                     },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
-                    enabled = name.isNotBlank() && orderByValue.isNotBlank()
+                    enabled = name.isNotBlank() && groupId.isNotBlank() && nameExistsError == null
                 ) {
                     Text(if (isEdit) "Update" else "Add")
                 }
@@ -317,6 +354,29 @@ fun MenuCategoryAddEditScreen(
                     },
                     onDismiss = { failed = false },
                     isError = true
+                )
+            }
+
+            // Back confirmation dialog
+            if (showBackConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showBackConfirmation = false },
+                    title = { Text("Confirm Go Back") },
+                    text = { Text("Are you sure you want to go back? Any unsaved changes will be lost.") },
+                    confirmButton = {
+                        Button(onClick = {
+                            showBackConfirmation = false
+                            hasChanges = false
+                            navController.popBackStack()
+                        }) {
+                            Text("Yes, Go Back")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showBackConfirmation = false }) {
+                            Text("Cancel")
+                        }
+                    }
                 )
             }
         }
