@@ -153,17 +153,7 @@ fun CustomerGroupAddEditScreen(
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            FormTextField(
-                value = if (isEdit) groupCode else "",
-                onValueChange = {},
-                label = "Group Code",
-                focusRequester = focusRequesters["groupId"]!!,
-                nextFocusRequester = focusRequesters["groupName"],
-                readOnly = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                scrollState = scrollState,
-                scope = scope
-            )
+
 
             FormTextField(
                 value = groupName,

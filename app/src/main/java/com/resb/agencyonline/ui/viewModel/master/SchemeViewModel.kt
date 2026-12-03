@@ -113,4 +113,15 @@ class SchemeViewModel @Inject constructor(
         _errorMessage.value = null
         _successMessage.value = null
     }
+
+    // Real-time check if scheme name exists
+    suspend fun checkSchemeExists(name: String): Boolean {
+        try {
+            val checkResponse: com.resb.agencyonline.model.ApiResponse<Boolean> = schemeRepository.checkSchemeExists(name)
+            // Returns true if exists, false if not exists
+            return checkResponse.success && checkResponse.data == true
+        } catch (e: Exception) {
+            return false
+        }
+    }
 }

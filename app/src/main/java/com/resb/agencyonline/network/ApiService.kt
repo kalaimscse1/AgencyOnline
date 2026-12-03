@@ -212,6 +212,12 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<ResponseBody>
 
+    @DELETE("menu/menuItem/delete/{menu_item_id}")
+    suspend fun deleteMenuItemForBatch(
+        @Path("menu_item_id") id: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): Response<Int>
+
     @GET("menu/menuItem/getMenuItemsByIsActive")
     suspend fun getMenuItems(@Header("X-Tenant-ID") tenantId: String): Response<List<TblMenuItemResponse>>
 
@@ -2516,7 +2522,7 @@ interface ApiService {
 
      @GET("vehicles/getById/{id}")
      suspend fun getVehicleSettingById(
-         @Path("id") id: Long,
+         @Path("id") id: String,
          @Header("X-Tenant-ID") tenantId: String
      ): Response<VehicleSettingsResponse>
 
@@ -2555,7 +2561,7 @@ interface ApiService {
 
      @GET("vehicle-groups/getById/{id}")
      suspend fun getVehicleSettingGroupById(
-         @Path("id") id: Long,
+         @Path("id") id: String,
          @Header("X-Tenant-ID") tenantId: String
      ): Response<VehicleSettingsGroup>
 
@@ -3033,7 +3039,7 @@ interface ApiService {
 
     @GET("godowns/getById/{id}")
     suspend fun getGodownById(
-        @Path("id") id: Long,
+        @Path("id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<TblGodown>
 

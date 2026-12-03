@@ -196,6 +196,7 @@ fun ItemCategoryGroupAddEditScreen(
                 value = name,
                 onValueChange = { newName ->
                     name = newName
+                    fullname = newName
                     checkNameExists(newName)
                     hasChanges = true
                 },

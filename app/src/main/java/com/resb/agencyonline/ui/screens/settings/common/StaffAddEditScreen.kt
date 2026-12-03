@@ -256,17 +256,6 @@ fun StaffAddEditScreen(
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            FormTextField(
-                value = if (isEdit) staffCode else "",
-                onValueChange = {},
-                label = "Staff ID",
-                focusRequester = focusRequesters["staffId"]!!,
-                nextFocusRequester = focusRequesters["staffName"],
-                readOnly = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                scrollState = scrollState,
-                scope = scope
-            )
 
             FormTextField(
                 value = staffName,

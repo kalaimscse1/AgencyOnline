@@ -172,17 +172,6 @@ fun RoleAddEditScreen(
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            FormTextField(
-                value = if (isEdit) roleCode else "",
-                onValueChange = {},
-                label = "Role ID",
-                focusRequester = focusRequesters["roleId"]!!,
-                nextFocusRequester = focusRequesters["roleName"],
-                readOnly = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                scrollState = scrollState,
-                scope = scope
-            )
 
             FormTextField(
                 value = roleName,

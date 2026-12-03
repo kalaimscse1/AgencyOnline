@@ -119,6 +119,10 @@ class MenuItemRepository @Inject constructor(
         return apiService.deleteMenuItem(menuItemId, sessionManager.getCompanyCode() ?: "")
     }
 
+    suspend fun deleteMenuItemForBatch(menuItemId: String): Response<Int> {
+        return apiService.deleteMenuItemForBatch(menuItemId, sessionManager.getCompanyCode() ?: "")
+    }
+
     suspend fun printMenuItemsReport(menuItems: List<TblMenuItemResponse>, paperWidth: Int): Response<ResponseBody> {
         return apiService.printMenuItems(paperWidth, menuItems, sessionManager.getCompanyCode() ?: "")
     }

@@ -126,8 +126,10 @@ class LedgerViewModel @Inject constructor(
     fun deleteLedger(ledgerId: Int) {
         viewModelScope.launch {
             val res = ledgerRepository.deleteLedger(ledgerId)
-            if (res!=null)
-                _msg.value = "Ledger deleted successfully"
+            if (res)
+            _msg.value = "Ledger deleted successfully"
+            else
+                _msg.value = "Failed to delete Ledger"
         }
     }
 

@@ -80,7 +80,8 @@ class RoleSettingsViewModel @Inject constructor(
                 val checkResponse: ApiResponse<Boolean> = roleRepository.checkRoleExists(role.role)
                 if (checkResponse.success && checkResponse.data == true) {
                     // Does not exist, proceed with insert
-                    val newRole = roleRepository.createRole(role)
+                    val nextCode = roleRepository.getNextRoleCode()
+                    val newRole = roleRepository.createRole(role.copy(role_id = nextCode))
                     if (newRole != null) {
                         _successMessage.value = "Role added successfully"
                         loadRoles()

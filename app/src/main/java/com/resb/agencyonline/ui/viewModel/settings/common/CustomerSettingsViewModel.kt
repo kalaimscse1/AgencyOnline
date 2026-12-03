@@ -115,7 +115,8 @@ class CustomerSettingsViewModel @Inject constructor(
                 val checkResponse = customerRepository.checkCustomerExists(customer.contact_no ?: "")
                 if (checkResponse.success && checkResponse.data == true) {
                     // Does not exist, proceed with insert
-                    customerRepository.insertCustomer(customer)
+                    val nextCode = customerRepository.getNextCustomerCode()
+                    customerRepository.insertCustomer(customer.copy(customer_id = nextCode))
                     _successMessage.value = "Customer added successfully"
                     loadCustomers()
                 } else {

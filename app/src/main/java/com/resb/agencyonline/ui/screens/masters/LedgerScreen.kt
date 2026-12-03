@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -108,6 +109,14 @@ fun LedgerScreen(
                     IconButton(onClick = { navController.navigate("ledger_add_edit") }) {
                         Icon(
                             Icons.Default.Add, contentDescription = "Add Ledger",
+                            tint = SurfaceLight
+                        )
+                    }
+                    IconButton(onClick = {
+                        viewModel.loadLedgers()
+                    }) {
+                        Icon(
+                            Icons.Default.Refresh, contentDescription = "Refresh",
                             tint = SurfaceLight
                         )
                     }

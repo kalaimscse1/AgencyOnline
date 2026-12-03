@@ -133,4 +133,15 @@ class SchemeDetailsViewModel @Inject constructor(
         _errorMessage.value = null
         _successMessage.value = null
     }
+
+    // Real-time check if scheme details exists for scheme and item combination
+    suspend fun checkSchemeDetailsExists(schemeId: String, itemId: String): Boolean {
+        try {
+            val checkResponse: com.resb.agencyonline.model.ApiResponse<Boolean> = schemeDetailsRepository.checkSchemeDetailsExists(schemeId, itemId)
+            // Returns true if exists, false if not exists
+            return checkResponse.success && checkResponse.data == true
+        } catch (e: Exception) {
+            return false
+        }
+    }
 }

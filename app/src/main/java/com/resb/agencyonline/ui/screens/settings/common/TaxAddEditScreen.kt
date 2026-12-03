@@ -221,18 +221,6 @@ fun TaxAddEditScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             FormTextField(
-                value = if (isEdit) taxCode else "",
-                onValueChange = {},
-                label = "Tax ID",
-                focusRequester = focusRequesters["taxId"]!!,
-                nextFocusRequester = focusRequesters["taxName"],
-                readOnly = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            FormTextField(
                 value = taxName,
                 onValueChange = { newName ->
                     taxName = newName

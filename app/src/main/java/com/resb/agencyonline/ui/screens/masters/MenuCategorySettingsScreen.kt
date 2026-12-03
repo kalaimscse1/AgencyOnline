@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -33,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.Menu
 import com.resb.agencyonline.model.MenuCategoryResponse
+import com.resb.agencyonline.model.TblGroupDetails
 import com.resb.agencyonline.model.TblInvItemCategoryGroup
 import com.resb.agencyonline.ui.components.FormTextField
 import com.resb.agencyonline.ui.components.MobileOptimizedCard
@@ -63,6 +65,7 @@ fun MenuCategorySettingsScreen(
     var searchQuery by remember { mutableStateOf("") }
     var searchMode by remember { mutableStateOf(false) }
     val searchFocusRequester = remember { FocusRequester() }
+    var categoryToDelete by remember { mutableStateOf<MenuCategoryResponse?>(null) }
     val focusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
@@ -112,6 +115,14 @@ fun MenuCategorySettingsScreen(
                     IconButton(onClick = { navController.navigate("menu_category_add_edit") }) {
                         Icon(
                             Icons.Default.Add, contentDescription = "Add ItemCategory",
+                            tint = SurfaceLight
+                        )
+                    }
+                    IconButton(onClick = {
+                        viewModel.loadCategories()
+                    }) {
+                        Icon(
+                            Icons.Default.Refresh, contentDescription = "Refresh",
                             tint = SurfaceLight
                         )
                     }
@@ -209,10 +220,8 @@ fun MenuCategorySettingsScreen(
                                 CategoryCard(
                                     category = category,
                                     onEdit = { navController.navigate("menu_category_add_edit/${category.item_cat_id}") },
-                                    onDelete = {
-                                        scope.launch {
-                                            viewModel.deleteCategory(category.item_cat_id)
-                                        }
+                                    onDelete = { category->
+                                        categoryToDelete = category
                                     }
                                 )
                             }
@@ -233,6 +242,30 @@ fun MenuCategorySettingsScreen(
                 }
             }
 
+        categoryToDelete?.let { category ->
+            AlertDialog(
+                onDismissRequest = { categoryToDelete = null },
+                title = { Text("Confirm Delete") },
+                text = { Text("Are you sure you want to delete the Item Category '${category.item_cat_name}'?") },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            viewModel.deleteCategory(category.item_cat_id)
+                            categoryToDelete = null
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Text("Confirm")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { categoryToDelete = null }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+
+        }
 
             if (sucess) {
                 SuccessDialogWithButton(
@@ -264,7 +297,7 @@ fun MenuCategorySettingsScreen(
 fun CategoryCard(
     category: MenuCategoryResponse,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: (MenuCategoryResponse) -> Unit
 ) {
     MobileOptimizedCard(
         modifier = Modifier.fillMaxWidth()
@@ -294,7 +327,7 @@ fun CategoryCard(
                     tint = BluePrimary
                 )
             }
-            IconButton(onClick = onDelete) {
+            IconButton(onClick = {onDelete(category)}) {
                 Icon(
                     Icons.Default.Delete,
                     contentDescription = "Delete",

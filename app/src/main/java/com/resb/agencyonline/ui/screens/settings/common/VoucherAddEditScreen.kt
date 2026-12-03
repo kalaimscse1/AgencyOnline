@@ -219,17 +219,6 @@ fun VoucherAddEditScreen(
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            FormTextField(
-                value = if (isEdit) voucherCode else "",
-                onValueChange = {},
-                label = "Voucher ID",
-                focusRequester = focusRequesters["voucherId"]!!,
-                nextFocusRequester = focusRequesters["voucherName"],
-                readOnly = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                scrollState = scrollState,
-                scope = scope
-            )
 
             FormTextField(
                 value = voucherName,

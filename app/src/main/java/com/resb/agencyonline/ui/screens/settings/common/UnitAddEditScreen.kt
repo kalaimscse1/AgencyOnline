@@ -70,11 +70,11 @@ fun UnitAddEditScreen(
     var unitCode by remember { mutableStateOf(unit?.unit_id ?: "") }
     var unitName by remember { mutableStateOf(unit?.unit_name ?: "") }
     var fullName by remember { mutableStateOf(unit?.fullname ?:"") }
-    var firstUnit by remember { mutableStateOf(unit?.first_unit.toString()) }
-    var secondUnit by remember { mutableStateOf(unit?.second_unit.toString())}
-    var conversion by remember { mutableStateOf(unit?.conversion.toString())}
+    var firstUnit by remember { mutableStateOf(unit?.first_unit?.toString() ?:"") }
+    var secondUnit by remember { mutableStateOf(unit?.second_unit?.toString() ?:"")}
+    var conversion by remember { mutableStateOf(unit?.conversion?.toString() ?:"")}
     var tamilText by remember { mutableStateOf(unit?.tamil_text ?:"") }
-    var orderBy by remember { mutableStateOf(unit?.order_by.toString()) }
+    var orderBy by remember { mutableStateOf(unit?.order_by?.toString() ?:"") }
     var isActive by remember { mutableStateOf((unit?.is_active ?: 1L) == 1L) }
 
     var nameError by remember { mutableStateOf<String?>(null) }
@@ -124,11 +124,11 @@ fun UnitAddEditScreen(
                     unit = foundUnit
                     unitCode = foundUnit.unit_id
                     unitName = foundUnit.unit_name
-                    fullName = foundUnit.fullname ?: ""
+                    fullName = foundUnit.fullname
                     firstUnit = foundUnit.first_unit.toString()
                     secondUnit = foundUnit.second_unit.toString()
                     conversion = foundUnit.conversion.toString()
-                    tamilText = foundUnit.tamil_text ?: ""
+                    tamilText = foundUnit.tamil_text
                     orderBy = foundUnit.order_by.toString()
                     isActive = foundUnit.is_active == 1L
                 }

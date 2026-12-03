@@ -211,17 +211,6 @@ fun CustomerAddEditScreen(
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            FormTextField(
-                value = if (isEdit) customerCode else "",
-                onValueChange = {},
-                label = "Customer Code",
-                focusRequester = focusRequesters["customerId"]!!,
-                nextFocusRequester = focusRequesters["name"],
-                readOnly = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                scrollState = scrollState,
-                scope = scope
-            )
 
             FormTextField(
                 value = name,

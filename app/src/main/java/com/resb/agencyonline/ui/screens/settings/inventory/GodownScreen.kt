@@ -1,28 +1,35 @@
 package com.resb.agencyonline.ui.screens.settings.inventory
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.TblGodown
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
+import com.resb.agencyonline.util.SuccessDialogWithButton
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -31,27 +38,34 @@ fun GodownScreen(
     onBack: () -> Unit,
     apiService: ApiService,
     sessionManager: SessionManager,
-    drawerState: DrawerState
+    drawerState: DrawerState,
+    navController: NavHostController
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var godowns by remember { mutableStateOf<List<TblGodown>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(false) }
-    var showDialog by remember { mutableStateOf(false) }
-    var editingGodown by remember { mutableStateOf<TblGodown?>(null) }
-
-    // Form states
-    var godownId by remember { mutableStateOf("") }
-    var godownName by remember { mutableStateOf("") }
-    var fullName by remember { mutableStateOf("") }
-    var displayOrder by remember { mutableStateOf("") }
-    var tamilText by remember { mutableStateOf("") }
-    var underBy by remember { mutableStateOf("") }
-    var isActive by remember { mutableStateOf(true) }
-
     val tenantId = sessionManager.getCompanyCode() ?: ""
 
-    val fetchData = suspend {
+    var godowns by remember { mutableStateOf<List<TblGodown>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var searchQuery by remember { mutableStateOf("") }
+    var searchMode by remember { mutableStateOf(false) }
+    val searchFocusRequester = remember { FocusRequester() }
+    var showBackConfirmation by remember { mutableStateOf(false) }
+    var success by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+
+    // Filter godowns based on search query
+    val filteredGodowns = remember(godowns, searchQuery) {
+        godowns.filter { godown ->
+            searchQuery.isBlank() ||
+            godown.godown_name.lowercase().contains(searchQuery.lowercase()) ||
+            godown.full_name.lowercase().contains(searchQuery.lowercase()) ||
+            godown.tamil_text.lowercase().contains(searchQuery.lowercase()) ||
+            godown.godown_id.lowercase().contains(searchQuery.lowercase())
+        }
+    }
+
+    suspend fun loadGodowns() {
         isLoading = true
         try {
             val response = apiService.getAllGodowns(tenantId)
@@ -59,14 +73,25 @@ fun GodownScreen(
                 godowns = response.body() ?: emptyList()
             }
         } catch (e: Exception) {
-            Toast.makeText(context, "Error fetching data: ${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Error loading godowns: ${e.message}", Toast.LENGTH_SHORT).show()
         } finally {
             isLoading = false
         }
     }
 
     LaunchedEffect(Unit) {
-        fetchData()
+        loadGodowns()
+    }
+
+    // Back handler with confirmation
+    BackHandler {
+        if (showBackConfirmation) {
+            // Handled by dialog
+        } else {
+            navController.navigate("dashboard") {
+                popUpTo("dashboard") { inclusive = true }
+            }
+        }
     }
 
     Scaffold(
@@ -79,38 +104,52 @@ fun GodownScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen),
+                actions = {
+                    IconButton(onClick = {
+                        scope.launch { loadGodowns() }
+                    }) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = SurfaceLight)
+                    }
+                    IconButton(onClick = {
+                        if (searchMode) {
+                            searchMode = false
+                            searchQuery = ""
+                        } else {
+                            searchMode = true
+                        }
+                    }) {
+                        Icon(
+                            imageVector = if (searchMode) Icons.Default.Close else Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = SurfaceLight
+                        )
+                    }
+                },
                 windowInsets = WindowInsets(0.dp)
             )
         },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
-                    scope.launch {
-                        try {
-                            val codeRes = apiService.getNextGodownCode(tenantId)
-                            val nextCode = if (codeRes.isSuccessful) codeRes.body()?.get("nextCode") ?: "" else ""
-                            
-                            val orderRes = apiService.getMaxOrderByGodown(tenantId)
-                            val maxOrder = if (orderRes.isSuccessful) orderRes.body()?.get("order_by") ?: 0L else 0L
-                            
-                            editingGodown = null
-                            godownId = nextCode
-                            godownName = ""
-                            fullName = ""
-                            displayOrder = (maxOrder + 1).toString()
-                            tamilText = ""
-                            underBy = ""
-                            isActive = true
-                            showDialog = true
-                        } catch (e: Exception) {
-                            Toast.makeText(context, "Error pre-filling data: ${e.message}", Toast.LENGTH_SHORT).show()
-                        }
-                    }
+                    navController.navigate("godown_add_edit")
                 },
                 containerColor = PrimaryGreen,
                 contentColor = SurfaceLight
             ) {
                 Icon(Icons.Default.Add, contentDescription = "Add Godown")
+            }
+        },
+        bottomBar = {
+            BottomAppBar(
+                containerColor = PrimaryGreen,
+                contentColor = SurfaceLight,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = "Total: ${filteredGodowns.size}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     ) { padding ->
@@ -119,7 +158,30 @@ fun GodownScreen(
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = PrimaryGreen)
             } else {
                 LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                    items(godowns) { godown ->
+                    if (searchMode) {
+                        item {
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = {
+                                    searchQuery = it
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(searchFocusRequester),
+                                placeholder = { Text("Search Godowns") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Search,
+                                        contentDescription = "Search Icon"
+                                    )
+                                },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search)
+                            )
+                        }
+                    }
+
+                    items(filteredGodowns) { godown ->
                         Card(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -134,15 +196,7 @@ fun GodownScreen(
                                     Text(if (godown.is_active) "Active" else "Inactive", color = if (godown.is_active) Color.DarkGray else Color.Red, style = MaterialTheme.typography.bodySmall)
                                 }
                                 IconButton(onClick = {
-                                    editingGodown = godown
-                                    godownId = godown.godown_id
-                                    godownName = godown.godown_name
-                                    fullName = godown.full_name
-                                    displayOrder = godown.order_by.toString()
-                                    tamilText = godown.tamil_text
-                                    underBy = godown.under_by
-                                    isActive = godown.is_active
-                                    showDialog = true
+                                    navController.navigate("godown_add_edit/${godown.godown_id}")
                                 }) {
                                     Icon(Icons.Default.Edit, contentDescription = "Edit", tint = Color.Gray)
                                 }
@@ -151,13 +205,13 @@ fun GodownScreen(
                                         try {
                                             val response = apiService.deleteGodown(godown.godown_id, tenantId)
                                             if (response.isSuccessful) {
-                                                fetchData()
-                                                Toast.makeText(context, "Deleted successfully", Toast.LENGTH_SHORT).show()
+                                                loadGodowns()
+                                                Toast.makeText(context, "Godown deleted successfully", Toast.LENGTH_SHORT).show()
                                             } else {
-                                                Toast.makeText(context, "Delete failed", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, "Failed to delete godown", Toast.LENGTH_SHORT).show()
                                             }
                                         } catch (e: Exception) {
-                                            Toast.makeText(context, "Delete failed", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 }) {
@@ -171,109 +225,49 @@ fun GodownScreen(
         }
     }
 
-    if (showDialog) {
-        var underByExpanded by remember { mutableStateOf(false) }
-        AlertDialog(
-            onDismissRequest = { showDialog = false },
-            title = { Text(if (editingGodown == null) "Add Godown" else "Edit Godown") },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(value = godownId, onValueChange = {}, label = { Text("Godown ID") }, readOnly = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = godownName, onValueChange = { godownName = it }, label = { Text("Godown Name") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = fullName, onValueChange = { fullName = it }, label = { Text("Full Name") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = displayOrder, onValueChange = { displayOrder = it }, label = { Text("Order By") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = tamilText, onValueChange = { tamilText = it }, label = { Text("Tamil Text") }, modifier = Modifier.fillMaxWidth())
-                    
-                    // Under By Dropdown
-                    ExposedDropdownMenuBox(
-                        expanded = underByExpanded,
-                        onExpandedChange = { underByExpanded = !underByExpanded }
-                    ) {
-                        val selectedParentName = if (underBy == "") "Primary" else godowns.find { it.godown_id == underBy }?.godown_name ?: "Primary"
-                        OutlinedTextField(
-                            value = selectedParentName,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Under By") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = underByExpanded) },
-                            modifier = Modifier.menuAnchor().fillMaxWidth()
-                        )
-                        ExposedDropdownMenu(
-                            expanded = underByExpanded,
-                            onDismissRequest = { underByExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Primary") },
-                                onClick = {
-                                    underBy = ""
-                                    underByExpanded = false
-                                }
-                            )
-                            // Filter out the godown currently being edited
-                            godowns.filter { editingGodown == null || it.godown_id != editingGodown?.godown_id }.forEach { g ->
-                                DropdownMenuItem(
-                                    text = { Text(g.godown_name) },
-                                    onClick = {
-                                        underBy = g.godown_id
-                                        underByExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = isActive, onCheckedChange = { isActive = it })
-                        Text("Active")
-                    }
-                }
+    if (success) {
+        SuccessDialogWithButton(
+            title = "Success",
+            description = "Godown saved successfully",
+            onClick = {
+                success = false
+                scope.launch { loadGodowns() }
             },
+            onDismiss = { success = false },
+            isError = false
+        )
+    }
+
+    if (failed) {
+        SuccessDialogWithButton(
+            title = "Failure",
+            description = "Save failed",
+            onClick = {
+                failed = false
+            },
+            onDismiss = { failed = false },
+            isError = true
+        )
+    }
+
+    // Back confirmation dialog
+    if (showBackConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showBackConfirmation = false },
+            title = { Text("Confirm Go Back") },
+            text = { Text("Are you sure you want to go back? Any unsaved changes will be lost.") },
             confirmButton = {
-                Button(
-                    onClick = {
-                        if (godownName.isBlank()) {
-                            Toast.makeText(context, "Please enter godown name", Toast.LENGTH_SHORT).show()
-                            return@Button
-                        }
-                        scope.launch {
-                            val request = TblGodown(
-                                godown_id = godownId,
-                                godown_name = godownName,
-                                full_name = fullName,
-                                order_by = displayOrder.toLongOrNull() ?: 0L,
-                                tamil_text = tamilText,
-                                under_by = underBy,
-                                is_active = isActive
-                            )
-                            try {
-                                val response = if (editingGodown == null) {
-                                    apiService.addGodown(request, tenantId)
-                                } else {
-                                    apiService.updateGodown(godownId, request, tenantId)
-                                }
-                                
-                                if (response.isSuccessful) {
-                                    fetchData()
-                                    showDialog = false
-                                    Toast.makeText(context, "Saved successfully", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    Toast.makeText(context, "Save failed", Toast.LENGTH_SHORT).show()
-                                }
-                            } catch (e: Exception) {
-                                Toast.makeText(context, "Save failed: ${e.message}", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
-                ) {
-                    Text("Save")
+                Button(onClick = {
+                    showBackConfirmation = false
+                    navController.navigate("dashboard") {
+                        popUpTo("dashboard") { inclusive = true }
+                    }
+                }) {
+                    Text("Yes, Go Back")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDialog = false }) {
+                TextButton(onClick = { showBackConfirmation = false }) {
                     Text("Cancel")
                 }
             }

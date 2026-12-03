@@ -79,7 +79,8 @@ class CounterSettingsViewModel @Inject constructor(
                 val checkResponse: ApiResponse<Boolean> = counterRepository.checkCounterExists(counter.counter_name)
                 if (checkResponse.success && checkResponse.data == true) {
                     // Does not exist, proceed with insert
-                    val newCounter = counterRepository.createCounter(counter)
+                    val nextCode = counterRepository.getNextCounterCode()
+                    val newCounter = counterRepository.createCounter(counter.copy(counter_id = nextCode))
                     if (newCounter != null) {
                         _successMessage.value = "Counter added successfully"
                         loadCounters()

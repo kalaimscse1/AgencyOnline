@@ -1,31 +1,30 @@
 package com.resb.agencyonline.ui.screens.settings.inventory
 
-import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.ui.unit.dp
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.resb.agencyonline.model.InvTransactionRequest
+import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.InvTransactionResponse
-import com.resb.agencyonline.model.MenuCategoryResponse
-import com.resb.agencyonline.model.TblVoucherResponse
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.viewModel.master.InvTransactionViewModel
@@ -37,107 +36,120 @@ import kotlinx.coroutines.launch
 fun InvTransactionScreen(
     onBack: () -> Unit,
     drawerState: DrawerState,
+    navController: NavHostController,
     viewModel: InvTransactionViewModel = hiltViewModel()
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val transactions by viewModel.transactions.collectAsStateWithLifecycle()
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
     val successMessage by viewModel.successMessage.collectAsStateWithLifecycle()
+    var success by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var searchMode by remember { mutableStateOf(false) }
+    val searchFocusRequester = remember { FocusRequester() }
+    var showBackConfirmation by remember { mutableStateOf(false) }
 
-    var showAddDialog by remember { mutableStateOf(false) }
-    var editingTransaction by remember { mutableStateOf<InvTransactionResponse?>(null) }
-    var showErrorDialog by remember { mutableStateOf(false) }
-    var showSuccessDialog by remember { mutableStateOf(false) }
-
-    // Form states
-    var transactionId by remember { mutableStateOf("") }
-    var transactionName by remember { mutableStateOf("") }
-    var fullname by remember { mutableStateOf("") }
-    var narration1 by remember { mutableStateOf("") }
-    var narration2 by remember { mutableStateOf("") }
-    var narration3 by remember { mutableStateOf("") }
-    var displayOrder by remember { mutableStateOf("") }
-    var printType by remember { mutableStateOf("Thermal") }
-    var taxEnabled by remember { mutableStateOf(false) }
-    var vatInclude by remember { mutableStateOf(false) }
-    var categoryGroup by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf(true) }
-    var isActiveState by remember { mutableStateOf(true) }
-    var selectedVoucherType by remember { mutableStateOf<TblVoucherResponse?>(null) }
+    // Filter transactions based on search query
+    val filteredTransactions = remember(transactions, searchQuery) {
+        transactions.filter { transaction ->
+            searchQuery.isBlank() ||
+            (transaction.transactionName ?: "").lowercase().contains(searchQuery.lowercase()) ||
+            (transaction.fullname ?: "").lowercase().contains(searchQuery.lowercase()) ||
+            (transaction.transactionGroup?.voucher_name ?: "").lowercase().contains(searchQuery.lowercase()) ||
+            (transaction.categoryGroup ?: "").lowercase().contains(searchQuery.lowercase()) ||
+            (transaction.transactionId ?: "").lowercase().contains(searchQuery.lowercase())
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.loadTransactions()
         viewModel.loadVoucherTypes()
     }
 
-    // Observe error message
-    LaunchedEffect(errorMessage) {
-        if (errorMessage != null) {
-            showErrorDialog = true
-        }
-    }
-
-    // Observe success message
-    LaunchedEffect(successMessage) {
+    LaunchedEffect(successMessage, errorMessage) {
         if (successMessage != null) {
-            showSuccessDialog = true
+            if (successMessage!!.contains("successfully")) {
+                success = true
+            } else {
+                failed = true
+            }
+        } else if (errorMessage != null) {
+            failed = true
         }
     }
 
-    // Get voucher types from viewModel
-    val voucherTypes by viewModel.voucherTypes.collectAsStateWithLifecycle()
+    // Back handler with confirmation
+    BackHandler {
+        if (showBackConfirmation) {
+            // Handled by dialog
+        } else {
+            navController.navigate("dashboard") {
+                popUpTo("dashboard") { inclusive = true }
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Transaction Management", color = SurfaceLight) },
                 navigationIcon = {
+                    IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                        Icon(Icons.Default.Menu, contentDescription = "Menu", tint = SurfaceLight)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen),
+                actions = {
                     IconButton(onClick = {
-                        scope.launch { drawerState.open() }
+                        scope.launch {
+                            viewModel.loadTransactions()
+                            viewModel.loadVoucherTypes()
+                        }
+                    }) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = SurfaceLight)
+                    }
+                    IconButton(onClick = {
+                        if (searchMode) {
+                            searchMode = false
+                            searchQuery = ""
+                        } else {
+                            searchMode = true
+                        }
                     }) {
                         Icon(
-                            Icons.Default.Menu, contentDescription = "Menu",
+                            imageVector = if (searchMode) Icons.Default.Close else Icons.Default.Search,
+                            contentDescription = "Search",
                             tint = SurfaceLight
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen),
                 windowInsets = WindowInsets(0.dp)
             )
         },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
-                    scope.launch {
-                        try {
-                            val nextCode = viewModel.getNextTransactionCode()
-
-                            editingTransaction = null
-                            transactionId = nextCode
-                            transactionName = ""
-                            fullname = ""
-                            narration1 = ""
-                            narration2 = ""
-                            narration3 = ""
-                            displayOrder = ""
-                            printType = "Thermal"
-                            taxEnabled = false
-                            vatInclude = false
-                            categoryGroup = ""
-                            status = true
-                            isActiveState = true
-                            selectedVoucherType = null
-                            showAddDialog = true
-                        } catch (e: Exception) {
-                            Toast.makeText(context, "Error pre-filling data: ${e.message}", Toast.LENGTH_SHORT).show()
-                        }
-                    }
+                    navController.navigate("inv_transaction_add_edit")
                 },
                 containerColor = PrimaryGreen,
                 contentColor = SurfaceLight
             ) {
                 Icon(Icons.Default.Add, contentDescription = "Add Transaction")
+            }
+        },
+        bottomBar = {
+            BottomAppBar(
+                containerColor = PrimaryGreen,
+                contentColor = SurfaceLight,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = "Total: ${filteredTransactions.size}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     ) { padding ->
@@ -148,7 +160,30 @@ fun InvTransactionScreen(
                 }
                 is InvTransactionViewModel.UiState.Success -> {
                     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                        items(state.transactions) { transaction ->
+                        if (searchMode) {
+                            item {
+                                OutlinedTextField(
+                                    value = searchQuery,
+                                    onValueChange = {
+                                        searchQuery = it
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .focusRequester(searchFocusRequester),
+                                    placeholder = { Text("Search Transactions") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Search,
+                                            contentDescription = "Search Icon"
+                                        )
+                                    },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search)
+                                )
+                            }
+                        }
+
+                        items(filteredTransactions) { transaction ->
                             Card(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -158,7 +193,7 @@ fun InvTransactionScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text("${transaction.transactionId ?: ""} - ${transaction.transactionName ?: "No Name"}", fontWeight = FontWeight.Bold)
+                                        Text("${transaction.transactionId ?: ""} - ${transaction.transactionName ?: "No Name"}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                         Text("Full Name: ${transaction.fullname ?: ""}", style = MaterialTheme.typography.bodyMedium)
                                         Text("Group: ${transaction.transactionGroup?.voucher_name ?: "N/A"}", style = MaterialTheme.typography.bodySmall)
                                         Text("Category: ${transaction.categoryGroup ?: "N/A"}", style = MaterialTheme.typography.bodySmall)
@@ -170,22 +205,7 @@ fun InvTransactionScreen(
                                         Text("Status: ${if(transaction.status == true) "Active" else "Inactive"} | Active: ${if(transaction.isActive == true) "Yes" else "No"}", style = MaterialTheme.typography.bodySmall)
                                     }
                                     IconButton(onClick = {
-                                        editingTransaction = transaction
-                                        transactionId = transaction.transactionId ?: ""
-                                        transactionName = transaction.transactionName ?: ""
-                                        fullname = transaction.fullname ?: ""
-                                        narration1 = transaction.narration1 ?: ""
-                                        narration2 = transaction.narration2 ?: ""
-                                        narration3 = transaction.narration3 ?: ""
-                                        displayOrder = transaction.displayOrder?.toString() ?: ""
-                                        printType = transaction.printType ?: "Thermal"
-                                        taxEnabled = transaction.tax ?: false
-                                        vatInclude = transaction.vatInclude ?: false
-                                        categoryGroup = transaction.categoryGroup ?: ""
-                                        status = transaction.status ?: true
-                                        isActiveState = transaction.isActive ?: true
-                                        selectedVoucherType = transaction.transactionGroup
-                                        showAddDialog = true
+                                        navController.navigate("inv_transaction_add_edit/${transaction.transactionId}")
                                     }) {
                                         Icon(Icons.Default.Edit, contentDescription = "Edit", tint = Color.Gray)
                                     }
@@ -213,247 +233,56 @@ fun InvTransactionScreen(
         }
     }
 
-    if (showAddDialog) {
+    if (success) {
+        SuccessDialogWithButton(
+            title = "Success",
+            description = successMessage.toString(),
+            onClick = {
+                success = false
+                viewModel.loadTransactions()
+                viewModel.loadVoucherTypes()
+                viewModel.clearMessages()
+            },
+            onDismiss = { success = false },
+            isError = false
+        )
+    }
+
+    if (failed) {
+        SuccessDialogWithButton(
+            title = "Failure",
+            description = errorMessage.toString(),
+            onClick = {
+                failed = false
+                viewModel.loadTransactions()
+                viewModel.loadVoucherTypes()
+                viewModel.clearMessages()
+            },
+            onDismiss = { failed = false },
+            isError = true
+        )
+    }
+
+    // Back confirmation dialog
+    if (showBackConfirmation) {
         AlertDialog(
-            onDismissRequest = {
-                showAddDialog = false
-                editingTransaction = null
-                transactionId = ""
-                transactionName = ""
-                fullname = ""
-                narration1 = ""
-                narration2 = ""
-                narration3 = ""
-                displayOrder = ""
-                printType = "Thermal"
-                taxEnabled = false
-                vatInclude = false
-                categoryGroup = ""
-                status = true
-                isActiveState = true
-                selectedVoucherType = null
-            },
-            title = { Text(if (editingTransaction == null) "Add Transaction" else "Edit Transaction") },
-            text = {
-                val scrollState = rememberScrollState()
-                Column(modifier = Modifier.fillMaxWidth().verticalScroll(scrollState), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = transactionId, onValueChange = {}, label = { Text("Transaction ID") }, readOnly = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = transactionName, onValueChange = { transactionName = it }, label = { Text("Transaction Name") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = fullname, onValueChange = { fullname = it }, label = { Text("Full Name") }, modifier = Modifier.fillMaxWidth())
-
-                    var groupExpanded by remember { mutableStateOf(false) }
-                    ExposedDropdownMenuBox(
-                        expanded = groupExpanded,
-                        onExpandedChange = { groupExpanded = it }
-                    ) {
-                        OutlinedTextField(
-                            value = selectedVoucherType?.voucher_name ?: "Select Transaction Group",
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Transaction Group") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = groupExpanded) },
-                            modifier = Modifier.menuAnchor().fillMaxWidth()
-                        )
-                        ExposedDropdownMenu(
-                            expanded = groupExpanded,
-                            onDismissRequest = { groupExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("None (Empty)") },
-                                onClick = {
-                                    selectedVoucherType = null
-                                    groupExpanded = false
-                                }
-                            )
-                            voucherTypes.forEach { type ->
-                                DropdownMenuItem(
-                                    text = { Text(type.voucher_name) },
-                                    onClick = {
-                                        selectedVoucherType = type
-                                        groupExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    var categoryExpanded by remember { mutableStateOf(false) }
-                    ExposedDropdownMenuBox(
-                        expanded = categoryExpanded,
-                        onExpandedChange = { categoryExpanded = it }
-                    ) {
-                        OutlinedTextField(
-                            value = categoryGroup,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Category Group") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
-                            modifier = Modifier.menuAnchor().fillMaxWidth()
-                        )
-                        ExposedDropdownMenu(
-                            expanded = categoryExpanded,
-                            onDismissRequest = { categoryExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("None (Empty)") },
-                                onClick = {
-                                    categoryGroup = ""
-                                    categoryExpanded = false
-                                }
-                            )
-                        }
-                    }
-
-                    var printTypeExpanded by remember { mutableStateOf(false) }
-                    val printOptions = listOf("Thermal", "Laser", "DotMatrix")
-                    ExposedDropdownMenuBox(
-                        expanded = printTypeExpanded,
-                        onExpandedChange = { printTypeExpanded = it }
-                    ) {
-                        OutlinedTextField(
-                            value = printType,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Print Type") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = printTypeExpanded) },
-                            modifier = Modifier.menuAnchor().fillMaxWidth()
-                        )
-                        ExposedDropdownMenu(
-                            expanded = printTypeExpanded,
-                            onDismissRequest = { printTypeExpanded = false }
-                        ) {
-                            printOptions.forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(option) },
-                                    onClick = {
-                                        printType = option
-                                        printTypeExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    OutlinedTextField(value = narration1, onValueChange = { narration1 = it }, label = { Text("Narration 1") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = narration2, onValueChange = { narration2 = it }, label = { Text("Narration 2") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = narration3, onValueChange = { narration3 = it }, label = { Text("Narration 3") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(
-                        value = displayOrder,
-                        onValueChange = { displayOrder = it },
-                        label = { Text("Display Order") },
-                        modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
-                    )
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = taxEnabled, onCheckedChange = { taxEnabled = it })
-                        Text("Tax Enabled")
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = vatInclude, onCheckedChange = { vatInclude = it })
-                        Text("VAT Included")
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = status, onCheckedChange = { status = it })
-                        Text("Status (Active)")
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = isActiveState, onCheckedChange = { isActiveState = it })
-                        Text("Is Active")
-                    }
-                }
-            },
+            onDismissRequest = { showBackConfirmation = false },
+            title = { Text("Confirm Go Back") },
+            text = { Text("Are you sure you want to go back? Any unsaved changes will be lost.") },
             confirmButton = {
-                Button(
-                    onClick = {
-                        val request = InvTransactionRequest(
-                            transactionId = transactionId,
-                            transactionName = transactionName,
-                            fullname = fullname,
-                            narration1 = narration1,
-                            narration2 = narration2,
-                            narration3 = narration3,
-                            displayOrder = displayOrder.toIntOrNull() ?: 0,
-                            printType = printType,
-                            tax = taxEnabled,
-                            vatInclude = vatInclude,
-                            categoryGroup = categoryGroup,
-                            status = status,
-                            transactionGroupId = selectedVoucherType?.voucher_id ?: "",
-                            isActive = isActiveState
-                        )
-                        if (editingTransaction == null) {
-                            scope.launch { viewModel.addTransaction(request) }
-                        } else {
-                            scope.launch { viewModel.updateTransaction(request) }
-                        }
-                        showAddDialog = false
-                        editingTransaction = null
-                        transactionId = ""
-                        transactionName = ""
-                        fullname = ""
-                        narration1 = ""
-                        narration2 = ""
-                        narration3 = ""
-                        displayOrder = ""
-                        printType = "Thermal"
-                        taxEnabled = false
-                        vatInclude = false
-                        categoryGroup = ""
-                        status = true
-                        isActiveState = true
-                        selectedVoucherType = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
-                ) {
-                    Text("Save")
+                Button(onClick = {
+                    showBackConfirmation = false
+                    navController.navigate("dashboard") {
+                        popUpTo("dashboard") { inclusive = true }
+                    }
+                }) {
+                    Text("Yes, Go Back")
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    showAddDialog = false
-                    editingTransaction = null
-                    transactionId = ""
-                    transactionName = ""
-                    fullname = ""
-                    narration1 = ""
-                    narration2 = ""
-                    narration3 = ""
-                    displayOrder = ""
-                    printType = "Thermal"
-                    taxEnabled = false
-                    vatInclude = false
-                    categoryGroup = ""
-                    status = true
-                    isActiveState = true
-                    selectedVoucherType = null
-                }) {
+                TextButton(onClick = { showBackConfirmation = false }) {
                     Text("Cancel")
                 }
-            }
-        )
-    }
-
-    // Error dialog
-    if (showErrorDialog) {
-        SuccessDialogWithButton(
-            title = "Error",
-            description = errorMessage ?: "An error occurred",
-            onClick = {
-                showErrorDialog = false
-                viewModel.clearMessages()
-            }
-        )
-    }
-
-    // Success dialog
-    if (showSuccessDialog) {
-        SuccessDialogWithButton(
-            title = "Success",
-            description = successMessage ?: "Operation completed successfully",
-            onClick = {
-                showSuccessDialog = false
-                viewModel.clearMessages()
             }
         )
     }

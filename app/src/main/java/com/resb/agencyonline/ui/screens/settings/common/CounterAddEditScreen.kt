@@ -188,17 +188,6 @@ fun CounterAddEditScreen(
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            FormTextField(
-                value = if (isEdit) counterCode else "",
-                onValueChange = {},
-                label = "Counter ID",
-                focusRequester = focusRequesters["counterId"]!!,
-                nextFocusRequester = focusRequesters["name"],
-                readOnly = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                scrollState = scrollState,
-                scope = scope
-            )
 
             FormTextField(
                 value = counterName,

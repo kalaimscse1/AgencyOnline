@@ -427,7 +427,7 @@ fun MenuItemAddEditScreen(
             )
 
             StringDropdown(
-                options = listOf("YES", "NO"),
+                options = listOf("NO", "YES"),
                 selectedOption = rateLock,
                 onOptionSelected = { rateLock = it },
                 label = "Rate Lock",

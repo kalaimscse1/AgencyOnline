@@ -53,7 +53,8 @@ class CustomerGroupSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val tenantId = sessionManager.getCompanyCode() ?: ""
-                val response = apiService.createCustomerGroup(group, tenantId)
+                val nextCode = apiService.getNextCustomerCode(sessionManager.getCompanyCode()?:"").body()?.get("nextCode")
+                val response = apiService.createCustomerGroup(group.copy(customer_group_id = nextCode ?:""), tenantId)
                 if (!response.isSuccessful) {
                     throw IllegalStateException("Unable to save customer group")
                 }

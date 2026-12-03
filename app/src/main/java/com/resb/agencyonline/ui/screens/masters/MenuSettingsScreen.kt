@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -67,6 +68,7 @@ fun MenuSettingsScreen(
     var searchMode by remember { mutableStateOf(false) }
     val searchFocusRequester = remember { FocusRequester() }
     val focusRequester = remember { FocusRequester() }
+    var menutoDelete by remember { mutableStateOf<Menu?>(null) }
 
     LaunchedEffect(Unit) {
         viewModel.getOrderBy()
@@ -116,6 +118,14 @@ fun MenuSettingsScreen(
                     }) {
                         Icon(
                             Icons.Default.Add, contentDescription = "Add Category Group",
+                            tint = SurfaceLight
+                        )
+                    }
+                    IconButton(onClick = {
+                        viewModel.loadMenus()
+                    }) {
+                        Icon(
+                            Icons.Default.Refresh, contentDescription = "Refresh",
                             tint = SurfaceLight
                         )
                     }
@@ -221,10 +231,9 @@ fun MenuSettingsScreen(
                                 MenuCard(
                                     menu = menu,
                                     onEdit = { navController.navigate("menu_add_edit/${menu.menu_id}") },
-                                    onDelete = {
-                                        scope.launch {
-                                            viewModel.deleteMenu(menu.menu_id)
-                                        }
+                                    onDelete = { menu ->
+                                        menutoDelete = menu
+
                                     }
                                 )
                             }
@@ -244,6 +253,31 @@ fun MenuSettingsScreen(
                     }
                 }
             }
+
+        menutoDelete?.let { menu ->
+            AlertDialog(
+                onDismissRequest = { menutoDelete = null },
+                title = { Text("Confirm Delete") },
+                text = { Text("Are you sure you want to delete Item Group '${menu.menu_name}'?") },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                                viewModel.deleteMenu(menu.menu_id)
+                            menutoDelete = null
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Text("Confirm")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { menutoDelete = null }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+
+        }
 
             if (sucess) {
                 SuccessDialogWithButton(
@@ -275,7 +309,7 @@ fun MenuSettingsScreen(
 fun MenuCard(
     menu: Menu,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: (Menu) -> Unit
 ) {
     MobileOptimizedCard(
         modifier = Modifier.fillMaxWidth()
@@ -306,7 +340,7 @@ fun MenuCard(
                         tint = BluePrimary
                     )
                 }
-                IconButton(onClick = onDelete) {
+                IconButton(onClick = {onDelete(menu)}) {
                     Icon(
                         Icons.Default.Delete,
                         contentDescription = "Delete",

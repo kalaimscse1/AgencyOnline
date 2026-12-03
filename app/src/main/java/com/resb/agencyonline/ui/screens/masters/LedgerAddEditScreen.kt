@@ -50,6 +50,7 @@ fun LedgerAddEditScreen(
     ledgerId: String = ""
 ) {
     val ledgerState by viewModel.ledgerState.collectAsStateWithLifecycle()
+    val ledgers by viewModel.ledgers.collectAsStateWithLifecycle()
     val groups by viewModel.group.collectAsStateWithLifecycle()
     val order by viewModel.orderBy.collectAsStateWithLifecycle()
     val msg by viewModel.msg.collectAsStateWithLifecycle()
@@ -194,11 +195,9 @@ fun LedgerAddEditScreen(
     }
 
     // Load ledger data if editing
-    LaunchedEffect(ledgerId, ledgerState) {
+    LaunchedEffect(ledgerId, ledgers) {
         if (isEdit && ledgerId.isNotBlank()) {
-            val state = ledgerState
-            if (state is LedgerViewModel.LedgerUiState.Success) {
-                val foundLedger = state.ledgers.find { it.ledger_id == ledgerId }
+                val foundLedger = ledgers.find { it.ledger_id == ledgerId }
                 if (foundLedger != null) {
                     ledger = foundLedger
                     ledgerCode = foundLedger.ledger_id
@@ -227,7 +226,8 @@ fun LedgerAddEditScreen(
                     isDefault = foundLedger.is_default
                     isActive = foundLedger.is_active
                     dueDate = foundLedger.due_date
-                }
+                    hasChanges = false
+
             }
         }
     }
@@ -235,6 +235,7 @@ fun LedgerAddEditScreen(
     // Load dropdown data when screen opens
     LaunchedEffect(Unit) {
         viewModel.getGroups()
+        viewModel.loadLedgers()
         viewModel.getOrderBy()
         focusRequesters["ledgerName"]?.requestFocus()
     }

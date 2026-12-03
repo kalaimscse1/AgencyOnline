@@ -1,24 +1,26 @@
 package com.resb.agencyonline.ui.screens.settings.inventory
 
-import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.Scheme
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
@@ -31,42 +33,56 @@ import kotlinx.coroutines.launch
 fun SchemeScreen(
     onBack: () -> Unit,
     drawerState: DrawerState,
+    navController: NavHostController,
     viewModel: SchemeViewModel = hiltViewModel()
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val schemes by viewModel.schemes.collectAsStateWithLifecycle()
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
     val successMessage by viewModel.successMessage.collectAsStateWithLifecycle()
+    var success by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var searchMode by remember { mutableStateOf(false) }
+    val searchFocusRequester = remember { FocusRequester() }
+    var showBackConfirmation by remember { mutableStateOf(false) }
 
-    var showAddDialog by remember { mutableStateOf(false) }
-    var editingScheme by remember { mutableStateOf<Scheme?>(null) }
-    var showErrorDialog by remember { mutableStateOf(false) }
-    var showSuccessDialog by remember { mutableStateOf(false) }
-
-    // Form states
-    var schemeId by remember { mutableStateOf("") }
-    var schemeName by remember { mutableStateOf("") }
-    var fullName by remember { mutableStateOf("") }
-    var profit by remember { mutableStateOf("") }
-    var tamilText by remember { mutableStateOf("") }
-    var displayOrder by remember { mutableStateOf("") }
+    // Filter schemes based on search query
+    val filteredSchemes = remember(schemes, searchQuery) {
+        schemes.filter { scheme ->
+            searchQuery.isBlank() ||
+            scheme.scheme_name.lowercase().contains(searchQuery.lowercase()) ||
+            scheme.full_name.lowercase().contains(searchQuery.lowercase()) ||
+            scheme.tamil_text.lowercase().contains(searchQuery.lowercase()) ||
+            scheme.scheme_id.lowercase().contains(searchQuery.lowercase())
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.loadSchemes()
     }
 
-    // Observe error message
-    LaunchedEffect(errorMessage) {
-        if (errorMessage != null) {
-            showErrorDialog = true
+    LaunchedEffect(successMessage, errorMessage) {
+        if (successMessage != null) {
+            if (successMessage!!.contains("successfully")) {
+                success = true
+            } else {
+                failed = true
+            }
+        } else if (errorMessage != null) {
+            failed = true
         }
     }
 
-    // Observe success message
-    LaunchedEffect(successMessage) {
-        if (successMessage != null) {
-            showSuccessDialog = true
+    // Back handler with confirmation
+    BackHandler {
+        if (showBackConfirmation) {
+            // Handled by dialog
+        } else {
+            navController.navigate("dashboard") {
+                popUpTo("dashboard") { inclusive = true }
+            }
         }
     }
 
@@ -75,43 +91,57 @@ fun SchemeScreen(
             TopAppBar(
                 title = { Text("Scheme", color = SurfaceLight) },
                 navigationIcon = {
+                    IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                        Icon(Icons.Default.Menu, contentDescription = "Menu", tint = SurfaceLight)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen),
+                actions = {
                     IconButton(onClick = {
-                        scope.launch { drawerState.open() }
+                        scope.launch { viewModel.loadSchemes() }
+                    }) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = SurfaceLight)
+                    }
+                    IconButton(onClick = {
+                        if (searchMode) {
+                            searchMode = false
+                            searchQuery = ""
+                        } else {
+                            searchMode = true
+                        }
                     }) {
                         Icon(
-                            Icons.Default.Menu, contentDescription = "Menu",
+                            imageVector = if (searchMode) Icons.Default.Close else Icons.Default.Search,
+                            contentDescription = "Search",
                             tint = SurfaceLight
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen),
                 windowInsets = WindowInsets(0.dp)
             )
         },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
-                    scope.launch {
-                        try {
-                            val nextCode = viewModel.getNextSchemeCode()
-
-                            editingScheme = null
-                            schemeId = nextCode
-                            schemeName = ""
-                            fullName = ""
-                            profit = ""
-                            tamilText = ""
-                            displayOrder = ""
-                            showAddDialog = true
-                        } catch (e: Exception) {
-                            Toast.makeText(context, "Error fetching next code: ${e.message}", Toast.LENGTH_SHORT).show()
-                        }
-                    }
+                    navController.navigate("scheme_add_edit")
                 },
                 containerColor = PrimaryGreen,
                 contentColor = SurfaceLight
             ) {
                 Icon(Icons.Default.Add, contentDescription = "Add Scheme")
+            }
+        },
+        bottomBar = {
+            BottomAppBar(
+                containerColor = PrimaryGreen,
+                contentColor = SurfaceLight,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = "Total: ${filteredSchemes.size}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     ) { padding ->
@@ -122,7 +152,30 @@ fun SchemeScreen(
                 }
                 is SchemeViewModel.UiState.Success -> {
                     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                        items(state.schemes) { scheme ->
+                        if (searchMode) {
+                            item {
+                                OutlinedTextField(
+                                    value = searchQuery,
+                                    onValueChange = {
+                                        searchQuery = it
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .focusRequester(searchFocusRequester),
+                                    placeholder = { Text("Search Schemes") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Search,
+                                            contentDescription = "Search Icon"
+                                        )
+                                    },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search)
+                                )
+                            }
+                        }
+
+                        items(filteredSchemes) { scheme ->
                             Card(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -137,14 +190,7 @@ fun SchemeScreen(
                                         Text("Profit: ${scheme.profit}%", style = MaterialTheme.typography.bodyMedium, color = PrimaryGreen)
                                     }
                                     IconButton(onClick = {
-                                        editingScheme = scheme
-                                        schemeId = scheme.scheme_id
-                                        schemeName = scheme.scheme_name
-                                        fullName = scheme.full_name
-                                        profit = scheme.profit.toString()
-                                        tamilText = scheme.tamil_text
-                                        displayOrder = scheme.display_order.toString()
-                                        showAddDialog = true
+                                        navController.navigate("scheme_add_edit/${scheme.scheme_id}")
                                     }) {
                                         Icon(Icons.Default.Edit, contentDescription = "Edit", tint = Color.Gray)
                                     }
@@ -172,96 +218,54 @@ fun SchemeScreen(
         }
     }
 
-    if (showAddDialog) {
+    if (success) {
+        SuccessDialogWithButton(
+            title = "Success",
+            description = successMessage.toString(),
+            onClick = {
+                success = false
+                viewModel.loadSchemes()
+                viewModel.clearMessages()
+            },
+            onDismiss = { success = false },
+            isError = false
+        )
+    }
+
+    if (failed) {
+        SuccessDialogWithButton(
+            title = "Failure",
+            description = errorMessage.toString(),
+            onClick = {
+                failed = false
+                viewModel.loadSchemes()
+                viewModel.clearMessages()
+            },
+            onDismiss = { failed = false },
+            isError = true
+        )
+    }
+
+    // Back confirmation dialog
+    if (showBackConfirmation) {
         AlertDialog(
-            onDismissRequest = {
-                showAddDialog = false
-                editingScheme = null
-                schemeId = ""
-                schemeName = ""
-                fullName = ""
-                profit = ""
-                tamilText = ""
-                displayOrder = ""
-            },
-            title = { Text(if (editingScheme == null) "Add Scheme" else "Edit Scheme") },
-            text = {
-                Column {
-                    OutlinedTextField(value = schemeId, onValueChange = {}, label = { Text("Scheme ID") }, readOnly = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = schemeName, onValueChange = { schemeName = it }, label = { Text("Scheme Name") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = fullName, onValueChange = { fullName = it }, label = { Text("Full Name") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = profit, onValueChange = { profit = it }, label = { Text("Profit (%)") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = tamilText, onValueChange = { tamilText = it }, label = { Text("Tamil Text") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = displayOrder, onValueChange = { displayOrder = it }, label = { Text("Display Order") }, modifier = Modifier.fillMaxWidth())
-                }
-            },
+            onDismissRequest = { showBackConfirmation = false },
+            title = { Text("Confirm Go Back") },
+            text = { Text("Are you sure you want to go back? Any unsaved changes will be lost.") },
             confirmButton = {
-                Button(
-                    onClick = {
-                        val scheme = Scheme(
-                            scheme_id = schemeId,
-                            scheme_name = schemeName,
-                            full_name = fullName,
-                            profit = profit.toDoubleOrNull() ?: 0.0,
-                            tamil_text = tamilText,
-                            display_order = displayOrder.toIntOrNull() ?: 0
-                        )
-                        if (editingScheme == null) {
-                            scope.launch { viewModel.addScheme(scheme) }
-                        } else {
-                            scope.launch { viewModel.updateScheme(scheme) }
-                        }
-                        showAddDialog = false
-                        editingScheme = null
-                        schemeId = ""
-                        schemeName = ""
-                        fullName = ""
-                        profit = ""
-                        tamilText = ""
-                        displayOrder = ""
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
-                ) {
-                    Text("Save")
+                Button(onClick = {
+                    showBackConfirmation = false
+                    navController.navigate("dashboard") {
+                        popUpTo("dashboard") { inclusive = true }
+                    }
+                }) {
+                    Text("Yes, Go Back")
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    showAddDialog = false
-                    editingScheme = null
-                    schemeId = ""
-                    schemeName = ""
-                    fullName = ""
-                    profit = ""
-                    tamilText = ""
-                    displayOrder = ""
-                }) {
+                TextButton(onClick = { showBackConfirmation = false }) {
                     Text("Cancel")
                 }
-            }
-        )
-    }
-
-    // Error dialog
-    if (showErrorDialog) {
-        SuccessDialogWithButton(
-            title = "Error",
-            description = errorMessage ?: "An error occurred",
-            onClick = {
-                showErrorDialog = false
-                viewModel.clearMessages()
-            }
-        )
-    }
-
-    // Success dialog
-    if (showSuccessDialog) {
-        SuccessDialogWithButton(
-            title = "Success",
-            description = successMessage ?: "Operation completed successfully",
-            onClick = {
-                showSuccessDialog = false
-                viewModel.clearMessages()
             }
         )
     }

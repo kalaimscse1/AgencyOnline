@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -162,6 +163,14 @@ fun MenuItemSettingsScreen(
                         ))
                     }) {
                         Icon(Icons.Default.FileUpload, contentDescription = "Import", tint = SurfaceLight)
+                    }
+                    IconButton(onClick = {
+                        viewModel.loadMenuItems()
+                    }) {
+                        Icon(
+                            Icons.Default.Refresh, contentDescription = "Refresh",
+                            tint = SurfaceLight
+                        )
                     }
                     IconButton(onClick = {
                         if (searchMode) {

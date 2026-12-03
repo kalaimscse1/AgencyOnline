@@ -196,16 +196,29 @@ class MenuItemSettingsViewModel @Inject constructor(
     fun deleteMenuItem(menuItemId: String) {
         viewModelScope.launch {
             try {
-                val response = menuItemRepository.deleteMenuItem(menuItemId)
-                when (response.code()) {
-                    in 200..299 -> {
+                if (sessionManager.getInventorySetting()?.batch==true){
+                    val response = menuItemRepository.deleteMenuItem(menuItemId)
+                    when (response.code()) {
+                        in 200..299 -> {
+                            loadMenuItems()
+                            _successMessage.value = "Menu item deleted successfully"
+                        }
+                        else -> {
+                            _errorMessage.value = response.errorBody()?.string()
+                        }
+                    }
+                }
+                else{
+                    val response = menuItemRepository.deleteMenuItemForBatch(menuItemId)
+                    if (response.isSuccessful)
+                    {
                         loadMenuItems()
                         _successMessage.value = "Menu item deleted successfully"
-                    }
-                    else -> {
+                    }else{
                         _errorMessage.value = response.errorBody()?.string()
                     }
                 }
+
             } catch (e: Exception) {
                 _uiState.value =
                     MenuItemSettingsUiState.Error(e.message ?: "Failed to delete menu item")

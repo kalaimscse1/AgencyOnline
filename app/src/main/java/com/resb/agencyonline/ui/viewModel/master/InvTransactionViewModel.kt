@@ -123,4 +123,15 @@ class InvTransactionViewModel @Inject constructor(
         _errorMessage.value = null
         _successMessage.value = null
     }
+
+    // Real-time check if transaction name exists
+    suspend fun checkTransactionExists(name: String): Boolean {
+        try {
+            val checkResponse: com.resb.agencyonline.model.ApiResponse<Boolean> = invTransactionRepository.checkInvTransactionExists(name)
+            // Returns true if exists, false if not exists
+            return checkResponse.success && checkResponse.data == true
+        } catch (e: Exception) {
+            return false
+        }
+    }
 }

@@ -90,6 +90,15 @@ import com.resb.agencyonline.ui.screens.settings.common.PrinterAddEditScreen
 import com.resb.agencyonline.ui.screens.settings.common.*
 import com.resb.agencyonline.ui.screens.settings.common.printer.*
 import com.resb.agencyonline.ui.screens.settings.inventory.*
+import com.resb.agencyonline.ui.screens.settings.inventory.DebtorAddEditScreen
+import com.resb.agencyonline.ui.screens.settings.inventory.GodownAddEditScreen
+import com.resb.agencyonline.ui.screens.settings.inventory.InvAreaGroupAddEditScreen
+import com.resb.agencyonline.ui.screens.settings.inventory.InvAreaAddEditScreen
+import com.resb.agencyonline.ui.screens.settings.inventory.InvTransactionAddEditScreen
+import com.resb.agencyonline.ui.screens.settings.inventory.SchemeDetailsAddEditScreen
+import com.resb.agencyonline.ui.screens.settings.inventory.SchemeAddEditScreen
+import com.resb.agencyonline.ui.screens.settings.inventory.VehicleGroupAddEditScreen
+import com.resb.agencyonline.ui.screens.settings.inventory.VehicleAddEditScreen
 import com.resb.agencyonline.ui.screens.support.SupportScreen
 import com.resb.agencyonline.ui.screens.stockJournal.StockJournalEditScreen
 import com.resb.agencyonline.ui.screens.stockJournal.StockJournalListScreen
@@ -1690,7 +1699,8 @@ fun AppNavigation(
                 onBack = { navController.popBackStack() },
                 apiService = apiService,
                 sessionManager = sessionManager,
-                drawerState = drawerState
+                drawerState = drawerState,
+                navController = navController
             )
         }
         composable("vehicle_group_setting") {
@@ -1698,7 +1708,8 @@ fun AppNavigation(
                 onBack = { navController.popBackStack() },
                 apiService = apiService,
                 sessionManager = sessionManager,
-                drawerState = drawerState
+                drawerState = drawerState,
+                navController = navController
             )
         }
         composable("godown_setting") {
@@ -1706,13 +1717,15 @@ fun AppNavigation(
                 onBack = { navController.popBackStack() },
                 apiService = apiService,
                 sessionManager = sessionManager,
-                drawerState = drawerState
+                drawerState = drawerState,
+                navController = navController
             )
         }
         composable("inv_transaction") {
             InvTransactionScreen(
                 onBack = { navController.popBackStack() },
-                drawerState = drawerState
+                drawerState = drawerState,
+                navController = navController
             )
         }
         composable("inv_transaction_setting") {
@@ -1724,7 +1737,8 @@ fun AppNavigation(
         composable("scheme") {
             SchemeScreen(
                 onBack = { navController.popBackStack() },
-                drawerState = drawerState
+                drawerState = drawerState,
+                navController = navController
             )
         }
         composable("scheme_details") {
@@ -1736,32 +1750,127 @@ fun AppNavigation(
         composable("debtor_setting") {
             DebtorScreen(
                 onBack = { navController.popBackStack() },
-                drawerState = drawerState
+                drawerState = drawerState,
+                navController = navController
             )
         }
         composable("inv_area_group") {
             InvAreaGroupScreen(
                 onBack = { navController.popBackStack() },
-                drawerState = drawerState
+                drawerState = drawerState,
+                navController = navController
             )
         }
         composable("inv_area") {
             InvAreaScreen(
                 onBack = { navController.popBackStack() },
-                drawerState = drawerState
+                drawerState = drawerState,
+                navController = navController
             )
         }
         composable("area_setting") {
             InvAreaScreen(
                 onBack = { navController.popBackStack() },
-                drawerState = drawerState
+                drawerState = drawerState,
+                navController = navController
             )
         }
         composable("table_setting") {
             InvAreaScreen(
                 onBack = { navController.popBackStack() },
-                drawerState = drawerState
+                drawerState = drawerState,
+                navController = navController
             )
+        }
+        composable("debtor_add_edit") {
+            DebtorAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "debtor_add_edit/{debtorId}",
+            arguments = listOf(navArgument("debtorId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val debtorId = backStackEntry.arguments?.getString("debtorId") ?: ""
+            DebtorAddEditScreen(navController = navController, debtorId = debtorId)
+        }
+        composable("godown_add_edit") {
+            GodownAddEditScreen(navController = navController, apiService = apiService, sessionManager = sessionManager)
+        }
+        composable(
+            route = "godown_add_edit/{godownId}",
+            arguments = listOf(navArgument("godownId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val godownId = backStackEntry.arguments?.getString("godownId") ?: ""
+            GodownAddEditScreen(navController = navController, apiService = apiService, sessionManager = sessionManager, godownId = godownId)
+        }
+        composable("inv_area_group_add_edit") {
+            InvAreaGroupAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "inv_area_group_add_edit/{groupId}",
+            arguments = listOf(navArgument("groupId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val groupId = backStackEntry.arguments?.getString("groupId") ?: ""
+            InvAreaGroupAddEditScreen(navController = navController, groupId = groupId)
+        }
+        composable("inv_area_add_edit") {
+            InvAreaAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "inv_area_add_edit/{areaId}",
+            arguments = listOf(navArgument("areaId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val areaId = backStackEntry.arguments?.getString("areaId") ?: ""
+            InvAreaAddEditScreen(navController = navController, areaId = areaId)
+        }
+        composable("inv_transaction_add_edit") {
+            InvTransactionAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "inv_transaction_add_edit/{transactionId}",
+            arguments = listOf(navArgument("transactionId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val transactionId = backStackEntry.arguments?.getString("transactionId") ?: ""
+            InvTransactionAddEditScreen(navController = navController, transactionId = transactionId)
+        }
+        composable("scheme_add_edit") {
+            SchemeAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "scheme_add_edit/{schemeId}",
+            arguments = listOf(navArgument("schemeId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val schemeId = backStackEntry.arguments?.getString("schemeId") ?: ""
+            SchemeAddEditScreen(navController = navController, schemeId = schemeId)
+        }
+        composable("scheme_details_add_edit") {
+            SchemeDetailsAddEditScreen(navController = navController)
+        }
+        composable(
+            route = "scheme_details_add_edit/{detailId}",
+            arguments = listOf(navArgument("detailId") { type = NavType.LongType; defaultValue = "0" })
+        ) { backStackEntry ->
+            val detailId = backStackEntry.arguments?.getLong("detailId") ?: 0L
+            SchemeDetailsAddEditScreen(navController = navController, detailId = detailId)
+        }
+        composable("vehicle_group_add_edit") {
+            VehicleGroupAddEditScreen(navController = navController, apiService = apiService, sessionManager = sessionManager)
+        }
+        composable(
+            route = "vehicle_group_add_edit/{groupId}",
+            arguments = listOf(navArgument("groupId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val groupId = backStackEntry.arguments?.getString("groupId") ?: ""
+            VehicleGroupAddEditScreen(navController = navController, apiService = apiService, sessionManager = sessionManager, groupId = groupId)
+        }
+        composable("vehicle_add_edit") {
+            VehicleAddEditScreen(navController = navController, apiService = apiService, sessionManager = sessionManager)
+        }
+        composable(
+            route = "vehicle_add_edit/{vehicleId}",
+            arguments = listOf(navArgument("vehicleId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            val vehicleId = backStackEntry.arguments?.getString("vehicleId") ?: ""
+            VehicleAddEditScreen(navController = navController, apiService = apiService, sessionManager = sessionManager, vehicleId = vehicleId)
         }
         composable("physical_stock") {
             PhysicalStockScreen(

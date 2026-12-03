@@ -103,7 +103,8 @@ class VoucherSettingsViewModel @Inject constructor(
                 )
                 if (checkResponse.success && checkResponse.data == true) {
                     // Does not exist, proceed with insert
-                    val newVoucher = voucherRepository.createVoucher(voucher)
+                    val nextCode = voucherRepository.getNextVoucherCode()
+                    val newVoucher = voucherRepository.createVoucher(voucher.copy(voucher_id = nextCode))
                     if (newVoucher != null) {
                         _successMessage.value = "Voucher added successfully"
                         loadVouchers()

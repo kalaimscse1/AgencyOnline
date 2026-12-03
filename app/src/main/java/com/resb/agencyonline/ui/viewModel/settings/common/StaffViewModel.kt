@@ -119,7 +119,8 @@ class StaffViewModel @Inject constructor(
                 val checkResponse: ApiResponse<Boolean> = staffRepository.checkStaffExists(staff.staff_name)
                 if (checkResponse.success && checkResponse.data == true) {
                     // Does not exist, proceed with insert
-                    staffRepository.insertStaff(staff)
+                    val nextCode = staffRepository.getNextStaffCode()
+                    staffRepository.insertStaff(staff.copy(staff_id = nextCode))
                     loadStaff()
                     _successMessage.value = "Staff added successfully"
                 } else {

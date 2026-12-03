@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -110,6 +111,14 @@ fun GroupScreen(
                     IconButton(onClick = { navController.navigate("group_add_edit") }) {
                         Icon(
                             Icons.Default.Add, contentDescription = "Add Group",
+                            tint = SurfaceLight
+                        )
+                    }
+                    IconButton(onClick = {
+                        viewModel.loadGroups()
+                    }) {
+                        Icon(
+                            Icons.Default.Refresh, contentDescription = "Refresh",
                             tint = SurfaceLight
                         )
                     }

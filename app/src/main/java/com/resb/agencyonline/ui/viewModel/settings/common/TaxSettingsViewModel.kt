@@ -79,15 +79,11 @@ class TaxSettingsViewModel @Inject constructor(
                 val checkResponse: ApiResponse<Boolean> = taxRepository.checkTaxExists(tax.tax_name)
                 if (checkResponse.success && checkResponse.data == true) {
                     // Does not exist, proceed with insert
-                    val currentTaxes = (_uiState.value as? UiState.Success)?.taxes ?: emptyList()
-                    val maxId = currentTaxes.mapNotNull { it.tax_id.toLongOrNull() }.maxOrNull() ?: 0L
-                    val nextId = (maxId + 1).toString()
+                    val nextCode = taxRepository.getNextTaxCode()
 
-                    val taxToInsert = if (tax.tax_id.isBlank() || tax.tax_id == "0") {
-                        tax.copy(tax_id = nextId)
-                    } else tax
 
-                    val newTax = taxRepository.createTax(taxToInsert)
+
+                    val newTax = taxRepository.createTax(tax.copy(tax_id = nextCode))
                     if (newTax != null) {
                         _successMessage.value = "Tax added successfully"
                         loadTaxes()
