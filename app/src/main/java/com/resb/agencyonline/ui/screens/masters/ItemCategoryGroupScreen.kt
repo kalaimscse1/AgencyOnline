@@ -142,9 +142,10 @@ fun ItemCategoryGroupScreen(
         },
         bottomBar = {
             BottomAppBar(
+                modifier = Modifier.height(30.dp),
                 containerColor = PrimaryGreen,
                 contentColor = SurfaceLight,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = "Total: ${filteredGroups.size}",
@@ -308,7 +309,7 @@ fun ItemCategoryGroupCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${group.item_cat_group_id} - ${group.item_cat_group_name}",
+                    text = group.item_cat_group_name,
                     style = MaterialTheme.typography.titleMedium
                 )
                 Text(

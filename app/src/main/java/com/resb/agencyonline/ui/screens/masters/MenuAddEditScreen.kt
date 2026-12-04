@@ -115,7 +115,7 @@ fun MenuAddEditScreen(
             scope.launch {
                 val result = viewModel.checkMenuExists(inputName)
                 nameExistsError = if (!result) {
-                    "Group name already exists"
+                    "Item Group name already exists"
                 } else {
                     null
                 }

@@ -143,9 +143,10 @@ fun GroupScreen(
         },
         bottomBar = {
             BottomAppBar(
+                modifier = Modifier.height(30.dp),
                 containerColor = PrimaryGreen,
                 contentColor = SurfaceLight,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = "Total: ${filteredGroups.size}",

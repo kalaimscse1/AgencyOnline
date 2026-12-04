@@ -99,10 +99,10 @@ class InvAreaViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 invAreaRepository.updateInvArea(request)
-                _successMessage.value = "Area updated successfully"
+                _successMessage.value = "Area modified successfully"
                 loadAreas()
             } catch (e: Exception) {
-                _errorMessage.value = e.message ?: "Failed to update area"
+                _errorMessage.value = e.message ?: "Failed to modify area"
             }
         }
     }

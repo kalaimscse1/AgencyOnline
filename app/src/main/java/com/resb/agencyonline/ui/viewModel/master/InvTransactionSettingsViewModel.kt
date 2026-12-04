@@ -110,10 +110,10 @@ class InvTransactionSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 invTransactionSettingsRepository.updateInvTransactionSetting(request)
-                _successMessage.value = "Transaction Setting updated successfully"
+                _successMessage.value = "Transaction Setting modified successfully"
                 loadSettings(request.transactionId ?: "")
             } catch (e: Exception) {
-                _errorMessage.value = e.message ?: "Failed to update transaction setting"
+                _errorMessage.value = e.message ?: "Failed to modify transaction setting"
             }
         }
     }

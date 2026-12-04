@@ -13,10 +13,12 @@ import javax.inject.Inject
 import com.resb.agencyonline.model.MenuCategoryRequest
 import com.resb.agencyonline.model.MenuCategoryResponse
 import com.resb.agencyonline.model.TblInvItemCategoryGroup
+import com.resb.agencyonline.ui.repository.master.ItemCategoryGroupRepository
 
 @HiltViewModel
 class MenuCategorySettingsViewModel @Inject constructor(
-    private val categoryRepository: MenuCategoryRepository
+    private val categoryRepository: MenuCategoryRepository,
+    private val itemCategoryGroupRepository: ItemCategoryGroupRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<UiState>(UiState.Loading)
@@ -27,6 +29,10 @@ class MenuCategorySettingsViewModel @Inject constructor(
 
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    // Separate state for group addition to avoid triggering success dialog in MenuCategoryAddEditScreen
+    private val _groupAddSuccess = MutableStateFlow<Boolean>(false)
+    val groupAddSuccess: StateFlow<Boolean> = _groupAddSuccess.asStateFlow()
 
     private val _itemCategoryGroup = MutableStateFlow<List<TblInvItemCategoryGroup>>(emptyList())
     val itemCategoryGroup: StateFlow<List<TblInvItemCategoryGroup>> = _itemCategoryGroup.asStateFlow()
@@ -118,10 +124,10 @@ class MenuCategorySettingsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 categoryRepository.updateCategory(menuCategoryRequest)
-                _errorMessage.value = "Item Category updated successfully"
+                _errorMessage.value = "Item Category modified successfully"
                 loadCategories()
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to update Item Category")
+                _uiState.value = UiState.Error(e.message ?: "Failed to modify Item Category")
             }
         }
     }
@@ -169,6 +175,28 @@ class MenuCategorySettingsViewModel @Inject constructor(
                 _uiState.value = UiState.Error(e.message ?: "Failed to getOrderBy")
             }
         }
+    }
+
+    // Add new Item Category Group
+    fun addItemCategoryGroup(group: TblInvItemCategoryGroup) {
+        viewModelScope.launch {
+            try {
+                val nextCode = itemCategoryGroupRepository.getNextCategoryGroupCode()
+                val response = itemCategoryGroupRepository.createItemCategoryGroup(group.copy(item_cat_group_id = nextCode))
+                if (response.isSuccessful) {
+                    _groupAddSuccess.value = true
+                    loadItemCategoryGroup()
+                } else {
+                    _errorMessage.value = "Failed to add Item Category Group: ${response.message()}"
+                }
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Failed to add Item Category Group"
+            }
+        }
+    }
+
+    fun resetGroupAddSuccess() {
+        _groupAddSuccess.value = false
     }
 
     // Real-time check if category name exists

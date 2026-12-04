@@ -110,10 +110,10 @@ class DebtorViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 debtorRepository.updateDebtor(request)
-                _successMessage.value = "Debtor updated successfully"
+                _successMessage.value = "Debtor modified successfully"
                 loadDebtors()
             } catch (e: Exception) {
-                _errorMessage.value = e.message ?: "Failed to update debtor"
+                _errorMessage.value = e.message ?: "Failed to modify debtor"
             }
         }
     }

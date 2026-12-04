@@ -99,10 +99,10 @@ class InvTransactionViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 invTransactionRepository.updateInvTransaction(request)
-                _successMessage.value = "Transaction updated successfully"
+                _successMessage.value = "Transaction modified successfully"
                 loadTransactions()
             } catch (e: Exception) {
-                _errorMessage.value = e.message ?: "Failed to update transaction"
+                _errorMessage.value = e.message ?: "Failed to modify transaction"
             }
         }
     }

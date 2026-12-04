@@ -24,9 +24,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -52,9 +54,31 @@ fun FormTextField(
     val interactionSource = remember { MutableInteractionSource() }
     var yPosition by remember { mutableFloatStateOf(0f) }
 
+    // Use TextFieldValue internally to control cursor position (keep at end of text)
+    val textFieldValue = remember { mutableStateOf(
+        TextFieldValue(
+            text = value,
+            selection = TextRange(value.length)
+        )
+    ) }
+
+    // Update internal TextFieldValue when external value changes
+    if (textFieldValue.value.text != value) {
+        textFieldValue.value = TextFieldValue(text = value, selection = androidx.compose.ui.text.TextRange(value.length))
+    }
+
     OutlinedTextField(
-        value = value,
-        onValueChange = if (readOnly) { _ -> } else onValueChange,
+        value = textFieldValue.value,
+        onValueChange = if (readOnly) { _ -> } else { newValue ->
+            // Keep cursor at end of text after each change
+            val updatedValue = TextFieldValue(
+                text = newValue.text,
+                selection = androidx.compose.ui.text.TextRange(newValue.text.length),
+                composition = newValue.composition
+            )
+            textFieldValue.value = updatedValue
+            onValueChange(newValue.text)
+        },
         label = { Text(label, color = Color.LightGray) },
         modifier = modifier
             .fillMaxWidth()

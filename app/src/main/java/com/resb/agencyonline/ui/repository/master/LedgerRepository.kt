@@ -63,7 +63,7 @@ class LedgerRepository @Inject constructor(
         }
     }
 
-    suspend fun deleteLedger(ledgerId: Int): Boolean {
+    suspend fun deleteLedger(ledgerId: String): Boolean {
         return try {
             apiService.deleteLedger(ledgerId, sessionManager.getCompanyCode()?:"").body()!!
         } catch (e: Exception) {

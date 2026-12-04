@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.resb.agencyonline.model.TblGroupDetails
+import com.resb.agencyonline.model.TblGroupRequest
 import com.resb.agencyonline.model.TblLedgerDetails
 import com.resb.agencyonline.model.TblLedgerRequest
 import com.resb.agencyonline.util.toSafeDouble
@@ -37,6 +38,10 @@ class LedgerViewModel @Inject constructor(
 
     private val _groups = MutableStateFlow< List<TblGroupDetails>>(emptyList())
     val group : StateFlow<List<TblGroupDetails>> = _groups.asStateFlow()
+
+    // Separate state for group addition to avoid triggering success dialog in LedgerAddEditScreen
+    private val _groupAddSuccess = MutableStateFlow<Boolean>(false)
+    val groupAddSuccess: StateFlow<Boolean> = _groupAddSuccess.asStateFlow()
 
     private val _ledgers = MutableStateFlow<List<TblLedgerDetails>>(emptyList())
     val ledgers: StateFlow<List<TblLedgerDetails>> = _ledgers.asStateFlow()
@@ -123,7 +128,7 @@ class LedgerViewModel @Inject constructor(
             }
         }
     }
-    fun deleteLedger(ledgerId: Int) {
+    fun deleteLedger(ledgerId: String) {
         viewModelScope.launch {
             val res = ledgerRepository.deleteLedger(ledgerId)
             if (res)
@@ -181,5 +186,26 @@ class LedgerViewModel @Inject constructor(
         } catch (e: Exception) {
             return false
         }
+    }
+
+    // Add new Group
+    fun addGroup(group: TblGroupRequest) {
+        viewModelScope.launch {
+            try {
+                val response = groupRepository.createGroup(group)
+                if (response != null) {
+                    _groupAddSuccess.value = true
+                    getGroups()
+                } else {
+                    _msg.value = "Failed to add Group"
+                }
+            } catch (e: Exception) {
+                _msg.value = e.message ?: "Failed to add Group"
+            }
+        }
+    }
+
+    fun resetGroupAddSuccess() {
+        _groupAddSuccess.value = false
     }
 }

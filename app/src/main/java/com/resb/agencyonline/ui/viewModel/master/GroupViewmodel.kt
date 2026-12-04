@@ -105,7 +105,7 @@ class GroupDetailsViewModel @Inject constructor(
         viewModelScope.launch {
             val res = groupRepository.updateGroup(group_id, group)
             if (res != null)
-                _msg.value = "Group Updated successfully"
+                _msg.value = "Group modified successfully"
         }
     }
     fun clearMsg(){

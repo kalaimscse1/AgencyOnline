@@ -76,12 +76,12 @@ class CustomerGroupSettingsViewModel @Inject constructor(
                     tenantId
                 )
                 if (!response.isSuccessful) {
-                    throw IllegalStateException("Unable to update customer group")
+                    throw IllegalStateException("Unable to modify customer group")
                 }
-                _successMessage.value = "Customer group updated successfully"
+                _successMessage.value = "Customer group modified successfully"
                 loadCustomerGroups()
             } catch (e: Exception) {
-                _errorMessage.value = e.message ?: "Unable to update customer group"
+                _errorMessage.value = e.message ?: "Unable to modified customer group"
             }
         }
     }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -46,6 +47,7 @@ fun MenuCategoryAddEditScreen(
     val itemCategoryGroups by viewModel.itemCategoryGroup.collectAsStateWithLifecycle()
     val orderBy = viewModel.orderBy.collectAsStateWithLifecycle().value
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
+    val groupAddSuccess by viewModel.groupAddSuccess.collectAsStateWithLifecycle()
 
     val isEdit = categoryId.isNotBlank()
 
@@ -62,7 +64,11 @@ fun MenuCategoryAddEditScreen(
             "name" to FocusRequester(),
             "fullname" to FocusRequester(),
             "tamilText" to FocusRequester(),
-            "order" to FocusRequester()
+            "order" to FocusRequester(),
+            "groupName" to FocusRequester(),
+            "groupFullname" to FocusRequester(),
+            "groupTamilText" to FocusRequester(),
+            "groupOrder" to FocusRequester()
         )
     }
 
@@ -70,7 +76,7 @@ fun MenuCategoryAddEditScreen(
     var fullname by remember { mutableStateOf(category?.fullname ?: "") }
     var tamilText by remember { mutableStateOf(category?.tamil_text ?: "") }
     var orderByValue by remember { mutableStateOf(category?.order_by ?: orderBy) }
-    var groupId by remember { mutableStateOf(category?.item_cat_group?.item_cat_group_id ?: "1") }
+    var groupId by remember { mutableStateOf(category?.item_cat_group?.item_cat_group_id ?: "") }
     var isActive by remember { mutableStateOf(category?.is_active != false) }
 
     var nameError by remember { mutableStateOf<String?>(null) }
@@ -87,6 +93,15 @@ fun MenuCategoryAddEditScreen(
 
     var hasChanges by remember { mutableStateOf(false) }
     var showBackConfirmation by remember { mutableStateOf(false) }
+
+    // State for Add New Category Group dialog
+    var showAddGroupDialog by remember { mutableStateOf(false) }
+    var newGroupName by remember { mutableStateOf("") }
+    var newGroupFullName by remember { mutableStateOf("") }
+    var newGroupTamilText by remember { mutableStateOf("") }
+    var newGroupOrder by remember { mutableStateOf("") }
+    var newGroupNameError by remember { mutableStateOf<String?>(null) }
+    var pendingGroupNameToSelect by remember { mutableStateOf<String?>(null) }
 
     fun validate(): String? {
         if (name.isBlank()) {
@@ -119,6 +134,40 @@ fun MenuCategoryAddEditScreen(
             }
         } else {
             nameExistsError = null
+        }
+    }
+
+    // Validate and add new category group
+    fun validateAndAddGroup(): Boolean {
+        if (newGroupName.isBlank()) {
+            newGroupNameError = "Group Name is required"
+            return false
+        } else {
+            newGroupNameError = null
+        }
+        return true
+    }
+
+    fun addNewGroup() {
+        if (validateAndAddGroup()) {
+            val groupNameToAdd = newGroupName
+            val newGroup = TblInvItemCategoryGroup(
+                item_cat_group_id = "", // Will be set by repository
+                item_cat_group_name = newGroupName,
+                fullname = newGroupFullName,
+                tamil_text = newGroupTamilText,
+                order_by = newGroupOrder.toLongOrNull() ?: 0L,
+                is_active = true
+            )
+            viewModel.addItemCategoryGroup(newGroup)
+            // Set pending group name to select after list refreshes
+            pendingGroupNameToSelect = groupNameToAdd
+            // Reset dialog state
+            showAddGroupDialog = false
+            newGroupName = ""
+            newGroupFullName = ""
+            newGroupTamilText = ""
+            newGroupOrder = ""
         }
     }
 
@@ -160,6 +209,18 @@ fun MenuCategoryAddEditScreen(
         }
     }
 
+    // Auto-select newly added group when list refreshes
+    LaunchedEffect(itemCategoryGroups, pendingGroupNameToSelect) {
+        if (pendingGroupNameToSelect != null && itemCategoryGroups.isNotEmpty()) {
+            val newGroup = itemCategoryGroups.find { it.item_cat_group_name == pendingGroupNameToSelect }
+            if (newGroup != null) {
+                groupId = newGroup.item_cat_group_id
+                hasChanges = true
+                pendingGroupNameToSelect = null
+            }
+        }
+    }
+
     BackHandler {
         if (hasChanges) {
             showBackConfirmation = true
@@ -175,6 +236,12 @@ fun MenuCategoryAddEditScreen(
             } else {
                 failed = true
             }
+        }
+    }
+
+    LaunchedEffect(groupAddSuccess) {
+        if (groupAddSuccess) {
+            viewModel.resetGroupAddSuccess()
         }
     }
 
@@ -271,20 +338,18 @@ fun MenuCategoryAddEditScreen(
                 menus = itemCategoryGroups,
                 selectedMenuCategory = itemCategoryGroups.find { it.item_cat_group_id == groupId },
                 onMenuCategorySelected = { groupId = it.item_cat_group_id; hasChanges = true },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                trailingIcon = {
+                    IconButton(onClick = { showAddGroupDialog = true }) {
+                        Icon(
+                            Icons.Default.Add,
+                            contentDescription = "Add Category Group",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
             )
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Switch(
-                    checked = isActive,
-                    onCheckedChange = { isActive = it; hasChanges = true }
-                )
-                Spacer(Modifier.width(8.dp))
-                Text("Active")
-            }
 
             Spacer(Modifier.height(24.dp))
 
@@ -374,6 +439,64 @@ fun MenuCategoryAddEditScreen(
                     },
                     dismissButton = {
                         TextButton(onClick = { showBackConfirmation = false }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
+            }
+
+            // Add New Category Group Dialog
+            if (showAddGroupDialog) {
+                AlertDialog(
+                    onDismissRequest = { showAddGroupDialog = false },
+                    title = { Text("Add New Category Group") },
+                    text = {
+                        Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
+                            FormTextField(
+                                value = newGroupName,
+                                onValueChange = { newGroupName = it; newGroupFullName = it; newGroupNameError = null },
+                                label = "Group Name *",
+                                focusRequester = focusRequesters["groupName"]!!,
+                                nextFocusRequester = focusRequesters["groupFullname"],
+                                isError = newGroupNameError != null,
+                                errorMessage = newGroupNameError,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            FormTextField(
+                                value = newGroupFullName,
+                                onValueChange = { newGroupFullName = it },
+                                label = "Full Name",
+                                focusRequester = focusRequesters["groupFullname"]!!,
+                                nextFocusRequester = focusRequesters["groupTamilText"],
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            FormTextField(
+                                value = newGroupTamilText,
+                                onValueChange = { newGroupTamilText = it },
+                                label = "Tamil Text",
+                                focusRequester = focusRequesters["groupTamilText"]!!,
+                                nextFocusRequester = focusRequesters["groupOrder"],
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            FormTextField(
+                                value = newGroupOrder,
+                                onValueChange = { newGroupOrder = it },
+                                label = "Order",
+                                focusRequester = focusRequesters["groupOrder"]!!,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, keyboardType = KeyboardType.Number),
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        Button(onClick = { addNewGroup() }) {
+                            Text("Add")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showAddGroupDialog = false }) {
                             Text("Cancel")
                         }
                     }

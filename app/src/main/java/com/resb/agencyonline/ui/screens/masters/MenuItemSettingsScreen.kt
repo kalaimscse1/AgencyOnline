@@ -127,7 +127,7 @@ fun MenuItemSettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Menu Item", color = SurfaceLight) },
+                title = { Text("Item", color = SurfaceLight) },
                 navigationIcon = {
                     IconButton(
                         onClick = {
@@ -194,9 +194,10 @@ fun MenuItemSettingsScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             BottomAppBar(
+                modifier = Modifier.height(30.dp),
                 containerColor = PrimaryGreen,
                 contentColor = SurfaceLight,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = "Total: ${filteredMenuItems.size}",

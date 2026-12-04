@@ -117,13 +117,13 @@ class ItemCategoryGroupViewModel @Inject constructor(
             try {
                 val response = repository.updateItemCategory(group.item_cat_group_id, group)
                 if (response.isSuccessful) {
-                    _errorMessage.value = "Item Category Group updated successfully"
+                    _errorMessage.value = "Item Category Group modified successfully"
                     loadItemCategoryGroups()
                 } else {
-                    _errorMessage.value = "Failed to update Item Category Group: ${response.message()}"
+                    _errorMessage.value = "Failed to modify Item Category Group: ${response.message()}"
                 }
             } catch (e: Exception) {
-                _errorMessage.value = e.message ?: "Failed to update Item Category Group"
+                _errorMessage.value = e.message ?: "Failed to modify Item Category Group"
             }
         }
     }

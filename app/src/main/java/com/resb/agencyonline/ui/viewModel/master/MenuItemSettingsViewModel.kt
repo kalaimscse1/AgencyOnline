@@ -6,12 +6,16 @@ import androidx.lifecycle.viewModelScope
 import com.resb.agencyonline.model.ApiResponse
 import com.resb.agencyonline.model.KitchenCategory
 import com.resb.agencyonline.model.Menu
+import com.resb.agencyonline.model.MenuCategoryRequest
 import com.resb.agencyonline.model.MenuCategoryResponse
 import com.resb.agencyonline.model.Tax
+import com.resb.agencyonline.model.TblInvItemCategoryGroup
 import com.resb.agencyonline.model.TblMenuItemRequest
 import com.resb.agencyonline.model.TblUnit
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.repository.master.*
+import com.resb.agencyonline.ui.repository.master.ItemCategoryGroupRepository
+import com.resb.agencyonline.ui.repository.settings.UnitRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +35,8 @@ class MenuItemSettingsViewModel @Inject constructor(
     private val menuRepository: MenuRepository,
     private val menuCategoryRepository: MenuCategoryRepository,
     private val taxRepository: TaxRepository,
+    private val unitRepository: UnitRepository,
+    private val itemCategoryGroupRepository: ItemCategoryGroupRepository,
     private val sessionManager: SessionManager,
 //    private val printerHelper: PrinterHelper,
 ) : ViewModel() {
@@ -55,11 +61,28 @@ class MenuItemSettingsViewModel @Inject constructor(
     private val _units = MutableStateFlow<List<TblUnit>>(emptyList())
     val units: StateFlow<List<TblUnit>> = _units.asStateFlow()
 
+    private val _itemCategoryGroups = MutableStateFlow<List<TblInvItemCategoryGroup>>(emptyList())
+    val itemCategoryGroups: StateFlow<List<TblInvItemCategoryGroup>> = _itemCategoryGroups.asStateFlow()
+
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
     private val _successMessage = MutableStateFlow<String?>(null)
     val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
+
+    // Separate states for Unit, Menu, MenuCategory addition to avoid triggering success dialog in MenuItemAddEditScreen
+    private val _unitAddSuccess = MutableStateFlow<Boolean>(false)
+    val unitAddSuccess: StateFlow<Boolean> = _unitAddSuccess.asStateFlow()
+
+    private val _menuAddSuccess = MutableStateFlow<Boolean>(false)
+    val menuAddSuccess: StateFlow<Boolean> = _menuAddSuccess.asStateFlow()
+
+    private val _menuCategoryAddSuccess = MutableStateFlow<Boolean>(false)
+    val menuCategoryAddSuccess: StateFlow<Boolean> = _menuCategoryAddSuccess.asStateFlow()
+
+    // Separate state for ItemCategoryGroup addition
+    private val _itemCategoryGroupAddSuccess = MutableStateFlow<Boolean>(false)
+    val itemCategoryGroupAddSuccess: StateFlow<Boolean> = _itemCategoryGroupAddSuccess.asStateFlow()
 
     // ✅ Separate state for all items and filtered items
     private val _menuItems = MutableStateFlow<List<TblMenuItemResponse>>(emptyList())
@@ -109,6 +132,7 @@ class MenuItemSettingsViewModel @Inject constructor(
                 val taxesDeferred = async { taxRepository.getAllTaxes() }
                 val kitchenCategoriesDeferred = async { menuCategoryRepository.getAllKitchenCategories() }
                 val unitsDeferred = async { menuCategoryRepository.getAllUnits() }
+                val itemCategoryGroupsDeferred = async { menuCategoryRepository.getItemCategoryByIsActive() }
 
                 // Await results
                 val menus = menusDeferred.await()
@@ -116,6 +140,7 @@ class MenuItemSettingsViewModel @Inject constructor(
                 val taxes = taxesDeferred.await()
                 val kitchenCategories = kitchenCategoriesDeferred.await()
                 val units = unitsDeferred.await()
+                val itemCategoryGroups = itemCategoryGroupsDeferred.await()
 
                 // Update master data
                 _menus.value = menus
@@ -123,6 +148,7 @@ class MenuItemSettingsViewModel @Inject constructor(
                 _taxes.value = taxes
                 _kitchenCategories.value = kitchenCategories
                 _units.value = units
+                _itemCategoryGroups.value = itemCategoryGroups
 
                 // Collect menu items last
                 menuItemRepository.getAllMenuItems().collect { items ->
@@ -153,7 +179,7 @@ class MenuItemSettingsViewModel @Inject constructor(
                         menu_item_id = menuItem.menu_item_id.ifBlank { nextcode }
                     )
                     menuItemRepository.insertMenuItem(itemToInsert)
-                    _successMessage.value = "Menu item added successfully"
+                    _successMessage.value = "Item added successfully"
                     loadMenuItems()
                 } else {
                     // Already exists
@@ -173,11 +199,11 @@ class MenuItemSettingsViewModel @Inject constructor(
 
                     // Does not exist, proceed with update
                     menuItemRepository.updateMenuItem(menuItem)
-                    _successMessage.value = "Menu item updated successfully"
+                    _successMessage.value = "Item modified successfully"
                     loadMenuItems()
             } catch (e: Exception) {
                 _uiState.value =
-                    MenuItemSettingsUiState.Error(e.message ?: "Failed to update menu item")
+                    MenuItemSettingsUiState.Error(e.message ?: "Failed to modify menu item")
             }
         }
     }
@@ -201,7 +227,7 @@ class MenuItemSettingsViewModel @Inject constructor(
                     when (response.code()) {
                         in 200..299 -> {
                             loadMenuItems()
-                            _successMessage.value = "Menu item deleted successfully"
+                            _successMessage.value = "Item deleted successfully"
                         }
                         else -> {
                             _errorMessage.value = response.errorBody()?.string()
@@ -213,7 +239,7 @@ class MenuItemSettingsViewModel @Inject constructor(
                     if (response.isSuccessful)
                     {
                         loadMenuItems()
-                        _successMessage.value = "Menu item deleted successfully"
+                        _successMessage.value = "Item deleted successfully"
                     }else{
                         _errorMessage.value = response.errorBody()?.string()
                     }
@@ -221,7 +247,7 @@ class MenuItemSettingsViewModel @Inject constructor(
 
             } catch (e: Exception) {
                 _uiState.value =
-                    MenuItemSettingsUiState.Error(e.message ?: "Failed to delete menu item")
+                    MenuItemSettingsUiState.Error(e.message ?: "Failed to delete Item")
             }
         }
     }
@@ -265,5 +291,89 @@ class MenuItemSettingsViewModel @Inject constructor(
         } catch (e: Exception) {
             return false
         }
+    }
+
+    // Add new Unit
+    fun addUnit(unit: TblUnit) {
+        viewModelScope.launch {
+            try {
+                val response = unitRepository.createUnit(unit)
+                if (response != null) {
+                    _unitAddSuccess.value = true
+                    loadMenuItems() // Reload to get updated units list
+                } else {
+                    _errorMessage.value = "Failed to add Unit"
+                }
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Failed to add Unit"
+            }
+        }
+    }
+
+    fun resetUnitAddSuccess() {
+        _unitAddSuccess.value = false
+    }
+
+    // Add new Menu
+    fun addMenu(menu: Menu) {
+        viewModelScope.launch {
+            try {
+                val response = menuRepository.insertMenu(menu)
+                if (response != null) {
+                    _menuAddSuccess.value = true
+                    loadMenuItems() // Reload to get updated menus list
+                } else {
+                    _errorMessage.value = "Failed to add Menu"
+                }
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Failed to add Menu"
+            }
+        }
+    }
+
+    fun resetMenuAddSuccess() {
+        _menuAddSuccess.value = false
+    }
+
+    // Add new Menu Category
+    fun addMenuCategory(category: MenuCategoryRequest) {
+        viewModelScope.launch {
+            try {
+                val response = menuCategoryRepository.insertCategory(category)
+                if (response != null) {
+                    _menuCategoryAddSuccess.value = true
+                    loadMenuItems() // Reload to get updated categories list
+                } else {
+                    _errorMessage.value = "Failed to add Menu Category"
+                }
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Failed to add Menu Category"
+            }
+        }
+    }
+
+    fun resetMenuCategoryAddSuccess() {
+        _menuCategoryAddSuccess.value = false
+    }
+
+    // Add new Item Category Group
+    fun addItemCategoryGroup(group: TblInvItemCategoryGroup) {
+        viewModelScope.launch {
+            try {
+                val response = itemCategoryGroupRepository.createItemCategoryGroup(group)
+                if (response.isSuccessful && response.body() != null) {
+                    _itemCategoryGroupAddSuccess.value = true
+                    loadMenuItems() // Reload to get updated list
+                } else {
+                    _errorMessage.value = "Failed to add Item Category Group"
+                }
+            } catch (e: Exception) {
+                _errorMessage.value = e.message ?: "Failed to add Item Category Group"
+            }
+        }
+    }
+
+    fun resetItemCategoryGroupAddSuccess() {
+        _itemCategoryGroupAddSuccess.value = false
     }
 }

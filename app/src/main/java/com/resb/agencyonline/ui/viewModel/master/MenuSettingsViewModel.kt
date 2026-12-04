@@ -109,11 +109,11 @@ class MenuSettingsViewModel @Inject constructor(
             try {
                     // Does not exist, proceed with update
                     menuRepository.updateMenu(menu)
-                    _successMessage.value = "Item Group updated successfully"
+                    _successMessage.value = "Item Group modified successfully"
                     loadMenus()
 
             } catch (e: Exception) {
-                _uiState.value = UiState.Error(e.message ?: "Failed to update Item Group")
+                _uiState.value = UiState.Error(e.message ?: "Failed to modify Item Group")
             }
         }
     }

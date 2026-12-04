@@ -1,13 +1,17 @@
 package com.resb.agencyonline.ui.screens.masters
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.*
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -28,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.TblGroupDetails
+import com.resb.agencyonline.model.TblGroupRequest
 import com.resb.agencyonline.model.TblLedgerDetails
 import com.resb.agencyonline.model.TblLedgerRequest
 import com.resb.agencyonline.ui.components.CountryStatePicker
@@ -54,6 +59,7 @@ fun LedgerAddEditScreen(
     val groups by viewModel.group.collectAsStateWithLifecycle()
     val order by viewModel.orderBy.collectAsStateWithLifecycle()
     val msg by viewModel.msg.collectAsStateWithLifecycle()
+    val groupAddSuccess by viewModel.groupAddSuccess.collectAsStateWithLifecycle()
 
     val isEdit = ledgerId.isNotBlank()
 
@@ -86,7 +92,11 @@ fun LedgerAddEditScreen(
             "sacCode" to FocusRequester(),
             "openingBalance" to FocusRequester(),
             "dueDate" to FocusRequester(),
-            "tamilText" to FocusRequester()
+            "tamilText" to FocusRequester(),
+            "groupName" to FocusRequester(),
+            "groupFullname" to FocusRequester(),
+            "groupNature" to FocusRequester(),
+            "groupOrder" to FocusRequester()
         )
     }
 
@@ -95,7 +105,7 @@ fun LedgerAddEditScreen(
     var ledgerName by remember { mutableStateOf(ledger?.ledger_name ?: "") }
     var ledgerFullName by remember { mutableStateOf(ledger?.ledger_fullname ?: "") }
     var orderBy by remember { mutableStateOf(ledger?.order_by?.toString() ?: order) }
-    var groupId by remember { mutableStateOf(ledger?.group?.group_id ?: "") }
+    var groupId by remember { mutableStateOf(ledger?.group?.group_id ?: "G1") }
     var tamilText by remember { mutableStateOf(ledger?.tamil_text ?: "") }
 
     // Address fields
@@ -104,9 +114,9 @@ fun LedgerAddEditScreen(
     var place by remember { mutableStateOf(ledger?.place ?: "") }
     var pincode by remember { mutableStateOf(ledger?.pincode?.toString() ?: "") }
     var distance by remember { mutableStateOf(ledger?.distance?.toString() ?: "") }
-    var country by remember { mutableStateOf(ledger?.country ?: "") }
+    var country by remember { mutableStateOf(ledger?.country ?: "India") }
     var stateCode by remember { mutableStateOf(ledger?.state_code ?: "") }
-    var stateName by remember { mutableStateOf(ledger?.state_name ?: "") }
+    var stateName by remember { mutableStateOf(ledger?.state_name ?: "Tamil Nadu") }
 
     // Contact fields
     var contactNo by remember { mutableStateOf(ledger?.contact_no ?: "") }
@@ -119,11 +129,11 @@ fun LedgerAddEditScreen(
 
     // Financial fields
     var openingBalance by remember { mutableStateOf(ledger?.opening_balance ?: "") }
-    var transactionType by remember { mutableStateOf(ledger?.transaction_type ?: "0DR") }
+    var transactionType by remember { mutableStateOf(ledger?.transaction_type ?: "DR") }
 
     // Dropdown fields
-    var igstStatus by remember { mutableStateOf(ledger?.igst_status ?: "YES") }
-    var bankDetails by remember { mutableStateOf(ledger?.bank_details ?: "YES") }
+    var igstStatus by remember { mutableStateOf(ledger?.igst_status ?: "NO") }
+    var bankDetails by remember { mutableStateOf(ledger?.bank_details ?: "NO") }
 
     // Checkbox fields
     var isDefault by remember { mutableStateOf(ledger?.is_default ?: false) }
@@ -165,6 +175,21 @@ fun LedgerAddEditScreen(
     var hasChanges by remember { mutableStateOf(false) }
     var showBackConfirmation by remember { mutableStateOf(false) }
 
+    // State for Add New Group dialog
+    var showAddGroupDialog by remember { mutableStateOf(false) }
+    var newGroupName by remember { mutableStateOf("") }
+    var newGroupFullName by remember { mutableStateOf("") }
+    var newGroupNature by remember { mutableStateOf("") }
+    var newGroupOrder by remember { mutableStateOf("") }
+    var newGroupNameError by remember { mutableStateOf<String?>(null) }
+    var pendingGroupNameToSelect by remember { mutableStateOf<String?>(null) }
+
+    // Expand/Collapse states for sections (default expanded)
+    var isAddressExpanded by remember { mutableStateOf(false) }
+    var isContactExpanded by remember { mutableStateOf(false) }
+    var isTaxExpanded by remember { mutableStateOf(false) }
+    var isFinancialsExpanded by remember { mutableStateOf(false) }
+
     fun validate(): String? {
         if (ledgerName.isBlank()) {
             nameError = "Ledger Name is required"
@@ -191,6 +216,45 @@ fun LedgerAddEditScreen(
             }
         } else {
             nameExistsError = null
+        }
+    }
+
+    // Validate and add new group
+    fun validateAndAddGroup(): Boolean {
+        if (newGroupName.isBlank()) {
+            newGroupNameError = "Group Name is required"
+            return false
+        } else {
+            newGroupNameError = null
+        }
+        return true
+    }
+
+    fun addNewGroup() {
+        if (validateAndAddGroup()) {
+            val groupNameToAdd = newGroupName
+            val newGroup = TblGroupRequest(
+                group_id = "", // Will be set by repository
+                group_name = newGroupName,
+                group_fullname = newGroupFullName,
+                group_order = newGroupOrder.toIntOrNull() ?: 0,
+                sub_group = "",
+                group_nature = newGroupNature,
+                gross_profit = "",
+                tamil_text = "",
+                is_default = false,
+                is_active = true,
+                group_by = ""
+            )
+            viewModel.addGroup(newGroup)
+            // Set pending group name to select after list refreshes
+            pendingGroupNameToSelect = groupNameToAdd
+            // Reset dialog state
+            showAddGroupDialog = false
+            newGroupName = ""
+            newGroupFullName = ""
+            newGroupNature = ""
+            newGroupOrder = ""
         }
     }
 
@@ -227,7 +291,6 @@ fun LedgerAddEditScreen(
                     isActive = foundLedger.is_active
                     dueDate = foundLedger.due_date
                     hasChanges = false
-
             }
         }
     }
@@ -255,6 +318,24 @@ fun LedgerAddEditScreen(
                 success = true
             } else {
                 failed = true
+            }
+        }
+    }
+
+    LaunchedEffect(groupAddSuccess) {
+        if (groupAddSuccess) {
+            viewModel.resetGroupAddSuccess()
+        }
+    }
+
+    // Auto-select newly added group when list refreshes
+    LaunchedEffect(groups, pendingGroupNameToSelect) {
+        if (pendingGroupNameToSelect != null && groups.isNotEmpty()) {
+            val newGroup = groups.find { it.group_name == pendingGroupNameToSelect }
+            if (newGroup != null) {
+                groupId = newGroup.group_id
+                hasChanges = true
+                pendingGroupNameToSelect = null
             }
         }
     }
@@ -290,17 +371,6 @@ fun LedgerAddEditScreen(
             // Basic Details Section
             Text("Basic Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
-//            FormTextField(
-//                value = if (isEdit) ledgerCode else "",
-//                onValueChange = {},
-//                label = "Ledger ID",
-//                focusRequester = focusRequesters["ledgerId"]!!,
-//                nextFocusRequester = focusRequesters["ledgerName"],
-//                readOnly = true,
-//                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-//                scrollState = scrollState,
-//                scope = scope
-//            )
 
             FormTextField(
                 value = ledgerName,
@@ -365,226 +435,302 @@ fun LedgerAddEditScreen(
                 selectedGroup = groups.find { it.group_id == groupId },
                 onGroupSelected = { groupId = it.group_id; hasChanges = true },
                 modifier = Modifier.fillMaxWidth(),
-                label = "Select Group *"
+                label = "Select Group *",
+                trailingIcon = {
+                    IconButton(onClick = { showAddGroupDialog = true }) {
+                        Icon(
+                            Icons.Default.Add,
+                            contentDescription = "Add Group",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
             )
 
             // Address & Location Section
-            Text("Address & Location", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-
-            FormTextField(
-                value = address,
-                onValueChange = { address = it; hasChanges = true },
-                label = "Address Line 1",
-                focusRequester = focusRequesters["address"]!!,
-                nextFocusRequester = focusRequesters["address1"],
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            FormTextField(
-                value = address1,
-                onValueChange = { address1 = it; hasChanges = true },
-                label = "Address Line 2",
-                focusRequester = focusRequesters["address1"]!!,
-                nextFocusRequester = focusRequesters["place"],
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            FormTextField(
-                value = place,
-                onValueChange = { place = it; hasChanges = true },
-                label = "Place",
-                focusRequester = focusRequesters["place"]!!,
-                nextFocusRequester = focusRequesters["pincode"],
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FormTextField(
-                    value = pincode,
-                    onValueChange = { pincode = it.filter { it.isDigit() }; hasChanges = true },
-                    label = "Pincode",
-                    focusRequester = focusRequesters["pincode"]!!,
-                    nextFocusRequester = focusRequesters["distance"],
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
-                        imeAction = ImeAction.Next
-                    ),
-                    scrollState = scrollState,
-                    scope = scope,
-                    modifier = Modifier.weight(1f)
-                )
-                FormTextField(
-                    value = distance,
-                    onValueChange = { distance = it; hasChanges = true },
-                    label = "Distance",
-                    focusRequester = focusRequesters["distance"]!!,
-                    nextFocusRequester = focusRequesters["country"],
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Decimal,
-                        imeAction = ImeAction.Next
-                    ),
-                    scrollState = scrollState,
-                    scope = scope,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            CountryStatePicker(
-                selectedCountry = country,
-                selectedState = stateName,
-                onCountrySelected = { name, code -> country = name; hasChanges = true },
-                onStateSelected = { name, code -> stateName = name; stateCode = code; hasChanges = true },
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            // Contact Information Section
-            Text("Contact Information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-
-            FormTextField(
-                value = contactNo,
-                onValueChange = { contactNo = it; hasChanges = true },
-                label = "Contact No",
-                focusRequester = focusRequesters["contactNo"]!!,
-                nextFocusRequester = focusRequesters["email"],
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Phone,
-                    imeAction = ImeAction.Next
-                ),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            FormTextField(
-                value = email,
-                onValueChange = { email = it; hasChanges = true },
-                label = "Email",
-                focusRequester = focusRequesters["email"]!!,
-                nextFocusRequester = focusRequesters["gstNo"],
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Email,
-                    imeAction = ImeAction.Next
-                ),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            // Tax & Identification Section
-            Text("Tax & Identification", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-
-            FormTextField(
-                value = gstNo,
-                onValueChange = { gstNo = it.uppercase(); hasChanges = true },
-                label = "GST No",
-                focusRequester = focusRequesters["gstNo"]!!,
-                nextFocusRequester = focusRequesters["panNo"],
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next
-                ),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            FormTextField(
-                value = panNo,
-                onValueChange = { panNo = it.uppercase(); hasChanges = true },
-                label = "PAN No",
-                focusRequester = focusRequesters["panNo"]!!,
-                nextFocusRequester = focusRequesters["sacCode"],
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next
-                ),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            FormTextField(
-                value = sacCode,
-                onValueChange = { sacCode = it.uppercase(); hasChanges = true },
-                label = "SAC Code",
-                focusRequester = focusRequesters["sacCode"]!!,
-                nextFocusRequester = focusRequesters["openingBalance"],
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Next
-                ),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            // Financials Section
-            Text("Financials", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-
-            FormTextField(
-                value = openingBalance,
-                onValueChange = { openingBalance = it; hasChanges = true },
-                label = "Opening Balance",
-                focusRequester = focusRequesters["openingBalance"]!!,
-                nextFocusRequester = focusRequesters["dueDate"],
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal,
-                    imeAction = ImeAction.Next
-                ),
-                scrollState = scrollState,
-                scope = scope
-            )
-
-            StringDropdown(
-                options = listOf("0DR", "0CR"),
-                selectedOption = listOf("0DR", "0CR").find { it == transactionType },
-                onOptionSelected = { transactionType = it; hasChanges = true },
-                label = "Transaction Type",
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            // IGST Status Radio Buttons
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("IGST Status", style = MaterialTheme.typography.labelMedium)
-                    listOf("YES", "NO").forEach { option ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(
-                                selected = igstStatus == option,
-                                onClick = { igstStatus = option; hasChanges = true }
-                            )
-                            Text(option)
-                        }
-                    }
-                }
-            }
-
-            // Bank Details Radio Buttons (commented out in original, keeping it commented)
-            // Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            //     Column(Modifier.weight(1f)) {
-            //         Text("Bank Details", style = MaterialTheme.typography.labelMedium)
-            //         listOf("YES", "NO").forEach { option ->
-            //             Row(verticalAlignment = Alignment.CenterVertically) {
-            //                 RadioButton(
-            //                     selected = bankDetails == option,
-            //                     onClick = { bankDetails = option }
-            //                 )
-            //                 Text(option)
-            //             }
-            //         }
-            //     }
-            // }
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = isDefault, onCheckedChange = { isDefault = it; hasChanges = true })
-                    Text("Is Default")
+                Text("Address & Location", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                IconButton(onClick = { isAddressExpanded = !isAddressExpanded }) {
+                    Icon(
+                        imageVector = if (isAddressExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = if (isAddressExpanded) "Collapse" else "Expand",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = isActive, onCheckedChange = { isActive = it; hasChanges = true })
-                    Text("Is Active")
+            }
+
+            AnimatedVisibility(visible = isAddressExpanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FormTextField(
+                        value = address,
+                        onValueChange = { address = it; hasChanges = true },
+                        label = "Address Line 1",
+                        focusRequester = focusRequesters["address"]!!,
+                        nextFocusRequester = focusRequesters["address1"],
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        scrollState = scrollState,
+                        scope = scope
+                    )
+
+                    FormTextField(
+                        value = address1,
+                        onValueChange = { address1 = it; hasChanges = true },
+                        label = "Address Line 2",
+                        focusRequester = focusRequesters["address1"]!!,
+                        nextFocusRequester = focusRequesters["place"],
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        scrollState = scrollState,
+                        scope = scope
+                    )
+
+                    FormTextField(
+                        value = place,
+                        onValueChange = { place = it; hasChanges = true },
+                        label = "Place",
+                        focusRequester = focusRequesters["place"]!!,
+                        nextFocusRequester = focusRequesters["pincode"],
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        scrollState = scrollState,
+                        scope = scope
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        FormTextField(
+                            value = pincode,
+                            onValueChange = { pincode = it.filter { it.isDigit() }; hasChanges = true },
+                            label = "Pincode",
+                            focusRequester = focusRequesters["pincode"]!!,
+                            nextFocusRequester = focusRequesters["distance"],
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Next
+                            ),
+                            scrollState = scrollState,
+                            scope = scope,
+                            modifier = Modifier.weight(1f)
+                        )
+                        FormTextField(
+                            value = distance,
+                            onValueChange = { distance = it; hasChanges = true },
+                            label = "Distance",
+                            focusRequester = focusRequesters["distance"]!!,
+                            nextFocusRequester = focusRequesters["country"],
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Decimal,
+                                imeAction = ImeAction.Next
+                            ),
+                            scrollState = scrollState,
+                            scope = scope,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    CountryStatePicker(
+                        selectedCountry = country,
+                        selectedState = stateName,
+                        onCountrySelected = { name, code -> country = name; hasChanges = true },
+                        onStateSelected = { name, code -> stateName = name; stateCode = code; hasChanges = true },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            // Contact Information Section
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Contact Information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                IconButton(onClick = { isContactExpanded = !isContactExpanded }) {
+                    Icon(
+                        imageVector = if (isContactExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = if (isContactExpanded) "Collapse" else "Expand",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            AnimatedVisibility(visible = isContactExpanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FormTextField(
+                        value = contactNo,
+                        onValueChange = { contactNo = it; hasChanges = true },
+                        label = "Contact No",
+                        focusRequester = focusRequesters["contactNo"]!!,
+                        nextFocusRequester = focusRequesters["email"],
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Phone,
+                            imeAction = ImeAction.Next
+                        ),
+                        scrollState = scrollState,
+                        scope = scope
+                    )
+
+                    FormTextField(
+                        value = email,
+                        onValueChange = { email = it; hasChanges = true },
+                        label = "Email",
+                        focusRequester = focusRequesters["email"]!!,
+                        nextFocusRequester = focusRequesters["gstNo"],
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Email,
+                            imeAction = ImeAction.Next
+                        ),
+                        scrollState = scrollState,
+                        scope = scope
+                    )
+                }
+            }
+
+            // Tax & Identification Section
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Tax & Identification", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                IconButton(onClick = { isTaxExpanded = !isTaxExpanded }) {
+                    Icon(
+                        imageVector = if (isTaxExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = if (isTaxExpanded) "Collapse" else "Expand",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            AnimatedVisibility(visible = isTaxExpanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FormTextField(
+                        value = gstNo,
+                        onValueChange = { gstNo = it.uppercase(); hasChanges = true },
+                        label = "GST No",
+                        focusRequester = focusRequesters["gstNo"]!!,
+                        nextFocusRequester = focusRequesters["panNo"],
+                        keyboardOptions = KeyboardOptions(
+                            imeAction = ImeAction.Next
+                        ),
+                        scrollState = scrollState,
+                        scope = scope
+                    )
+
+                    FormTextField(
+                        value = panNo,
+                        onValueChange = { panNo = it.uppercase(); hasChanges = true },
+                        label = "PAN No",
+                        focusRequester = focusRequesters["panNo"]!!,
+                        nextFocusRequester = focusRequesters["sacCode"],
+                        keyboardOptions = KeyboardOptions(
+                            imeAction = ImeAction.Next
+                        ),
+                        scrollState = scrollState,
+                        scope = scope
+                    )
+
+                    FormTextField(
+                        value = sacCode,
+                        onValueChange = { sacCode = it.uppercase(); hasChanges = true },
+                        label = "SAC Code",
+                        focusRequester = focusRequesters["sacCode"]!!,
+                        nextFocusRequester = focusRequesters["openingBalance"],
+                        keyboardOptions = KeyboardOptions(
+                            imeAction = ImeAction.Next
+                        ),
+                        scrollState = scrollState,
+                        scope = scope
+                    )
+                }
+            }
+
+            // Financials Section
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Financials", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                IconButton(onClick = { isFinancialsExpanded = !isFinancialsExpanded }) {
+                    Icon(
+                        imageVector = if (isFinancialsExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = if (isFinancialsExpanded) "Collapse" else "Expand",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            AnimatedVisibility(visible = isFinancialsExpanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FormTextField(
+                        value = openingBalance,
+                        onValueChange = { openingBalance = it; hasChanges = true },
+                        label = "Opening Balance",
+                        focusRequester = focusRequesters["openingBalance"]!!,
+                        nextFocusRequester = focusRequesters["dueDate"],
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal,
+                            imeAction = ImeAction.Next
+                        ),
+                        scrollState = scrollState,
+                        scope = scope
+                    )
+
+                    StringDropdown(
+                        options = listOf("DR", "CR"),
+                        selectedOption = listOf("DR", "CR").find { it == transactionType },
+                        onOptionSelected = { transactionType = it; hasChanges = true },
+                        label = "Transaction Type",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    // IGST Status Radio Buttons
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("IGST Status", style = MaterialTheme.typography.labelMedium)
+                            listOf("YES", "NO").forEach { option ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(
+                                        selected = igstStatus == option,
+                                        onClick = { igstStatus = option; hasChanges = true }
+                                    )
+                                    Text(option)
+                                }
+                            }
+                        }
+                    }
+
+//                     Bank Details Radio Buttons (commented out in original, keeping it commented)
+                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                         Column(Modifier.weight(1f)) {
+                             Text("Bank Details", style = MaterialTheme.typography.labelMedium)
+                             listOf("YES", "NO").forEach { option ->
+                                 Row(verticalAlignment = Alignment.CenterVertically) {
+                                     RadioButton(
+                                         selected = bankDetails == "NO",
+                                         onClick = { bankDetails = option }
+                                     )
+                                     Text(option)
+                                 }
+                             }
+                         }
+                     }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = isDefault, onCheckedChange = { isDefault = it; hasChanges = true })
+                            Text("Is Default")
+                        }
+                    }
                 }
             }
 
@@ -667,7 +813,7 @@ fun LedgerAddEditScreen(
             if (failed) {
                 SuccessDialogWithButton(
                     title = "Failure",
-                    description = msg.toString(),
+                    description = msg,
                     onClick = {
                         failed = false
                         viewModel.loadLedgers()
@@ -695,6 +841,64 @@ fun LedgerAddEditScreen(
                     },
                     dismissButton = {
                         TextButton(onClick = { showBackConfirmation = false }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
+            }
+
+            // Add New Group Dialog
+            if (showAddGroupDialog) {
+                AlertDialog(
+                    onDismissRequest = { showAddGroupDialog = false },
+                    title = { Text("Add New Group") },
+                    text = {
+                        Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
+                            FormTextField(
+                                value = newGroupName,
+                                onValueChange = { newGroupName = it; newGroupFullName = it; newGroupNameError = null },
+                                label = "Group Name *",
+                                focusRequester = focusRequesters["groupName"]!!,
+                                nextFocusRequester = focusRequesters["groupFullname"],
+                                isError = newGroupNameError != null,
+                                errorMessage = newGroupNameError,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            FormTextField(
+                                value = newGroupFullName,
+                                onValueChange = { newGroupFullName = it },
+                                label = "Full Name",
+                                focusRequester = focusRequesters["groupFullname"]!!,
+                                nextFocusRequester = focusRequesters["groupNature"],
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            FormTextField(
+                                value = newGroupNature,
+                                onValueChange = { newGroupNature = it },
+                                label = "Group Nature",
+                                focusRequester = focusRequesters["groupNature"]!!,
+                                nextFocusRequester = focusRequesters["groupOrder"],
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            FormTextField(
+                                value = newGroupOrder,
+                                onValueChange = { newGroupOrder = it },
+                                label = "Order",
+                                focusRequester = focusRequesters["groupOrder"]!!,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, keyboardType = KeyboardType.Number),
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        Button(onClick = { addNewGroup() }) {
+                            Text("Add")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showAddGroupDialog = false }) {
                             Text("Cancel")
                         }
                     }

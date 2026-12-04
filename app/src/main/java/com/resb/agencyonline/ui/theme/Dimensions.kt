@@ -1,6 +1,7 @@
 package com.resb.agencyonline.ui.theme
 
 import android.annotation.SuppressLint
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
@@ -64,6 +65,8 @@ object Dimensions {
     val inputHeight = 56.dp
     val appBarHeight = 64.dp
     val bottomNavHeight = 80.dp
+    val bottomAppBarHeight = 56.dp  // Reduced height for BottomAppBar
+    val bottomAppBarContentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)  // Reduced padding for compact BottomAppBar
 
     // Layout
     val screenPadding = 16.dp

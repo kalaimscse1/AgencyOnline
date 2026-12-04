@@ -1313,7 +1313,7 @@ interface ApiService {
 
     @DELETE("master/ledger/deleteLedger/{ledger_id}")
     suspend fun deleteLedger(
-        @Path("ledger_id") id: Int,
+        @Path("ledger_id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Boolean>
 

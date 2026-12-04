@@ -61,7 +61,8 @@ import androidx.compose.ui.platform.LocalContext
 fun TaxSettingsScreen(
     onBackPressed: () -> Unit,
     viewModel: TaxSettingsViewModel = hiltViewModel(),
-    navController: NavHostController
+    navController: NavHostController,
+    drawerState: DrawerState
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -110,9 +111,7 @@ fun TaxSettingsScreen(
                     IconButton(
                         onClick = {
                             scope.launch {
-                                navController.navigate("dashboard") {
-                                    popUpTo("dashboard") { inclusive = true }
-                                }
+                                drawerState.open()
                             }
                         }
                     ) {

@@ -1,18 +1,16 @@
 package com.resb.agencyonline.util
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.resb.agencyonline.model.*
 import kotlin.collections.forEach
 
@@ -473,7 +471,8 @@ fun MenuDropdown(
     selectedMenu: Menu?,
     onMenuSelected: (Menu) -> Unit,
     modifier: Modifier = Modifier,
-    label: String = "Select Counter"
+    label: String = "Select Counter",
+    trailingIcon: (@Composable () -> Unit)? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -488,7 +487,11 @@ fun MenuDropdown(
             readOnly = true,
             label = { Text(label) },
             trailingIcon = {
-                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                if (trailingIcon != null) {
+                    trailingIcon()
+                } else {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                }
             },
             modifier = Modifier
                 .menuAnchor() // Important: This anchors the dropdown menu
@@ -529,7 +532,8 @@ fun MenuCategoryDropdown(
     selectedMenuCategory: MenuCategoryResponse?,
     onMenuCategorySelected: (MenuCategoryResponse) -> Unit,
     modifier: Modifier = Modifier,
-    label: String = "Select Counter"
+    label: String = "Select Counter",
+    trailingIcon: (@Composable () -> Unit)? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -545,7 +549,11 @@ fun MenuCategoryDropdown(
             readOnly = true,
             label = { Text(label) },
             trailingIcon = {
-                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                if (trailingIcon != null) {
+                    trailingIcon()
+                } else {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                }
             },
             modifier = Modifier
                 .menuAnchor() // Important: This anchors the dropdown menu
@@ -586,7 +594,8 @@ fun TblInvItemCategoryGroupDropdown(
     selectedMenuCategory: TblInvItemCategoryGroup?,
     onMenuCategorySelected: (TblInvItemCategoryGroup) -> Unit,
     modifier: Modifier = Modifier,
-    label: String = "Select Category Group"
+    label: String = "Select Category Group",
+    trailingIcon: (@Composable () -> Unit)? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -595,17 +604,21 @@ fun TblInvItemCategoryGroupDropdown(
         onExpandedChange = { expanded = !expanded },
         modifier = modifier
     ) {
-        OutlinedTextField( // Or TextField if you prefer a different style
+        OutlinedTextField(
             value = selectedMenuCategory?.item_cat_group_name
-                ?: "", // Display selected area name or empty
-            onValueChange = {}, // Not directly editable, selection happens via dropdown
+                ?: "",
+            onValueChange = {},
             readOnly = true,
             label = { Text(label) },
             trailingIcon = {
-                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                if (trailingIcon != null) {
+                    trailingIcon()
+                } else {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                }
             },
             modifier = Modifier
-                .menuAnchor() // Important: This anchors the dropdown menu
+                .menuAnchor()
                 .fillMaxWidth()
         )
 
@@ -619,7 +632,7 @@ fun TblInvItemCategoryGroupDropdown(
                     onClick = {
                         expanded = false
                     },
-                    enabled = false // Disable if no areas
+                    enabled = false
                 )
             } else {
                 menus.forEach { counter ->
@@ -701,7 +714,8 @@ fun UnitDropdown(
     selectedUnit: TblUnit?,
     onUnitSelected: (TblUnit) -> Unit,
     modifier: Modifier = Modifier,
-    label: String = "Select Counter"
+    label: String = "Select Counter",
+    trailingIcon: (@Composable () -> Unit)? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -716,7 +730,11 @@ fun UnitDropdown(
             readOnly = true,
             label = { Text(label) },
             trailingIcon = {
-                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                if (trailingIcon != null) {
+                    trailingIcon()
+                } else {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                }
             },
             modifier = Modifier
                 .menuAnchor() // Important: This anchors the dropdown menu
@@ -870,7 +888,8 @@ fun GroupDropdown(
     selectedGroup: TblGroupDetails?,
     onGroupSelected: (TblGroupDetails) -> Unit,
     modifier: Modifier = Modifier,
-    label: String = "Select Group"
+    label: String = "Select Group",
+    trailingIcon: (@Composable () -> Unit)? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -879,16 +898,20 @@ fun GroupDropdown(
         onExpandedChange = { expanded = !expanded },
         modifier = modifier
     ) {
-        OutlinedTextField( // Or TextField if you prefer a different style
-            value = selectedGroup?.group_name ?: "", // Display selected area name or empty
-            onValueChange = {}, // Not directly editable, selection happens via dropdown
+        OutlinedTextField(
+            value = selectedGroup?.group_name ?: "",
+            onValueChange = {},
             readOnly = true,
             label = { Text(label) },
             trailingIcon = {
-                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                if (trailingIcon != null) {
+                    trailingIcon()
+                } else {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                }
             },
             modifier = Modifier
-                .menuAnchor() // Important: This anchors the dropdown menu
+                .menuAnchor()
                 .fillMaxWidth()
         )
 
@@ -898,11 +921,11 @@ fun GroupDropdown(
         ) {
             if (groups.isEmpty()) {
                 DropdownMenuItem(
-                    text = { Text("No GroupNature available") },
+                    text = { Text("No Group available") },
                     onClick = {
                         expanded = false
                     },
-                    enabled = false // Disable if no GroupNatures
+                    enabled = false
                 )
             } else {
                 groups.forEach { group ->

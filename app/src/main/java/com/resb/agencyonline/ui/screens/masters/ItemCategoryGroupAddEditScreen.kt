@@ -251,19 +251,6 @@ fun ItemCategoryGroupAddEditScreen(
                 scrollState = scrollState,
                 scope = scope
             )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Switch(
-                    checked = isActive,
-                    onCheckedChange = { isActive = it; hasChanges = true }
-                )
-                Spacer(Modifier.width(8.dp))
-                Text("Active")
-            }
-
             Spacer(Modifier.height(24.dp))
 
             Row(

@@ -86,7 +86,7 @@ fun GroupAddEditScreen(
     var groupNature by remember { mutableStateOf(group?.group_nature ?: "") }
     var grossProfit by remember { mutableStateOf(group?.gross_profit ?: "") }
     var tamilText by remember { mutableStateOf(group?.tamil_text ?: "") }
-    var groupBy by remember { mutableStateOf(group?.group_by ?: "") }
+    var groupBy by remember { mutableStateOf(group?.group_by ?: "Primary") }
     var isDefault by remember { mutableStateOf(group?.is_default ?: false) }
     var isActive by remember { mutableStateOf(group?.is_active ?: true) }
 
@@ -321,17 +321,6 @@ fun GroupAddEditScreen(
                 )
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Active")
-                Spacer(Modifier.width(16.dp))
-                Switch(
-                    checked = isActive,
-                    onCheckedChange = { isActive = it; hasChanges = true }
-                )
-            }
 
             Spacer(Modifier.height(24.dp))
 

@@ -49,7 +49,8 @@ import kotlinx.coroutines.withContext
 fun StaffSettingsScreen(
     onBackPressed: () -> Unit,
     viewModel: StaffViewModel = hiltViewModel(),
-    navController: NavHostController
+    navController: NavHostController,
+    drawerState: DrawerState
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -98,9 +99,7 @@ fun StaffSettingsScreen(
                     IconButton(
                         onClick = {
                             scope.launch {
-                                navController.navigate("dashboard") {
-                                    popUpTo("dashboard") { inclusive = true }
-                                }
+                                drawerState.open()
                             }
                         }
                     ) {

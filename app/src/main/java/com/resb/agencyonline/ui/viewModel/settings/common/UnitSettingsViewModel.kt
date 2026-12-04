@@ -107,13 +107,13 @@ class UnitSettingsViewModel @Inject constructor(
             try {
                 val updatedUnit = unitRepository.updateUnit(unit)
                 if (updatedUnit != null) {
-                    _successMessage.value = "Unit updated successfully"
+                    _successMessage.value = "Unit modified successfully"
                     loadUnits()
                 } else {
-                    _errorMessage.value = "Failed to update unit"
+                    _errorMessage.value = "Failed to modify unit"
                 }
             } catch (e: Exception) {
-                _errorMessage.value = e.message ?: "Failed to update unit"
+                _errorMessage.value = e.message ?: "Failed to modify unit"
             }
         }
     }

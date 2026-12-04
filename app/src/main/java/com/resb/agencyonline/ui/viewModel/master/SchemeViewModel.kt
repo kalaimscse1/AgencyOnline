@@ -85,14 +85,14 @@ class SchemeViewModel @Inject constructor(
                 if (checkResponse.success && checkResponse.data == true) {
                     // Scheme does not exist, proceed with update
                     schemeRepository.updateScheme(scheme)
-                    _successMessage.value = "Scheme updated successfully"
+                    _successMessage.value = "Scheme modified successfully"
                     loadSchemes()
                 } else {
                     // Scheme already exists
                     _errorMessage.value = checkResponse.message ?: "Scheme already exists"
                 }
             } catch (e: Exception) {
-                _errorMessage.value = e.message ?: "Failed to update scheme"
+                _errorMessage.value = e.message ?: "Failed to modify scheme"
             }
         }
     }

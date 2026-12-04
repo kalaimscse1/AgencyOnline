@@ -226,6 +226,7 @@ data class TblMenuItemResponse(
     var show_product: Boolean,
     var expiry_lock:Boolean,
     var mrp_rate:Double,
+    var item_cat_group: TblInvItemCategoryGroup? = null
 )
 
 data class TblUnit(

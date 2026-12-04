@@ -53,6 +53,7 @@ import kotlinx.coroutines.withContext
 fun CustomerSettingsScreen(
     viewModel: CustomerSettingsViewModel = hiltViewModel(),
     onBackPressed: () -> Unit,
+    drawerState: DrawerState,
     navController: NavHostController
 ) {
     val context = LocalContext.current
@@ -102,9 +103,7 @@ fun CustomerSettingsScreen(
                     IconButton(
                         onClick = {
                             scope.launch {
-                                navController.navigate("dashboard") {
-                                    popUpTo("dashboard") { inclusive = true }
-                                }
+                                drawerState.open()
                             }
                         }
                     ) {

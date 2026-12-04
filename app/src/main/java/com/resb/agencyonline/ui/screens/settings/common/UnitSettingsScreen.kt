@@ -60,7 +60,8 @@ import androidx.compose.ui.platform.LocalContext
 fun UnitSettingsScreen(
     onBackPressed: () -> Unit,
     viewModel: UnitSettingsViewModel = hiltViewModel(),
-    navController: NavHostController
+    navController: NavHostController,
+    drawerState: DrawerState
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -109,9 +110,7 @@ fun UnitSettingsScreen(
                     IconButton(
                         onClick = {
                             scope.launch {
-                                navController.navigate("dashboard") {
-                                    popUpTo("dashboard") { inclusive = true }
-                                }
+                                drawerState.open()
                             }
                         }
                     ) {
@@ -156,7 +155,7 @@ fun UnitSettingsScreen(
             BottomAppBar(
                 containerColor = PrimaryGreen,
                 contentColor = SurfaceLight,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
             ) {
                 Text(
                     text = "Total: ${filteredUnits.size}",
@@ -321,7 +320,7 @@ fun UnitCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${unit.unit_id} - ${unit.unit_name}",
+                    text = unit.unit_name,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Medium
                 )

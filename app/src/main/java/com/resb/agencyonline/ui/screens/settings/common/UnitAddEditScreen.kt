@@ -294,20 +294,6 @@ fun UnitAddEditScreen(
                 scrollState = scrollState,
                 scope = scope
             )
-
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Active")
-                Spacer(Modifier.width(16.dp))
-                Switch(
-                    checked = isActive,
-                    onCheckedChange = { isActive = it }
-                )
-            }
-
             Spacer(Modifier.height(24.dp))
 
             Row(

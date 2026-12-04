@@ -109,10 +109,10 @@ class SchemeDetailsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 schemeDetailsRepository.updateSchemeDetails(request)
-                _successMessage.value = "Scheme Details updated successfully"
+                _successMessage.value = "Scheme Details modified successfully"
                 loadSchemeDetails(request.schemeId)
             } catch (e: Exception) {
-                _errorMessage.value = e.message ?: "Failed to update scheme details"
+                _errorMessage.value = e.message ?: "Failed to modify scheme details"
             }
         }
     }

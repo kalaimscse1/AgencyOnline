@@ -141,9 +141,10 @@ fun LedgerScreen(
         },
         bottomBar = {
             BottomAppBar(
+                modifier = Modifier.height(30.dp),
                 containerColor = PrimaryGreen,
                 contentColor = SurfaceLight,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = "Total: ${filteredLedgers.size}",
@@ -263,7 +264,7 @@ fun LedgerScreen(
                     confirmButton = {
                         Button(
                             onClick = {
-                                viewModel.deleteLedger(ledger.ledger_id.toIntOrNull() ?: 0)
+                                viewModel.deleteLedger(ledger.ledger_id)
                                 ledgerToDelete = null
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
@@ -299,7 +300,7 @@ fun LedgerCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${ledger.ledger_id} - ${ledger.ledger_name} (${ledger.ledger_fullname})",
+                    text = "${ledger.ledger_name} (${ledger.ledger_fullname})",
                     fontWeight = FontWeight.Bold
                 )
                 Text("Group: ${allGroups.find { it.group_id == ledger.group?.group_id }?.group_name}")

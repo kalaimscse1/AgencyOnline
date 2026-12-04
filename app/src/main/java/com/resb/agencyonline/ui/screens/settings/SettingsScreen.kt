@@ -111,13 +111,8 @@ fun SettingsMainScreen(
         if (role == "RESBADMIN" || role == "ADMIN")
             listOf(
                 SettingsModule.RestaurantProfile,
-                SettingsModule.Customer,
-                SettingsModule.CustomerGroup,
                 SettingsModule.EmpId,
-                SettingsModule.Staff,
                 SettingsModule.Role,
-                SettingsModule.Unit,
-                SettingsModule.Tax,
                 SettingsModule.GeneralSettings,
                 SettingsModule.Counter,
                 SettingsModule.VoucherType,
@@ -136,13 +131,8 @@ fun SettingsMainScreen(
         else
             listOf(
                 SettingsModule.RestaurantProfile,
-                SettingsModule.Customer,
-                SettingsModule.CustomerGroup,
                 SettingsModule.EmpId,
-                SettingsModule.Staff,
                 SettingsModule.Role,
-                SettingsModule.Unit,
-                SettingsModule.Tax,
                 SettingsModule.GeneralSettings,
                 SettingsModule.Counter,
                 SettingsModule.VoucherType,

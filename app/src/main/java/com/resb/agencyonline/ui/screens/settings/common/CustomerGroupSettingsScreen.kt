@@ -3,11 +3,13 @@ package com.resb.agencyonline.ui.screens.settings.common
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.DrawerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,7 +32,8 @@ import kotlinx.coroutines.launch
 fun CustomerGroupSettingsScreen(
     onBackPressed: () -> Unit,
     viewModel: CustomerGroupSettingsViewModel = hiltViewModel(),
-    navController: NavHostController
+    navController: NavHostController,
+    drawerState: androidx.compose.material3.DrawerState,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val successMessage by viewModel.successMessage.collectAsStateWithLifecycle()
@@ -63,9 +66,13 @@ fun CustomerGroupSettingsScreen(
             TopAppBar(
                 title = { Text("Customer Groups", color = SurfaceLight) },
                 navigationIcon = {
-                    IconButton(onClick = onBackPressed) {
+                    IconButton(onClick = {
+                        scope.launch {
+                            drawerState.open()
+                        }
+                    }) {
                         Icon(
-                            Icons.Default.ArrowBack, contentDescription = "Back",
+                            Icons.Default.Menu, contentDescription = "Menu",
                             tint = SurfaceLight
                         )
                     }

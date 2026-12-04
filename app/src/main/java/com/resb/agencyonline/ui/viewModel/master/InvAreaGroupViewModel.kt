@@ -81,10 +81,10 @@ class InvAreaGroupViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 invAreaGroupRepository.updateInvAreaGroup(group)
-                _successMessage.value = "Area Group updated successfully"
+                _successMessage.value = "Area Group modified successfully"
                 loadAreaGroups()
             } catch (e: Exception) {
-                _errorMessage.value = e.message ?: "Failed to update area group"
+                _errorMessage.value = e.message ?: "Failed to modify area group"
             }
         }
     }

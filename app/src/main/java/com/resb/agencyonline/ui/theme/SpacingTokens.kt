@@ -117,6 +117,7 @@ data class ResponsiveSpacingTokens(
 
     val appBarHeight: Dp = (56 * scale).dp
     val bottomNavHeight: Dp = (72 * scale).dp
+    val bottomAppBarHeight: Dp = (56 * scale).dp  // Reduced height for BottomAppBar
     val tabBarHeight: Dp = (48 * scale).dp
 
     val listItemHeight: Dp = (56 * scale).dp
