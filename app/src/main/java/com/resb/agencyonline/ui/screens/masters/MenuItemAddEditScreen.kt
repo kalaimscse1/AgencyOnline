@@ -156,7 +156,10 @@ fun MenuItemAddEditScreen(
             "itemCatGroupName" to FocusRequester(),
             "itemCatGroupFullname" to FocusRequester(),
             "itemCatGroupTamilText" to FocusRequester(),
-            "itemCatGroupOrder" to FocusRequester()
+            "itemCatGroupOrder" to FocusRequester(),
+            "purchaseRate" to FocusRequester(),
+            "discount" to FocusRequester(),
+            "location" to FocusRequester()
         )
     }
 
@@ -170,6 +173,7 @@ fun MenuItemAddEditScreen(
     var isAvailable by remember { mutableStateOf(menuItem?.is_available ?: "YES") }
     var taxId by remember { mutableStateOf(menuItem?.tax_id ?: "G1") }
     var rate by remember { mutableStateOf(menuItem?.rate?.toString() ?: "") }
+    var purchaseRate by remember { mutableStateOf(menuItem?.purchase_rate?.toString() ?:"") }
     var rateLock by remember { mutableStateOf(menuItem?.rate_lock ?: "NO") }
     var orderByValue by remember { mutableLongStateOf(menuItem?.order_by ?: orderBy.toLongOrNull() ?: 0L) }
     var acRate by remember { mutableStateOf(menuItem?.ac_rate?.toString() ?: "") }
@@ -191,6 +195,8 @@ fun MenuItemAddEditScreen(
     var mrpRate by remember { mutableStateOf(menuItem?.mrp_rate?.toString() ?: "") }
     var expiryLock by remember { mutableStateOf(menuItem?.expiry_lock == true) }
     var weight by remember { mutableStateOf(menuItem?.weight?.toString() ?:"") }
+    var discount by remember{ mutableStateOf(menuItem?.discount ?:"")}
+    var location by remember { mutableStateOf(menuItem?.location ?:"") }
     var itemSpecification by remember { mutableStateOf(menuItem?.item_specification ?:"") }
 
     // Validation States
@@ -360,7 +366,7 @@ fun MenuItemAddEditScreen(
                 order_by = newMenuCategoryOrder,
                 fullname = newMenuCategoryFullname,
                 tamil_text = newMenuCategoryTamilText,
-                item_cat_group_id = "1", // Default group
+                item_cat_group_id = itemCatGroupId, // Default group
                 is_active = true
             )
             viewModel.addMenuCategory(newCategory)
@@ -440,6 +446,9 @@ fun MenuItemAddEditScreen(
                     expiryLock = foundMenuItem.expiry_lock == true
                     weight = foundMenuItem.weight.toString() ?: ""
                     itemSpecification = foundMenuItem.item_specification
+                    purchaseRate = foundMenuItem.purchase_rate.toString()
+                    discount = foundMenuItem.discount
+                    location = foundMenuItem.location
                 }
             }
         }
@@ -627,6 +636,20 @@ fun MenuItemAddEditScreen(
                 onValueChange = { mrpRate = it },
                 label = "MRP Rate",
                 focusRequester = focusRequesters["mrpRate"]!!,
+                nextFocusRequester = focusRequesters["purchaseRate"],
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Decimal,
+                    imeAction = ImeAction.Next
+                ),
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            FormTextField(
+                value = purchaseRate,
+                onValueChange = { purchaseRate = it },
+                label = "Purchase Rate",
+                focusRequester = focusRequesters["purchaseRate"]!!,
                 nextFocusRequester = focusRequesters["rate"],
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Decimal,
@@ -680,9 +703,10 @@ fun MenuItemAddEditScreen(
                 onValueChange = { orderByValue = it.toLongOrNull() ?: 0L },
                 label = "Order By",
                 focusRequester = focusRequesters["orderBy"]!!,
+                nextFocusRequester = focusRequesters["weight"],
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Number,
-                    imeAction = ImeAction.Done
+                    imeAction = ImeAction.Next
                 ),
                 onImeAction = { focusManager.clearFocus() },
                 scrollState = scrollState,
@@ -739,22 +763,7 @@ fun MenuItemAddEditScreen(
                 }
             )
 
-            TblInvItemCategoryGroupDropdown(
-                menus = itemCategoryGroups,
-                selectedMenuCategory = itemCategoryGroups.find { it.item_cat_group_id == itemCatGroupId },
-                onMenuCategorySelected = { itemCatGroupId = it.item_cat_group_id; hasChanges = true },
-                modifier = Modifier.fillMaxWidth(),
-                label = "Select Item Category Group *",
-                trailingIcon = {
-                    IconButton(onClick = { showAddItemCategoryGroupDialog = true }) {
-                        Icon(
-                            Icons.Default.Add,
-                            contentDescription = "Add Category Group",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            )
+
 
             MenuCategoryDropdown(
                 menus = menuCategories,
@@ -818,8 +827,36 @@ fun MenuItemAddEditScreen(
                 onValueChange = { weight = it },
                 label = "Weight",
                 focusRequester = focusRequesters["weight"]!!,
+                nextFocusRequester = focusRequesters["discount"],
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Decimal,
+                    imeAction = ImeAction.Next
+                ),
+                onImeAction = { focusManager.clearFocus() },
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            FormTextField(
+                value = discount,
+                onValueChange = { discount = it },
+                label = "Discount",
+                focusRequester = focusRequesters["discount"]!!,
+                nextFocusRequester = focusRequesters["location"],
+                keyboardOptions = KeyboardOptions(
+                    imeAction = ImeAction.Next
+                ),
+                onImeAction = { focusManager.clearFocus() },
+                scrollState = scrollState,
+                scope = scope
+            )
+
+            FormTextField(
+                value = location,
+                onValueChange = { location = it },
+                label = "Location",
+                focusRequester = focusRequesters["location"]!!,
+                keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Done
                 ),
                 onImeAction = { focusManager.clearFocus() },
@@ -883,7 +920,10 @@ fun MenuItemAddEditScreen(
                                 expiry_lock = expiryLock,
                                 item_specification = itemSpecification,
                                 weight = weight.toDoubleOrNull() ?:0.0,
-                                food_cost = 0.0
+                                food_cost = 0.0,
+                                purchase_rate = purchaseRate.toDoubleOrNull() ?: 0.0,
+                                discount = discount,
+                                location = location
                             )
                             if (isEdit) {
                                 viewModel.updateMenuItem(newMenuItem)
@@ -1112,6 +1152,23 @@ fun MenuItemAddEditScreen(
                                 label = "Order",
                                 focusRequester = focusRequesters["menuCategoryOrder"]!!,
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, keyboardType = KeyboardType.Number),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            TblInvItemCategoryGroupDropdown(
+                                menus = itemCategoryGroups,
+                                selectedMenuCategory = itemCategoryGroups.find { it.item_cat_group_id == itemCatGroupId },
+                                onMenuCategorySelected = { itemCatGroupId = it.item_cat_group_id; hasChanges = true },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = "Select Item Category Group *",
+                                trailingIcon = {
+                                    IconButton(onClick = { showAddItemCategoryGroupDialog = true }) {
+                                        Icon(
+                                            Icons.Default.Add,
+                                            contentDescription = "Add Category Group",
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
                             )
                         }
                     },

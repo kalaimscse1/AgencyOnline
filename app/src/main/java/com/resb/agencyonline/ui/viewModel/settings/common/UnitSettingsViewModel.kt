@@ -44,7 +44,7 @@ class UnitSettingsViewModel @Inject constructor(
             try {
                 _uiState.value = UiState.Loading
                 val units = unitRepository.getAllUnits()
-                val filtered = units.filter { it.unit_name != "--" }
+                val filtered = units.filter { it.unit_name != "--" }.sortedBy { it.unit_name }
                 _units.value = filtered
                 _filteredUnits.value = filtered
                 _uiState.value = UiState.Success(filtered)

@@ -50,9 +50,9 @@ class EmpIdSettingsViewModel @Inject constructor(
                     throw IllegalStateException("Unable to load employee IDs")
                 }
                 val empIds = response.body().orEmpty()
-                _empIds.value = empIds
-                _filteredEmpIds.value = empIds
-                _uiState.value = UiState.Success(empIds)
+                _empIds.value = empIds.sortedBy { it.emp_name }
+                _filteredEmpIds.value = empIds.sortedBy { it.emp_name }
+                _uiState.value = UiState.Success(empIds.sortedBy { it.emp_name })
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Unable to load employee IDs")
             }

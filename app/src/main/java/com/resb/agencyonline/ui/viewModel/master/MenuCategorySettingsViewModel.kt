@@ -56,6 +56,7 @@ class MenuCategorySettingsViewModel @Inject constructor(
                 _uiState.value = UiState.Loading
                 val categories = categoryRepository.getAllCategories()
                 val filteredCategories = categories.filter { it.item_cat_name != "--" }
+                filteredCategories.sortedBy { category-> category.item_cat_name }
                 _categories.value = filteredCategories
                 _filteredCategories.value = filteredCategories // Default view = all items
                 _uiState.value = UiState.Success(filteredCategories)

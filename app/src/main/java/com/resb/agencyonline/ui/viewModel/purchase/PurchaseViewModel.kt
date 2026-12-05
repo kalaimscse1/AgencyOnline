@@ -229,7 +229,10 @@ class PurchaseViewModel @Inject constructor(
                     mrp_rate = rate,
                     item_specification =name,
                     weight = 0.0,
-                    food_cost = 0.0
+                    food_cost = 0.0,
+                    purchase_rate = 0.0,
+                    discount = "",
+                    location = ""
                 )
                 val res = apiService.createMenuItem(req, tenant)
                 val newMenuItem = if (res.isSuccessful && res.body() != null) {
@@ -277,6 +280,9 @@ class PurchaseViewModel @Inject constructor(
                         item_specification ="",
                         food_cost = 0.0,
                         weight = 0.0,
+                        purchase_rate = 0.0,
+                        discount = "",
+                        location = ""
                     )
                 }
 
@@ -328,7 +334,10 @@ class PurchaseViewModel @Inject constructor(
                     mrp_rate = rate,
                     item_specification ="",
                     food_cost = 0.0,
-                    weight = 0.0
+                    weight = 0.0,
+                    purchase_rate = 0.0,
+                    discount = "",
+                    location = ""
                 )
                 val state = _uiState.value
                 if (state is UiState.Success) {
@@ -376,7 +385,10 @@ class PurchaseViewModel @Inject constructor(
                     distance = 0.0,
                     is_default = false,
                     is_active = true,
-                    transaction_type = "PURCHASE"
+                    transaction_type = "PURCHASE",
+                    secondary_contact = "",
+                    credit_limits = "",
+                    credit_days = 0
                 )
                 val res = apiService.createLedger(req, tenant)
                 val newSupplier = if (res.isSuccessful && res.body() != null) {
@@ -408,7 +420,10 @@ class PurchaseViewModel @Inject constructor(
                         distance = 0.0,
                         is_default = false,
                         is_active = true,
-                        transaction_type = "PURCHASE"
+                        transaction_type = "PURCHASE",
+                        secondary_contact = "",
+                        credit_limits = "",
+                        credit_days = 0
                     )
                 }
 
@@ -447,7 +462,10 @@ class PurchaseViewModel @Inject constructor(
                     distance = 0.0,
                     is_default = false,
                     is_active = true,
-                    transaction_type = "PURCHASE"
+                    transaction_type = "PURCHASE",
+                    secondary_contact = "",
+                    credit_limits = "",
+                    credit_days = 0
                 )
                 val state = _uiState.value
                 if (state is UiState.Success) {

@@ -40,6 +40,9 @@ data class TblLedgerDetailsResponse(
     val tamil_text: String,
     val distance: Double,
     val is_default: Boolean,
+    val secondary_contact:String,
+    val credit_limits:String,
+    val credit_days :Long,
     val is_active: Boolean
 )
 

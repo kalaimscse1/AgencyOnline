@@ -31,6 +31,9 @@ data class MenuItem(
     val image: String = "",
     var qty: Int = 0,
     var actual_rate: Double = 0.0,
+    val purchase_rate: Double,
+    val discount :String,
+    val location : String,
     var show_product: Boolean
 ) {
     override fun equals(other: Any?): Boolean {
@@ -181,6 +184,9 @@ data class TblMenuItemRequest(
     var expiry_lock:Boolean,
     var mrp_rate:Double,
     var show_product:Boolean,
+    val purchase_rate: Double,
+    val discount :String,
+    val location : String,
     var is_active:Long
 )
 
@@ -225,7 +231,10 @@ data class TblMenuItemResponse(
     var actual_rate: Double = 0.0,
     var show_product: Boolean,
     var expiry_lock:Boolean,
-    var mrp_rate:Double,
+    var mrp_rate:Double,    val purchase_rate: Double,
+    val discount :String,
+    val location : String,
+
     var item_cat_group: TblInvItemCategoryGroup? = null
 )
 

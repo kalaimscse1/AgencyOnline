@@ -46,7 +46,7 @@ class InvTransactionViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 _uiState.value = UiState.Loading
-                val transactions = invTransactionRepository.getAllInvTransactions()
+                val transactions = invTransactionRepository.getAllInvTransactions().sortedBy { it.transactionName }
                 _transactions.value = transactions
                 _uiState.value = UiState.Success(transactions)
             } catch (e: Exception) {

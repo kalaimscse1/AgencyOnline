@@ -179,6 +179,9 @@ fun StockJournalScreen(
             item_specification = item.itemName?:"",
             food_cost = 0.0,
             weight = 0.0,
+            purchase_rate = 0.0,
+            discount = "",
+            location = ""
         )
 
         val batchNo = if (!isBatchEnabled) "" else selectedBatch?.batch_number ?: ""

@@ -90,7 +90,7 @@ fun VehicleSettingsScreen(
         try {
             val vehicleResponse = apiService.getVehicleSettings(tenantId)
             val groupResponse = apiService.getVehicleSettingGroups(tenantId)
-            if (vehicleResponse.isSuccessful) vehicles = vehicleResponse.body().orEmpty()
+            if (vehicleResponse.isSuccessful) vehicles = vehicleResponse.body().orEmpty().sortedBy { it.vehicle_name }
             if (groupResponse.isSuccessful) groups = groupResponse.body().orEmpty()
             if (!vehicleResponse.isSuccessful || !groupResponse.isSuccessful) {
                 Toast.makeText(context, "Failed to load vehicle settings", Toast.LENGTH_SHORT).show()

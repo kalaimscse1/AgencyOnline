@@ -45,7 +45,7 @@ class RoleSettingsViewModel @Inject constructor(
             _uiState.value = RoleSettingsUiState.Loading
             try {
                 val roles = roleRepository.getAllRoles()
-                val filtered = roles.filter { it.role != "--" }
+                val filtered = roles.filter { it.role != "--" }.sortedBy { it.role }
                 _roles.value = filtered
                 _filteredRoles.value = filtered
                 _uiState.value = RoleSettingsUiState.Success(filtered)

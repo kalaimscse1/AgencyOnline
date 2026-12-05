@@ -70,7 +70,8 @@ fun GodownScreen(
         try {
             val response = apiService.getAllGodowns(tenantId)
             if (response.isSuccessful) {
-                godowns = response.body() ?: emptyList()
+                val godown = response.body() ?: emptyList()
+                godowns = godown.sortedBy { it.godown_name }
             }
         } catch (e: Exception) {
             Toast.makeText(context, "Error loading godowns: ${e.message}", Toast.LENGTH_SHORT).show()

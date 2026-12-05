@@ -54,9 +54,10 @@ class ItemCategoryGroupViewModel @Inject constructor(
                 val response = repository.getItemCategoryByIsActive()
                 if (response.isSuccessful) {
                     val groups = response.body() ?: emptyList()
-                    _itemCategoryGroups.value = groups
-                    _filteredGroups.value = groups
-                    _uiState.value = ItemCategoryGroupUiState.Success(groups)
+
+                    _itemCategoryGroups.value = groups.sortedBy { groups->  groups.item_cat_group_name }
+                    _filteredGroups.value = groups.sortedBy { groups->  groups.item_cat_group_name }
+                    _uiState.value = ItemCategoryGroupUiState.Success(groups.sortedBy { groups->  groups.item_cat_group_name })
                 } else {
                     _uiState.value = ItemCategoryGroupUiState.Error("Failed to load groups: ${response.message()}")
                 }

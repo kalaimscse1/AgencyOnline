@@ -42,7 +42,8 @@ class CustomerGroupSettingsViewModel @Inject constructor(
                 if (!response.isSuccessful) {
                     throw IllegalStateException("Unable to load customer groups")
                 }
-                _uiState.value = UiState.Success(response.body().orEmpty())
+                val customerGroup = response.body().orEmpty()
+                _uiState.value = UiState.Success(customerGroup.sortedBy { it.group_name })
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Unable to load customer groups")
             }

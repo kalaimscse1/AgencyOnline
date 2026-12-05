@@ -44,7 +44,7 @@ class CounterSettingsViewModel @Inject constructor(
             try {
                 _uiState.value = UiState.Loading
                 val counters = counterRepository.getAllCounters()
-                val filtered = counters.filter { it.counter_name != "--" }
+                val filtered = counters.filter { it.counter_name != "--" }.sortedBy { it.counter_name }
                 _counters.value = filtered
                 _filteredCounters.value = filtered
                 _uiState.value = UiState.Success(filtered)

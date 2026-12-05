@@ -152,9 +152,10 @@ class MenuItemSettingsViewModel @Inject constructor(
 
                 // Collect menu items last
                 menuItemRepository.getAllMenuItems().collect { items ->
-                    _menuItems.value = items
-                    _filteredMenuItems.value = items // Default view = all items
-                    _uiState.value = MenuItemSettingsUiState.Success(items)
+
+                    _menuItems.value = items.sortedBy { item-> item.menu_item_name }
+                    _filteredMenuItems.value = items.sortedBy { item-> item.menu_item_name } // Default view = all items
+                    _uiState.value = MenuItemSettingsUiState.Success(items.sortedBy { item-> item.menu_item_name })
                 }
 
             } catch (e: Exception) {

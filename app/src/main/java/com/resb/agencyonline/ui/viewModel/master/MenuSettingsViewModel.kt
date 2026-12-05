@@ -47,9 +47,9 @@ class MenuSettingsViewModel @Inject constructor(
             try {
                 _uiState.value = UiState.Loading
                 val menus = menuRepository.getAllMenus()
-                _menus.value = menus
-                _filteredMenus.value = menus // Default view = all items
-                _uiState.value = UiState.Success(menus)
+                _menus.value =  menus.sortedBy { menu-> menu.menu_name }
+                _filteredMenus.value =  menus.sortedBy { menu-> menu.menu_name } // Default view = all items
+                _uiState.value = UiState.Success( menus.sortedBy { menu-> menu.menu_name })
             } catch (e: Exception) {
                 _uiState.value = UiState.Error(e.message ?: "Unknown error")
             }

@@ -75,7 +75,7 @@ class StaffViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = StaffUiState.Loading
             try {
-                val staff = staffRepository.getAllStaff()
+                val staff = staffRepository.getAllStaff().sortedBy { it.staff_name }
                 val areas = areaRepository.getAllAreas()
                 val roles = roleRepository.getAllRoles()
                 val godowns = apiService.getAllGodowns(sessionManager.getCompanyCode()?:"").body().orEmpty()

@@ -54,7 +54,7 @@ class CustomerSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 _uiState.value = UiState.Loading
-                val customers = customerRepository.getAllCustomers()
+                val customers = customerRepository.getAllCustomers().sortedBy { it.customer_name }
                 _customers.value = customers
                 _filteredCustomers.value = customers
                 _uiState.value = UiState.Success(customers)

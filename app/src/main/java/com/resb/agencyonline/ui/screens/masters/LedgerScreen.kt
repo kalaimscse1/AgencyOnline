@@ -300,7 +300,7 @@ fun LedgerCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${ledger.ledger_name} (${ledger.ledger_fullname})",
+                    text = ledger.ledger_name,
                     fontWeight = FontWeight.Bold
                 )
                 Text("Group: ${allGroups.find { it.group_id == ledger.group?.group_id }?.group_name}")

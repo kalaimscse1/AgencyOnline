@@ -44,7 +44,7 @@ class VoucherTypeSettingsViewModel @Inject constructor(
             try {
                 _uiState.value = UiState.Loading
                 val voucherTypes = voucherTypeRepository.getAllVoucherTypes()
-                val filtered = voucherTypes.filter { it.voucher_type_name != "--" }
+                val filtered = voucherTypes.filter { it.voucher_type_name != "--" }.sortedBy { it.voucher_type_name }
                 _voucherTypes.value = filtered
                 _filteredVoucherTypes.value = filtered
                 _uiState.value = UiState.Success(filtered)

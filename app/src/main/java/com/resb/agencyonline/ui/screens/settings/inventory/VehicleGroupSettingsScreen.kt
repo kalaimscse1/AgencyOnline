@@ -89,7 +89,7 @@ fun VehicleGroupSettingsScreen(
         try {
             val response = apiService.getVehicleSettingGroups(tenantId)
             if (response.isSuccessful) {
-                groups = response.body().orEmpty()
+                groups = response.body().orEmpty().sortedBy { it.group_name }
             } else {
                 Toast.makeText(context, "Failed to load vehicle groups", Toast.LENGTH_SHORT).show()
             }

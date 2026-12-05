@@ -46,9 +46,10 @@ class GroupDetailsViewModel @Inject constructor(
         viewModelScope.launch {
             groupRepository.getGroups().let {
                 val groupsList = it ?: emptyList()
-                _groups.value = groupsList
-                _filteredGroups.value = groupsList // Default view = all items
-                _groupState.value = GroupUiState.Success(groupsList)
+
+                _groups.value = groupsList.sortedBy { group->group.group_name }
+                _filteredGroups.value = groupsList.sortedBy { group->group.group_name } // Default view = all items
+                _groupState.value = GroupUiState.Success(groupsList.sortedBy { group->group.group_name })
             }
         }
     }

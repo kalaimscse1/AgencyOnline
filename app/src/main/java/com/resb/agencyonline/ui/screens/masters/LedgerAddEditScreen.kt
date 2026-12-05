@@ -96,7 +96,10 @@ fun LedgerAddEditScreen(
             "groupName" to FocusRequester(),
             "groupFullname" to FocusRequester(),
             "groupNature" to FocusRequester(),
-            "groupOrder" to FocusRequester()
+            "groupOrder" to FocusRequester(),
+            "second" to FocusRequester(),
+            "creditLimits" to FocusRequester(),
+            "creditDays" to FocusRequester()
         )
     }
 
@@ -121,6 +124,7 @@ fun LedgerAddEditScreen(
     // Contact fields
     var contactNo by remember { mutableStateOf(ledger?.contact_no ?: "") }
     var email by remember { mutableStateOf(ledger?.email ?: "") }
+    var secondaryContact by remember { mutableStateOf(ledger?.secondary_contact ?:"") }
 
     // Tax fields
     var gstNo by remember { mutableStateOf(ledger?.gst_no ?: "") }
@@ -130,6 +134,8 @@ fun LedgerAddEditScreen(
     // Financial fields
     var openingBalance by remember { mutableStateOf(ledger?.opening_balance ?: "") }
     var transactionType by remember { mutableStateOf(ledger?.transaction_type ?: "DR") }
+    var creditLimits by remember { mutableStateOf(ledger?.credit_limits?:"") }
+    var creditDays by remember { mutableStateOf(ledger?.credit_days?.toString()?:"") }
 
     // Dropdown fields
     var igstStatus by remember { mutableStateOf(ledger?.igst_status ?: "NO") }
@@ -171,6 +177,9 @@ fun LedgerAddEditScreen(
     val initialIsDefault by remember { mutableStateOf(ledger?.is_default ?: false) }
     val initialIsActive by remember { mutableStateOf(ledger?.is_active ?: true) }
     val initialDueDate by remember { mutableStateOf(ledger?.due_date ?: LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))) }
+    val initialSecondaryContact by remember { mutableStateOf(ledger?.secondary_contact ?:"") }
+    val initialCreditLimits by remember { mutableStateOf(ledger?.credit_limits ?:"") }
+    val initialCreditsDays by remember { mutableStateOf(ledger?.credit_days?.toString() ?:"") }
 
     var hasChanges by remember { mutableStateOf(false) }
     var showBackConfirmation by remember { mutableStateOf(false) }
@@ -290,6 +299,9 @@ fun LedgerAddEditScreen(
                     isDefault = foundLedger.is_default
                     isActive = foundLedger.is_active
                     dueDate = foundLedger.due_date
+                    secondaryContact = foundLedger.secondary_contact
+                    creditLimits = foundLedger.credit_limits
+                    creditDays = foundLedger.credit_days.toString()
                     hasChanges = false
             }
         }
@@ -565,6 +577,19 @@ fun LedgerAddEditScreen(
                         onValueChange = { contactNo = it; hasChanges = true },
                         label = "Contact No",
                         focusRequester = focusRequesters["contactNo"]!!,
+                        nextFocusRequester = focusRequesters["second"],
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Phone,
+                            imeAction = ImeAction.Next
+                        ),
+                        scrollState = scrollState,
+                        scope = scope
+                    )
+                    FormTextField(
+                        value = secondaryContact,
+                        onValueChange = { secondaryContact = it; hasChanges = true },
+                        label = "Secondary Contact No",
+                        focusRequester = focusRequesters["second"]!!,
                         nextFocusRequester = focusRequesters["email"],
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Phone,
@@ -672,7 +697,7 @@ fun LedgerAddEditScreen(
                         onValueChange = { openingBalance = it; hasChanges = true },
                         label = "Opening Balance",
                         focusRequester = focusRequesters["openingBalance"]!!,
-                        nextFocusRequester = focusRequesters["dueDate"],
+                        nextFocusRequester = focusRequesters["creditLimits"],
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Decimal,
                             imeAction = ImeAction.Next
@@ -681,6 +706,30 @@ fun LedgerAddEditScreen(
                         scope = scope
                     )
 
+                    FormTextField(
+                        value = creditLimits,
+                        onValueChange = { creditLimits = it; hasChanges = true },
+                        label = "Credit Limits",
+                        focusRequester = focusRequesters["creditLimits"]!!,
+                        nextFocusRequester = focusRequesters["creditDays"],
+                        keyboardOptions = KeyboardOptions(
+                            imeAction = ImeAction.Next
+                        ),
+                        scrollState = scrollState,
+                        scope = scope
+                    )
+                    FormTextField(
+                        value = creditDays,
+                        onValueChange = { creditDays = it; hasChanges = true },
+                        label = "Credit Days",
+                        focusRequester = focusRequesters["creditLimits"]!!,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal,
+                            imeAction = ImeAction.Next
+                        ),
+                        scrollState = scrollState,
+                        scope = scope
+                    )
                     StringDropdown(
                         options = listOf("DR", "CR"),
                         selectedOption = listOf("DR", "CR").find { it == transactionType },
@@ -776,7 +825,10 @@ fun LedgerAddEditScreen(
                                 distance = distance.toDoubleOrNull() ?: 0.0,
                                 is_active = isActive,
                                 is_default = isDefault,
-                                transaction_type = transactionType
+                                transaction_type = transactionType,
+                                secondary_contact = secondaryContact,
+                                credit_limits =  creditLimits,
+                                credit_days = creditDays.toLongOrNull() ?:0
                             )
                             if (isEdit) {
                                 viewModel.updateLedger(ledgerCode, newLedger)

@@ -39,7 +39,7 @@ class InvAreaGroupViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 _uiState.value = UiState.Loading
-                val groups = invAreaGroupRepository.getAllInvAreaGroups()
+                val groups = invAreaGroupRepository.getAllInvAreaGroups().sortedBy { it.area_group_name }
                 _areaGroups.value = groups
                 _uiState.value = UiState.Success(groups)
             } catch (e: Exception) {

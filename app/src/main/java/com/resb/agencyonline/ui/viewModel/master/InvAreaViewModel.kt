@@ -46,7 +46,7 @@ class InvAreaViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 _uiState.value = UiState.Loading
-                val areas = invAreaRepository.getAllInvAreas()
+                val areas = invAreaRepository.getAllInvAreas().sortedBy { it.area_name }
                 _areas.value = areas
                 _uiState.value = UiState.Success(areas)
             } catch (e: Exception) {
