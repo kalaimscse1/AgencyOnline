@@ -55,9 +55,9 @@ class LedgerViewModel @Inject constructor(
     fun loadLedgers() {
         viewModelScope.launch {
             val ledgers = ledgerRepository.getLedgers() ?: emptyList()
-            _ledgers.value = ledgers
-            _filteredLedgers.value = ledgers // Default view = all items
-            _legerState.value = LedgerUiState.Success(ledgers)
+            _ledgers.value = ledgers.sortedBy { ledger-> ledger.ledger_name }
+            _filteredLedgers.value = ledgers.sortedBy { ledger-> ledger.ledger_name } // Default view = all items
+            _legerState.value = LedgerUiState.Success(ledgers.sortedBy { ledger-> ledger.ledger_name })
         }
     }
 
