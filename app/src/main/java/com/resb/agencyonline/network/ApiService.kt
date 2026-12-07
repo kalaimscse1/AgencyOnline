@@ -1315,7 +1315,7 @@ interface ApiService {
     suspend fun deleteLedger(
         @Path("ledger_id") id: String,
         @Header("X-Tenant-ID") tenantId: String
-    ): Response<Boolean>
+    ): Response<ResponseBody>
 
     @GET("master/ledger/getLedgerByName")
     suspend fun getLedgerByName(
@@ -2059,7 +2059,7 @@ interface ApiService {
     suspend fun deleteScheme(
         @Path("id") id: String,
         @Header("X-Tenant-ID") tenantId: String
-    ): Response<Int>
+    ): Response<ResponseBody>
 
 
     /**
@@ -2365,7 +2365,7 @@ interface ApiService {
     suspend fun deleteInvAreaGroup(
         @Path("id") id: String,
         @Header("X-Tenant-ID") tenantId: String
-    ): Response<Int>
+    ):Response<ResponseBody>
 
     /**
      * InvArea Management
@@ -2404,7 +2404,7 @@ interface ApiService {
     suspend fun deleteInvArea(
         @Path("id") id: String,
         @Header("X-Tenant-ID") tenantId: String
-    ): Response<String>
+    ): Response<ResponseBody>
 
     /**
      * InvTransactionDetails Management

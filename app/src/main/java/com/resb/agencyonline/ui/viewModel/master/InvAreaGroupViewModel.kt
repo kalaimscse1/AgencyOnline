@@ -92,9 +92,31 @@ class InvAreaGroupViewModel @Inject constructor(
     fun deleteAreaGroup(id: String) {
         viewModelScope.launch {
             try {
-                invAreaGroupRepository.deleteInvAreaGroup(id)
-                _successMessage.value = "Area Group deleted successfully"
-                loadAreaGroups()
+                val response=  invAreaGroupRepository.deleteInvAreaGroup(id)
+                when(response.code()){
+                    in 200..299 ->{
+                        loadAreaGroups()
+                        _errorMessage.value = "Area Group deleted successfully"
+                    }
+                    400 -> {
+                        _errorMessage.value = response.errorBody()?.string()
+                    }
+                    401 -> {
+                        _errorMessage.value = response.errorBody()?.string()
+                    }
+                    409 -> {
+                        _errorMessage.value = response.errorBody()?.string()
+                    }
+                    404 -> {
+                        _errorMessage.value = response.errorBody()?.string()
+                    }
+                    500 -> {
+                        _errorMessage.value = response.errorBody()?.string()
+                    }
+                    else -> {
+                        _errorMessage.value = "${response.code()} : ${response.message()}"
+                    }
+                }
             } catch (e: Exception) {
                 _errorMessage.value = e.message ?: "Failed to delete area group"
             }

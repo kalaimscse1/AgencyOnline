@@ -110,9 +110,31 @@ class InvAreaViewModel @Inject constructor(
     fun deleteArea(id: String) {
         viewModelScope.launch {
             try {
-                invAreaRepository.deleteInvArea(id)
-                _successMessage.value = "Area deleted successfully"
-                loadAreas()
+                val response=  invAreaRepository.deleteInvArea(id)
+                when(response.code()){
+                    in 200..299 ->{
+                        loadAreaGroups()
+                        _errorMessage.value = "Area deleted successfully"
+                    }
+                    400 -> {
+                        _errorMessage.value = response.errorBody()?.string()
+                    }
+                    401 -> {
+                        _errorMessage.value = response.errorBody()?.string()
+                    }
+                    409 -> {
+                        _errorMessage.value = response.errorBody()?.string()
+                    }
+                    404 -> {
+                        _errorMessage.value = response.errorBody()?.string()
+                    }
+                    500 -> {
+                        _errorMessage.value = response.errorBody()?.string()
+                    }
+                    else -> {
+                        _errorMessage.value = "${response.code()} : ${response.message()}"
+                    }
+                }
             } catch (e: Exception) {
                 _errorMessage.value = e.message ?: "Failed to delete area"
             }

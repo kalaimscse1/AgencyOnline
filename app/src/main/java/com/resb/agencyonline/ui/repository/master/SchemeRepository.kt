@@ -4,6 +4,8 @@ import com.resb.agencyonline.model.ApiResponse
 import com.resb.agencyonline.model.Scheme
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
+import okhttp3.ResponseBody
+import retrofit2.Response
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -44,12 +46,8 @@ class SchemeRepository @Inject constructor(
         }
     }
 
-    suspend fun deleteScheme(id: String): Int? {
-        return try {
-            apiService.deleteScheme(id, sessionManager.getCompanyCode() ?: "").body()
-        } catch (e: Exception) {
-            null
-        }
+    suspend fun deleteScheme(id: String):Response<ResponseBody> {
+        return apiService.deleteScheme(id, sessionManager.getCompanyCode() ?: "")
     }
 
     suspend fun getNextSchemeCode(): String {

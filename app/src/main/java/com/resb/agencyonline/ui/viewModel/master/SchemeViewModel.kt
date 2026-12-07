@@ -100,9 +100,31 @@ class SchemeViewModel @Inject constructor(
     fun deleteScheme(id: String) {
         viewModelScope.launch {
             try {
-                schemeRepository.deleteScheme(id)
-                _successMessage.value = "Scheme deleted successfully"
-                loadSchemes()
+                val response=  schemeRepository.deleteScheme(id)
+                when(response.code()){
+                    in 200..299 ->{
+                        loadSchemes()
+                        _errorMessage.value = "Scheme deleted successfully"
+                    }
+                    400 -> {
+                        _errorMessage.value = response.errorBody()?.string()
+                    }
+                    401 -> {
+                        _errorMessage.value = response.errorBody()?.string()
+                    }
+                    409 -> {
+                        _errorMessage.value = response.errorBody()?.string()
+                    }
+                    404 -> {
+                        _errorMessage.value = response.errorBody()?.string()
+                    }
+                    500 -> {
+                        _errorMessage.value = response.errorBody()?.string()
+                    }
+                    else -> {
+                        _errorMessage.value = "${response.code()} : ${response.message()}"
+                    }
+                }
             } catch (e: Exception) {
                 _errorMessage.value = e.message ?: "Failed to delete scheme"
             }

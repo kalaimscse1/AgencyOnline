@@ -5,6 +5,8 @@ import com.resb.agencyonline.model.TblInvAreaRequest
 import com.resb.agencyonline.model.TblInvAreaResponse
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
+import okhttp3.Response
+import okhttp3.ResponseBody
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -45,12 +47,8 @@ class InvAreaRepository @Inject constructor(
         }
     }
 
-    suspend fun deleteInvArea(id: String): String? {
-        return try {
-            apiService.deleteInvArea(id, sessionManager.getCompanyCode() ?: "").body()
-        } catch (e: Exception) {
-            null
-        }
+    suspend fun deleteInvArea(id: String): retrofit2.Response<ResponseBody> {
+        return apiService.deleteInvArea(id, sessionManager.getCompanyCode() ?: "")
     }
 
     suspend fun getNextAreaCode(): String {

@@ -130,11 +130,35 @@ class LedgerViewModel @Inject constructor(
     }
     fun deleteLedger(ledgerId: String) {
         viewModelScope.launch {
-            val res = ledgerRepository.deleteLedger(ledgerId)
-            if (res)
-            _msg.value = "Ledger deleted successfully"
-            else
-                _msg.value = "Failed to delete Ledger"
+            try {
+                val response=  ledgerRepository.deleteLedger(ledgerId)
+                when(response.code()){
+                    in 200..299 ->{
+                        loadLedgers()
+                        _msg.value = "Ledger deleted successfully"
+                    }
+                    400 -> {
+                        _msg.value = response.errorBody()?.string().toString()
+                    }
+                    401 -> {
+                        _msg.value = response.errorBody()?.string().toString()
+                    }
+                    409 -> {
+                        _msg.value = response.errorBody()?.string().toString()
+                    }
+                    404 -> {
+                        _msg.value = response.errorBody()?.string().toString()
+                    }
+                    500 -> {
+                        _msg.value = response.errorBody()?.string().toString()
+                    }
+                    else -> {
+                        _msg.value = "${response.code()} : ${response.message()}"
+                    }
+                }
+            } catch (e: Exception) {
+                _msg.value = e.message ?: "Failed to delete Ledger"
+            }
         }
     }
 

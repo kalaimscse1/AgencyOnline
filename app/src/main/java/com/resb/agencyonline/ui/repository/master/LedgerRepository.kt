@@ -8,6 +8,7 @@ import com.resb.agencyonline.model.TblLedgerRequest
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
 import okhttp3.ResponseBody
+import retrofit2.Response
 import javax.inject.Inject
 
 class LedgerRepository @Inject constructor(
@@ -63,12 +64,8 @@ class LedgerRepository @Inject constructor(
         }
     }
 
-    suspend fun deleteLedger(ledgerId: String): Boolean {
-        return try {
-            apiService.deleteLedger(ledgerId, sessionManager.getCompanyCode()?:"").body()!!
-        } catch (e: Exception) {
-            false
-        }
+    suspend fun deleteLedger(ledgerId: String): Response<ResponseBody> {
+        return apiService.deleteLedger(ledgerId, sessionManager.getCompanyCode()?:"")
     }
 
     suspend fun getBankDetails():List<TblBankDetails>?{
