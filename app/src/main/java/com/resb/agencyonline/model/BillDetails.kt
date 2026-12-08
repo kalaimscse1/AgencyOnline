@@ -1,71 +1,5 @@
 package com.resb.agencyonline.model
 
-data class TblBillingRequest(
-    var bill_no: String,
-    var bill_date: String,
-    var bill_create_time: String,
-    var order_master_id: String,
-    var voucher_id: String,
-    var staff_id: String,
-    var customer_id: Long,
-    var cust_contact_no: String,
-    var cust_address: String,
-    var order_amt: Double,
-    var disc_amt: Double,
-    var tax_amt: Double,
-    var cess: Double,
-    var cess_specific: Double,
-    var delivery_amt: Double,
-    var grand_total: Double,
-    var round_off: Double,
-    var rounded_amt: Double,
-    var cash: Double,
-    var card: Double,
-    var upi: Double,
-    var due: Double,
-    var others: Double,
-    var received_amt: Double,
-    var pending_amt: Double,
-    var change: Double,
-    var note: String,
-    var is_active: Long,
-    var tendered_amt:Double,
-    var upi_type_id:Long,
-)
-
-data class TblBillingResponse(
-    var bill_no: String,
-    var bill_date: String,
-    var bill_create_time: String,
-    var order_master: TblOrderResponse,
-    var voucher: TblVoucher,
-    var staff: TblStaff,
-    var customer: TblCustomer,
-    var cust_contact_no: String,
-    var cust_address: String,
-    var order_amt: Double,
-    var disc_amt: Double,
-    var tax_amt: Double,
-    var cess: Double,
-    var cess_specific: Double,
-    var delivery_amt: Double,
-    var grand_total: Double,
-    var round_off: Double,
-    var rounded_amt: Double,
-    var cash: Double,
-    var card: Double,
-    var upi: Double,
-    var due: Double,
-    var others: Double,
-    var received_amt: Double,
-    var pending_amt: Double,
-    var change: Double,
-    var note: String,
-    var is_active: Long,
-    var tendered_amt:Double,
-    var upi_type: TblUpiType
-)
-
 data class BillItem(
     val sn: Int,
     val itemName: String,
@@ -177,6 +111,24 @@ data class TblItemMasterPurchase(
     var barcode:String?="",
     var mrpRate:Double?=0.0,
     var hsnCode:String?=""
+)
+
+data class TblTmpItemMasterRequest(
+    var tmp_item_master_id: Long=0,
+    var order_id:String,
+    var item_id:String,
+    var tmp_qty:Double,
+    var batch_id: String,
+    var is_active:Long=1
+)
+
+data class TblTmpItemMasterResponse(
+    var tmp_item_master_id: Long=0,
+    var order_id:String,
+    var item:TblMenuItemResponse,
+    var tmp_qty:Double,
+    var batch_id: String,
+    var is_active:Long=1
 )
 data class PaymentSummaryRow(val paymentMode: String, val count: Int, val amount: Double)
 

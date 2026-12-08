@@ -246,12 +246,8 @@ class PhysicalStockViewModel @Inject constructor(
                 val isProductEnabled = sessionManager.getInventorySetting()?.product ?: false
 
                 // ── 1. Generate bill number ────────────────────────────────
-                val billNo: String = try {
-                    val map = apiService.getOrderNo(tenant, counterId, "Physical Stock")
-                    map["order_master_id"] ?: "PS-${System.currentTimeMillis()}"
-                } catch (_: Exception) {
-                    "PS-${System.currentTimeMillis()}"
-                }
+                val transactions = apiService.getAllInvTransactions(tenant).find {  it.transactionGroup?.voucher_type == "Physical Stock" && it.status == true }
+                val billNo: String = transactions?.transactionGroup?.voucher_prefix + transactions?.transactionGroup?.starting_no
                 val voucher = apiService.getVoucherByCounterId(sessionManager.getUser()?.counter_id?:"",sessionManager.getCompanyCode()?:"","PHYSICAL_STOCK").body()!!
 
                 // ── 2. Resolve PHYSICAL_STOCK transaction ID ───────────────

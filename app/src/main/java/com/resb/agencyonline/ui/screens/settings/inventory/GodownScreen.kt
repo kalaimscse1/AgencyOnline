@@ -192,7 +192,7 @@ fun GodownScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("${godown.godown_id} - ${godown.godown_name}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                    Text(godown.godown_name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                     Text("Full Name: ${godown.full_name}", style = MaterialTheme.typography.bodyMedium)
                                     Text(if (godown.is_active) "Active" else "Inactive", color = if (godown.is_active) Color.DarkGray else Color.Red, style = MaterialTheme.typography.bodySmall)
                                 }

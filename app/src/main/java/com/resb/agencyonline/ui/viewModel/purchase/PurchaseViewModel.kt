@@ -387,8 +387,9 @@ class PurchaseViewModel @Inject constructor(
                     is_active = true,
                     transaction_type = "PURCHASE",
                     secondary_contact = "",
-                    credit_limits = "",
-                    credit_days = 0
+                    credit_limit = "",
+                    credit_days = 0,
+                    scheme = ""
                 )
                 val res = apiService.createLedger(req, tenant)
                 val newSupplier = if (res.isSuccessful && res.body() != null) {
@@ -422,8 +423,9 @@ class PurchaseViewModel @Inject constructor(
                         is_active = true,
                         transaction_type = "PURCHASE",
                         secondary_contact = "",
-                        credit_limits = "",
-                        credit_days = 0
+                        credit_limit = "",
+                        credit_days = 0,
+                        scheme = ""
                     )
                 }
 
@@ -464,8 +466,9 @@ class PurchaseViewModel @Inject constructor(
                     is_active = true,
                     transaction_type = "PURCHASE",
                     secondary_contact = "",
-                    credit_limits = "",
-                    credit_days = 0
+                    credit_limit = "",
+                    credit_days = 0,
+                    scheme = ""
                 )
                 val state = _uiState.value
                 if (state is UiState.Success) {

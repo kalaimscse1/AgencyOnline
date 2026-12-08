@@ -4,16 +4,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.resb.agencyonline.ui.repository.master.GroupRepository
 import com.resb.agencyonline.ui.repository.master.LedgerRepository
+import com.resb.agencyonline.ui.repository.master.SchemeRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.resb.agencyonline.model.InventorySettings
+import com.resb.agencyonline.model.Scheme
+import com.resb.agencyonline.model.TblBankDetails
 import com.resb.agencyonline.model.TblGroupDetails
 import com.resb.agencyonline.model.TblGroupRequest
 import com.resb.agencyonline.model.TblLedgerDetails
 import com.resb.agencyonline.model.TblLedgerRequest
+import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.util.toSafeDouble
 
 
@@ -21,7 +26,9 @@ import com.resb.agencyonline.util.toSafeDouble
 @HiltViewModel
 class LedgerViewModel @Inject constructor(
     private val ledgerRepository: LedgerRepository,
-    private val groupRepository: GroupRepository
+    private val groupRepository: GroupRepository,
+    private val schemeRepository: SchemeRepository,
+    private val sessionManager: SessionManager
 ) : ViewModel(){
 
     sealed class LedgerUiState {
@@ -52,6 +59,19 @@ class LedgerViewModel @Inject constructor(
 
     private val _orderBy = MutableStateFlow<String>("")
     val orderBy: StateFlow<String> = _orderBy.asStateFlow()
+
+    // Schemes state
+    private val _schemes = MutableStateFlow<List<Scheme>>(emptyList())
+    val schemes: StateFlow<List<Scheme>> = _schemes.asStateFlow()
+
+    // Bank details state
+    private val _bankDetails = MutableStateFlow<TblBankDetails?>(null)
+    val bankDetails: StateFlow<TblBankDetails?> = _bankDetails.asStateFlow()
+
+    // Inventory settings - scheme enabled
+    private val _isSchemeEnabled = MutableStateFlow<Boolean>(false)
+    val isSchemeEnabled: StateFlow<Boolean> = _isSchemeEnabled.asStateFlow()
+
     fun loadLedgers() {
         viewModelScope.launch {
             val ledgers = ledgerRepository.getLedgers() ?: emptyList()
@@ -180,12 +200,44 @@ class LedgerViewModel @Inject constructor(
             }
         }
     }
-    fun addBankDetail() {
-        // Implementation to add bank detail
+
+    fun getSchemes() {
+        viewModelScope.launch {
+            val schemes = schemeRepository.getAllSchemes()
+            _schemes.value = schemes
+        }
     }
 
-    fun updateBankDetail() {
-        // Implementation to update bank detail
+    fun loadInventorySettings() {
+        viewModelScope.launch {
+            val settings = sessionManager.getInventorySetting()
+            _isSchemeEnabled.value = settings?.scheme ?: false
+        }
+    }
+
+    fun getBankDetailsByLedgerName(ledgerName: String) {
+        viewModelScope.launch {
+            val bankDetails = ledgerRepository.getBankDetailsById(ledgerName)
+            _bankDetails.value = bankDetails
+        }
+    }
+
+    suspend fun addBankDetails(bankDetails: TblBankDetails) {
+        viewModelScope.launch {
+            val result = ledgerRepository.createBankDetails(bankDetails)
+            if (result != null) {
+                _bankDetails.value = result
+            }
+        }
+    }
+
+    suspend fun updateBankDetails(bankDetails: TblBankDetails) {
+        viewModelScope.launch {
+            val result = ledgerRepository.updateBankDetails(bankDetails.ledger_id, bankDetails)
+            if (result != null && result > 0) {
+                _bankDetails.value = bankDetails
+            }
+        }
     }
 
     fun checkExists(ledgerName: String) {

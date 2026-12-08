@@ -84,7 +84,7 @@ class LedgerRepository @Inject constructor(
         }
     }
 
-    suspend fun updateBankDetails(bankId: Long, bankDetails: TblBankDetails): Int? {
+    suspend fun updateBankDetails(bankId: String, bankDetails: TblBankDetails): Int? {
         return try {
             apiService.updateBankDetails(bankId, bankDetails, sessionManager.getCompanyCode()?:"").body()
         } catch (e: Exception) {
@@ -92,7 +92,7 @@ class LedgerRepository @Inject constructor(
         }
     }
     
-    suspend fun deleteBankDetails(bankId: Long): ResponseBody? {
+    suspend fun deleteBankDetails(bankId: String): ResponseBody? {
         return try {
             apiService.deleteBankDetails(bankId, sessionManager.getCompanyCode()?:"").body()
         } catch (e: Exception) {

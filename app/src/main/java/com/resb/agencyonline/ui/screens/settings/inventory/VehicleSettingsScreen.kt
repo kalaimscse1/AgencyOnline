@@ -104,7 +104,7 @@ fun VehicleSettingsScreen(
 
     fun openForm(vehicle: VehicleSettingsResponse? = null, nextId: String = "") {
         editingVehicle = vehicle
-        vehicleId = if (vehicle == null) nextId else vehicle.vehicle_id
+        vehicleId = vehicle?.vehicle_id ?: nextId
         vehicleName = vehicle?.vehicle_name.orEmpty()
         vehicleNo = vehicle?.display_order.toString()
         selectedGroupId = vehicle?.vehicle_group?.vehicle_group_id

@@ -269,12 +269,9 @@ class SalesReturnViewModel @Inject constructor(
                 val isTaxIncluded = _generalSettings.value?.is_tax_included ?: false
                 val isBatchEnabled = sessionManager.getInventorySetting()?.batch ?: false
                 val isVehicleEnabled = sessionManager.getInventorySetting()?.vehicle ?: false
-
-                val orderNoMap = try {
-                    apiService.getOrderNo(tenant, counterId, "SALES RETURN")
-                } catch (_: Exception) { emptyMap() }
-                val returnMasterId = orderNoMap["order_master_id"]
-                    ?: "SR-${System.currentTimeMillis()}"
+                val transactions = apiService.getAllInvTransactions(tenant).find {  it.transactionGroup?.voucher_type == "Item Sales Return" && it.status == true }
+                val orderNoMap: String = transactions?.transactionGroup?.voucher_prefix + transactions?.transactionGroup?.starting_no
+                val returnMasterId = orderNoMap
 
                 var totalTaxAmount = 0.0
                 var totalAmount = 0.0

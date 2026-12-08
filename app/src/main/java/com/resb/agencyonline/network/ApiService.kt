@@ -313,90 +313,6 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Map<String, Long>>
 
-    /**
-     * Order Management
-     */
-
-    @POST("order/addOrderByCounterId")
-    suspend fun createOrder(
-        @Body orderRequest: OrderMaster,
-        @Header("X-Tenant-ID") tenantId: String,
-        @Query("counterId") counterId: Long,
-        @Query("type") type: String
-    ): Response<TblOrderResponse>
-
-    @GET("order/getOrder/{order_master_id}")
-    suspend fun getOrderMasterById(
-        @Path("order_master_id") orderId: String,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<TblOrderResponse>
-
-    @POST("order/orderDetails/addAllOrderDetails")
-    suspend fun createOrderDetails(
-        @Body orderRequest: List<OrderDetails>,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<List<TblOrderDetailsResponse>>
-
-    @GET("order/getOrderByTableId/{table_id}")
-    suspend fun getOpenOrderMasterForTable(
-        @Path("table_id") tableId: Long,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<TblOrderResponse>
-
-    @GET("order/getOrderNoByCounterId")
-    suspend fun getOrderNo(
-        @Header("X-Tenant-ID") tenantId: String,
-        @Query("counterId") counterId: String,
-        @Query("type") type: String
-    ): Map<String, String>
-
-    @GET("order/orderDetails/getKotNO")
-    suspend fun getKotNo(@Header("X-Tenant-ID") tenantId: String): Map<String, Int>
-
-    @GET("order/getOrdersByRunning")
-    suspend fun getAllOrders(@Header("X-Tenant-ID") tenantId: String): Response<List<TblOrderResponse>>
-
-    @GET("order/getRunningOrderAmount/{order_master_id}")
-    suspend fun getRunningOrderAmount(
-        @Path("order_master_id") orderId: String,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<Map<String, Double>>
-
-    @GET("order/getOrderNoForEdit/{table_id}")
-    suspend fun getOpenOrderItemsForTable(
-        @Path("table_id") tableId: Long,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<Map<String, Int>>
-
-    @GET("order/orderDetails/getOrdersDetailsByOrderIdApp/{order_master_id}")
-    suspend fun getOpenOrderDetailsForTable(
-        @Path("order_master_id") orderId: String,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<List<TblOrderDetailsResponse>>
-
-    @GET("order/orderDetails/getOrdersDetailsByIsActive")
-    suspend fun getAllOrderDetails(@Header("X-Tenant-ID") tenantId: String): Response<List<TblOrderDetailsResponse>>
-
-    @POST("print/bill")
-    suspend fun printReceipt(
-        @Body bill: Bill,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<ResponseBody>
-
-    @GET("print/eod/{paperWidth}")
-    suspend fun printEOD(
-        @Path("paperWidth") paperWidth: Int,
-        @Query("fromDate") fromDate: String,
-        @Query("toDate") toDate: String,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<ResponseBody>
-
-    @POST("print/bill/preview")
-    suspend fun getBillPreview(
-        @Body bill: Bill,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<ResponseBody>
-
     @POST("print/menuItems/{paperWidth}")
     suspend fun printMenuItems(
         @Path("paperWidth") paperWidth:Int,
@@ -404,36 +320,6 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<ResponseBody>
 
-    @GET("order/updateOrderStatusByOrderId/{order_master_id}")
-    suspend fun updateOrderStatus(
-        @Path("order_master_id") orderId: String,
-        @Query("orderStatus") statusUpdate: String,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<Int>
-
-    @POST("table/table/changeTable")
-    suspend fun changeTable(
-        @Body tableRequest: ChangeTable,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<Int>
-
-    @POST("order/mergeTable")
-    suspend fun mergeTables(
-        @Body mergeRequest: MergeTable,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<Int>
-
-    @DELETE("order/orderDetails/deleteOrderDetailsById/{order_details_id}")
-    suspend fun deleteOrderDetails(
-        @Path("order_details_id") orderDetailsId: Long,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<Int>
-
-    @POST("order/orderDetails/updateAllOrderDetails")
-    suspend fun updateOrderDetails(
-        @Body orderRequest: List<OrderDetails>,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<List<TblOrderDetailsResponse>>
 
 
     /**
@@ -634,7 +520,7 @@ interface ApiService {
     suspend fun deleteInvTransaction(
         @Path("id") id: String,
         @Header("X-Tenant-ID") tenantId: String
-    ): Response<Void>
+    ): Response<ResponseBody>
 
 
     /**
@@ -1405,14 +1291,14 @@ interface ApiService {
 
     @PUT("master/bankDetails/updateBankDetails/{bank_details_id}")
     suspend fun updateBankDetails(
-        @Path("bank_details_id") id: Long,
+        @Path("bank_details_id") id: String,
         @Body bankDetails: TblBankDetails,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
     @DELETE("master/bankDetails/deleteBankDetailsById/{bank_details_id}")
     suspend fun deleteBankDetails(
-        @Path("bank_details_id") id: Long,
+        @Path("bank_details_id") id: String,
         @Header("X-Tenant-ID") tenantId: String
     ): Response<ResponseBody>
 
@@ -1722,45 +1608,6 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
-    /**
-     * Unit Conversion Management
-     */
-
-    @GET("settings/unitConversion/findByUnitId/{unitId}")
-    suspend fun getUnitConversionByUnitId(
-        @Path("unitId") unitId: String,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<List<TblUnitConversionResponse>>
-
-    @POST("settings/unitConversion/create")
-    suspend fun createUnitConversion(
-        @Body request: TblUnitConversionRequest,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<TblUnitConversionResponse>
-
-    @PUT("settings/unitConversion/update/{unitConvId}")
-    suspend fun updateUnitConversion(
-        @Path("unitConvId") id: Long,
-        @Body request: TblUnitConversionRequest,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<TblUnitConversionResponse>
-
-    @DELETE("settings/unitConversion/delete/{unitConvId}")
-    suspend fun deleteUnitConversion(
-        @Path("unitConvId") id: Long,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<Boolean>
-
-    @GET("settings/unitConversion/findAllActive")
-    suspend fun findAllActiveUnitConversions(
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<List<TblUnitConversionResponse>>
-
-    @GET("settings/unitConversion/findByItemId/{itemId}")
-    suspend fun getUnitConversionByItemId(
-        @Path("itemId") itemId: Long,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<TblUnitConversionResponse?>
 
     /**
      * TmpItemMaster Management
@@ -1871,46 +1718,6 @@ interface ApiService {
         @Header("X-Tenant-ID") tenantId: String
     ): Response<Int>
 
-
-    /**
-     * UPI Type Management
-     */
-
-    @POST("upiType/create")
-    suspend fun createUpiType(
-        @Body upiType: TblUpiType,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<TblUpiType>
-
-    @GET("upiType/active")
-    suspend fun getAllActiveUpiTypes(
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<List<TblUpiType>>
-
-    @GET("upiType/getById/{id}")
-    suspend fun getUpiTypeById(
-        @Path("id") id: Long,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<TblUpiType>
-
-    @PUT("upiType/update/{id}")
-    suspend fun updateUpiType(
-        @Path("id") id: Long,
-        @Body upiType: TblUpiType,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<Int>
-
-    @DELETE("upiType/delete/{id}")
-    suspend fun deleteUpiType(
-        @Path("id") id: Long,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<Int>
-
-    @GET("upiType/checkExistsByUpiTypeName")
-    suspend fun checkUpiTypeExists(
-        @Query("upi_type_name") name: String,
-        @Header("X-Tenant-ID") tenantId: String
-    ): Response<ApiResponse<Boolean>>
 
     @GET("menu/menuItem/getActiveSchemesByItem")
     suspend fun getActiveSchemesByItem(

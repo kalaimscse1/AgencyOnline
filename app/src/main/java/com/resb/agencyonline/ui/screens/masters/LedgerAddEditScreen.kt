@@ -8,8 +8,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.*
@@ -31,6 +31,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavHostController
+import com.resb.agencyonline.model.Scheme
+import com.resb.agencyonline.model.TblBankDetails
 import com.resb.agencyonline.model.TblGroupDetails
 import com.resb.agencyonline.model.TblGroupRequest
 import com.resb.agencyonline.model.TblLedgerDetails
@@ -43,9 +45,11 @@ import com.resb.agencyonline.ui.viewModel.master.LedgerViewModel
 import com.resb.agencyonline.util.GroupDropdown
 import com.resb.agencyonline.util.StringDropdown
 import com.resb.agencyonline.util.SuccessDialogWithButton
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,6 +64,8 @@ fun LedgerAddEditScreen(
     val order by viewModel.orderBy.collectAsStateWithLifecycle()
     val msg by viewModel.msg.collectAsStateWithLifecycle()
     val groupAddSuccess by viewModel.groupAddSuccess.collectAsStateWithLifecycle()
+    val schemes by viewModel.schemes.collectAsStateWithLifecycle()
+    val isSchemeEnabled by viewModel.isSchemeEnabled.collectAsStateWithLifecycle()
 
     val isEdit = ledgerId.isNotBlank()
 
@@ -99,7 +105,12 @@ fun LedgerAddEditScreen(
             "groupOrder" to FocusRequester(),
             "second" to FocusRequester(),
             "creditLimits" to FocusRequester(),
-            "creditDays" to FocusRequester()
+            "creditDays" to FocusRequester(),
+            "scheme" to FocusRequester(),
+            "bankName" to FocusRequester(),
+            "accountNo" to FocusRequester(),
+            "ifscCode" to FocusRequester(),
+            "upiId" to FocusRequester()
         )
     }
 
@@ -134,12 +145,19 @@ fun LedgerAddEditScreen(
     // Financial fields
     var openingBalance by remember { mutableStateOf(ledger?.opening_balance ?: "") }
     var transactionType by remember { mutableStateOf(ledger?.transaction_type ?: "DR") }
-    var creditLimits by remember { mutableStateOf(ledger?.credit_limits?:"") }
+    var creditLimits by remember { mutableStateOf(ledger?.credit_limit ?:"") }
     var creditDays by remember { mutableStateOf(ledger?.credit_days?.toString()?:"") }
 
     // Dropdown fields
     var igstStatus by remember { mutableStateOf(ledger?.igst_status ?: "NO") }
     var bankDetails by remember { mutableStateOf(ledger?.bank_details ?: "NO") }
+    var scheme by remember { mutableStateOf(ledger?.scheme ?: "") }
+
+    // Bank details fields (shown when bankDetails == "YES")
+    var bankName by remember { mutableStateOf("") }
+    var accountNo by remember { mutableStateOf("") }
+    var ifscCode by remember { mutableStateOf("") }
+    var upiId by remember { mutableStateOf("") }
 
     // Checkbox fields
     var isDefault by remember { mutableStateOf(ledger?.is_default ?: false) }
@@ -178,8 +196,13 @@ fun LedgerAddEditScreen(
     val initialIsActive by remember { mutableStateOf(ledger?.is_active ?: true) }
     val initialDueDate by remember { mutableStateOf(ledger?.due_date ?: LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))) }
     val initialSecondaryContact by remember { mutableStateOf(ledger?.secondary_contact ?:"") }
-    val initialCreditLimits by remember { mutableStateOf(ledger?.credit_limits ?:"") }
+    val initialCreditLimits by remember { mutableStateOf(ledger?.credit_limit ?:"") }
     val initialCreditsDays by remember { mutableStateOf(ledger?.credit_days?.toString() ?:"") }
+    val initialScheme by remember { mutableStateOf(ledger?.scheme ?: "") }
+    val initialBankName by remember { mutableStateOf("") }
+    val initialAccountNo by remember { mutableStateOf("") }
+    val initialIfscCode by remember { mutableStateOf("") }
+    val initialUpiId by remember { mutableStateOf("") }
 
     var hasChanges by remember { mutableStateOf(false) }
     var showBackConfirmation by remember { mutableStateOf(false) }
@@ -277,7 +300,7 @@ fun LedgerAddEditScreen(
                     ledgerName = foundLedger.ledger_name
                     ledgerFullName = foundLedger.ledger_fullname
                     orderBy = foundLedger.order_by.toString()
-                    groupId = foundLedger.group?.group_id ?: ""
+                    groupId = foundLedger.group.group_id ?: ""
                     tamilText = foundLedger.tamil_text
                     address = foundLedger.address
                     address1 = foundLedger.address1
@@ -296,13 +319,17 @@ fun LedgerAddEditScreen(
                     transactionType = foundLedger.transaction_type
                     igstStatus = foundLedger.igst_status
                     bankDetails = foundLedger.bank_details
+                    scheme = foundLedger.scheme ?: ""
                     isDefault = foundLedger.is_default
                     isActive = foundLedger.is_active
                     dueDate = foundLedger.due_date
                     secondaryContact = foundLedger.secondary_contact
-                    creditLimits = foundLedger.credit_limits
+                    creditLimits = foundLedger.credit_limit
                     creditDays = foundLedger.credit_days.toString()
                     hasChanges = false
+
+                    // Load bank details for this ledger
+                    viewModel.getBankDetailsByLedgerName(foundLedger.ledger_name)
             }
         }
     }
@@ -312,6 +339,8 @@ fun LedgerAddEditScreen(
         viewModel.getGroups()
         viewModel.loadLedgers()
         viewModel.getOrderBy()
+        viewModel.getSchemes()
+        viewModel.loadInventorySettings()
         focusRequesters["ledgerName"]?.requestFocus()
     }
 
@@ -352,6 +381,25 @@ fun LedgerAddEditScreen(
         }
     }
 
+    // Observe bank details from view model
+    val bankDetailsFromVm by viewModel.bankDetails.collectAsStateWithLifecycle()
+    LaunchedEffect(bankDetailsFromVm) {
+        val bd = bankDetailsFromVm
+        if (bd != null) {
+            bankName = bd.bank_name
+            accountNo = bd.account_no
+            ifscCode = bd.ifsc_code
+            upiId = bd.upi_id
+        }
+    }
+
+    // Reset scheme to empty when scheme is disabled in inventory settings
+    LaunchedEffect(isSchemeEnabled) {
+        if (!isSchemeEnabled) {
+            scheme = ""
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -359,7 +407,7 @@ fun LedgerAddEditScreen(
                 navigationIcon = {
                     IconButton(onClick = { showBackConfirmation = true }) {
                         Icon(
-                            Icons.Default.ArrowBack,
+                            Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
                             tint = SurfaceLight
                         )
@@ -458,6 +506,18 @@ fun LedgerAddEditScreen(
                     }
                 }
             )
+
+            // Scheme Dropdown (only shown if scheme is enabled in inventory settings)
+            if (isSchemeEnabled) {
+                val schemeOptions = schemes.map { it.scheme_name }
+                StringDropdown(
+                    options = schemeOptions,
+                    selectedOption = schemeOptions.find { it == scheme },
+                    onOptionSelected = { scheme = it; hasChanges = true },
+                    label = "Scheme",
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
             // Address & Location Section
             Row(
@@ -754,21 +814,66 @@ fun LedgerAddEditScreen(
                         }
                     }
 
-//                     Bank Details Radio Buttons (commented out in original, keeping it commented)
-                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                         Column(Modifier.weight(1f)) {
-                             Text("Bank Details", style = MaterialTheme.typography.labelMedium)
-                             listOf("YES", "NO").forEach { option ->
-                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                     RadioButton(
-                                         selected = bankDetails == "NO",
-                                         onClick = { bankDetails = option }
-                                     )
-                                     Text(option)
-                                 }
-                             }
-                         }
-                     }
+                    // Bank Details Radio Buttons
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Bank Details", style = MaterialTheme.typography.labelMedium)
+                            listOf("YES", "NO").forEach { option ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(
+                                        selected = bankDetails == option,
+                                        onClick = { bankDetails = option; hasChanges = true }
+                                    )
+                                    Text(option)
+                                }
+                            }
+                        }
+                    }
+
+                    // Bank Details Fields (shown when bankDetails == "YES")
+                    AnimatedVisibility(visible = bankDetails == "YES") {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            FormTextField(
+                                value = bankName,
+                                onValueChange = { bankName = it; hasChanges = true },
+                                label = "Bank Name",
+                                focusRequester = focusRequesters["bankName"]!!,
+                                nextFocusRequester = focusRequesters["accountNo"],
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                                scrollState = scrollState,
+                                scope = scope
+                            )
+                            FormTextField(
+                                value = accountNo,
+                                onValueChange = { accountNo = it; hasChanges = true },
+                                label = "Account Number",
+                                focusRequester = focusRequesters["accountNo"]!!,
+                                nextFocusRequester = focusRequesters["ifscCode"],
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                                scrollState = scrollState,
+                                scope = scope
+                            )
+                            FormTextField(
+                                value = ifscCode,
+                                onValueChange = { ifscCode = it.uppercase(); hasChanges = true },
+                                label = "IFSC Code",
+                                focusRequester = focusRequesters["ifscCode"]!!,
+                                nextFocusRequester = focusRequesters["upiId"],
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                                scrollState = scrollState,
+                                scope = scope
+                            )
+                            FormTextField(
+                                value = upiId,
+                                onValueChange = { upiId = it; hasChanges = true },
+                                label = "UPI ID",
+                                focusRequester = focusRequesters["upiId"]!!,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                scrollState = scrollState,
+                                scope = scope
+                            )
+                        }
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -827,13 +932,39 @@ fun LedgerAddEditScreen(
                                 is_default = isDefault,
                                 transaction_type = transactionType,
                                 secondary_contact = secondaryContact,
-                                credit_limits =  creditLimits,
-                                credit_days = creditDays.toLongOrNull() ?:0
+                                credit_limit =  creditLimits,
+                                credit_days = creditDays.toLongOrNull() ?:0,
+                                scheme = scheme
                             )
-                            if (isEdit) {
-                                viewModel.updateLedger(ledgerCode, newLedger)
-                            } else {
-                                viewModel.addLedger(newLedger)
+                            scope.launch {
+                                var ledgerSaved = false
+                                if (isEdit) {
+                                    viewModel.updateLedger(ledgerCode, newLedger)
+                                    // Wait a bit for the update to complete
+                                    delay(500.milliseconds)
+                                    ledgerSaved = true
+                                } else {
+                                    viewModel.addLedger(newLedger)
+                                    // Wait a bit for the add to complete
+                                    delay(500.milliseconds)
+                                    ledgerSaved = true
+                                }
+
+                                // Save bank details if bankDetails is YES and ledger was saved
+                                if (bankDetails == "YES" && (bankName.isNotBlank() || accountNo.isNotBlank() || ifscCode.isNotBlank() || upiId.isNotBlank())) {
+                                    val bankDetailsObj = TblBankDetails(
+                                        ledger_id = "",
+                                        bank_name = bankName,
+                                        account_no = accountNo,
+                                        ifsc_code = ifscCode,
+                                        upi_id = upiId
+                                    )
+                                    if (isEdit) {
+                                        viewModel.updateBankDetails(bankDetailsObj)
+                                    } else {
+                                        viewModel.addBankDetails(bankDetailsObj)
+                                    }
+                                }
                             }
                         } else {
                             focusRequesters[errorField]?.requestFocus()

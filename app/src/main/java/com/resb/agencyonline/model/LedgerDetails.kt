@@ -43,6 +43,7 @@ data class TblLedgerDetailsResponse(
     val secondary_contact:String,
     val credit_limits:String,
     val credit_days :Long,
+    val scheme: String,
     val is_active: Boolean
 )
 
@@ -67,4 +68,20 @@ data class TblInvLedgerBalance(
     val ledger_id: String,
     val balance: Double,
     var is_active:Boolean=true
+)
+
+data class TblBankDetailsResponse(
+    val ledger_name: String,
+    val bank_name: String,
+    val account_no: String,
+    val ifsc_code: String,
+    val upi_id: String
+)
+
+data class TblBankDetailsRequest(
+    val ledger_name: String,
+    val bank_name: String,
+    val account_no: String,
+    val ifsc_code: String,
+    val upi_id: String
 )

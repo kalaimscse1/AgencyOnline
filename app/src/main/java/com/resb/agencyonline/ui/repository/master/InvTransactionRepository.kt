@@ -5,6 +5,8 @@ import com.resb.agencyonline.model.InvTransactionRequest
 import com.resb.agencyonline.model.InvTransactionResponse
 import com.resb.agencyonline.network.ApiService
 import com.resb.agencyonline.network.SessionManager
+import okhttp3.ResponseBody
+import retrofit2.Response
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -37,13 +39,8 @@ class InvTransactionRepository @Inject constructor(
         }
     }
 
-    suspend fun deleteInvTransaction(id: String): Boolean? {
-        return try {
-            val response = apiService.deleteInvTransaction(id, sessionManager.getCompanyCode() ?: "")
-            response.isSuccessful
-        } catch (e: Exception) {
-            null
-        }
+    suspend fun deleteInvTransaction(id: String): Response<ResponseBody> {
+        return  apiService.deleteInvTransaction(id, sessionManager.getCompanyCode() ?: "")
     }
 
     suspend fun getNextTransactionCode(): String {

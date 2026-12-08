@@ -7,7 +7,7 @@ data class TblGroupNature(
 )
 
 data class TblBankDetails(
-    val ledger_name: String,
+    val ledger_id: String,
     val bank_name: String,
     val account_no: String,
     val ifsc_code: String,
@@ -40,8 +40,9 @@ data class TblLedgerDetails(
     val distance: Double,
     val is_default: Boolean,
     val secondary_contact:String,
-    val credit_limits:String,
-    val credit_days :Long,
+    val credit_limit: String,
+    val credit_days: Long,
+    val scheme :String,
     val is_active: Boolean,
     val transaction_type: String
 )
@@ -72,8 +73,9 @@ data class TblLedgerRequest(
     val distance: Double,
     val is_default: Boolean,
     val secondary_contact:String,
-    val credit_limits:String,
+    val credit_limit:String,
     val credit_days :Long,
+    val scheme: String,
     val is_active: Boolean=true,
     val transaction_type: String
 )
