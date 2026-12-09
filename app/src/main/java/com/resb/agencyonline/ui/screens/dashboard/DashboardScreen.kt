@@ -29,8 +29,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -188,7 +190,45 @@ fun DashboardScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(sessionManager.getUser()?.staff_name ?: "", color = SurfaceLight) },
+                title = {
+                    // Top Row: Menu | Logo | Notification & Profile
+                    if (isAdmin){
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Allbill", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Text("go", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF3B30))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(Icons.Default.Speed, contentDescription = null, tint = Color(0xFFFF3B30), modifier = Modifier.size(20.dp))
+                            }
+
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box {
+                                    IconButton(onClick = { }) {
+                                        Icon(Icons.Default.Notifications, contentDescription = "Notifications", tint = Color.White)
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFFFF3B30))
+                                            .align(Alignment.TopEnd)
+                                    )
+                                }
+                                IconButton(onClick = { }) {
+                                    Icon(Icons.Default.AccountCircle, contentDescription = "Account", tint = Color.White, modifier = Modifier.size(28.dp))
+                                }
+                            }
+                        }
+                    }
+                    else{
+                        Text(sessionManager.getUser()?.staff_name ?: "", color = SurfaceLight)
+                    }
+
+                },
                 navigationIcon = {
                     IconButton(onClick = { scope.launch { drawerState.open() } }) {
                         Icon(Icons.Default.Menu, contentDescription = "Menu", tint = Color.White)
@@ -205,7 +245,7 @@ fun DashboardScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             if (isAdmin) {
-                AdminDashboardContent(paddingValues = paddingValues)
+                AdminDashboardContent(paddingValues = paddingValues, drawerState = drawerState)
             } else {
                 Column(
                     modifier = Modifier

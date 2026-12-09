@@ -28,42 +28,40 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.VehicleSettingsGroup
 import com.resb.agencyonline.model.VehicleSettingsGroupRequest
-import com.resb.agencyonline.network.ApiService
-import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.util.SuccessDialogWithButton
+import com.resb.agencyonline.ui.viewModel.settings.inventory.VehicleGroupViewModel
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VehicleGroupSettingsScreen(
     onBack: () -> Unit,
-    apiService: ApiService,
-    sessionManager: SessionManager,
     drawerState: DrawerState,
-    navController: NavHostController
+    navController: NavHostController,
+    viewModel: VehicleGroupViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val tenantId = sessionManager.getCompanyCode() ?: ""
 
-    var groups by remember { mutableStateOf<List<VehicleSettingsGroup>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val filteredGroups by viewModel.filteredGroups.collectAsStateWithLifecycle()
+    val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
+    val successMessage by viewModel.successMessage.collectAsStateWithLifecycle()
+
+    var searchQuery by remember { mutableStateOf("") }
+    var searchMode by remember { mutableStateOf(false) }
+    val searchFocusRequester = remember { FocusRequester() }
+    var showBackConfirmation by remember { mutableStateOf(false) }
+    var success by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+
+    // Dialog states
     var showDialog by remember { mutableStateOf(false) }
     var editingGroup by remember { mutableStateOf<VehicleSettingsGroup?>(null) }
     var deleteCandidate by remember { mutableStateOf<VehicleSettingsGroup?>(null) }
     var hasChanges by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-    var searchMode by remember { mutableStateOf(false) }
-    val searchFocusRequester = remember { FocusRequester() }
-    var showErrorDialog by remember { mutableStateOf(false) }
-    var showSuccessDialog by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var successMessage by remember { mutableStateOf<String?>(null) }
-    var success by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    var showBackConfirmation by remember { mutableStateOf(false) }
 
     // Form states
     var groupId by remember { mutableStateOf("") }
@@ -73,46 +71,9 @@ fun VehicleGroupSettingsScreen(
     var displayOrder by remember { mutableStateOf("") }
     var isActive by remember { mutableStateOf(true) }
 
-    // Filter groups based on search query
-    val filteredGroups = remember(groups, searchQuery) {
-        groups.filter { group ->
-            searchQuery.isBlank() ||
-            group.group_name.lowercase().contains(searchQuery.lowercase()) ||
-            group.full_name.lowercase().contains(searchQuery.lowercase()) ||
-            group.tamil_text.lowercase().contains(searchQuery.lowercase()) ||
-            group.vehicle_group_id.lowercase().contains(searchQuery.lowercase())
-        }
+    LaunchedEffect(Unit) {
+        viewModel.loadGroups()
     }
-
-    suspend fun loadGroups() {
-        isLoading = true
-        try {
-            val response = apiService.getVehicleSettingGroups(tenantId)
-            if (response.isSuccessful) {
-                groups = response.body().orEmpty().sortedBy { it.group_name }
-            } else {
-                Toast.makeText(context, "Failed to load vehicle groups", Toast.LENGTH_SHORT).show()
-            }
-        } catch (e: Exception) {
-            Toast.makeText(context, "Error loading vehicle groups", Toast.LENGTH_SHORT).show()
-        } finally {
-            isLoading = false
-        }
-    }
-
-    fun openForm(group: VehicleSettingsGroup? = null, nextId: String = "") {
-        editingGroup = group
-        groupId = if (group == null) nextId else group.vehicle_group_id
-        groupName = group?.group_name.orEmpty()
-        fullName = group?.full_name.orEmpty()
-        tamilText = group?.tamil_text.orEmpty()
-        displayOrder = group?.display_order?.toString().orEmpty()
-        isActive = group?.is_active ?: true
-        hasChanges = false
-        showDialog = true
-    }
-
-    LaunchedEffect(Unit) { loadGroups() }
 
     LaunchedEffect(successMessage, errorMessage) {
         if (successMessage != null) {
@@ -149,7 +110,7 @@ fun VehicleGroupSettingsScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen),
                 actions = {
                     IconButton(onClick = {
-                        scope.launch { loadGroups() }
+                        scope.launch { viewModel.loadGroups() }
                     }) {
                         Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = SurfaceLight)
                     }
@@ -157,6 +118,7 @@ fun VehicleGroupSettingsScreen(
                         if (searchMode) {
                             searchMode = false
                             searchQuery = ""
+                            viewModel.searchGroups("")
                         } else {
                             searchMode = true
                         }
@@ -195,64 +157,80 @@ fun VehicleGroupSettingsScreen(
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            if (isLoading) {
-                CircularProgressIndicator(Modifier.align(Alignment.Center), color = PrimaryGreen)
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (searchMode) {
-                        item {
-                            OutlinedTextField(
-                                value = searchQuery,
-                                onValueChange = {
-                                    searchQuery = it
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .focusRequester(searchFocusRequester),
-                                placeholder = { Text("Search Vehicle Groups") },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.Search,
-                                        contentDescription = "Search Icon"
-                                    )
-                                },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search)
-                            )
+            when (val state = uiState) {
+                is VehicleGroupViewModel.UiState.Loading -> {
+                    CircularProgressIndicator(Modifier.align(Alignment.Center), color = PrimaryGreen)
+                }
+                is VehicleGroupViewModel.UiState.Success -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (searchMode) {
+                            item {
+                                OutlinedTextField(
+                                    value = searchQuery,
+                                    onValueChange = {
+                                        searchQuery = it
+                                        viewModel.searchGroups(it)
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .focusRequester(searchFocusRequester),
+                                    placeholder = { Text("Search Vehicle Groups") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Search,
+                                            contentDescription = "Search Icon"
+                                        )
+                                    },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search)
+                                )
+                            }
                         }
-                    }
 
-                    items(filteredGroups, key = { it.vehicle_group_id }) { group ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Row(
-                                Modifier.padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("${group.vehicle_group_id} - ${group.group_name}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                                    if (group.full_name.isNotBlank()) {
-                                        Text(group.full_name, style = MaterialTheme.typography.bodySmall)
+                        items(filteredGroups, key = { it.vehicle_group_id }) { group ->
+                            Card(Modifier.fillMaxWidth()) {
+                                Row(
+                                    Modifier.padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("${group.vehicle_group_id} - ${group.group_name}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                        if (group.full_name.isNotBlank()) {
+                                            Text(group.full_name, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        Text(
+                                            "Order: ${group.display_order} · ${if (group.is_active) "Active" else "Inactive"}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
-                                    Text(
-                                        "Order: ${group.display_order} · ${if (group.is_active) "Active" else "Inactive"}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                IconButton(onClick = {
+                                    IconButton(onClick = {
                                         navController.navigate("vehicle_group_add_edit/${group.vehicle_group_id}")
                                     }) {
                                         Icon(Icons.Default.Edit, contentDescription = "Edit", tint = Color.Gray)
                                     }
-                                IconButton(onClick = { deleteCandidate = group }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.Red)
+                                    IconButton(onClick = { deleteCandidate = group }) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.Red)
+                                    }
                                 }
                             }
                         }
+                    }
+                }
+                is VehicleGroupViewModel.UiState.Error -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = state.message,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyLarge
+                        )
                     }
                 }
             }
@@ -266,7 +244,7 @@ fun VehicleGroupSettingsScreen(
             onClick = {
                 success = false
                 scope.launch {
-                    loadGroups()
+                    viewModel.loadGroups()
                 }
             },
             onDismiss = { success = false },
@@ -281,7 +259,7 @@ fun VehicleGroupSettingsScreen(
             onClick = {
                 failed = false
                 scope.launch {
-                    loadGroups()
+                    viewModel.loadGroups()
                 }
             },
             onDismiss = { failed = false },
@@ -361,24 +339,12 @@ fun VehicleGroupSettingsScreen(
                                 display_order = displayOrder.toIntOrNull() ?: 0,
                                 is_active = isActive
                             )
-                            try {
-                                val response = if (editingGroup == null) {
-                                    apiService.createVehicleSettingGroup(request, tenantId)
-                                } else {
-                                    apiService.updateVehicleSettingGroup(groupId, request, tenantId)
-                                }
-                                if (response.isSuccessful) {
-                                    showDialog = false
-                                    successMessage = "Vehicle group saved"
-                                    showSuccessDialog = true
-                                } else {
-                                    errorMessage = "Save failed"
-                                    showErrorDialog = true
-                                }
-                            } catch (e: Exception) {
-                                errorMessage = "Error saving vehicle group"
-                                showErrorDialog = true
+                            if (editingGroup == null) {
+                                viewModel.addVehicleGroup(request)
+                            } else {
+                                viewModel.updateVehicleGroup(groupId, request)
                             }
+                            showDialog = false
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
@@ -406,15 +372,9 @@ fun VehicleGroupSettingsScreen(
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch {
-                        try {
-                            val response = apiService.deleteVehicleSettingGroup(group.vehicle_group_id, tenantId)
-                            if (response.isSuccessful) {
-                                deleteCandidate = null
-                                loadGroups()
-                            }
-                        } catch (e: Exception) {
-                            // Error handled by error dialog
-                        }
+                        val response = viewModel.deleteVehicleGroup(group.vehicle_group_id)
+                        deleteCandidate = null
+                        viewModel.loadGroups()
                     }
                 }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },

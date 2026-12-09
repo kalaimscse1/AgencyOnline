@@ -21,37 +21,39 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.VehicleSettingsGroup
 import com.resb.agencyonline.model.VehicleSettingsGroupRequest
-import com.resb.agencyonline.network.ApiService
-import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.components.FormTextField
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.util.SuccessDialogWithButton
+import com.resb.agencyonline.ui.viewModel.settings.inventory.VehicleGroupAddEditViewModel
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VehicleGroupAddEditScreen(
     navController: NavHostController,
-    apiService: ApiService,
-    sessionManager: SessionManager,
-    groupId: String = ""
+    groupId: String = "",
+    viewModel: VehicleGroupAddEditViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
-    val tenantId = sessionManager.getCompanyCode() ?: ""
 
-    var isLoading by remember { mutableStateOf(false) }
-    var editingGroup by remember { mutableStateOf<VehicleSettingsGroup?>(null) }
+    val isLoading by viewModel.loading.collectAsStateWithLifecycle()
+    val editingGroup by viewModel.group.collectAsStateWithLifecycle()
+    val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
+    val successMessage by viewModel.successMessage.collectAsStateWithLifecycle()
+    val checkingExists by viewModel.checkingExists.collectAsStateWithLifecycle()
+
     var success by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var hasChanges by remember { mutableStateOf(false) }
     var showBackConfirmation by remember { mutableStateOf(false) }
-    var isCheckingExists by remember { mutableStateOf(false) }
 
     // Form states
     var id by remember { mutableStateOf("") }
@@ -84,39 +86,9 @@ fun VehicleGroupAddEditScreen(
 
     val isEdit = groupId.isNotBlank()
 
-    // Load group for editing
-    suspend fun loadGroupForEdit(groupIdParam: String) {
-        isLoading = true
-        try {
-            val response = apiService.getVehicleSettingGroupById(groupIdParam, tenantId)
-            if (response.isSuccessful) {
-                val group = response.body()
-                editingGroup = group
-                id = group?.vehicle_group_id ?:""
-                groupName = group?.group_name ?:""
-                fullName = group?.full_name ?:""
-                tamilText = group?.tamil_text ?:""
-                displayOrder = group?.display_order.toString()
-                isActive = group?.is_active ?: true
-
-                // Update initial values for change tracking in edit mode
-                initialGroupName = group?.group_name ?:""
-                initialFullName = group?.full_name ?:""
-                initialTamilText = group?.tamil_text ?:""
-                initialDisplayOrder = group?.display_order.toString()
-                initialIsActive = group?.is_active ?: true
-                hasChanges = false
-            }
-        } catch (e: Exception) {
-            Toast.makeText(context, "Error loading group: ${e.message}", Toast.LENGTH_SHORT).show()
-        } finally {
-            isLoading = false
-        }
-    }
-
     LaunchedEffect(Unit) {
         if (isEdit) {
-            scope.launch { loadGroupForEdit(groupId) }
+            scope.launch { viewModel.loadGroupForEdit(groupId) }
         } else {
             focusRequesters["groupName"]?.requestFocus()
         }
@@ -125,28 +97,36 @@ fun VehicleGroupAddEditScreen(
     // Generate next code for new group
     LaunchedEffect(Unit) {
         if (!isEdit && id.isBlank() && editingGroup == null) {
-            try {
-                val response = apiService.getNextVehicleGroupCode(tenantId)
-                val nextId = if (response.isSuccessful) response.body()?.get("nextCode") ?: "" else ""
-                id = nextId
-            } catch (e: Exception) {
-                Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+            scope.launch {
+                id = viewModel.getNextVehicleGroupCode()
             }
+        }
+    }
+
+    // Observe editingGroup to populate form fields
+    LaunchedEffect(editingGroup) {
+        if (isEdit && editingGroup != null) {
+            val group = editingGroup!!
+            id = group.vehicle_group_id ?:""
+            groupName = group.group_name ?:""
+            fullName = group.full_name ?:""
+            tamilText = group.tamil_text ?:""
+            displayOrder = group.display_order.toString()
+            isActive = group.is_active ?: true
+
+            // Update initial values for change tracking in edit mode
+            initialGroupName = group.group_name ?:""
+            initialFullName = group.full_name ?:""
+            initialTamilText = group.tamil_text ?:""
+            initialDisplayOrder = group.display_order.toString()
+            initialIsActive = group.is_active ?: true
+            hasChanges = false
         }
     }
 
     // Check exists function
     suspend fun checkVehicleGroupExists(groupName: String): Boolean {
-        isCheckingExists = true
-        try {
-            val response = apiService.checkVehicleGroupExists(groupName, tenantId)
-            val exists = response.isSuccessful && response.body()?.data == true
-            isCheckingExists = false
-            return !exists
-        } catch (e: Exception) {
-            isCheckingExists = false
-            return false
-        }
+        return viewModel.checkVehicleGroupExists(groupName)
     }
 
     // Validate form
@@ -195,19 +175,10 @@ fun VehicleGroupAddEditScreen(
         )
 
         scope.launch {
-            try {
-                val response = if (!isEdit) {
-                    apiService.createVehicleSettingGroup(request, tenantId)
-                } else {
-                    apiService.updateVehicleSettingGroup(id, request, tenantId)
-                }
-
-                if (response.isSuccessful) {
-                    success = true
-                } else {
-                    failed = true
-                }
-            } catch (e: Exception) {
+            val successResult = viewModel.saveGroup(request, isEdit)
+            if (successResult) {
+                success = true
+            } else {
                 failed = true
             }
         }
@@ -313,7 +284,7 @@ fun VehicleGroupAddEditScreen(
                     Text("Active", fontSize = 16.sp)
                 }
 
-                if (isCheckingExists) {
+                if (checkingExists) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center
@@ -347,7 +318,7 @@ fun VehicleGroupAddEditScreen(
                         },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
-                        enabled = groupName.isNotBlank() && groupNameExistsError == null && !isCheckingExists
+                        enabled = groupName.isNotBlank() && groupNameExistsError == null && !checkingExists
                     ) {
                         Text(if (isEdit) "Update" else "Add")
                     }
@@ -356,7 +327,7 @@ fun VehicleGroupAddEditScreen(
                 if (success) {
                     SuccessDialogWithButton(
                         title = "Success",
-                        description = "Vehicle group saved successfully",
+                        description = successMessage.toString(),
                         onClick = {
                             success = false
                             navController.popBackStack()
@@ -369,7 +340,7 @@ fun VehicleGroupAddEditScreen(
                 if (failed) {
                     SuccessDialogWithButton(
                         title = "Failure",
-                        description = "Save failed",
+                        description = errorMessage.toString(),
                         onClick = {
                             failed = false
                         },

@@ -85,9 +85,22 @@ fun SchemeDetailsScreen(
     val schemes by viewModel.schemes.collectAsStateWithLifecycle()
     val menuItems by viewModel.menuItems.collectAsStateWithLifecycle()
 
-    // We need a schemeId to load details. Use the first scheme if available.
-    // The screen should have a way to select which scheme's details to show.
-    // For now, we'll add a scheme selector in the UI.
+    // Scheme selector state - declared early so LaunchedEffect can use it
+    var selectedSchemeId by remember { mutableStateOf("") }
+
+    // Initialize selectedSchemeId when schemes load
+    LaunchedEffect(schemes) {
+        if (schemes.isNotEmpty() && selectedSchemeId.isBlank()) {
+            selectedSchemeId = schemes.first().scheme_id
+        }
+    }
+
+    // Load scheme details when selectedSchemeId changes (including initial load)
+    LaunchedEffect(selectedSchemeId) {
+        if (selectedSchemeId.isNotBlank()) {
+            scope.launch { viewModel.loadSchemeDetails(selectedSchemeId) }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -133,7 +146,6 @@ fun SchemeDetailsScreen(
             Column {
                 // Scheme Selector
                 if (schemes.isNotEmpty()) {
-                    var selectedSchemeId by remember { mutableStateOf(schemes.first().scheme_id) }
                     var schemeExpanded by remember { mutableStateOf(false) }
                     ExposedDropdownMenuBox(
                         expanded = schemeExpanded,
@@ -157,8 +169,6 @@ fun SchemeDetailsScreen(
                                     onClick = {
                                         selectedSchemeId = scheme.scheme_id
                                         schemeExpanded = false
-                                        // Load details for selected scheme
-                                        scope.launch { viewModel.loadSchemeDetails(scheme.scheme_id) }
                                     }
                                 )
                             }
