@@ -263,7 +263,7 @@ fun FormSettingsAddEditScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                     enabled = formNameInput.isNotBlank() && heading.isNotBlank()
                 ) {
-                    Text(if (isEdit) "Update" else "Add")
+                    Text(if (isEdit) "Update" else "Save")
                 }
             }
 

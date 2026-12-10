@@ -250,7 +250,7 @@ fun VoucherTypeAddEditScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                     enabled = voucherTypeName.isNotBlank() && nameExistsError == null
                 ) {
-                    Text(if (isEdit) "Update" else "Add")
+                    Text(if (isEdit) "Update" else "Save")
                 }
             }
 

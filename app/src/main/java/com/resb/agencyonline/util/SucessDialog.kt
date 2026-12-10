@@ -23,6 +23,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,6 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun SuccessDialog(
@@ -91,9 +98,25 @@ fun SuccessDialogWithButton(
     val iconResource = if (isError) Icons.Default.Error else Icons.Default.CheckCircle
     val titleText = if (isError) "Error" else title
 
+    var dismissTriggered by remember { mutableStateOf(false) }
+
+    // Auto-dismiss after 2 seconds
+    LaunchedEffect(Unit) {
+        delay(2000.milliseconds)
+        if (!dismissTriggered) {
+            dismissTriggered = true
+            onDismiss()
+            onClick()
+        }
+    }
+
     AlertDialog(
         onDismissRequest = {
-            onDismiss()
+            if (!dismissTriggered) {
+                dismissTriggered = true
+                onDismiss()
+                onClick()
+            }
         },
         title = {
             Box(
@@ -132,19 +155,9 @@ fun SuccessDialogWithButton(
                     .padding(horizontal = 24.dp, vertical = 8.dp)
             )
         },
+        // No confirm button - dialog auto-closes after 5 seconds
         confirmButton = {
-            TextButton(
-                onClick = {
-                    onClick()
-                    onDismiss()
-                }
-            ) {
-                Text(
-                    "OK",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
+
         }
     )
 }

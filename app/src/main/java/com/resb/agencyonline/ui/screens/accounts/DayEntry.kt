@@ -664,7 +664,7 @@ fun LedgerEntryDialog(
                 onAdd(remark, amt, isPayment)
                 remark = ""
                 amount = ""
-            }) { Text("Add") }
+            }) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
         title = { Text("Add Entry for ${ledger.ledger_name}") },

@@ -342,7 +342,7 @@ fun VehicleAddEditScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                         enabled = vehicleName.isNotBlank() && vehicleNameExistsError == null && selectedGroup != null && !checkingExists
                     ) {
-                        Text(if (isEdit) "Update" else "Add")
+                        Text(if (isEdit) "Update" else "Save")
                     }
                 }
 

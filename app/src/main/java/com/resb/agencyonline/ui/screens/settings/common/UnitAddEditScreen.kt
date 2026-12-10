@@ -334,7 +334,7 @@ fun UnitAddEditScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                     enabled = unitName.isNotBlank() && nameExistsError == null
                 ) {
-                    Text(if (isEdit) "Update" else "Add")
+                    Text(if (isEdit) "Update" else "Save")
                 }
             }
 

@@ -212,7 +212,7 @@ fun KitchenCategoryAddEditScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                     enabled = categoryName.isNotBlank()
                 ) {
-                    Text(if (isEdit) "Update" else "Add")
+                    Text(if (isEdit) "Update" else "Save")
                 }
             }
 

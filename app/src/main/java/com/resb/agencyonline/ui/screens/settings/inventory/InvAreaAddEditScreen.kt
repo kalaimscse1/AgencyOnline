@@ -351,7 +351,7 @@ fun InvAreaAddEditScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                     enabled = areaName.isNotBlank() && areaNameExistsError == null && selectedAreaGroup != null
                 ) {
-                    Text(if (isEdit) "Update" else "Add")
+                    Text(if (isEdit) "Update" else "Save")
                 }
             }
 

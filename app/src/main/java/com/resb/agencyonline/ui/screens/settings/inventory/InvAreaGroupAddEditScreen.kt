@@ -308,7 +308,7 @@ fun InvAreaGroupAddEditScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                     enabled = groupName.isNotBlank() && groupNameExistsError == null
                 ) {
-                    Text(if (isEdit) "Update" else "Add")
+                    Text(if (isEdit) "Update" else "Save")
                 }
             }
 

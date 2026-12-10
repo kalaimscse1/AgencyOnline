@@ -938,7 +938,7 @@ fun MenuItemAddEditScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                     enabled = name.isNotBlank() && menuItemCatId.isNotEmpty() && menuId.isNotEmpty() && taxId.isNotEmpty() && nameExistsError == null
                 ) {
-                    Text(if (isEdit) "Update" else "Add")
+                    Text(if (isEdit) "Update" else "Save")
                 }
             }
 
@@ -1041,7 +1041,7 @@ fun MenuItemAddEditScreen(
                     },
                     confirmButton = {
                         Button(onClick = { addNewUnit() }) {
-                            Text("Add")
+                            Text("Save")
                         }
                     },
                     dismissButton = {
@@ -1099,7 +1099,7 @@ fun MenuItemAddEditScreen(
                     },
                     confirmButton = {
                         Button(onClick = { addNewMenu() }) {
-                            Text("Add")
+                            Text("Save")
                         }
                     },
                     dismissButton = {
@@ -1174,7 +1174,7 @@ fun MenuItemAddEditScreen(
                     },
                     confirmButton = {
                         Button(onClick = { addNewMenuCategory() }) {
-                            Text("Add")
+                            Text("Save")
                         }
                     },
                     dismissButton = {
@@ -1232,7 +1232,7 @@ fun MenuItemAddEditScreen(
                     },
                     confirmButton = {
                         Button(onClick = { addNewItemCategoryGroup() }) {
-                            Text("Add")
+                            Text("Save")
                         }
                     },
                     dismissButton = {

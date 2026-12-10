@@ -272,7 +272,7 @@ fun CounterAddEditScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                     enabled = counterName.isNotBlank() && ipAddress.isNotBlank() && ipError == null && nameExistsError == null
                 ) {
-                    Text(if (isEdit) "Update" else "Add")
+                    Text(if (isEdit) "Update" else "Save")
                 }
             }
 

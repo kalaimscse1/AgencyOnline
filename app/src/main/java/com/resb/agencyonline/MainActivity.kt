@@ -10,17 +10,21 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.AssignmentReturn
+import androidx.compose.material.icons.automirrored.filled.EventNote
+import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -36,11 +40,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -416,7 +422,7 @@ fun CustomBottomNavigationBar(navController: NavHostController, sessionManager: 
                 .shadow(12.dp, CircleShape),
             shape = CircleShape,
             color = Color.White,
-            border = BorderStroke(3.dp, Color(0xFFD0E2FF))
+            border = BorderStroke(3.dp, Color(0xFFF10606))
         ) {
             Box(
                 modifier = Modifier
@@ -424,8 +430,8 @@ fun CustomBottomNavigationBar(navController: NavHostController, sessionManager: 
                     .background(
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                Color(0xFF0066FF),
-                                Color(0xFF0038A8)
+                                Color(0xFFF6F7F8),
+                                Color(0xFFF1F2F3)
                             )
                         )
                     )
@@ -435,7 +441,7 @@ fun CustomBottomNavigationBar(navController: NavHostController, sessionManager: 
                 Icon(
                     imageVector = Icons.Default.Home,
                     contentDescription = "Home",
-                    tint = Color.White,
+                    tint = Color.Red,
                     modifier = Modifier.size(28.dp)
                 )
             }
@@ -523,6 +529,13 @@ fun DrawerContent(
     var transactonExpanded by remember { mutableStateOf(false) }
     var inventoryTransExpanded by remember { mutableStateOf(false) }
 
+    // Track which main group was clicked for visual feedback
+    var selectedMainGroup by remember { mutableStateOf<String?>(null) }
+
+    // Track which sub-group was clicked under Masters/Transaction
+    var selectedMastersSubGroup by remember { mutableStateOf<String?>(null) }
+    var selectedTransactionSubGroup by remember { mutableStateOf<String?>(null) }
+
     // Branch switcher state (Admin only)
     var branches by remember { mutableStateOf<List<TblBranchResponse>>(emptyList()) }
     var branchDropdownExpanded by remember { mutableStateOf(false) }
@@ -593,36 +606,19 @@ fun DrawerContent(
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
                     // Header Branding
+
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(bottom = 2.dp)
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Allbill",
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                        Text(
-                            text = "go",
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFFF3B30)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Icon(
-                            imageVector = Icons.Default.Speed,
-                            contentDescription = null,
-                            tint = Color(0xFFFF3B30),
-                            modifier = Modifier.size(22.dp)
+                        Image(
+                            painter = painterResource(id = R.drawable.allbillgo_logo),
+                            contentDescription = "Allbillgo Logo",
+                            modifier = Modifier
+                                .height(42.dp)
+                                .widthIn(max = 160.dp),
+                            contentScale = ContentScale.Fit
                         )
                     }
-                    Text(
-                        text = "Smart Billing | Faster Business",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFD0E2FF),
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
 
                     // Profile Card
                     Surface(
@@ -793,7 +789,10 @@ fun DrawerContent(
                             title = "Dashboard",
                             icon = Icons.Default.GridView,
                             isSelected = currentDestination?.route == "dashboard",
-                            onClick = { onDestinationClicked("dashboard") }
+                            onClick = {
+                                selectedMainGroup = null
+                                onDestinationClicked("dashboard")
+                            }
                         )
 
                         HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
@@ -802,10 +801,19 @@ fun DrawerContent(
                         DrawerMenuItemRow(
                             title = "Masters",
                             icon = Icons.Default.Layers,
-                            isSelected = false,
+                            isSelected = (currentDestination?.route in listOf(
+                                "ledger", "group",
+                                "menu_settings", "menu_category_settings", "item_category_group_settings", "menu_item_settings",
+                                "unit_setting", "staff_setting", "godown_setting", "tax_setting", "customer_setting", "customer_group_setting",
+                                "scheme", "scheme_details", "debtor_setting", "inv_area_group", "inv_area",
+                                "vehicle_setting", "vehicle_group_setting", "inv_transaction", "inv_transaction_setting"
+                            )) || selectedMainGroup == "masters",
                             hasSubMenu = true,
                             isExpanded = mastersExpanded,
-                            onClick = { mastersExpanded = !mastersExpanded }
+                            onClick = {
+                                mastersExpanded = !mastersExpanded
+                                selectedMainGroup = "masters"
+                            }
                         )
 
                         AnimatedVisibility(visible = mastersExpanded) {
@@ -814,14 +822,16 @@ fun DrawerContent(
                                 DrawerMenuItemRow(
                                     title = "Accounts",
                                     icon = Icons.Default.AccountBalance,
-                                    isSelected = currentDestination?.route in listOf("ledger", "group"),
+                                    isSelected = (currentDestination?.route in listOf("ledger", "group")) || selectedMastersSubGroup == "accounts",
                                     hasSubMenu = true,
                                     isExpanded = expandedMenu == ExpandedMenu.ACCOUNTSMASTER,
                                     onClick = {
                                         expandedMenu = if (expandedMenu == ExpandedMenu.ACCOUNTSMASTER) ExpandedMenu.NONE else ExpandedMenu.ACCOUNTSMASTER
+                                        selectedMastersSubGroup = "accounts"
                                     },
                                     isSubMenu = true
                                 )
+                                HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                 AnimatedVisibility(expandedMenu == ExpandedMenu.ACCOUNTSMASTER) {
                                     Column {
                                         DrawerMenuItemRow(
@@ -831,6 +841,7 @@ fun DrawerContent(
                                             onClick = { onDestinationClicked("ledger") },
                                             isSubMenu = true
                                         )
+                                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                         DrawerMenuItemRow(
                                             title = "Group",
                                             icon = Icons.Default.GroupWork,
@@ -838,6 +849,7 @@ fun DrawerContent(
                                             onClick = { onDestinationClicked("group") },
                                             isSubMenu = true
                                         )
+                                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                     }
                                 }
 
@@ -845,14 +857,16 @@ fun DrawerContent(
                                 DrawerMenuItemRow(
                                     title = "Inventory",
                                     icon = Icons.Default.Inventory2,
-                                    isSelected = currentDestination?.route in listOf("menu_settings", "menu_category_settings", "item_category_group_settings", "menu_item_settings"),
+                                    isSelected = (currentDestination?.route in listOf("menu_settings", "menu_category_settings", "item_category_group_settings", "menu_item_settings")) || selectedMastersSubGroup == "inventory",
                                     hasSubMenu = true,
                                     isExpanded = expandedMenu == ExpandedMenu.INVENTORYMASTER,
                                     onClick = {
                                         expandedMenu = if (expandedMenu == ExpandedMenu.INVENTORYMASTER) ExpandedMenu.NONE else ExpandedMenu.INVENTORYMASTER
+                                        selectedMastersSubGroup = "inventory"
                                     },
                                     isSubMenu = true
                                 )
+                                HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                 AnimatedVisibility(expandedMenu == ExpandedMenu.INVENTORYMASTER) {
                                     Column {
                                         DrawerMenuItemRow(
@@ -862,6 +876,7 @@ fun DrawerContent(
                                             onClick = { onDestinationClicked("menu_item_settings") },
                                             isSubMenu = true
                                         )
+                                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                         DrawerMenuItemRow(
                                             title = "Item Category",
                                             icon = Icons.Default.Category,
@@ -869,6 +884,7 @@ fun DrawerContent(
                                             onClick = { onDestinationClicked("menu_category_settings") },
                                             isSubMenu = true
                                         )
+                                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                         DrawerMenuItemRow(
                                             title = "Item Category Group",
                                             icon = Icons.Default.Folder,
@@ -876,6 +892,7 @@ fun DrawerContent(
                                             onClick = { onDestinationClicked("item_category_group_settings") },
                                             isSubMenu = true
                                         )
+                                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                         DrawerMenuItemRow(
                                             title = "Item Group",
                                             icon = Icons.Default.GridView,
@@ -883,6 +900,7 @@ fun DrawerContent(
                                             onClick = { onDestinationClicked("menu_settings") },
                                             isSubMenu = true
                                         )
+                                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                     }
                                 }
 
@@ -890,14 +908,16 @@ fun DrawerContent(
                                 DrawerMenuItemRow(
                                     title = "Other",
                                     icon = Icons.Default.TrackChanges,
-                                    isSelected = false,
+                                    isSelected = selectedMastersSubGroup == "other",
                                     hasSubMenu = true,
                                     isExpanded = expandedMenu == ExpandedMenu.OTHERS,
                                     onClick = {
                                         expandedMenu = if (expandedMenu == ExpandedMenu.OTHERS) ExpandedMenu.NONE else ExpandedMenu.OTHERS
+                                        selectedMastersSubGroup = "other"
                                     },
                                     isSubMenu = true
                                 )
+                                HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                 AnimatedVisibility(expandedMenu == ExpandedMenu.OTHERS) {
                                     Column {
                                         DrawerMenuItemRow(
@@ -907,6 +927,7 @@ fun DrawerContent(
                                             onClick = { onDestinationClicked("unit_setting") },
                                             isSubMenu = true
                                         )
+                                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                         DrawerMenuItemRow(
                                             title = "Staff",
                                             icon = Icons.Default.Person,
@@ -914,6 +935,7 @@ fun DrawerContent(
                                             onClick = { onDestinationClicked("staff_setting") },
                                             isSubMenu = true
                                         )
+                                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                         DrawerMenuItemRow(
                                             title = "Godown Id",
                                             icon = Icons.Default.Store,
@@ -921,6 +943,7 @@ fun DrawerContent(
                                             onClick = { onDestinationClicked("godown_setting") },
                                             isSubMenu = true
                                         )
+                                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                         DrawerMenuItemRow(
                                             title = "Tax",
                                             icon = Icons.Default.Calculate,
@@ -928,6 +951,7 @@ fun DrawerContent(
                                             onClick = { onDestinationClicked("tax_setting") },
                                             isSubMenu = true
                                         )
+                                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                         DrawerMenuItemRow(
                                             title = "Customer",
                                             icon = Icons.Default.Person,
@@ -942,6 +966,7 @@ fun DrawerContent(
                                             onClick = { onDestinationClicked("customer_group_setting") },
                                             isSubMenu = true
                                         )
+                                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                         val inventorySetting = sessionManager.getInventorySetting()
                                         if (inventorySetting?.scheme == true) {
                                             DrawerMenuItemRow(
@@ -951,6 +976,7 @@ fun DrawerContent(
                                                 onClick = { onDestinationClicked("scheme") },
                                                 isSubMenu = true
                                             )
+                                            HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                             DrawerMenuItemRow(
                                                 title = "Scheme Details",
                                                 icon = Icons.AutoMirrored.Filled.List,
@@ -958,6 +984,7 @@ fun DrawerContent(
                                                 onClick = { onDestinationClicked("scheme_details") },
                                                 isSubMenu = true
                                             )
+                                            HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                             DrawerMenuItemRow(
                                                 title = "Debtor Settings",
                                                 icon = Icons.Default.AccountBalance,
@@ -965,6 +992,7 @@ fun DrawerContent(
                                                 onClick = { onDestinationClicked("debtor_setting") },
                                                 isSubMenu = true
                                             )
+                                            HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                             DrawerMenuItemRow(
                                                 title = "Area Group",
                                                 icon = Icons.Default.Layers,
@@ -972,6 +1000,7 @@ fun DrawerContent(
                                                 onClick = { onDestinationClicked("inv_area_group") },
                                                 isSubMenu = true
                                             )
+                                            HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                             DrawerMenuItemRow(
                                                 title = "Area",
                                                 icon = Icons.Default.Place,
@@ -979,6 +1008,7 @@ fun DrawerContent(
                                                 onClick = { onDestinationClicked("inv_area") },
                                                 isSubMenu = true
                                             )
+                                            HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                         }
                                         if (inventorySetting?.vehicle == true) {
                                             DrawerMenuItemRow(
@@ -988,6 +1018,7 @@ fun DrawerContent(
                                                 onClick = { onDestinationClicked("vehicle_setting") },
                                                 isSubMenu = true
                                             )
+                                            HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                             DrawerMenuItemRow(
                                                 title = "Vehicle Groups",
                                                 icon = Icons.Default.DirectionsBus,
@@ -995,6 +1026,7 @@ fun DrawerContent(
                                                 onClick = { onDestinationClicked("vehicle_group_setting") },
                                                 isSubMenu = true
                                             )
+                                            HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                         }
                                         DrawerMenuItemRow(
                                             title = "Transactions",
@@ -1003,6 +1035,7 @@ fun DrawerContent(
                                             onClick = { onDestinationClicked("inv_transaction") },
                                             isSubMenu = true
                                         )
+                                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                         DrawerMenuItemRow(
                                             title = "Transaction Settings",
                                             icon = Icons.Default.Tune,
@@ -1010,6 +1043,7 @@ fun DrawerContent(
                                             onClick = { onDestinationClicked("inv_transaction_setting") },
                                             isSubMenu = true
                                         )
+                                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                     }
                                 }
                             }
@@ -1020,10 +1054,17 @@ fun DrawerContent(
                         DrawerMenuItemRow(
                             title = "Transaction",
                             icon = Icons.Default.SyncAlt,
-                            isSelected = false,
+                            isSelected = (currentDestination?.route in listOf(
+                                "day_entry",
+                                "purchase", "purchase_return", "create_receipt", "sales_return",
+                                "physical_stock", "stock_journal"
+                            )) || selectedMainGroup == "transaction",
                             hasSubMenu = true,
                             isExpanded = transactonExpanded,
-                            onClick = { transactonExpanded = !transactonExpanded }
+                            onClick = {
+                                transactonExpanded = !transactonExpanded
+                                selectedMainGroup = "transaction"
+                            }
                         )
                         AnimatedVisibility(transactonExpanded) {
                             Column(modifier = Modifier.padding(start = 8.dp)) {
@@ -1031,20 +1072,25 @@ fun DrawerContent(
                                 DrawerMenuItemRow(
                                     title = "Accounts",
                                     icon = Icons.Default.AccountBox,
-                                    isSelected = false,
+                                    isSelected = (currentDestination?.route == "day_entry") || selectedTransactionSubGroup == "accounts",
                                     hasSubMenu = true,
                                     isExpanded = expandedMenu == ExpandedMenu.ACCOUNTSENTRY,
-                                    onClick = {  expandedMenu = if (expandedMenu == ExpandedMenu.ACCOUNTSENTRY) ExpandedMenu.NONE else ExpandedMenu.ACCOUNTSENTRY }
+                                    onClick = {
+                                        expandedMenu = if (expandedMenu == ExpandedMenu.ACCOUNTSENTRY) ExpandedMenu.NONE else ExpandedMenu.ACCOUNTSENTRY
+                                        selectedTransactionSubGroup = "accounts"
+                                    }
                                 )
+                                HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                 AnimatedVisibility(visible = expandedMenu == ExpandedMenu.ACCOUNTSENTRY) {
                                     Column {
                                         DrawerMenuItemRow(
                                             title = "Day Entry",
-                                            icon = Icons.Default.EventNote,
+                                            icon = Icons.AutoMirrored.Filled.EventNote,
                                             isSelected = currentDestination?.route == "day_entry",
                                             onClick = { onDestinationClicked("day_entry") }
 
                                         )
+                                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                     }
                                 }
 
@@ -1052,12 +1098,15 @@ fun DrawerContent(
                                 DrawerMenuItemRow(
                                     title = "Inventory",
                                     icon = Icons.Default.SyncAlt,
-                                    isSelected = false,
+                                    isSelected = (currentDestination?.route in listOf("purchase", "purchase_return", "create_receipt", "sales_return", "physical_stock", "stock_journal")) || selectedTransactionSubGroup == "inventory",
                                     hasSubMenu = true,
                                     isExpanded = inventoryTransExpanded,
-                                    onClick = { inventoryTransExpanded = !inventoryTransExpanded }
+                                    onClick = {
+                                        inventoryTransExpanded = !inventoryTransExpanded
+                                        selectedTransactionSubGroup = "inventory"
+                                    }
                                 )
-
+                                HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                 AnimatedVisibility(visible = inventoryTransExpanded) {
                                     Column {
                                         DrawerMenuItemRow(
@@ -1067,6 +1116,7 @@ fun DrawerContent(
                                             onClick = { onDestinationClicked("purchase") },
                                             isSubMenu = true
                                         )
+                                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                         DrawerMenuItemRow(
                                             title = "Purchase Return",
                                             icon = Icons.AutoMirrored.Filled.AssignmentReturn,
@@ -1074,6 +1124,7 @@ fun DrawerContent(
                                             onClick = { onDestinationClicked("purchase_return") },
                                             isSubMenu = true
                                         )
+                                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                         DrawerMenuItemRow(
                                             title = "Sales Entry",
                                             icon = Icons.Default.PointOfSale,
@@ -1081,6 +1132,7 @@ fun DrawerContent(
                                             onClick = { onDestinationClicked("create_receipt") },
                                             isSubMenu = true
                                         )
+                                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                         DrawerMenuItemRow(
                                             title = "Sales Return",
                                             icon = Icons.Default.Restore,
@@ -1088,13 +1140,15 @@ fun DrawerContent(
                                             onClick = { onDestinationClicked("sales_return") },
                                             isSubMenu = true
                                         )
+                                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                         DrawerMenuItemRow(
                                             title = "Physical Stock",
-                                            icon = Icons.Default.FactCheck,
+                                            icon = Icons.AutoMirrored.Filled.FactCheck,
                                             isSelected = currentDestination?.route == "physical_stock",
                                             onClick = { onDestinationClicked("physical_stock") },
                                             isSubMenu = true
                                         )
+                                        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
                                         DrawerMenuItemRow(
                                             title = "Stock Journal",
                                             icon = Icons.Default.SyncAlt,
@@ -1113,7 +1167,10 @@ fun DrawerContent(
                             title = "Inventory Settings",
                             icon = Icons.Default.Inbox,
                             isSelected = currentDestination?.route == "inventory_setting",
-                            onClick = { onDestinationClicked("inventory_setting") }
+                            onClick = {
+                                selectedMainGroup = null
+                                onDestinationClicked("inventory_setting")
+                            }
                         )
 
                         HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
@@ -1123,7 +1180,10 @@ fun DrawerContent(
                             title = "Reports",
                             icon = Icons.Default.BarChart,
                             isSelected = currentDestination?.route == "reports",
-                            onClick = { onDestinationClicked("reports") }
+                            onClick = {
+                                selectedMainGroup = null
+                                onDestinationClicked("reports")
+                            }
                         )
 
                         HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
@@ -1133,7 +1193,10 @@ fun DrawerContent(
                             title = "Support",
                             icon = Icons.Default.Headset,
                             isSelected = currentDestination?.route == "support",
-                            onClick = { onDestinationClicked("support") }
+                            onClick = {
+                                selectedMainGroup = null
+                                onDestinationClicked("support")
+                            }
                         )
 
                         HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)

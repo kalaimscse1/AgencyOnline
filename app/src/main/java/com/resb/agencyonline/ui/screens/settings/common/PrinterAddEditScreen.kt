@@ -249,7 +249,7 @@ fun PrinterAddEditScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                     enabled = printerName.isNotBlank() && ipAddress.isNotBlank() && kitchenCatId != "0"
                 ) {
-                    Text(if (isEdit) "Update" else "Add")
+                    Text(if (isEdit) "Update" else "Save")
                 }
             }
 

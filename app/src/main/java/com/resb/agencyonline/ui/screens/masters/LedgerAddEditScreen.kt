@@ -974,7 +974,7 @@ fun LedgerAddEditScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                     enabled = ledgerName.isNotBlank() && nameExistsError == null
                 ) {
-                    Text(if (isEdit) "Update" else "Add")
+                    Text(if (isEdit) "Update" else "Save")
                 }
             }
 
@@ -1077,7 +1077,7 @@ fun LedgerAddEditScreen(
                     },
                     confirmButton = {
                         Button(onClick = { addNewGroup() }) {
-                            Text("Add")
+                            Text("Save")
                         }
                     },
                     dismissButton = {

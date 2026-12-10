@@ -364,7 +364,7 @@ fun GroupAddEditScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                     enabled = groupName.isNotBlank() && groupNature.isNotBlank() && groupBy.isNotBlank() && nameExistsError == null
                 ) {
-                    Text(if (isEdit) "Update" else "Add")
+                    Text(if (isEdit) "Update" else "Save")
                 }
             }
 

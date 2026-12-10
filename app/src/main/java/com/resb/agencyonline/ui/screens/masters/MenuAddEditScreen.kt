@@ -74,7 +74,7 @@ fun MenuAddEditScreen(
     var isActive by remember { mutableStateOf(menu?.is_active ?: true) }
     var fullname by remember { mutableStateOf(menu?.fullname ?: "") }
     var tamilText by remember { mutableStateOf(menu?.tamil_text ?: "") }
-    var groupBy by remember { mutableStateOf(menu?.group_by ?: "") }
+    var groupBy by remember { mutableStateOf(menu?.group_by ?: "G1") }
 
     var nameError by remember { mutableStateOf<String?>(null) }
     var descriptionError by remember { mutableStateOf<String?>(null) }
@@ -138,9 +138,9 @@ fun MenuAddEditScreen(
                     startTime = foundMenu.start_time.toString()
                     endTime = foundMenu.end_time.toString()
                     isActive = foundMenu.is_active
-                    fullname = foundMenu.fullname ?: ""
-                    tamilText = foundMenu.tamil_text ?: ""
-                    groupBy = foundMenu.group_by ?: ""
+                    fullname = foundMenu.fullname
+                    tamilText = foundMenu.tamil_text
+                    groupBy = foundMenu.group_by
                 }
             }
         }
@@ -318,7 +318,7 @@ fun MenuAddEditScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                     enabled = name.isNotBlank() && groupBy.isNotBlank() && nameExistsError == null
                 ) {
-                    Text(if (isEdit) "Update" else "Add")
+                    Text(if (isEdit) "Update" else "Save")
                 }
             }
 

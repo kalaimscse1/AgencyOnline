@@ -80,6 +80,11 @@ import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
 import com.resb.agencyonline.ui.theme.ghostWhite
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.layout.widthIn
+import com.resb.agencyonline.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -198,11 +203,17 @@ fun DashboardScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Allbill", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                Text("go", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF3B30))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Icon(Icons.Default.Speed, contentDescription = null, tint = Color(0xFFFF3B30), modifier = Modifier.size(20.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.allbillgo_logo),
+                                    contentDescription = "Allbillgo Logo",
+                                    modifier = Modifier
+                                        .height(42.dp)
+                                        .widthIn(max = 160.dp),
+                                    contentScale = ContentScale.Fit
+                                )
                             }
 
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -218,7 +229,9 @@ fun DashboardScreen(
                                             .align(Alignment.TopEnd)
                                     )
                                 }
-                                IconButton(onClick = { }) {
+                                IconButton(onClick = {
+                                    onNavigate("profile")
+                                }) {
                                     Icon(Icons.Default.AccountCircle, contentDescription = "Account", tint = Color.White, modifier = Modifier.size(28.dp))
                                 }
                             }
@@ -234,7 +247,7 @@ fun DashboardScreen(
                         Icon(Icons.Default.Menu, contentDescription = "Menu", tint = Color.White)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryGreen),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0052CC)),
                 windowInsets = WindowInsets(0.dp)
             )
         }

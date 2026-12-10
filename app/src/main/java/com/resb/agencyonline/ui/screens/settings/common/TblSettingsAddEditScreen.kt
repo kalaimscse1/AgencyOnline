@@ -238,7 +238,7 @@ fun TblSettingsAddEditScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                     enabled = formName.isNotBlank() && field.isNotBlank() && dataValue.isNotBlank()
                 ) {
-                    Text(if (isEdit) "Update" else "Add")
+                    Text(if (isEdit) "Update" else "Save")
                 }
             }
 

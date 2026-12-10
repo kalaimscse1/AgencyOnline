@@ -371,7 +371,7 @@ fun GodownAddEditScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                         enabled = name.isNotBlank() && nameExistsError == null && !checkingExists
                     ) {
-                        Text(if (isEdit) "Update" else "Add")
+                        Text(if (isEdit) "Update" else "Save")
                     }
                 }
 

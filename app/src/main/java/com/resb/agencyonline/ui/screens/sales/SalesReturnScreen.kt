@@ -815,7 +815,7 @@ private fun SalesReturnItemRow(detail: SalesDetailsResponse, isProductEnabled: B
             OutlinedTextField(value = returnQty, onValueChange = { if (it.text.isEmpty() || it.text.matches(Regex("^\\d*\\.?\\d*$"))) onReturnQtyChange(it) }, label = { Text("Qty", fontSize = 9.sp) }, modifier = Modifier.weight(1f), textStyle = TextStyle(fontSize = 12.sp, textAlign = TextAlign.End), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             OutlinedTextField(value = returnBox, onValueChange = { if (it.text.isEmpty() || it.text.matches(Regex("^\\d*\\.?\\d*$"))) onReturnBoxChange(it) }, label = { Text("Box", fontSize = 9.sp) }, modifier = Modifier.weight(1f), textStyle = TextStyle(fontSize = 12.sp, textAlign = TextAlign.End), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             if (isAdded) TextButton(onClick = onRemove) { Text("Remove", color = Color.Red, fontSize = 11.sp) }
-            else TextButton(onClick = onAdd) { Text("Add", color = PrimaryGreen, fontSize = 11.sp) }
+            else TextButton(onClick = onAdd) { Text("Save", color = PrimaryGreen, fontSize = 11.sp) }
         }
     }
 }

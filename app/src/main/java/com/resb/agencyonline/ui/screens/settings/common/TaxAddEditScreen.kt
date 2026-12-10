@@ -370,7 +370,7 @@ fun TaxAddEditScreen(
                             taxPercentage.toDoubleOrNull() != null && cgstPercentage.toDoubleOrNull() != null &&
                             sgstPercentage.toDoubleOrNull() != null && igstPercentage.toDoubleOrNull() != null && nameExistsError == null
                 ) {
-                    Text(if (isEdit) "Update" else "Add")
+                    Text(if (isEdit) "Update" else "Save")
                 }
             }
 

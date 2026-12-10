@@ -320,7 +320,7 @@ fun VehicleGroupAddEditScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
                         enabled = groupName.isNotBlank() && groupNameExistsError == null && !checkingExists
                     ) {
-                        Text(if (isEdit) "Update" else "Add")
+                        Text(if (isEdit) "Update" else "Save")
                     }
                 }
 
