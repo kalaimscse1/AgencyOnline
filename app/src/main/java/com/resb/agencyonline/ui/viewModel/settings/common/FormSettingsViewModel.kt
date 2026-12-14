@@ -70,7 +70,7 @@ class FormSettingsViewModel @Inject constructor(
         if (!response.isSuccessful) {
             throw IllegalStateException(response.failureMessage())
         }
-        return response.body().orEmpty()
+        return response.body().orEmpty().sortedBy { it.order_by }
     }
 
     fun loadSettingsForForm(formName: String) {

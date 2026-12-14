@@ -168,7 +168,7 @@ fun PurchaseScreen(
                             expiryDate = "1990-01-01",
                             boxQty = 0.0,
                             unitQty = match.quantity,
-                            rate = match.rate,
+                            rate = menu.purchase_rate,
                             mrpRate = menu.mrp_rate,
                             salesRate = menu.rate,
                             amount = amt,
