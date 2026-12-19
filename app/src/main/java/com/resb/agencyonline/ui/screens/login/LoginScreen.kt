@@ -20,9 +20,7 @@ import androidx.compose.material.IconButton
 import androidx.compose.material.Scaffold
 //noinspection UsingMaterialAndMaterial3Libraries
 import androidx.compose.material.TopAppBar
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 //noinspection UsingMaterialAndMaterial3Libraries
@@ -51,6 +49,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -68,7 +68,6 @@ import kotlin.text.isNotBlank
 import kotlin.text.isNullOrBlank
 import com.resb.agencyonline.R
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LoginScreen(
     onLoginSuccess: () -> Unit,
@@ -251,7 +250,7 @@ fun LoginScreen(
                 modifier = Modifier.fillMaxWidth()
                     .padding(10.dp)
             ) {
-                if (sessionManager.getEmail().isNullOrBlank()){
+                if (sessionManager.getEmail().isBlank()){
                     MobileOptimizedTextField(
                         value = uiState.value.companyCode,
                         onValueChange = viewModel::onCompanyCodeChange,
@@ -316,7 +315,7 @@ fun LoginScreen(
                     },
                     enabled = !uiState.value.isLoading,
                     text = if (uiState.value.isLoading) "Logging in..." else "Login",
-                    icon = if (uiState.value.isLoading) null else Icons.Default.Login
+                    icon = if (uiState.value.isLoading) null else Icons.AutoMirrored.Filled.Login
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))

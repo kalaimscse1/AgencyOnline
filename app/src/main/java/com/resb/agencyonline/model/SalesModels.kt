@@ -89,7 +89,19 @@ data class SalesDetailsRequest(
     val is_active: Boolean,
     val sales_details_id: Long=0,
     val free_qty: Double,
-    val batchNumber: String=""
+    val batchNumber: String="",
+    var conversion:Double=0.0,
+    var total_qty:Double=0.0,
+    var free_id:String="",
+    var discount_per:String="",
+    var scheme_per:String="",
+    var scheme_amount:Double=0.0,
+    var narration:String="",
+    var purchase_amount:Double=0.0,
+    var sales_amount:Double=0.0,
+    var narration1:String="",
+    var narration2:String="",
+    var weight:Double=0.0
 )
 
 data class SalesDetailsResponse(
@@ -115,7 +127,19 @@ data class SalesDetailsResponse(
     val profit_per: Double,
     val profit_amt: Double,
     val total: Double,
-    val is_active: Boolean
+    val is_active: Boolean,
+    var conversion:Double=0.0,
+    var total_qty:Double=0.0,
+    var free_id:String="",
+    var discount_per:String="",
+    var scheme_per:String="",
+    var scheme_amount:Double=0.0,
+    var narration:String="",
+    var purchase_amount:Double=0.0,
+    var sales_amount:Double=0.0,
+    var narration1:String="",
+    var narration2:String="",
+    var weight:Double=0.0
 )
 
 

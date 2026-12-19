@@ -50,28 +50,48 @@ import com.resb.agencyonline.ui.viewModel.TableFormSettingsViewModel
 private val DECIMAL_REGEX = Regex("^\\d*\\.?\\d*$")
 
 enum class ItemTableColumnKey {
-    SERIAL,
-    ITEM_CODE,
-    ITEM_NAME,
-    UNIT,
-    BATCH,
-    EXPIRY,
-    MRP,
-    RATE,
-    TAX_RATE,
-    BOX,
-    CONVERSION,
-    PCS,
-    NOS,
-    WEIGHT,
-    DISCOUNT,
-    FREE,
-    AMOUNT,
-    QUANTITY,
-    STOCK,
-    ACTUAL,
-    SALES,
-    TAX,
+    SERIAL,              // 0 - S.No
+    ITEM_CODE,           // 1 - Item Code
+    ITEM_NAME,           // 2 - Item Name
+    UNIT,                // 3 - Unit
+    BATCH,               // 4 - Batch
+    EXPIRY,              // 5 - Expiry
+    MRP,                 // 6 - MRP
+    RATE,                // 7 - Rate
+    COST_RATE,           // 8 - Cost Rate
+    BOX,                 // 9 - Box
+    CONVERSION,          // 10 - Conv
+    QUANTITY,            // 11 - Qty
+    TOTAL_QTY,           // 12 - Total Qty (Box + Qty)
+    WEIGHT,              // 13 - Weight
+    DISCOUNT,            // 14 - Disc
+    FREE,                // 15 - Free
+    COMPLEMENT,          // 16 - Complement
+    TAX_RATE,            // 17 - Gst %
+    AMOUNT,              // 18 - Amount
+    DISC_AMOUNT,         // 19 - Disc Amount
+    GST_AMOUNT,          // 20 - Gst Amount
+    SCHEME_PERCENT,      // 21 - Scheme %
+    SCHEME_AMOUNT,       // 22 - Scheme Amt
+    ITEM_ID,             // 24 - Item id
+    BATCH_ID,            // 25 - Batch id
+    PRODUCT_COST,        // 27 - Product Cost
+    TOTAL,              // 28 - Profit
+    PROFIT,              // 29 - Total
+    CGST_PERCENT,        // 30 - CGST %
+    CGST_AMOUNT,         // 31 - CGST Amt
+    SGST_PERCENT,        // 32 - SGST %
+    SGST_AMOUNT,         // 33 - SGST Amt
+    IGST_PERCENT,        // 34 - IGST %
+    IGST_AMOUNT,         // 35 - IGST Amt
+    HSN_CODE,            // 36 - HSN
+    SPARE_2,             // 37 - Spare 2
+    PCS,                 // Legacy
+    NOS,                 // Legacy
+    STOCK,               // Legacy
+    ACTUAL,              // Legacy
+    SALES,               // Legacy
+    TAX,                 // Legacy
     CUSTOM,
     FULL_NAME
 }
@@ -130,8 +150,10 @@ private fun itemTableColumnKeyForHeading(
         "EXPIRY", "EXP", "EXPDATE", "EXPIRYDATE" ->
             ItemTableColumnKey.EXPIRY
         "MRP" -> ItemTableColumnKey.MRP
-        "RATE", "PRICE", "UNITRATE", "PURCHASERATE", "COSTRATE", "UNITPRICE" ->
+        "RATE", "PRICE", "UNITRATE", "PURCHASERATE", "UNITPRICE" ->
             ItemTableColumnKey.RATE
+        "COSTRATE", "COST" ->
+            ItemTableColumnKey.COST_RATE
         "TAXRATE", "TAXPER", "TAXPERCENT", "GSTPER", "GSTRATE", "GSTPERCENT" ->
             ItemTableColumnKey.TAX_RATE
         "TAX" ->
@@ -154,10 +176,22 @@ private fun itemTableColumnKeyForHeading(
             ItemTableColumnKey.DISCOUNT
         "FREE", "FREEQTY" ->
             ItemTableColumnKey.FREE
+        "COMPLEMENT", "COMPL" ->
+            ItemTableColumnKey.COMPLEMENT
         "AMOUNT", "TOTAL", "NETAMOUNT", "TOTALAMOUNT", "AMT" ->
             ItemTableColumnKey.AMOUNT
+        "DISCAMOUNT", "DISCOUNTAMOUNT", "DISCAMT" ->
+            ItemTableColumnKey.DISC_AMOUNT
+        "GSTAMOUNT", "GSTAMT", "TAXAMOUNT", "TAXAMT" ->
+            ItemTableColumnKey.GST_AMOUNT
+        "SCHEMEPERCENT", "SCHEMEPER", "SCHEME" ->
+            ItemTableColumnKey.SCHEME_PERCENT
+        "SCHEMEAMOUNT", "SCHEMEAMT" ->
+            ItemTableColumnKey.SCHEME_AMOUNT
         "QTY", "QUANTITY", "UNITS", "UNITQTY", "RETURNQTY" ->
             ItemTableColumnKey.QUANTITY
+        "TOTALQTY", "TOTALQUANTITY", "NETQTY" ->
+            ItemTableColumnKey.TOTAL_QTY
         "STOCK", "STOCKQTY", "BALANCE" ->
             ItemTableColumnKey.STOCK
         "ACTUAL", "ACTUALQTY", "COUNTED" ->
@@ -165,7 +199,33 @@ private fun itemTableColumnKeyForHeading(
         "SALES" ->
             ItemTableColumnKey.SALES
         "SALESRATE" -> ItemTableColumnKey.SALES
-        "FULLNAME"-> ItemTableColumnKey.FULL_NAME
+        "ITEMID", "ITEM_ID" ->
+            ItemTableColumnKey.ITEM_ID
+        "BATCHID", "BATCH_ID" ->
+            ItemTableColumnKey.BATCH_ID
+        "PRODUCTCOST", "COST" ->
+            ItemTableColumnKey.PRODUCT_COST
+        "PROFIT" ->
+            ItemTableColumnKey.PROFIT
+        "TOTAL", "NETTOTAL", "GROSSTOTAL" ->
+            ItemTableColumnKey.TOTAL
+        "CGSTPERCENT", "CGSTPER", "CGST" ->
+            ItemTableColumnKey.CGST_PERCENT
+        "CGSTAMOUNT", "CGSTAMT" ->
+            ItemTableColumnKey.CGST_AMOUNT
+        "SGSTPERCENT", "SGSTPER", "SGST" ->
+            ItemTableColumnKey.SGST_PERCENT
+        "SGSTAMOUNT", "SGSTAMT" ->
+            ItemTableColumnKey.SGST_AMOUNT
+        "IGSTPERCENT", "IGSTPER", "IGST" ->
+            ItemTableColumnKey.IGST_PERCENT
+        "IGSTAMOUNT", "IGSTAMT" ->
+            ItemTableColumnKey.IGST_AMOUNT
+        "HSN", "HSNCODE", "HSN_CODE" ->
+            ItemTableColumnKey.HSN_CODE
+        "SPARE2", "SPARE_2" ->
+            ItemTableColumnKey.SPARE_2
+        "FULLNAME" -> ItemTableColumnKey.FULL_NAME
         else -> ItemTableColumnKey.CUSTOM
     }
 }
@@ -541,5 +601,25 @@ private fun minimumItemTableColumnWidth(key: ItemTableColumnKey): Dp =
         ItemTableColumnKey.BOX,
         ItemTableColumnKey.QUANTITY -> 72.dp
         ItemTableColumnKey.AMOUNT -> 88.dp
+        ItemTableColumnKey.COST_RATE -> 72.dp
+        ItemTableColumnKey.TOTAL_QTY -> 72.dp
+        ItemTableColumnKey.COMPLEMENT -> 72.dp
+        ItemTableColumnKey.DISC_AMOUNT -> 88.dp
+        ItemTableColumnKey.GST_AMOUNT -> 88.dp
+        ItemTableColumnKey.SCHEME_PERCENT -> 68.dp
+        ItemTableColumnKey.SCHEME_AMOUNT -> 88.dp
+        ItemTableColumnKey.ITEM_ID -> 88.dp
+        ItemTableColumnKey.BATCH_ID -> 88.dp
+        ItemTableColumnKey.PRODUCT_COST -> 88.dp
+        ItemTableColumnKey.PROFIT -> 88.dp
+        ItemTableColumnKey.TOTAL -> 88.dp
+        ItemTableColumnKey.CGST_PERCENT -> 68.dp
+        ItemTableColumnKey.CGST_AMOUNT -> 88.dp
+        ItemTableColumnKey.SGST_PERCENT -> 68.dp
+        ItemTableColumnKey.SGST_AMOUNT -> 88.dp
+        ItemTableColumnKey.IGST_PERCENT -> 68.dp
+        ItemTableColumnKey.IGST_AMOUNT -> 88.dp
+        ItemTableColumnKey.HSN_CODE -> 88.dp
+        ItemTableColumnKey.SPARE_2 -> 72.dp
         ItemTableColumnKey.CUSTOM -> 72.dp
     }

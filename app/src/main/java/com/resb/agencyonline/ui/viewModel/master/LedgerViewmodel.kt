@@ -3,6 +3,7 @@ package com.resb.agencyonline.ui.viewModel.master
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.resb.agencyonline.ui.repository.master.GroupRepository
+import com.resb.agencyonline.ui.repository.master.InvAreaRepository
 import com.resb.agencyonline.ui.repository.master.LedgerRepository
 import com.resb.agencyonline.ui.repository.master.SchemeRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -16,6 +17,7 @@ import com.resb.agencyonline.model.Scheme
 import com.resb.agencyonline.model.TblBankDetails
 import com.resb.agencyonline.model.TblGroupDetails
 import com.resb.agencyonline.model.TblGroupRequest
+import com.resb.agencyonline.model.TblInvAreaResponse
 import com.resb.agencyonline.model.TblLedgerDetails
 import com.resb.agencyonline.model.TblLedgerRequest
 import com.resb.agencyonline.network.SessionManager
@@ -28,6 +30,7 @@ class LedgerViewModel @Inject constructor(
     private val ledgerRepository: LedgerRepository,
     private val groupRepository: GroupRepository,
     private val schemeRepository: SchemeRepository,
+    private val invAreaRepository: InvAreaRepository,
     private val sessionManager: SessionManager
 ) : ViewModel(){
 
@@ -64,6 +67,10 @@ class LedgerViewModel @Inject constructor(
     private val _schemes = MutableStateFlow<List<Scheme>>(emptyList())
     val schemes: StateFlow<List<Scheme>> = _schemes.asStateFlow()
 
+    // Areas state
+    private val _areas = MutableStateFlow<List<TblInvAreaResponse>>(emptyList())
+    val areas: StateFlow<List<TblInvAreaResponse>> = _areas.asStateFlow()
+
     // Bank details state
     private val _bankDetails = MutableStateFlow<TblBankDetails?>(null)
     val bankDetails: StateFlow<TblBankDetails?> = _bankDetails.asStateFlow()
@@ -71,6 +78,10 @@ class LedgerViewModel @Inject constructor(
     // Inventory settings - scheme enabled
     private val _isSchemeEnabled = MutableStateFlow<Boolean>(false)
     val isSchemeEnabled: StateFlow<Boolean> = _isSchemeEnabled.asStateFlow()
+
+    // Newly created ledger ID (for debtor insertion dialog)
+    private val _createdLedger = MutableStateFlow<TblLedgerDetails?>(null)
+    val createdLedger: StateFlow<TblLedgerDetails?> = _createdLedger.asStateFlow()
 
     fun loadLedgers() {
         viewModelScope.launch {
@@ -99,28 +110,29 @@ class LedgerViewModel @Inject constructor(
         return ledgerRepository.getNextLedgerCode()
     }
 
-    fun addLedger(ledger: TblLedgerRequest) {
-        viewModelScope.launch {
-            val res = ledgerRepository.checkexists(ledger.ledger_name)
-            if (res.data==true){
-                val nextcode = getNextLedgerCode()
-                val newLedger = ledgerRepository.createLedger(ledger.copy(ledger_id = nextcode))
-                if (newLedger != null) {
-                    val ledgerBalance = ledgerRepository.createLedgerBalance(
-                        com.resb.agencyonline.model.TblInvLedgerBalance(
-                            ledger_id = newLedger.ledger_id,
-                            balance = (newLedger.opening_balance).toSafeDouble(),
-                    ))
+    suspend fun addLedger(ledger: TblLedgerRequest): TblLedgerDetails? {
+        val res = ledgerRepository.checkexists(ledger.ledger_name)
+        if (res.data == true) {
+            val nextcode = getNextLedgerCode()
+            val newLedger = ledgerRepository.createLedger(ledger.copy(ledger_id = nextcode))
+            if (newLedger != null) {
+                val ledgerBalance = ledgerRepository.createLedgerBalance(
+                    com.resb.agencyonline.model.TblInvLedgerBalance(
+                        ledger_id = newLedger.ledger_id,
+                        balance = (newLedger.opening_balance).toSafeDouble(),
+                ))
 
-                    _msg.value = "Ledger added successfully"
-                }
+                _createdLedger.value = newLedger
+                _msg.value = "Ledger added successfully"
+                loadLedgers()
+                return newLedger
             }
-            else{
-                val msg = res.message
-                _msg.value = msg
-            }
-            loadLedgers()
+        } else {
+            val msg = res.message
+            _msg.value = msg
         }
+        loadLedgers()
+        return null
     }
 
     fun updateLedger(ledgerId: String, ledger: TblLedgerRequest) {
@@ -208,6 +220,13 @@ class LedgerViewModel @Inject constructor(
         }
     }
 
+    fun getAreas() {
+        viewModelScope.launch {
+            val areas = invAreaRepository.getAllInvAreas()
+            _areas.value = areas
+        }
+    }
+
     fun loadInventorySettings() {
         viewModelScope.launch {
             val settings = sessionManager.getInventorySetting()
@@ -283,5 +302,9 @@ class LedgerViewModel @Inject constructor(
 
     fun resetGroupAddSuccess() {
         _groupAddSuccess.value = false
+    }
+
+    fun clearCreatedLedger() {
+        _createdLedger.value = null
     }
 }

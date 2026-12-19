@@ -1,6 +1,6 @@
 package com.resb.agencyonline.ui.screens.purchase
-import com.resb.agencyonline.ui.components.*
 
+import com.resb.agencyonline.ui.components.*
 import android.annotation.SuppressLint
 import android.net.Uri
 import android.util.Log
@@ -249,12 +249,8 @@ fun PurchaseScreen(
         uri?.let { processCapturedImage(it) }
     }
 
-    val tableScrollState = rememberScrollState()
-
     val totalAmount = cartItems.sumOf { it.amount }
     val totalTax = cartItems.sumOf { it.taxAmount }
-    val totalBox = cartItems.sumOf { it.boxQty }
-    val totalQty = cartItems.sumOf { it.unitQty }
 
     val isInterstate = selectedSupplier?.igst_status == "YES"
     val cgstAmount = if (isInterstate) 0.0 else totalTax / 2.0
@@ -695,19 +691,19 @@ fun PurchaseScreen(
                     )
                     Box(modifier = Modifier.heightIn(max = 400.dp)) {
                         LazyColumn {
-                            items(filteredItems, key = { it.menu_item_id ?: it.hashCode() }) { item ->
+                            items(filteredItems, key = { it.menu_item_id }) { item ->
                                 val isSelected = cartItems.any { it.item.itemId == item.menu_item_id }
                                 ListItem(
                                     headlineContent = {
                                         Text(
-                                            item.menu_item_name ?: "",
+                                            item.menu_item_name,
                                             color = if (isSelected) PrimaryGreen else Color.Black,
                                             fontWeight = FontWeight.Bold
                                         )
                                     },
                                     supportingContent = {
                                         Text(
-                                            "Unit: ${item.unit_name ?: "PCS"}",
+                                            "Unit: ${item.unit_name}",
                                             color = if (isSelected) PrimaryGreen else Color.Black
                                         )
                                     },

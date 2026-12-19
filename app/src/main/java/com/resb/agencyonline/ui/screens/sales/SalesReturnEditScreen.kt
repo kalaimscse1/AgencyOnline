@@ -592,20 +592,61 @@ private fun SalesReturnEditContent(
                     EditableConfiguredItemTableForForm(
                         formName = "SALES RETURN EDIT",
                         rows = cartItems.mapIndexed { index, item ->
+                            val totalQty = item.returnBox + item.returnQty
+                            val costRate = item.menuItemResponse.purchase_rate
+                            val productCost = costRate * totalQty
+                            val profit = item.amount - productCost
+                            val total = item.amount + item.taxAmount
+                            val taxPercent = item.menuItemResponse.tax_percentage.toDoubleOrNull() ?: 0.0
+                            val cgstPercent = taxPercent / 2
+                            val sgstPercent = taxPercent / 2
+                            val igstPercent = 0.0
+                            val cgstAmount = item.amount * cgstPercent / 100.0
+                            val sgstAmount = item.amount * sgstPercent / 100.0
+                            val igstAmount = item.amount * igstPercent / 100.0
+                            val discAmount = item.discount
+                            val gstAmount = item.taxAmount
+                            val schemePercent = 0.0
+                            val schemeAmount = 0.0
+                            val complement = item.freeQty
+
                             itemTableValues(
                                 ItemTableColumnKey.SERIAL to (index + 1).toString(),
                                 ItemTableColumnKey.ITEM_CODE to item.menuItemResponse.menu_item_code,
                                 ItemTableColumnKey.ITEM_NAME to item.menuItemResponse.menu_item_name,
                                 ItemTableColumnKey.UNIT to item.menuItemResponse.unit_name,
                                 ItemTableColumnKey.BATCH to item.batchId,
-                                ItemTableColumnKey.BOX to item.returnBox.toString(),
-                                ItemTableColumnKey.QUANTITY to item.returnQty.toString(),
+                                ItemTableColumnKey.EXPIRY to "", // Not available
                                 ItemTableColumnKey.MRP to item.menuItemResponse.mrp_rate.toString(),
                                 ItemTableColumnKey.RATE to item.rate.toString(),
-                                ItemTableColumnKey.TAX_RATE to item.menuItemResponse.tax_percentage,
+                                ItemTableColumnKey.COST_RATE to costRate.toString(),
+                                ItemTableColumnKey.BOX to item.returnBox.toString(),
+                                ItemTableColumnKey.CONVERSION to item.menuItemResponse.unit_name,
+                                ItemTableColumnKey.QUANTITY to item.returnQty.toString(),
+                                ItemTableColumnKey.TOTAL_QTY to totalQty.toString(),
+                                ItemTableColumnKey.WEIGHT to item.menuItemResponse.weight.toString(),
                                 ItemTableColumnKey.DISCOUNT to item.discount.toString(),
                                 ItemTableColumnKey.FREE to item.freeQty.toString(),
-                                ItemTableColumnKey.AMOUNT to item.total.toString()
+                                ItemTableColumnKey.COMPLEMENT to complement.toString(),
+                                ItemTableColumnKey.TAX_RATE to item.menuItemResponse.tax_percentage,
+                                ItemTableColumnKey.AMOUNT to item.amount.toString(),
+                                ItemTableColumnKey.DISC_AMOUNT to discAmount.toString(),
+                                ItemTableColumnKey.GST_AMOUNT to gstAmount.toString(),
+                                ItemTableColumnKey.SCHEME_PERCENT to schemePercent.toString(),
+                                ItemTableColumnKey.SCHEME_AMOUNT to schemeAmount.toString(),
+                                ItemTableColumnKey.ITEM_ID to item.menuItemResponse.menu_item_id,
+                                ItemTableColumnKey.BATCH_ID to item.batchId,
+                                ItemTableColumnKey.PRODUCT_COST to productCost.toString(),
+                                ItemTableColumnKey.PROFIT to profit.toString(),
+                                ItemTableColumnKey.TOTAL to total.toString(),
+                                ItemTableColumnKey.CGST_PERCENT to cgstPercent.toString(),
+                                ItemTableColumnKey.CGST_AMOUNT to cgstAmount.toString(),
+                                ItemTableColumnKey.SGST_PERCENT to sgstPercent.toString(),
+                                ItemTableColumnKey.SGST_AMOUNT to sgstAmount.toString(),
+                                ItemTableColumnKey.IGST_PERCENT to igstPercent.toString(),
+                                ItemTableColumnKey.IGST_AMOUNT to igstAmount.toString(),
+                                ItemTableColumnKey.HSN_CODE to item.menuItemResponse.hsn_code,
+                                ItemTableColumnKey.SPARE_2 to ""
                             )
                         },
                         editableKeys = setOf(

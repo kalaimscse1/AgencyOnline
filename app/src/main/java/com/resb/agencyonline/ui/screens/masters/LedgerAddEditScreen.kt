@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+//noinspection UsingMaterialAndMaterial3Libraries
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.*
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,24 +25,24 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavController
 import androidx.navigation.NavHostController
+import com.resb.agencyonline.model.DebtorRequest
+import com.resb.agencyonline.model.DebtorResponse
 import com.resb.agencyonline.model.Scheme
 import com.resb.agencyonline.model.TblBankDetails
-import com.resb.agencyonline.model.TblGroupDetails
 import com.resb.agencyonline.model.TblGroupRequest
+import com.resb.agencyonline.model.TblInvAreaResponse
 import com.resb.agencyonline.model.TblLedgerDetails
 import com.resb.agencyonline.model.TblLedgerRequest
 import com.resb.agencyonline.ui.components.CountryStatePicker
 import com.resb.agencyonline.ui.components.FormTextField
 import com.resb.agencyonline.ui.theme.PrimaryGreen
 import com.resb.agencyonline.ui.theme.SurfaceLight
+import com.resb.agencyonline.ui.viewModel.master.DebtorViewModel
 import com.resb.agencyonline.ui.viewModel.master.LedgerViewModel
 import com.resb.agencyonline.util.GroupDropdown
 import com.resb.agencyonline.util.StringDropdown
@@ -58,14 +60,19 @@ fun LedgerAddEditScreen(
     navController: NavHostController,
     ledgerId: String = ""
 ) {
-    val ledgerState by viewModel.ledgerState.collectAsStateWithLifecycle()
     val ledgers by viewModel.ledgers.collectAsStateWithLifecycle()
     val groups by viewModel.group.collectAsStateWithLifecycle()
     val order by viewModel.orderBy.collectAsStateWithLifecycle()
     val msg by viewModel.msg.collectAsStateWithLifecycle()
     val groupAddSuccess by viewModel.groupAddSuccess.collectAsStateWithLifecycle()
     val schemes by viewModel.schemes.collectAsStateWithLifecycle()
+    val areas by viewModel.areas.collectAsStateWithLifecycle()
     val isSchemeEnabled by viewModel.isSchemeEnabled.collectAsStateWithLifecycle()
+    val createdLedger by viewModel.createdLedger.collectAsStateWithLifecycle()
+
+    // DebtorViewModel for accessing debtor data
+    val debtorViewModel: DebtorViewModel = hiltViewModel()
+    val debtors by debtorViewModel.debtors.collectAsStateWithLifecycle()
 
     val isEdit = ledgerId.isNotBlank()
 
@@ -73,9 +80,19 @@ fun LedgerAddEditScreen(
     var success by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
 
+    // Debtor insertion dialog state (shown when scheme is enabled after ledger creation)
+    var showDebtorDialog by remember { mutableStateOf(false) }
+    var selectedArea by remember { mutableStateOf<TblInvAreaResponse?>(null) }
+    var selectedSchemeForDebtor by remember { mutableStateOf<Scheme?>(null) }
+    var areaError by remember { mutableStateOf<String?>(null) }
+    var schemeError by remember { mutableStateOf<String?>(null) }
+    var debtorSaving by remember { mutableStateOf(false) }
+    // Debtor update mode - when editing existing ledger with existing debtor
+    var existingDebtor by remember { mutableStateOf<DebtorResponse?>(null) }
+    var isDebtorUpdate by remember { mutableStateOf(false) }
+
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
-    val focusManager = LocalFocusManager.current
 
     val focusRequesters = remember {
         mapOf(
@@ -171,38 +188,6 @@ fun LedgerAddEditScreen(
 
     // Track if user has made any changes
     val initialLedgerName by remember { mutableStateOf(ledger?.ledger_name ?: "") }
-    val initialLedgerFullName by remember { mutableStateOf(ledger?.ledger_fullname ?: "") }
-    val initialOrderBy by remember { mutableStateOf(ledger?.order_by?.toString() ?: order) }
-    val initialGroupId by remember { mutableStateOf(ledger?.group?.group_id ?: "") }
-    val initialTamilText by remember { mutableStateOf(ledger?.tamil_text ?: "") }
-    val initialAddress by remember { mutableStateOf(ledger?.address ?: "") }
-    val initialAddress1 by remember { mutableStateOf(ledger?.address1 ?: "") }
-    val initialPlace by remember { mutableStateOf(ledger?.place ?: "") }
-    val initialPincode by remember { mutableStateOf(ledger?.pincode?.toString() ?: "") }
-    val initialDistance by remember { mutableStateOf(ledger?.distance?.toString() ?: "") }
-    val initialCountry by remember { mutableStateOf(ledger?.country ?: "") }
-    val initialStateCode by remember { mutableStateOf(ledger?.state_code ?: "") }
-    val initialStateName by remember { mutableStateOf(ledger?.state_name ?: "") }
-    val initialContactNo by remember { mutableStateOf(ledger?.contact_no ?: "") }
-    val initialEmail by remember { mutableStateOf(ledger?.email ?: "") }
-    val initialGstNo by remember { mutableStateOf(ledger?.gst_no ?: "") }
-    val initialPanNo by remember { mutableStateOf(ledger?.pan_no ?: "") }
-    val initialSacCode by remember { mutableStateOf(ledger?.sac_code ?: "") }
-    val initialOpeningBalance by remember { mutableStateOf(ledger?.opening_balance ?: "") }
-    val initialTransactionType by remember { mutableStateOf(ledger?.transaction_type ?: "0DR") }
-    val initialIgstStatus by remember { mutableStateOf(ledger?.igst_status ?: "YES") }
-    val initialBankDetails by remember { mutableStateOf(ledger?.bank_details ?: "YES") }
-    val initialIsDefault by remember { mutableStateOf(ledger?.is_default ?: false) }
-    val initialIsActive by remember { mutableStateOf(ledger?.is_active ?: true) }
-    val initialDueDate by remember { mutableStateOf(ledger?.due_date ?: LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))) }
-    val initialSecondaryContact by remember { mutableStateOf(ledger?.secondary_contact ?:"") }
-    val initialCreditLimits by remember { mutableStateOf(ledger?.credit_limit ?:"") }
-    val initialCreditsDays by remember { mutableStateOf(ledger?.credit_days?.toString() ?:"") }
-    val initialScheme by remember { mutableStateOf(ledger?.scheme ?: "") }
-    val initialBankName by remember { mutableStateOf("") }
-    val initialAccountNo by remember { mutableStateOf("") }
-    val initialIfscCode by remember { mutableStateOf("") }
-    val initialUpiId by remember { mutableStateOf("") }
 
     var hasChanges by remember { mutableStateOf(false) }
     var showBackConfirmation by remember { mutableStateOf(false) }
@@ -300,7 +285,7 @@ fun LedgerAddEditScreen(
                     ledgerName = foundLedger.ledger_name
                     ledgerFullName = foundLedger.ledger_fullname
                     orderBy = foundLedger.order_by.toString()
-                    groupId = foundLedger.group.group_id ?: ""
+                    groupId = foundLedger.group.group_id
                     tamilText = foundLedger.tamil_text
                     address = foundLedger.address
                     address1 = foundLedger.address1
@@ -319,7 +304,7 @@ fun LedgerAddEditScreen(
                     transactionType = foundLedger.transaction_type
                     igstStatus = foundLedger.igst_status
                     bankDetails = foundLedger.bank_details
-                    scheme = foundLedger.scheme ?: ""
+                    scheme = foundLedger.scheme
                     isDefault = foundLedger.is_default
                     isActive = foundLedger.is_active
                     dueDate = foundLedger.due_date
@@ -334,6 +319,36 @@ fun LedgerAddEditScreen(
         }
     }
 
+    // Check for existing debtor when editing a ledger with scheme enabled
+    LaunchedEffect(debtors, ledger, isSchemeEnabled) {
+        val currentLedger = ledger
+        if (isEdit && isSchemeEnabled && currentLedger != null) {
+            // Find existing debtor for this ledger
+            val foundDebtor = debtors.find { it.ledger.ledger_id == currentLedger.ledger_id }
+            if (foundDebtor != null) {
+                existingDebtor = foundDebtor
+                isDebtorUpdate = true
+                // Pre-fill the dialog with existing debtor's area and scheme
+                selectedArea = areas.find { it.area_id == foundDebtor.area.area_id }
+                selectedSchemeForDebtor = schemes.find { it.scheme_id == foundDebtor.scheme.scheme_id }
+                // Clear any errors
+                areaError = null
+                schemeError = null
+                // Show dialog for updating existing debtor
+                showDebtorDialog = true
+            } else {
+                // No existing debtor - show dialog for new insertion
+                isDebtorUpdate = false
+                existingDebtor = null
+                selectedArea = null
+                selectedSchemeForDebtor = null
+                areaError = null
+                schemeError = null
+                showDebtorDialog = true
+            }
+        }
+    }
+
     // Load dropdown data when screen opens
     LaunchedEffect(Unit) {
         viewModel.getGroups()
@@ -341,7 +356,27 @@ fun LedgerAddEditScreen(
         viewModel.getOrderBy()
         viewModel.getSchemes()
         viewModel.loadInventorySettings()
+        viewModel.getAreas()
         focusRequesters["ledgerName"]?.requestFocus()
+    }
+
+    // Show debtor insertion dialog when new ledger is created and scheme is enabled
+    // For existing ledger updates, the dialog is handled by the first LaunchedEffect above
+    LaunchedEffect(createdLedger, isSchemeEnabled) {
+        if (createdLedger != null && isSchemeEnabled && !isEdit) {
+            // Clear any pending success message to prevent success dialog from showing
+            viewModel.clearMsg()
+            // Also reset success/failed states to ensure dialogs don't show
+            success = false
+            failed = false
+            showDebtorDialog = true
+            selectedArea = null
+            selectedSchemeForDebtor = null
+            areaError = null
+            schemeError = null
+            isDebtorUpdate = false
+            existingDebtor = null
+        }
     }
 
     BackHandler {
@@ -354,7 +389,7 @@ fun LedgerAddEditScreen(
 
     LaunchedEffect(msg) {
         val m = msg
-        if (m.isNotEmpty()) {
+        if (m.isNotEmpty() && !showDebtorDialog) {
             if (m.contains("successfully")) {
                 success = true
             } else {
@@ -607,7 +642,7 @@ fun LedgerAddEditScreen(
                     CountryStatePicker(
                         selectedCountry = country,
                         selectedState = stateName,
-                        onCountrySelected = { name, code -> country = name; hasChanges = true },
+                        onCountrySelected = { name, _ -> country = name; hasChanges = true },
                         onStateSelected = { name, code -> stateName = name; stateCode = code; hasChanges = true },
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -937,31 +972,36 @@ fun LedgerAddEditScreen(
                                 scheme = scheme
                             )
                             scope.launch {
-                                var ledgerSaved = false
                                 if (isEdit) {
                                     viewModel.updateLedger(ledgerCode, newLedger)
                                     // Wait a bit for the update to complete
                                     delay(500.milliseconds)
-                                    ledgerSaved = true
-                                } else {
-                                    viewModel.addLedger(newLedger)
-                                    // Wait a bit for the add to complete
-                                    delay(500.milliseconds)
-                                    ledgerSaved = true
-                                }
 
-                                // Save bank details if bankDetails is YES and ledger was saved
-                                if (bankDetails == "YES" && (bankName.isNotBlank() || accountNo.isNotBlank() || ifscCode.isNotBlank() || upiId.isNotBlank())) {
-                                    val bankDetailsObj = TblBankDetails(
-                                        ledger_id = "",
-                                        bank_name = bankName,
-                                        account_no = accountNo,
-                                        ifsc_code = ifscCode,
-                                        upi_id = upiId
-                                    )
-                                    if (isEdit) {
+                                    // Save bank details if bankDetails is YES and ledger was saved
+                                    if (bankDetails == "YES" && (bankName.isNotBlank() || accountNo.isNotBlank() || ifscCode.isNotBlank() || upiId.isNotBlank())) {
+                                        val bankDetailsObj = TblBankDetails(
+                                            ledger_id = ledgerCode,
+                                            bank_name = bankName,
+                                            account_no = accountNo,
+                                            ifsc_code = ifscCode,
+                                            upi_id = upiId
+                                        )
                                         viewModel.updateBankDetails(bankDetailsObj)
-                                    } else {
+                                    }
+                                } else {
+                                    val created = viewModel.addLedger(newLedger)
+                                    // The created ledger will be observed via createdLedger state flow
+                                    // Show debtor dialog if scheme is enabled (handled by LaunchedEffect)
+
+                                    // Save bank details if bankDetails is YES and ledger was created
+                                    if (created != null && bankDetails == "YES" && (bankName.isNotBlank() || accountNo.isNotBlank() || ifscCode.isNotBlank() || upiId.isNotBlank())) {
+                                        val bankDetailsObj = TblBankDetails(
+                                            ledger_id = created.ledger_id,
+                                            bank_name = bankName,
+                                            account_no = accountNo,
+                                            ifsc_code = ifscCode,
+                                            upi_id = upiId
+                                        )
                                         viewModel.addBankDetails(bankDetailsObj)
                                     }
                                 }
@@ -1083,6 +1123,181 @@ fun LedgerAddEditScreen(
                     dismissButton = {
                         TextButton(onClick = { showAddGroupDialog = false }) {
                             Text("Cancel")
+                        }
+                    }
+                )
+            }
+
+            // Debtor Insertion/Update Dialog (shown when scheme is enabled after ledger creation/update)
+            // Determine which ledger to use: createdLedger for new ledgers, or ledger for existing ledgers
+            val targetLedger = if (isEdit) ledger else createdLedger
+            if (showDebtorDialog && targetLedger != null) {
+                AlertDialog(
+                    onDismissRequest = {
+                        showDebtorDialog = false
+                        // Only clear createdLedger for new ledger creation, not for edit
+                        if (!isEdit) {
+                            viewModel.clearCreatedLedger()
+                        }
+                        // Reset debtor update state
+                        isDebtorUpdate = false
+                        existingDebtor = null
+                        navController.popBackStack()
+                    },
+                    title = { Text(if (isDebtorUpdate) "Update Debtor for Ledger: ${targetLedger.ledger_name}" else "Add Debtor for Ledger: ${targetLedger.ledger_name}") },
+                    text = {
+                        Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
+                            // Area Dropdown
+                            var areaExpanded by remember { mutableStateOf(false) }
+                            ExposedDropdownMenuBox(
+                                expanded = areaExpanded,
+                                onExpandedChange = { areaExpanded = it }
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedArea?.area_name ?: "Select Area *",
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Area *") },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = areaExpanded) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .menuAnchor(),
+                                    isError = areaError != null
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = areaExpanded,
+                                    onDismissRequest = { areaExpanded = false }
+                                ) {
+                                    areas.forEach { area: TblInvAreaResponse ->
+                                        DropdownMenuItem(
+                                            text = { Text(area.area_name) },
+                                            onClick = {
+                                                selectedArea = area
+                                                areaExpanded = false
+                                                areaError = null
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.height(12.dp))
+
+                            // Scheme Dropdown
+                            var schemeExpanded by remember { mutableStateOf(false) }
+                            ExposedDropdownMenuBox(
+                                expanded = schemeExpanded,
+                                onExpandedChange = { schemeExpanded = it }
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedSchemeForDebtor?.scheme_name ?: "Select Scheme *",
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Scheme *") },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = schemeExpanded) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .menuAnchor(),
+                                    isError = schemeError != null
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = schemeExpanded,
+                                    onDismissRequest = { schemeExpanded = false }
+                                ) {
+                                    schemes.forEach { scheme: Scheme ->
+                                        DropdownMenuItem(
+                                            text = { Text(scheme.scheme_name) },
+                                            onClick = {
+                                                selectedSchemeForDebtor = scheme
+                                                schemeExpanded = false
+                                                schemeError = null
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.height(12.dp))
+
+                            // Ledger ID (read-only display)
+                            Text(
+                                "Ledger ID: ${targetLedger.ledger_id}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                // Validate selections
+                                var hasError = false
+                                if (selectedArea == null) {
+                                    areaError = "Please select an area"
+                                    hasError = true
+                                }
+                                if (selectedSchemeForDebtor == null) {
+                                    schemeError = "Please select a scheme"
+                                    hasError = true
+                                }
+
+                                if (!hasError) {
+                                    debtorSaving = true
+                                    scope.launch {
+                                        val debtorRequest = DebtorRequest(
+                                            debtor_id = if (isDebtorUpdate) existingDebtor!!.debtor_id else 0,
+                                            ledger_id = targetLedger.ledger_id,
+                                            area_id = selectedArea!!.area_id,
+                                            scheme_id = selectedSchemeForDebtor!!.scheme_id,
+                                            is_active = true
+                                        )
+
+                                        if (isDebtorUpdate) {
+                                            // Update existing debtor
+                                            debtorViewModel.updateDebtor(debtorRequest)
+                                        } else {
+                                            // Add new debtor
+                                            debtorViewModel.addDebtor(debtorRequest)
+                                        }
+
+                                        // Wait a bit for the operation to complete
+//                                        delay(500.milliseconds)
+
+                                        debtorSaving = false
+                                        showDebtorDialog = false
+                                        // Only clear createdLedger for new ledger creation
+                                        if (!isEdit) {
+                                            viewModel.clearCreatedLedger()
+                                        }
+                                        // Reset debtor update state
+                                        isDebtorUpdate = false
+                                        existingDebtor = null
+                                        navController.popBackStack()
+                                    }
+                                }
+                            },
+                            enabled = !debtorSaving
+                        ) {
+                            if (debtorSaving) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = SurfaceLight)
+                            } else {
+                                Text(if (isDebtorUpdate) "Update Debtor" else "Save Debtor")
+                            }
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = {
+                            showDebtorDialog = false
+                            // Only clear createdLedger for new ledger creation
+                            if (!isEdit) {
+                                viewModel.clearCreatedLedger()
+                            }
+                            // Reset debtor update state
+                            isDebtorUpdate = false
+                            existingDebtor = null
+                            navController.popBackStack()
+                        }) {
+                            Text(if (isDebtorUpdate) "Cancel" else "Skip")
                         }
                     }
                 )

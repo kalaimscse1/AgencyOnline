@@ -68,7 +68,19 @@ data class PurchaseDetailsRequest(
     var profit_per:Double,
     var profit_amt:Double,
     var total:Double,
-    var is_active:Long=1
+    var is_active:Long=1,
+    var conversion:Double=0.0,
+    var total_qty:Double=0.0,
+    var free_id:String="",
+    var discount_per:String="",
+    var scheme_per:String="",
+    var scheme_amount:Double=0.0,
+    var narration:String="",
+    var purchase_amount:Double=0.0,
+    var sales_amount:Double=0.0,
+    var narration1:String="",
+    var narration2:String="",
+    var weight:Double=0.0
 )
 
 data class PurchaseDetailsResponse(
@@ -97,7 +109,19 @@ data class PurchaseDetailsResponse(
     var profit_per:Double,
     var profit_amt:Double,
     var total:Double,
-    var is_active:Long=1
+    var is_active:Long=1,
+    var conversion:Double=0.0,
+    var total_qty:Double=0.0,
+    var free_id:String="",
+    var discount_per:String="",
+    var scheme_per:String="",
+    var scheme_amount:Double=0.0,
+    var narration:String="",
+    var purchase_amount:Double=0.0,
+    var sales_amount:Double=0.0,
+    var narration1:String="",
+    var narration2:String="",
+    var weight:Double=0.0
 )
 data class TblTax(
     var tax_id: String,

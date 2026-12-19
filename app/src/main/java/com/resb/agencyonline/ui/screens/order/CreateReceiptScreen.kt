@@ -33,6 +33,8 @@ import androidx.navigation.NavHostController
 import com.resb.agencyonline.model.*
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.components.BarcodeScannerButton
+import com.resb.agencyonline.ui.components.ItemTableColumn
+import com.resb.agencyonline.ui.components.ItemTableColumnKey
 import com.resb.agencyonline.ui.components.ProductEntryDialogs
 import com.resb.agencyonline.ui.components.TransactionSettingsCard
 import com.resb.agencyonline.ui.theme.PrimaryGreen
@@ -109,17 +111,8 @@ private fun ReceiptSummaryRow(
     }
 }
 
-private enum class ReceiptColumnKey {
-    SERIAL, ITEM_CODE, ITEM_NAME, UNIT, BATCH, EXPIRY, MRP, RATE, TAX_RATE, BOX,
-    CONVERSION, PCS, NOS, WEIGHT, DISCOUNT, FREE, AMOUNT, QUANTITY, CUSTOM
-}
-
-private data class ReceiptTableColumn(
-    val key: ReceiptColumnKey,
-    val title: String,
-    val width: androidx.compose.ui.unit.Dp,
-    val alignment: TextAlign = TextAlign.Start
-)
+private typealias ReceiptColumnKey = ItemTableColumnKey
+private typealias ReceiptTableColumn = ItemTableColumn
 
 private fun formAlignmentToTextAlign(alignment: String): TextAlign =
     when (alignment.trim().uppercase()) {
@@ -128,42 +121,109 @@ private fun formAlignmentToTextAlign(alignment: String): TextAlign =
         else -> TextAlign.Start
     }
 
-private fun matchColumnKey(heading: String): ReceiptColumnKey {
+private fun itemTableColumnKeyForHeading(heading: String, formName: String): ItemTableColumnKey {
     val normalizedHeading = heading.filter { it.isLetterOrDigit() }.uppercase()
     return when {
-        normalizedHeading in setOf("SNO", "SERIAL", "SLNO", "S", "NO") -> ReceiptColumnKey.SERIAL
-        normalizedHeading in setOf("ITEMCODE", "CODE") -> ReceiptColumnKey.ITEM_CODE
-        normalizedHeading in setOf("ITEMNAME", "ITEM", "PARTICULARS", "DESCRIPTION") -> ReceiptColumnKey.ITEM_NAME
-        normalizedHeading in setOf("UNIT", "PKG", "PACKAGE") -> ReceiptColumnKey.UNIT
-        normalizedHeading in setOf("BATCH", "BATCHNO") -> ReceiptColumnKey.BATCH
-        normalizedHeading in setOf("EXPIRY", "EXP", "EXPDATE") -> ReceiptColumnKey.EXPIRY
-        normalizedHeading == "MRP" -> ReceiptColumnKey.MRP
-        normalizedHeading in setOf("RATE", "PRICE", "UNITRATE", "SALESRATE") -> ReceiptColumnKey.RATE
-        normalizedHeading in setOf("TAXRATE", "TAX", "TAXPER", "GSTPER", "GST") -> ReceiptColumnKey.TAX_RATE
-        normalizedHeading in setOf("BOX", "BOXQTY", "BOXQUANTITY", "CASE", "CTN") -> ReceiptColumnKey.BOX
-        normalizedHeading in setOf("CONV", "CONVERSION") -> ReceiptColumnKey.CONVERSION
-        normalizedHeading in setOf("QTY", "QUANTITY", "UNITS") -> ReceiptColumnKey.QUANTITY
-        normalizedHeading in setOf("PCS", "PCSS", "PIECES") -> ReceiptColumnKey.PCS
-        normalizedHeading in setOf("NOS", "TOTALQTY", "NETQTY") -> ReceiptColumnKey.NOS
-        normalizedHeading in setOf("WEIGHT", "WT") -> ReceiptColumnKey.WEIGHT
-        normalizedHeading in setOf("DISC", "DISCOUNT", "DIS", "DISCPER", "DISPER") -> ReceiptColumnKey.DISCOUNT
-        normalizedHeading in setOf("FREE", "FREEQTY") -> ReceiptColumnKey.FREE
-        normalizedHeading in setOf("AMOUNT", "TOTAL", "NETAMOUNT", "TOTALAMOUNT", "AMT") -> ReceiptColumnKey.AMOUNT
-        else -> ReceiptColumnKey.CUSTOM
+        normalizedHeading in setOf("SNO", "SERIAL", "SLNO", "S", "NO") -> ItemTableColumnKey.SERIAL
+        normalizedHeading in setOf("ITEMCODE", "CODE") -> ItemTableColumnKey.ITEM_CODE
+        normalizedHeading in setOf("ITEMNAME", "ITEM", "PARTICULARS", "DESCRIPTION") -> ItemTableColumnKey.ITEM_NAME
+        normalizedHeading in setOf("UNIT", "PKG", "PACKAGE") -> ItemTableColumnKey.UNIT
+        normalizedHeading in setOf("BATCH", "BATCHNO") -> ItemTableColumnKey.BATCH
+        normalizedHeading in setOf("EXPIRY", "EXP", "EXPDATE") -> ItemTableColumnKey.EXPIRY
+        normalizedHeading == "MRP" -> ItemTableColumnKey.MRP
+        normalizedHeading in setOf("RATE", "PRICE", "UNITRATE", "SALESRATE") -> ItemTableColumnKey.RATE
+        normalizedHeading in setOf("COSTRATE", "COST_RATE", "PURCHASERATE", "PURCHASE_RATE") -> ItemTableColumnKey.COST_RATE
+        normalizedHeading in setOf("TAXRATE", "TAX", "TAXPER", "GSTPER", "GST") -> ItemTableColumnKey.TAX_RATE
+        normalizedHeading in setOf("BOX", "BOXQTY", "BOXQUANTITY", "CASE", "CTN") -> ItemTableColumnKey.BOX
+        normalizedHeading in setOf("CONV", "CONVERSION") -> ItemTableColumnKey.CONVERSION
+        normalizedHeading in setOf("QTY", "QUANTITY", "UNITS") -> ItemTableColumnKey.QUANTITY
+        normalizedHeading in setOf("TOTALQTY", "TOTALQUANTITY", "NETQTY") -> ItemTableColumnKey.TOTAL_QTY
+        normalizedHeading in setOf("PCS", "PCSS", "PIECES") -> ItemTableColumnKey.PCS
+        normalizedHeading in setOf("NOS", "BOXUNITS") -> ItemTableColumnKey.NOS
+        normalizedHeading in setOf("WEIGHT", "WT") -> ItemTableColumnKey.WEIGHT
+        normalizedHeading in setOf("DISC", "DISCOUNT", "DIS", "DISCPER", "DISPER") -> ItemTableColumnKey.DISCOUNT
+        normalizedHeading in setOf("FREE", "FREEQTY") -> ItemTableColumnKey.FREE
+        normalizedHeading in setOf("COMPLEMENT", "COMPLIMENT") -> ItemTableColumnKey.COMPLEMENT
+        normalizedHeading in setOf("AMOUNT", "TOTAL", "NETAMOUNT", "TOTALAMOUNT", "AMT") -> ItemTableColumnKey.AMOUNT
+        normalizedHeading in setOf("DISCAMOUNT", "DISCOUNTAMOUNT", "DISCAMT") -> ItemTableColumnKey.DISC_AMOUNT
+        normalizedHeading in setOf("GSTAMOUNT", "GSTAMT", "TAXAMOUNT", "TAXAMT") -> ItemTableColumnKey.GST_AMOUNT
+        normalizedHeading in setOf("SCHEMEPERCENT", "SCHEMEPER", "SCHEME") -> ItemTableColumnKey.SCHEME_PERCENT
+        normalizedHeading in setOf("SCHEMEAMOUNT", "SCHEMEAMT") -> ItemTableColumnKey.SCHEME_AMOUNT
+        normalizedHeading in setOf("ITEMID", "ITEM_ID") -> ItemTableColumnKey.ITEM_ID
+        normalizedHeading in setOf("BATCHID", "BATCH_ID") -> ItemTableColumnKey.BATCH_ID
+        normalizedHeading in setOf("PRODUCTCOST", "COST") -> ItemTableColumnKey.PRODUCT_COST
+        normalizedHeading in setOf("PROFIT") -> ItemTableColumnKey.PROFIT
+        normalizedHeading in setOf("TOTAL", "NETTOTAL", "GROSSTOTAL") -> ItemTableColumnKey.TOTAL
+        normalizedHeading in setOf("CGSTPERCENT", "CGSTPER", "CGST") -> ItemTableColumnKey.CGST_PERCENT
+        normalizedHeading in setOf("CGSTAMOUNT", "CGSTAMT") -> ItemTableColumnKey.CGST_AMOUNT
+        normalizedHeading in setOf("SGSTPERCENT", "SGSTPER", "SGST") -> ItemTableColumnKey.SGST_PERCENT
+        normalizedHeading in setOf("SGSTAMOUNT", "SGSTAMT") -> ItemTableColumnKey.SGST_AMOUNT
+        normalizedHeading in setOf("IGSTPERCENT", "IGSTPER", "IGST") -> ItemTableColumnKey.IGST_PERCENT
+        normalizedHeading in setOf("IGSTAMOUNT", "IGSTAMT") -> ItemTableColumnKey.IGST_AMOUNT
+        normalizedHeading in setOf("HSN", "HSNCODE", "HSN_CODE") -> ItemTableColumnKey.HSN_CODE
+        normalizedHeading in setOf("SPARE2", "SPARE_2") -> ItemTableColumnKey.SPARE_2
+        normalizedHeading == "FULLNAME" -> ItemTableColumnKey.FULL_NAME
+        else -> ItemTableColumnKey.CUSTOM
     }
 }
+
+private fun minimumItemTableColumnWidth(key: ItemTableColumnKey): androidx.compose.ui.unit.Dp =
+    when (key) {
+        ItemTableColumnKey.SERIAL -> 48.dp
+        ItemTableColumnKey.ITEM_CODE -> 88.dp
+        ItemTableColumnKey.ITEM_NAME -> 112.dp
+        ItemTableColumnKey.FULL_NAME -> 112.dp
+        ItemTableColumnKey.UNIT,
+        ItemTableColumnKey.PCS,
+        ItemTableColumnKey.NOS,
+        ItemTableColumnKey.FREE -> 56.dp
+        ItemTableColumnKey.BATCH,
+        ItemTableColumnKey.EXPIRY,
+        ItemTableColumnKey.TAX_RATE,
+        ItemTableColumnKey.CONVERSION,
+        ItemTableColumnKey.WEIGHT,
+        ItemTableColumnKey.STOCK,
+        ItemTableColumnKey.ACTUAL,
+        ItemTableColumnKey.SALES,
+        ItemTableColumnKey.TAX -> 68.dp
+        ItemTableColumnKey.MRP,
+        ItemTableColumnKey.RATE,
+        ItemTableColumnKey.DISCOUNT,
+        ItemTableColumnKey.BOX,
+        ItemTableColumnKey.QUANTITY -> 72.dp
+        ItemTableColumnKey.AMOUNT -> 88.dp
+        ItemTableColumnKey.COST_RATE -> 72.dp
+        ItemTableColumnKey.TOTAL_QTY -> 72.dp
+        ItemTableColumnKey.COMPLEMENT -> 72.dp
+        ItemTableColumnKey.DISC_AMOUNT -> 88.dp
+        ItemTableColumnKey.GST_AMOUNT -> 88.dp
+        ItemTableColumnKey.SCHEME_PERCENT -> 68.dp
+        ItemTableColumnKey.SCHEME_AMOUNT -> 88.dp
+        ItemTableColumnKey.ITEM_ID -> 88.dp
+        ItemTableColumnKey.BATCH_ID -> 88.dp
+        ItemTableColumnKey.PRODUCT_COST -> 88.dp
+        ItemTableColumnKey.PROFIT -> 88.dp
+        ItemTableColumnKey.TOTAL -> 88.dp
+        ItemTableColumnKey.CGST_PERCENT -> 68.dp
+        ItemTableColumnKey.CGST_AMOUNT -> 88.dp
+        ItemTableColumnKey.SGST_PERCENT -> 68.dp
+        ItemTableColumnKey.SGST_AMOUNT -> 88.dp
+        ItemTableColumnKey.IGST_PERCENT -> 68.dp
+        ItemTableColumnKey.IGST_AMOUNT -> 88.dp
+        ItemTableColumnKey.HSN_CODE -> 88.dp
+        ItemTableColumnKey.SPARE_2 -> 72.dp
+        ItemTableColumnKey.CUSTOM -> 72.dp
+    }
 
 private fun salesReceiptColumns(settings: List<FormSettings>): List<ReceiptTableColumn> {
     return settings
         .filter { it.width > 0 }
         .sortedBy { it.order_by }
         .map { setting ->
-            val key = matchColumnKey(setting.heading)
+            val key = itemTableColumnKeyForHeading(setting.heading, "SALES RECEIPT")
             ReceiptTableColumn(
                 key = key,
                 title = setting.heading,
-                // Form-setting widths are character-like column sizes; 10dp per unit keeps
-                // the configured proportions usable in the horizontally-scrolling tables.
                 width = (setting.width * 10).dp,
                 alignment = formAlignmentToTextAlign(setting.alignment)
             )
@@ -171,18 +231,7 @@ private fun salesReceiptColumns(settings: List<FormSettings>): List<ReceiptTable
 }
 
 private fun minimumReceiptColumnWidth(key: ReceiptColumnKey): androidx.compose.ui.unit.Dp =
-    when (key) {
-        ReceiptColumnKey.SERIAL -> 48.dp
-        ReceiptColumnKey.ITEM_CODE -> 88.dp
-        ReceiptColumnKey.ITEM_NAME -> 112.dp
-        ReceiptColumnKey.UNIT, ReceiptColumnKey.PCS, ReceiptColumnKey.NOS, ReceiptColumnKey.FREE -> 56.dp
-        ReceiptColumnKey.BATCH, ReceiptColumnKey.EXPIRY, ReceiptColumnKey.TAX_RATE,
-        ReceiptColumnKey.CONVERSION, ReceiptColumnKey.WEIGHT -> 68.dp
-        ReceiptColumnKey.MRP, ReceiptColumnKey.RATE, ReceiptColumnKey.DISCOUNT,
-        ReceiptColumnKey.BOX, ReceiptColumnKey.QUANTITY -> 78.dp
-        ReceiptColumnKey.AMOUNT -> 88.dp
-        ReceiptColumnKey.CUSTOM -> 72.dp
-    }
+    minimumItemTableColumnWidth(key)
 
 private fun fitReceiptColumnsToRow(
     columns: List<ReceiptTableColumn>,
@@ -259,6 +308,25 @@ private fun ReceiptTableCell(
     val boxQty = entry.boxQty.text.toDoubleOrNull() ?: 0.0
     val qty = entry.qty.text.toDoubleOrNull() ?: 0.0
     val totalQty = boxQty * conversion + qty
+    val rate = entry.rate.text.toDoubleOrNull() ?: 0.0
+    val discount = entry.itemDiscount.text.toDoubleOrNull() ?: 0.0
+    val mrp = entry.mrp.text.toDoubleOrNull() ?: 0.0
+    val costRate = 0.0 // InvItemMaster doesn't have purchaseRate
+    val productCost = costRate * totalQty
+    val profit = rowAmount - productCost
+    val total = rowAmount // Net amount after discount
+    val taxPercent = 0.0 // InvItemMaster doesn't have taxPercentage
+    val cgstPercent = taxPercent / 2
+    val sgstPercent = taxPercent / 2
+    val igstPercent = 0.0
+    val cgstAmount = rowAmount * cgstPercent / 100.0
+    val sgstAmount = rowAmount * sgstPercent / 100.0
+    val igstAmount = rowAmount * igstPercent / 100.0
+    val discAmount = discount
+    val gstAmount = rowAmount * taxPercent / 100.0
+    val schemePercent = 0.0
+    val schemeAmount = 0.0
+    val complement = 0.0
 
     when (column.key) {
         ReceiptColumnKey.SERIAL ->
@@ -299,7 +367,7 @@ private fun ReceiptTableCell(
                 overflow = TextOverflow.Ellipsis,
                 textAlign = column.alignment
             )
-        ReceiptColumnKey.EXPIRY, ReceiptColumnKey.TAX_RATE, ReceiptColumnKey.WEIGHT, ReceiptColumnKey.FREE ->
+        ReceiptColumnKey.EXPIRY ->
             Text("", modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
         ReceiptColumnKey.MRP ->
             Text(entry.mrp.text, modifier = textModifier, fontSize = fontSize, maxLines = valueMaxLines, overflow = valueOverflow, textAlign = column.alignment)
@@ -319,6 +387,8 @@ private fun ReceiptTableCell(
                 singleLine = true,
                 colors = inputColors
             )
+        ReceiptColumnKey.COST_RATE ->
+            Text(costRate.toString(), modifier = textModifier, fontSize = fontSize, maxLines = valueMaxLines, overflow = valueOverflow, textAlign = column.alignment)
         ReceiptColumnKey.BOX -> {
             if (isBoxEnabled) {
                 TextField(
@@ -341,7 +411,7 @@ private fun ReceiptTableCell(
         }
         ReceiptColumnKey.CONVERSION ->
             Text(entry.item.unitConversion.orEmpty(), modifier = textModifier, fontSize = fontSize, maxLines = valueMaxLines, overflow = valueOverflow, textAlign = column.alignment)
-        ReceiptColumnKey.PCS, ReceiptColumnKey.QUANTITY -> {
+        ReceiptColumnKey.QUANTITY -> {
             if (isQtyEnabled) {
                 TextField(
                     value = entry.qty,
@@ -361,8 +431,14 @@ private fun ReceiptTableCell(
                 Text(entry.qty.text, modifier = textModifier, fontSize = fontSize, maxLines = valueMaxLines, overflow = valueOverflow, textAlign = column.alignment)
             }
         }
-        ReceiptColumnKey.NOS ->
+        ReceiptColumnKey.TOTAL_QTY ->
             Text(totalQty.toString(), modifier = textModifier, fontSize = fontSize, maxLines = valueMaxLines, overflow = valueOverflow, textAlign = column.alignment)
+        ReceiptColumnKey.PCS ->
+            Text(qty.toString(), modifier = textModifier, fontSize = fontSize, maxLines = valueMaxLines, overflow = valueOverflow, textAlign = column.alignment)
+        ReceiptColumnKey.NOS ->
+            Text((boxQty * conversion).toString(), modifier = textModifier, fontSize = fontSize, maxLines = valueMaxLines, overflow = valueOverflow, textAlign = column.alignment)
+        ReceiptColumnKey.WEIGHT ->
+            Text("", modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
         ReceiptColumnKey.DISCOUNT ->
             TextField(
                 value = entry.itemDiscount,
@@ -378,6 +454,12 @@ private fun ReceiptTableCell(
                 singleLine = true,
                 colors = inputColors
             )
+        ReceiptColumnKey.FREE ->
+            Text("0", modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.COMPLEMENT ->
+            Text(complement.toString(), modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.TAX_RATE ->
+            Text("", modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
         ReceiptColumnKey.AMOUNT ->
             Text(
                 String.format(Locale.getDefault(), "%.2f", rowAmount),
@@ -388,7 +470,45 @@ private fun ReceiptTableCell(
                 overflow = valueOverflow,
                 textAlign = column.alignment
             )
+        ReceiptColumnKey.DISC_AMOUNT ->
+            Text(discAmount.toString(), modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.GST_AMOUNT ->
+            Text(gstAmount.toString(), modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.SCHEME_PERCENT ->
+            Text(schemePercent.toString(), modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.SCHEME_AMOUNT ->
+            Text(schemeAmount.toString(), modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.ITEM_ID ->
+            Text(entry.item.itemId ?: "", modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.BATCH_ID ->
+            Text(entry.selectedBatchId, modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.PRODUCT_COST ->
+            Text(productCost.toString(), modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.PROFIT ->
+            Text(profit.toString(), modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.TOTAL ->
+            Text(total.toString(), modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.CGST_PERCENT ->
+            Text(cgstPercent.toString(), modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.CGST_AMOUNT ->
+            Text(cgstAmount.toString(), modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.SGST_PERCENT ->
+            Text(sgstPercent.toString(), modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.SGST_AMOUNT ->
+            Text(sgstAmount.toString(), modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.IGST_PERCENT ->
+            Text(igstPercent.toString(), modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.IGST_AMOUNT ->
+            Text(igstAmount.toString(), modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.HSN_CODE ->
+            Text("", modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.SPARE_2 ->
+            Text("", modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
         ReceiptColumnKey.CUSTOM ->
+            Text("", modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        ReceiptColumnKey.STOCK, ReceiptColumnKey.ACTUAL, ReceiptColumnKey.SALES, ReceiptColumnKey.TAX, ReceiptColumnKey.FULL_NAME ->
+            Text("", modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
+        else ->
             Text("", modifier = textModifier, fontSize = fontSize, textAlign = column.alignment)
     }
 }
@@ -448,8 +568,8 @@ fun CreateReceiptScreen(
     val configuredReceiptColumns = remember(salesFormSettings) {
         salesFormSettings?.takeIf { it.isNotEmpty() }?.let(::salesReceiptColumns)
     }
-    val receiptTableColumns = configuredReceiptColumns.orEmpty()
-    val confirmationTableColumns = configuredReceiptColumns.orEmpty()
+    val receiptTableColumns: List<ItemTableColumn> = configuredReceiptColumns.orEmpty()
+    val confirmationTableColumns: List<ItemTableColumn> = configuredReceiptColumns.orEmpty()
 
     var selectedArea by remember { mutableStateOf<String?>(null) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }

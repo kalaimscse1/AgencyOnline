@@ -10,7 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,16 +18,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material3.DrawerState
 import androidx.compose.foundation.layout.PaddingValues
+//noinspection UsingMaterialAndMaterial3Libraries
 import androidx.compose.material.Card
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.resb.agencyonline.ui.viewModel.dashboard.AdminDashboardViewModel
@@ -57,7 +58,6 @@ private fun formatDashboardAmount(amount: Double): String {
 @Composable
 fun AdminDashboardContent(
     paddingValues: PaddingValues,
-    drawerState: DrawerState,
     viewModel: AdminDashboardViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -72,7 +72,7 @@ fun AdminDashboardContent(
         val horizontalPadding = if (isTablet) 24.dp else 16.dp
         val spacing = if (isTablet) 20.dp else 12.dp
         val currentDate = remember {
-            java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+            java.text.SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
                 .format(java.util.Date())
         }
 
@@ -502,20 +502,20 @@ private fun DashboardSummaryCard(
 ) {
     DashboardWhiteCard(
         title = "Today's Summary",
-        icon = Icons.Default.ReceiptLong
+        icon = Icons.AutoMirrored.Filled.ReceiptLong
     ) {
         SummaryRow(
             "Total Sales",
             sales,
             DashboardGreen,
-            Icons.Default.TrendingUp
+            Icons.AutoMirrored.Filled.TrendingUp
         )
 
         SummaryRow(
             "Total Purchase",
             purchase,
             DashboardOrange,
-            Icons.Default.TrendingDown
+            Icons.AutoMirrored.Filled.TrendingDown
         )
 
         SummaryRow(

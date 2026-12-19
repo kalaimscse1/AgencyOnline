@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
@@ -32,7 +30,6 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -69,7 +66,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.resb.agencyonline.network.SessionManager
 import com.resb.agencyonline.ui.components.FocusOrderManager
-import com.resb.agencyonline.ui.components.FocusOrderConfig
 import com.resb.agencyonline.ui.components.FocusOrderUtils
 import com.resb.agencyonline.ui.components.ResponsiveGridPresets
 import com.resb.agencyonline.ui.components.rememberResponsiveAspectRatio
@@ -258,7 +254,7 @@ fun DashboardScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             if (isAdmin) {
-                AdminDashboardContent(paddingValues = paddingValues, drawerState = drawerState)
+                AdminDashboardContent(paddingValues = paddingValues)
             } else {
                 Column(
                     modifier = Modifier

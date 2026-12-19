@@ -50,7 +50,7 @@ class LoginViewModel @Inject constructor(
 
     init {
         // Pre-fill company code when ViewModel is created
-        val savedCompanyCode = sessionManager.getEmail() ?: ""
+        val savedCompanyCode = sessionManager.getEmail()
         _uiState.update { it.copy(companyCode = savedCompanyCode) }
 
         val savedUserName = sessionManager.getUser()?.user_name ?: ""
