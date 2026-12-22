@@ -54,7 +54,13 @@ private enum class ReportCategory(
         icon = Icons.Default.Inventory,
         // ProductReportScreen manages its own Stock/Inwards/Outwards/Details tabs
         tabs = emptyList()
+    ),
+    DayAnalysis(
+        title = "Day Analysis",
+        icon = Icons.Default.ViewDay,
+        tabs = emptyList()
     )
+
 }
 
 // ---------------------------------------------------------------------------
@@ -293,6 +299,10 @@ private fun ReportCategoryContent(
         ReportCategory.Product -> {
             // ProductReportScreen manages its own Stock/Inwards/Outwards/Details tabs
             ProductReportScreen(drawerState = drawerState, showTopBar = false)
+        }
+
+        ReportCategory.DayAnalysis ->{
+            DayAnalysisReportScreen(drawerState = drawerState, showTopBar = false)
         }
     }
 }

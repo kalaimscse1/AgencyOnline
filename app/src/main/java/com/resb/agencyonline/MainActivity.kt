@@ -16,7 +16,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,12 +24,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.AssignmentReturn
 import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material.icons.automirrored.filled.FactCheck
-import androidx.compose.material.icons.automirrored.filled.Help
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -40,7 +36,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -54,7 +49,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -64,14 +58,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import coil.compose.AsyncImage
-import com.resb.agencyonline.model.GeneralSettings
-import com.resb.agencyonline.model.InventorySettings
 import com.resb.agencyonline.model.TblBranchResponse
 import com.resb.agencyonline.network.ApiService
-import com.resb.agencyonline.network.RetrofitClient
 import com.resb.agencyonline.network.SessionManager
-import retrofit2.Response
 import com.resb.agencyonline.ui.screens.accounts.DayEntryModifyScreen
 import com.resb.agencyonline.ui.screens.accounts.DayEntryScreen
 import com.resb.agencyonline.ui.screens.reports.accounts.ReportsScreen
@@ -88,6 +77,7 @@ import com.resb.agencyonline.ui.screens.payment.CustomerPaymentScreen
 import com.resb.agencyonline.ui.screens.physicalStock.PhysicalStockEditScreen
 import com.resb.agencyonline.ui.screens.physicalStock.PhysicalStockScreen
 import com.resb.agencyonline.ui.screens.profile.ProfileScreen
+import com.resb.agencyonline.ui.screens.reports.inventory.DayAnalysisReportScreen
 import com.resb.agencyonline.ui.screens.settings.SettingsScreen
 import com.resb.agencyonline.ui.screens.settings.common.StaffAddEditScreen
 import com.resb.agencyonline.ui.screens.settings.common.GeneralSettingsAddEditScreen
@@ -114,14 +104,10 @@ import com.resb.agencyonline.ui.screens.stockJournal.StockJournalListScreen
 import com.resb.agencyonline.ui.screens.stockJournal.StockJournalScreen
 import com.resb.agencyonline.ui.screens.splash.SplashScreen
 import com.resb.agencyonline.ui.theme.AgencyOnlineTheme
-import com.resb.agencyonline.ui.theme.ErrorRed
 import com.resb.agencyonline.ui.theme.PrimaryGreen
-import com.resb.agencyonline.ui.theme.SurfaceLight
-import com.resb.agencyonline.ui.theme.lightGrey
 import com.resb.agencyonline.ui.viewModel.login.LoginViewModel
 import com.warriortech.resb.screens.settings.ChangeCompanyScreen
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.resb.agencyonline.util.BluetoothPrinterScreen

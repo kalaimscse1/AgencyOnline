@@ -2945,5 +2945,22 @@ interface ApiService {
 
     @GET("master/group/getNextGroupCode")
     suspend fun getNextGroupCode(@Header("X-Tenant-ID") tenantId: String): Response<Map<String, String>>
+    /***
+     *
+     * Day Analysis Reports
+     *
+     */
 
+    @GET("day-analysis-report/full")
+    suspend fun getFullReport(
+        @Query("fromDate") fromDate: String,
+        @Query("toDate") toDate: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): DayAnalysisReportResponse
+
+    @GET("day-analysis-report/full-by-date")
+    suspend fun getFullReportByDate(
+        @Query("date") date: String,
+        @Header("X-Tenant-ID") tenantId: String
+    ): DayAnalysisReportResponse
 }
