@@ -1,6 +1,5 @@
 package com.resb.agencyonline.ui.screens.reports.inventory
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,9 +34,10 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private fun currency(value: Double): String {
-    return NumberFormat.getNumberInstance(
-        Locale("en", "IN")
-    ).format(value)
+    return NumberFormat.getNumberInstance(Locale("en", "IN")).apply {
+        minimumFractionDigits = 2
+        maximumFractionDigits = 2
+    }.format(value)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,7 +60,6 @@ fun DayAnalysisReportScreen(
     val displayFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy")
 
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
 
     Scaffold(
         topBar = {

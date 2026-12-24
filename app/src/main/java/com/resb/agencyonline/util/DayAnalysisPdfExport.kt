@@ -1,5 +1,6 @@
 package com.resb.agencyonline.util
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -543,6 +544,7 @@ class DayAnalysisPdfExport private constructor(
         y += sectionSpacing
     }
 
+    @SuppressLint("DefaultLocale")
     private fun drawSalesAnalysis() {
         val s = report.salesAnalysis
         drawSectionTitle("2 Sales Analysis")
@@ -577,7 +579,7 @@ class DayAnalysisPdfExport private constructor(
 
         s.paymentModes.forEachIndexed { idx, pm ->
             drawTableRow(
-                listOf("${pm.paymentMode} (${String.format("%.1f", pm.share)}%)", formatCurrency(pm.amount)),
+                listOf("${pm.paymentMode} (${String.format("%.2f", pm.share)}%)", formatCurrency(pm.amount)),
                 colWidths,
                 listOf(Paint.Align.LEFT, Paint.Align.RIGHT),
                 isAlternate = idx % 2 == 1
